@@ -17,6 +17,28 @@ if [ -z "$BASH_VERSION" ]; then
 fi
 set -e
 
+# =============================================
+# install.sh 设计契约（重要，修改脚本前请读）
+# =============================================
+#
+# 1. 本脚本是仓库"新主机生成"的**唯一实现**。
+#    - 内联拼接生成 hosts/<hostname>/configuration.nix + home/hosts/<hostname>.nix
+#    - GPU 自动检测、类型差异（desktop/laptop/server 的 import / powerManagement / desktop 块）
+#      全部硬编码在本脚本里。仓库 templates/host-template/configuration.nix
+#      只是**纯参考文档**（给手动新建主机的用户看），本脚本不读它、不依赖它。
+#    - 如果某天你改了类型差异的逻辑，必须**同时手动同步** templates/host-template/
+#      configuration.nix 的注释块——否则模板会过时误导手动用户。
+#
+# 2. 本脚本**绝不修改已跟踪文件**。
+#    - 只写 hosts/$HOSTNAME/configuration.nix（新建目录）
+#    - 只写 home/hosts/$HOSTNAME.nix（新建文件）
+#    - 绝不 sed/flock/git checkout 已跟踪文件（flake.nix / hosts/common / home/common / modules 等）
+#    - flake.nix 通过 builtins.readDir ./hosts 自动发现新主机——零改动
+#
+# 3. git_track 只 add 新生成的两个路径（再加可选的 hardware-configuration.nix）。
+#    不 `git add .`，不 add flake.nix。
+# =============================================
+
 # 显式启用 flakes / nix-command
 # 安装介质（ISO）或尚未启用 flakes 的系统，nix.conf 里通常没有这两个实验性特性，
 # 直接执行 nix flake / nixos-install --flake 会报:

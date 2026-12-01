@@ -17,6 +17,33 @@ if [ -z "$BASH_VERSION" ]; then
 fi
 set -e
 
+# =============================================
+# install.sh Design Contract (read before modifying this script)
+# =============================================
+#
+# 1. This script is the **sole implementation** of "new host generation".
+#    - Generates hosts/<hostname>/configuration.nix + home/hosts/<hostname>.nix
+#      via inline heredoc concatenation.
+#    - GPU auto-detection + host type diffs (desktop/laptop/server imports /
+#      powerManagement / desktop block) are all hardcoded here. The repo's
+#      templates/host-template/configuration.nix is **pure reference
+#      documentation** (for hand-crafting hosts). This script does NOT read
+#      or depend on it.
+#    - If you ever change type-diff logic, you must **manually sync** the
+#      comment blocks in templates/host-template/configuration.nix —
+#      otherwise the template becomes stale and misleads manual users.
+#
+# 2. This script **never modifies tracked files**.
+#    - Only writes hosts/$HOSTNAME/configuration.nix (new directory)
+#    - Only writes home/hosts/$HOSTNAME.nix (new file)
+#    - Never sed/flock/git checkout tracked files (flake.nix / hosts/common /
+#      home/common / modules, etc.)
+#    - flake.nix auto-discovers via builtins.readDir ./hosts — zero edits needed
+#
+# 3. git_track only adds the two freshly generated paths (plus optional
+#    hardware-configuration.nix). Never `git add .`, never add flake.nix.
+# =============================================
+
 # Explicitly enable flakes / nix-command
 # The installer ISO (or a system that has not enabled flakes yet) usually lacks
 # these experimental features in nix.conf, so `nix flake` / `nixos-install --flake`
