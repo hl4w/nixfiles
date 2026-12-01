@@ -126,6 +126,7 @@
         nixTrustedPublicKeys = trusted-public-keys;
       };
     };
+    nixosConfs = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) {} hostNames;
   in {
     # ============================================================
     # NixOS 配置输出（自动发现 hosts/* 子目录）
@@ -133,9 +134,9 @@
     # 构建: nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
     # 部署: sudo nixos-rebuild switch --flake .#<hostname>
     # 新增主机: mkdir -p hosts/<host> && install.sh -U <user> -H <host> ...
-    nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) {} hostNames;
+    nixosConfigurations = nixosConfs;
 
     # Flake check: 对所有发现的主机做语法 + 求值验证
-    checks = lib.foldl' (acc: name: let hostCfg = (nixosConfigurations.${name}); in acc // { ${name} = hostCfg.config.system.build.toplevel; }) {} hostNames;
+    checks = lib.foldl' (acc: name: let hostCfg = nixosConfs.${name}; in acc // { ${name} = hostCfg.config.system.build.toplevel; }) {} hostNames;
   };
 }
