@@ -30,7 +30,7 @@ desktop.shell = "dms";     // 或 "noctalia"
 
 ### 如何使用此配置安装 NixOS？
 
-全新机器（从 NixOS ISO 启动）推荐运行磁盘安装脚本。`setup-disk.sh` 会在挂载目标磁盘后自动克隆仓库到 `/mnt/etc/nixos`，并以 `-y` 模式调用 `install.sh` 生成主机配置、`nix flake lock` 锁定依赖、`nixos-generate-config --root /mnt` 生成硬件配置，用户只需检查后执行 `nixos-install`：
+全新机器（从 NixOS ISO 启动）推荐运行磁盘安装脚本。`setup-disk.sh` 会在挂载目标磁盘后自动克隆仓库到 `/mnt/etc/nixos`，并以 `-y` 模式调用 `install.sh` 生成主机配置、`nix flake check` 验证语法、`nixos-generate-config --root /mnt` 生成硬件配置。仓库 `flake.lock` 已入库（对应 v0.1.0 固定版本），无需额外锁定。用户只需检查后执行 `nixos-install`：
 
 ```bash
 # 已 clone 仓库时直接运行（脚本内部会再克隆到 /mnt/etc/nixos，覆盖旧仓库）
@@ -307,7 +307,7 @@ nix.settings.experimental-features = [ "nix-command" "flakes" ];
 Nix 对 **git 仓库**中的 flake 只读取「已被 Git 跟踪」的文件（.git 之外的未跟踪文件会被忽略），新建的主机配置必须加入索引：
 
 ```bash
-git add flake.nix hosts/<hostname> home/hosts/<hostname>.nix
+git add hosts/<hostname> home/hosts/<hostname>.nix
 git status          # 确认文件处于 staged / to be committed
 ```
 

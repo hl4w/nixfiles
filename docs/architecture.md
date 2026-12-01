@@ -1,10 +1,10 @@
 # HL4W 架构说明
 
-**Version: v0.0.6**
+**Version: v0.1.0**
 
 ## 概述
 
-HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库管理多台机器。基于 NixOS 26.05，支持 Hyprland/Niri 窗口管理器，使用 Lix 作为高性能 Nix 实现。
+HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库管理多台机器。基于 NixOS 26.05，支持 Hyprland/Niri 窗口管理器，使用 Lix 作为高性能 Nix 实现。flake.nix 通过 `builtins.readDir` 自动发现 `hosts/` 下所有子目录，新建主机只需写入配置文件，**无需修改 flake.nix**。
 
 ## 目录结构
 
@@ -15,10 +15,12 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   ├── default.nix        # 默认导入配置
 │   │   ├── desktop-common.nix # 桌面通用配置（用户组等）
 │   │   └── hardware-common.nix # 硬件通用配置（GPU、音频基础）
+│   ├── demo/             # 预置 demo 主机（全新 clone 可直接构建，Hyprland + SDDM + Fcitx5 + WowType）
+│   │   └── configuration.nix
 │   ├── desktop/          # 桌面配置（由 install.sh 生成）
-│   │   └── configuration.nix  # 系统级配置
-│   ├── laptop/           # 笔记本配置（由 install.sh 生成）
-│   │   └── configuration.nix  # 系统级配置（VPN 插件、WiFi 省电、电源管理）
+│   │   └── configuration.nix
+│   ├── laptop/           # 笔记本配置（由 install.sh 生成；VPN 插件、WiFi 省电、电源管理）
+│   │   └── configuration.nix
 │   └── server/           # 服务器配置（由 install.sh 生成）
 │       └── configuration.nix
 ├── modules/              # 可复用的系统模块
@@ -30,6 +32,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   ├── firmware.nix
 │   │   ├── mouse.nix       # 鼠标侧键配置说明
 │   │   ├── nvidia.nix
+│   │   ├── qemu-guest-agent.nix # QEMU Guest Agent（mkDefault true，hypervisor 自动探测）
 │   │   └── sound.nix       # 音频配置
 │   ├── desktops/         # 桌面环境配置（NixOS 系统级）
 │   │   ├── desktop.nix    # 桌面配置模块（动态选择窗口管理器和 shell）
@@ -66,18 +69,18 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   ├── pywal.nix     # pywal 取色服务（登录时从壁纸生成配色缓存）
 │   │   └── wallpaper-watcher.nix  # 壁纸监听器用户服务
 │   └── hosts/            # 主机特定用户配置（用户级）
-│       ├── desktop/       # 桌面用户配置
-│       │   └── default.nix  # 桌面特定软件包（游戏、创作工具）
-│       ├── laptop/        # 笔记本用户配置
-│       │   └── default.nix  # 笔记本特定软件包（电源管理；VPN 插件在系统级 hosts/laptop/）
-│       ├── server/        # 服务器用户配置
-│       │   └── default.nix  # 服务器特定配置
-│       ├── desktop.nix    # 桌面入口（导入 common + desktop/default.nix）
-│       ├── laptop.nix     # 笔记本入口（导入 common + laptop/default.nix）
-│       └── server.nix     # 服务器入口（导入 common + server/default.nix）
-├── secrets/              # 加密密钥（agenix）
-│   ├── example.age       # 示例密钥文件
-│   └── README.md         # 密钥管理说明
+│       ├── demo.nix     # 预置 demo 用户配置（与 hosts/demo/configuration.nix 对应）
+│       ├── desktop.nix  # 桌面用户入口（import common + desktop/default.nix）
+│       ├── desktop/     # 桌面主机专属补充（可选子目录；install.sh 生成的主机只有扁平文件）
+│       │   └── default.nix
+│       ├── laptop.nix   # 笔记本用户入口
+│       ├── laptop/
+│       │   └── default.nix
+│       ├── server.nix   # 服务器用户入口
+│       └── server/
+│           └── default.nix
+├── secrets/              # 预留密钥目录（首发不带 secrets；需按 secrets/README.md 自行接入 agenix / sops-nix）
+│   └── README.md         # 密钥管理说明（.gitignore 已排除 *.age / *.key）
 ├── scripts/              # 实用脚本
 │   ├── install.sh        # 交互式安装脚本
 │   ├── install_en.sh     # 安装脚本（英文版本）
@@ -144,7 +147,8 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 | `hardware/bluetooth.nix` | 蓝牙设备配置 |
 | `hardware/firmware.nix` | 额外固件支持（如 Intel WiFi、音频等） |
 | `hardware/mouse.nix` | 鼠标配置（侧键支持） |
-| `hardware/nvidia.nix` | NVIDIA 显卡驱动配置 |
+| `hardware/nvidia.nix` | NVIDIA 显卡驱动配置（`enable = lib.mkDefault false`，支持 open-kernel-module RTX 40+ 和 proprietary 两种路径） |
+| `hardware/qemu-guest-agent.nix` | QEMU Guest Agent（`lib.mkDefault true`，hypervisor 自动探测启用） |
 | `hardware/sound.nix` | 音频系统配置（rtkit + PipeWire + PulseAudio 兼容性） |
 
 ### Home Manager 模块 (`home/common/`)
@@ -170,6 +174,8 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 
 | 文档 | 描述 |
 |------|------|
+| `hardware-compatibility.md` | 硬件兼容性表（GPU / 音频 / 网络 / 蓝牙 / 存储 / 虚拟机 Guest Agent） |
+| `hardware-compatibility_en.md` | 硬件兼容性表（英文） |
 | `architecture.md` | 架构说明 |
 | `architecture_en.md` | 架构说明（英文） |
 | `CHANGELOG.md` | 变更日志 |
@@ -203,33 +209,38 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
   - 北外镜像: `https://mirrors.bfsu.edu.cn/nix-channels/store`
   - 官方源（备用）: `https://cache.nixos.org`
 - **实验性功能**: 启用 `nix-command` 和 `flakes`
-- **存储优化**: 启用 `auto-optimise-store`
+- **存储优化**: `auto-optimise-store` 属于 restricted setting，不能由 flake 的 nixConfig 下发（会输出 "ignoring the client-specified setting" 警告），改由系统配置 `modules/system/default.nix` 设置
 
-### 主机配置生成器 (mkHost)
+### 主机自动发现与 mkHost
 
-`mkHost` 函数用于生成统一的主机配置：
+`flake.nix` 通过 `builtins.readDir ./hosts` 枚举所有子目录（排除 `common`），`lib.foldl'` 批量生成 `nixosConfigurations`。**新建 `hosts/<host>/configuration.nix` 后自动出现在配置列表，无需修改 flake.nix。**
 
 ```nix
+# flake.nix outputs 内
+hostDirs = lib.filterAttrs
+  (_: t: t == "directory" && _ != "common")
+  (builtins.readDir ./hosts);
+
 mkHost = name: nixpkgs.lib.nixosSystem {
   system = "x86_64-linux";
   modules = [
-    ./hosts/${name}/configuration.nix  # 主机特定配置
+    ./hosts/${name}/configuration.nix   # 主机配置（包含 users.users + home-manager.users 声明）
     home-manager.nixosModules.home-manager
-    {
-      home-manager.users.${USERNAME} = import ./home/hosts/${name}.nix;
-    }
+    { home-manager.extraSpecialArgs = { inherit inputs; };
+      home-manager.sharedModules = [ { nixpkgs.config.allowUnfree = true; } ]; }
   ];
-  specialArgs = {
-    inherit inputs;
-    nixSubstituters = substituters;
-    nixTrustedPublicKeys = trusted-public-keys;
-  };
+  specialArgs = { inherit inputs; nixSubstituters = substituters; nixTrustedPublicKeys = trusted-public-keys; };
 };
+
+nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) {} (lib.attrNames hostDirs);
 ```
+
+> **用户名已下沉**：v0.1.0 起 mkHost 不再声明 `home-manager.users.${USERNAME}`——每台主机的 `configuration.nix` 自己写 `users.users.<name>` + `home-manager.users.<name> = import ../../home/hosts/<hostname>.nix`。
 
 ### 输出 (outputs)
 
-- **nixosConfigurations**: 主机配置输出（由安装脚本动态生成）
+- **nixosConfigurations**: 由 `builtins.readDir` 自动发现 `hosts/*` 子目录生成，预置 `demo` / `desktop` / `laptop` / `server` 四台
+- **checks**: 同主机列表，`nix flake check` 对所有主机做语法 + 求值验证
 
 ### 添加新主机
 
@@ -245,15 +256,15 @@ mkHost = name: nixpkgs.lib.nixosSystem {
 3. 选择窗口管理器（Hyprland/Niri）
 4. 选择桌面 Shell（DMS Shell / Noctalia Shell）
 5. 选择 polkit 代理（KDE/Hyprland）
-6. 自动生成配置文件
+6. 自动生成 `hosts/<hostname>/configuration.nix` 和 `home/hosts/<hostname>.nix`，完成后 `git add` 这两个新文件（**不修改任何已跟踪文件**）
 
 **方法 2：手动**
 
-1. 在 `hosts/` 中创建新目录
-2. 添加 `configuration.nix`（参考 `templates/host-template/`）
-3. 使用 `nixos-generate-config --show-hardware-config > hosts/your-host/hardware-configuration.nix` 生成 `hardware-configuration.nix`
-4. 在 `flake.nix` 的 `nixosConfigurations` 下添加主机
-5. 在 `home/hosts/` 中创建相应的用户配置
+1. `mkdir -p hosts/<hostname>` 并创建 `hosts/<hostname>/configuration.nix`（参考 `templates/host-template/`）
+2. 在该文件内声明 `users.users.<username>` 和 `home-manager.users.<username> = import ../../home/hosts/<hostname>.nix`
+3. 在 `home/hosts/<hostname>.nix` 写 HM 用户配置（import `../../home/common` + 自定义覆盖）
+4. `nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix` 生成硬件配置（可选，不入库）
+5. `git add hosts/<hostname> home/hosts/<hostname>.nix`——**flake.nix 会自动发现，无需修改**
 
 ## 配置流程
 
@@ -534,7 +545,7 @@ bind = [
 
 ### 初始安装
 
-全新安装（NixOS ISO 环境，需 root）：`setup-disk.sh` 会在挂载目标磁盘后自动把仓库克隆到 `/mnt/etc/nixos`，并以 `-y` 模式调用 `install.sh` 生成主机配置、`nix flake lock` 锁定依赖、`nixos-generate-config --root /mnt` 生成硬件配置。用户只需检查生成的硬件配置后执行 `nixos-install`。
+全新安装（NixOS ISO 环境，需 root）：`setup-disk.sh` 会在挂载目标磁盘后自动把仓库克隆到 `/mnt/etc/nixos`，并以 `-y` 模式调用 `install.sh` 生成主机配置、`nix flake check` 验证语法、`nixos-generate-config --root /mnt` 生成硬件配置。仓库 `flake.lock` 已入库（对应 v0.1.0 固定版本），无需额外锁定。用户只需检查生成的硬件配置后执行 `nixos-install`。
 
 ```bash
 # ISO 环境无需预先 clone；已 clone 过仓库时可直接从仓库根目录运行 setup-disk.sh
@@ -552,8 +563,7 @@ sudo nixos-install --flake .#<hostname>
 ```bash
 # 克隆仓库并进入
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
-# 首次运行前生成 flake.lock（包含 WowType 输入法引擎）
-nix flake update
+# flake.lock 已入库（对应 v0.1.0 固定版本），无需额外生成
 
 # 使用安装脚本生成主机配置
 ./scripts/install.sh

@@ -25,8 +25,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# Generate flake.lock (must run before the first build, includes the WowType input engine)
-nix flake update
+# flake.lock is committed (pinned to the v0.1.0 release), no refresh needed
 
 # Run installation script
 chmod +x scripts/install.sh

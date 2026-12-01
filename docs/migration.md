@@ -25,8 +25,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 生成 flake.lock（首次构建前必须执行，包含 WowType 输入法引擎）
-nix flake update
+# flake.lock 已入库（对应 v0.1.0 固定版本），无需刷新
 
 # 运行安装脚本
 chmod +x scripts/install.sh

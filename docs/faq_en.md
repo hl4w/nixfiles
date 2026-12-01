@@ -30,7 +30,7 @@ desktop.shell = "dms";     // or "noctalia"
 
 ### How do I install NixOS with this configuration?
 
-For a fresh machine (booted from the NixOS ISO), run the disk setup script. `setup-disk.sh` clones the repository to `/mnt/etc/nixos` after mounting the target disk, then invokes `install.sh` with `-y` to generate the host configuration, `nix flake lock` to pin dependencies, and `nixos-generate-config --root /mnt` to write the hardware configuration. Review the generated files and run `nixos-install`:
+For a fresh machine (booted from the NixOS ISO), run the disk setup script. `setup-disk.sh` clones the repository to `/mnt/etc/nixos` after mounting the target disk, then invokes `install.sh` with `-y` to generate the host configuration, `nix flake check` to validate, and `nixos-generate-config --root /mnt` to write the hardware configuration. The repository's `flake.lock` is committed (pinned to v0.1.0), so no extra locking is needed. Review the generated files and run `nixos-install`:
 
 ```bash
 # If you already cloned the repo, just run it directly (it clones again to /mnt/etc/nixos anyway)
@@ -307,7 +307,7 @@ The repo's `scripts/install.sh` and `scripts/update.sh` already pass this flag i
 For flakes inside a **git repository**, Nix only reads files tracked by Git (untracked files are ignored). Newly created host configs must be staged:
 
 ```bash
-git add flake.nix hosts/<hostname> home/hosts/<hostname>.nix
+git add hosts/<hostname> home/hosts/<hostname>.nix
 git status          # confirm the files are staged
 ```
 
