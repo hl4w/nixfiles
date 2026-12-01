@@ -6,7 +6,6 @@
   # ============================================
   # 内核参数
   # ============================================
-  # 特定 GPU 参数由 install.sh 根据硬件检测结果添加
   boot.kernelParams = [
     "iommu=pt"  # IOMMU 直通模式
   ];
@@ -14,20 +13,25 @@
   # ============================================
   # 显卡配置 (NixOS 26.05)
   # ============================================
-  # 启用 Mesa 图形驱动（支持 OpenGL/Vulkan）
-  # 注意：桌面环境模块通常会自动设置这些选项
   hardware.graphics.enable = true;
+
+  # 通用 2D 驱动: modesetting 几乎所有硬件都能 fallback
+  # vmwgfx: VMware Guest Additions（Mesa svga Gallium 驱动，GL 加速）
+  # virtio: QEMU/KVM 虚拟显卡
+  # 物理机有 AMD/Intel/NVIDIA 会在硬件探测后由主机级模块覆盖
+  services.xserver.videoDrivers = lib.mkDefault [
+    "vmwgfx"
+    "virtio"
+    "modesetting"
+  ];
 
   # ============================================
   # 网络管理
   # ============================================
   # NetworkManager 已在 NixOS 26.05 中成为桌面安装的默认选择
-  # 用户需要添加到 networkmanager 组才能配置网络
-  # (已在 hosts/common/default.nix 中通过 extraGroups 配置)
 
   # ============================================
   # 音频配置
   # ============================================
   # 详细音频配置请参见 modules/hardware/sound.nix
-  # 包含：rtkit + PipeWire + PulseAudio 兼容性
 }

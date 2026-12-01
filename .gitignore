@@ -3,7 +3,6 @@ result
 result-*
 *.swp
 *.swo
-flake.lock
 .idea/
 .vscode/
 

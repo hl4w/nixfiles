@@ -1,24 +1,35 @@
-{ pkgs, ... }:
+# Laptop 主机配置 - Niri
+# 主机类型: laptop
+# 窗口管理器: Niri
+{ pkgs, lib, ... }:
 
 {
   imports = [
     ../common/default.nix
-    ./hardware-configuration.nix
     ../../modules/desktops/desktop.nix
     ../../modules/hardware/bluetooth.nix
   ];
 
   networking.hostName = "laptop";
 
+  # 用户声明（已从 flake.nix + hosts/common 下沉）
+  users.users.silas = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
+    shell = pkgs.zsh;
+  };
+
+  # Home Manager 用户绑定（每台主机自己声明，mkHost 不再硬编码）
+  home-manager.users.silas = import ../../home/hosts/laptop.nix;
+
   # NetworkManager VPN 插件（NixOS 26.05: 原 packages 已重命名为 plugins）
-  # 必须在系统级声明，NM 守护进程以 root 运行，只能加载系统级插件
   networking.networkmanager.plugins = with pkgs; [
-    networkmanager-openconnect   # Cisco AnyConnect VPN
-    networkmanager-vpnc          # Cisco IPsec VPN
-    networkmanager-openvpn       # OpenVPN（最常见的 VPN 协议）
+    networkmanager-openconnect
+    networkmanager-vpnc
+    networkmanager-openvpn
   ];
 
-  # 笔记本 WiFi 省电（NixOS 26.05 官方推荐）
+  # 笔记本 WiFi 省电
   networking.networkmanager.wifi.powersave = true;
 
   # 笔记本电源管理

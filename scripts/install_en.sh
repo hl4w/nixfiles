@@ -55,12 +55,6 @@ git_track() {
     done
 }
 
-# Escape sed replacement special characters (/ & \)
-# Prevents sed substitution breakage when username/email/hostname contain metacharacters
-sed_escape_replacement() {
-    printf '%s' "$1" | sed -e 's/[\\&/]/\\&/g'
-}
-
 confirm() {
     if [ "$NON_INTERACTIVE" = "true" ]; then
         return 0
@@ -222,6 +216,11 @@ if [ -z "$HOSTNAME" ]; then
     fi
 fi
 
+# Hostname validation (RFC 952 + Linux hostname extension: lowercase letters, digits, hyphens only)
+if ! [[ "$HOSTNAME" =~ ^[a-z0-9-]+$ ]]; then
+    error "Hostname '$HOSTNAME' may only contain lowercase letters, digits, and hyphens"
+fi
+
 if [ -z "$FLAKE_NAME" ]; then
     read -p "Flake configuration name (default: hostname): " -e FLAKE_NAME
     if [ -z "$FLAKE_NAME" ]; then
@@ -367,6 +366,19 @@ fi
 echo
 info "Starting project configuration..."
 
+# Generate template escape variables (heredoc expansion needs special characters escaped for valid Nix syntax)
+# Implemented with bash native string substitution, no sed dependency
+_escape_nix() {
+    local s=$1
+    s=${s//\\/\\\\}   # \ → \\
+    s=${s//\//\\/}    # / → \/
+    printf '%s' "$s"
+}
+USERNAME_ESC=$(_escape_nix "$USERNAME")
+GIT_USERNAME_ESC=$(_escape_nix "$GIT_USERNAME")
+GIT_EMAIL_ESC=$(_escape_nix "$GIT_EMAIL")
+unset -f _escape_nix
+
 # =============================================
 # GPU Hardware Detection
 # =============================================
@@ -409,20 +421,6 @@ echo "  GPU Type:      ${GPU_TYPE}"
 echo "------------------------------------------"
 
 # =============================================
-# Configure flake.nix
-# =============================================
-info "Configuring flake.nix..."
-info "Updating username..."
-USERNAME_ESC=$(sed_escape_replacement "$USERNAME")
-if grep -q 'USERNAME = "youruser"' flake.nix; then
-    sed -i.bak "s/USERNAME = \"youruser\"/USERNAME = \"$USERNAME_ESC\"/g" flake.nix
-    rm -f flake.nix.bak
-    info "flake.nix username updated: $USERNAME"
-else
-    warn "Placeholder 'youruser' not found in flake.nix, likely already replaced. Skipping username update."
-fi
-
-# =============================================
 # Create host configuration directory
 # =============================================
 info "Checking if host already exists..."
@@ -449,7 +447,7 @@ cat > "hosts/$HOSTNAME/configuration.nix" << EOF
 {
   imports = [
     ../common/default.nix
-    ./hardware-configuration.nix
+    # Hardware config is generated and imported by the user (per-machine private info, not mandatory)
 EOF
 
 case $HOST_TYPE_NAME in
@@ -474,6 +472,16 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
   ];
 
   networking.hostName = "$HOSTNAME";
+
+  # User declaration (written directly by install.sh, no sed on flake.nix)
+  users.users.$USERNAME_ESC = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
+    shell = pkgs.zsh;
+  };
+
+  # Home Manager user binding (written directly by install.sh, no dependency on flake.nix placeholder)
+  home-manager.users.$USERNAME_ESC = import ../../home/hosts/$HOSTNAME.nix;
 EOF
 
 # Add GPU kernel parameters
@@ -555,103 +563,27 @@ fi
 echo "    ./$HOST_TYPE_NAME/default.nix" >> "home/hosts/$HOSTNAME.nix"
 
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"
+
+# Git overrides (home/common/git.nix uses mkDefault)
+# Instead of sed-modifying home/common/git.nix, override at host level
+cat >> "home/hosts/$HOSTNAME.nix" << GITEOF
+
+  # Git default overrides
+  programs.git.settings.user.name = "${GIT_USERNAME_ESC}";
+  programs.git.settings.user.email = "${GIT_EMAIL_ESC}";
+GITEOF
+
 echo "}" >> "home/hosts/$HOSTNAME.nix"
 
 # =============================================
-# Update user-related configurations
+# Git stage — only the newly-generated host files
+# Hardware config is user-generated per-machine and not committed automatically
+# flake.nix auto-discovers hosts via builtins.readDir; install.sh must not touch it
 # =============================================
-
-info "Updating Git configuration..."
-
-GIT_USERNAME_ESC=$(sed_escape_replacement "$GIT_USERNAME")
-GIT_EMAIL_ESC=$(sed_escape_replacement "$GIT_EMAIL")
-
-# Check and replace the Git username placeholder in git.nix
-# Uses a precise pattern (with field name userName) to avoid mismatches and support idempotent runs
-if grep -q 'userName = "Your Name"' home/common/git.nix; then
-    sed -i.bak "s/userName = \"Your Name\"/userName = \"$GIT_USERNAME_ESC\"/" home/common/git.nix
-    rm -f home/common/git.nix.bak
-    info "Git username updated: $GIT_USERNAME"
-else
-    warn "Placeholder 'Your Name' not found in git.nix, likely already replaced. Skipping username update."
-    warn "To change the Git username, manually edit the userName field in home/common/git.nix"
+git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix"
+if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
+  git_track "hosts/$HOSTNAME/hardware-configuration.nix"
 fi
-
-# Check and replace the Git email placeholder in git.nix
-if grep -q 'userEmail = "your.email@example.com"' home/common/git.nix; then
-    sed -i.bak "s/userEmail = \"your.email@example.com\"/userEmail = \"$GIT_EMAIL_ESC\"/" home/common/git.nix
-    rm -f home/common/git.nix.bak
-    info "Git email updated: $GIT_EMAIL"
-else
-    warn "Placeholder 'your.email@example.com' not found in git.nix, likely already replaced. Skipping email update."
-    warn "To change the Git email, manually edit the userEmail field in home/common/git.nix"
-fi
-
-info "Updating user-related placeholders..."
-
-# The username may contain sed metacharacters, so it must be escaped before substitution
-for target in hosts/common/default.nix modules/services/virtualisation.nix; do
-    if [ ! -f "$target" ]; then
-        warn "File does not exist, skipping: $target"
-        continue
-    fi
-    if grep -q 'youruser' "$target"; then
-        sed -i.bak "s/youruser/${USERNAME_ESC}/g" "$target"
-        rm -f "${target}.bak"
-        # Verify after substitution to avoid silent failures
-        if grep -q 'youruser' "$target"; then
-            error "Failed to replace username placeholder: $target"
-        fi
-        info "Username placeholder updated: $target"
-    else
-        info "No 'youruser' placeholder found, skipping: $target"
-    fi
-done
-
-# =============================================
-# Configure flake.nix host output
-# =============================================
-info "Configuring flake.nix to add new host..."
-
-# FLAKE_NAME must be quoted as a nix attribute name
-# Otherwise names with hyphens (e.g. my-desktop) are parsed as subtraction, causing a syntax error
-FLAKE_ENTRY="      \"${FLAKE_NAME}\" = mkHost \"${HOSTNAME}\";"
-
-# Check if host configuration already exists (match the quoted attribute name exactly)
-if grep -qF "\"${FLAKE_NAME}\" = mkHost" flake.nix; then
-    warn "Host $FLAKE_NAME already exists in flake.nix"
-    if confirm "Update existing configuration?"; then
-        # Remove the old config line
-        sed -i.bak "/\"${FLAKE_NAME}\" = mkHost/d" flake.nix
-        rm -f flake.nix.bak
-        # Insert the new config line (using awk to avoid cross-version issues with sed 'a' command)
-        awk -v entry="$FLAKE_ENTRY" 'index($0, "nixosConfigurations = {") {print; print entry; next} {print}' flake.nix > flake.nix.tmp && mv flake.nix.tmp flake.nix
-        info "Host configuration updated: \"${FLAKE_NAME}\" = mkHost \"${HOSTNAME}\""
-    else
-        error "User cancelled configuration update"
-    fi
-else
-    # Add new host configuration
-    awk -v entry="$FLAKE_ENTRY" 'index($0, "nixosConfigurations = {") {print; print entry; next} {print}' flake.nix > flake.nix.tmp && mv flake.nix.tmp flake.nix
-    info "Added host configuration: \"${FLAKE_NAME}\" = mkHost \"${HOSTNAME}\""
-fi
-
-# Verify the insertion succeeded
-if grep -qF "\"${FLAKE_NAME}\" = mkHost" flake.nix; then
-    info "flake.nix host configuration verified successfully"
-else
-    error "flake.nix host configuration insertion failed, please manually check the nixosConfigurations block in flake.nix"
-fi
-
-# Generated files must be staged; otherwise nix reports "is not tracked by Git"
-git_track flake.nix "hosts/$HOSTNAME/configuration.nix" "home/hosts/$HOSTNAME.nix" hosts/common/default.nix home/common/git.nix
-
-# =============================================
-# Generate flake.lock
-# =============================================
-info "Generating flake.lock..."
-"${NIX[@]}" flake lock
-git_track flake.lock
 
 # =============================================
 # Generate hardware configuration
@@ -670,16 +602,18 @@ if confirm "Generate hardware configuration now? (requires sudo)"; then
         if sudo nixos-generate-config "${GEN_ARGS[@]}" > "hosts/$HOSTNAME/hardware-configuration.nix"; then
             info "Hardware configuration generated: hosts/$HOSTNAME/hardware-configuration.nix"
             info "Recommended: Check and edit hardware configuration file to ensure disk UUIDs and mount points are correct"
-            git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+            # Hardware config contains private per-machine info; let user decide whether to commit
+            if confirm "Stage hardware configuration in Git? (Contains per-machine private info, usually should be reviewed before commit)"; then
+                git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+            fi
         else
-            error "Failed to generate hardware configuration, please run manually: sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix"
+            warn "Automatic hardware configuration generation failed, please run manually: sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix"
         fi
     else
         warn "nixos-generate-config command not available (may not be in NixOS installer)"
-        info "Please run the following in NixOS installer:"
+        info "Please run the following in NixOS installer to generate hardware configuration:"
         info "  sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix"
-        info "  git add hosts/$HOSTNAME/hardware-configuration.nix   # Nix only reads tracked files"
-        exit 1
+        warn "Hardware configuration was not generated, manual handling required"
     fi
 else
     info "Skipping automatic hardware configuration generation"
@@ -695,8 +629,11 @@ fi
 echo
 if confirm "Verify configuration correctness?"; then
     info "Verifying flake configuration..."
-    # Safety net: make sure every generated file is tracked to avoid "Path ... is not tracked by Git"
-    git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix" flake.nix flake.lock
+    # Safety net: stage every generated file to avoid "Path ... is not tracked by Git"
+    git_track "hosts/$HOSTNAME/configuration.nix" "home/hosts/$HOSTNAME.nix"
+    if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
+        git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+    fi
     if "${NIX[@]}" flake check; then
         info "✅ Flake configuration verified successfully"
     else

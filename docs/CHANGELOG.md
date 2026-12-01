@@ -6,6 +6,28 @@
 
 > 约定：版本号不变时，每次提交均以**当日日期**开一个新的小节，当日所有改动聚合在该节下，便于按日期追踪未发布版本的变更。
 
+## [v0.1.0] - 2026-12-01
+> 社区版首次发布。Phase 1 重构完成：flake 自动发现主机、install.sh 不再修改已跟踪文件、预置 demo 主机、模块体系简化。
+### Added
+- **预置 demo 主机**（`hosts/demo/configuration.nix` + `home/hosts/demo.nix`）: 全新 clone 后不跑 install.sh 也能直接 `nix flake check` / `nix build .#nixosConfigurations.demo`。QEMU/VMware 通用硬件（vmwgfx + virtio + modesetting），Hyprland + SDDM + Fcitx5 + WowType + Catppuccin + 最小应用集（alacritty / rofi / nemo / evince / loupe / firefox）。用户名 `demo`，由 `home-manager.users.demo = import ../../home/hosts/demo.nix` 在主机配置里声明
+- **QEMU Guest Agent 模块**（`modules/hardware/qemu-guest-agent.nix`）: 与已有的 VMware open-vm-tools 并列，都用 `lib.mkDefault true`，hypervisor 自动探测启用
+- **主机自动发现**（`flake.nix`）: `nixosConfigurations` 由 `builtins.readDir ./hosts` 枚举所有子目录（排除 `common/`），`lib.foldl'` 生成 attrset。新建 `hosts/<host>/configuration.nix` 后自动出现在 `nixosConfigurations` 里，**无需再修改 flake.nix**
+- **install.sh 主机名校验**（`scripts/install.sh` / `install_en.sh`）: HOSTNAME 确定后立即校验 `^[a-z0-9-]+$`，非法值（如 `Bad_Host`）立即报错退出并给出明确提示
+- **secrets README 更新**（`secrets/README.md`）: 明确首发不带 secrets、当前仓库无加密文件、所有模块在无 secrets 时能正常求值。补充 agenix 和 sops-nix 两套接入方案的完整步骤（flake input + NixOS 模块 + 加密消费），`.gitignore` 已排除 `secrets/*.age` 和 `secrets/*.key`
+### Changed
+- **用户名声明下沉到每台主机**（`hosts/common/default.nix` + `hosts/*/configuration.nix` + `flake.nix`）: 删掉 `flake.nix` 里写死的 `USERNAME = "youruser"` 占位符，删掉 `hosts/common/default.nix` 里写死的 `users.users.youruser` 块，删掉 `mkHost` 里写死的 `home-manager.users.${USERNAME}`。每台主机的 `configuration.nix` 自己声明 `users.users.<name>` + `home-manager.users.<name> = import ../../home/hosts/<name>.nix`。安装脚本不再 sed 任何已跟踪文件
+- **install.sh 彻底重写**（`scripts/install.sh` / `install_en.sh`）: 所有 `sed` 命令（flake.nix USERNAME、home/common/git.nix userName/email、遍历 targets 目录替换 youruser）全部删除。删掉对 flake.nix 的 `awk` 操作（自动发现后无需插入主机行）。删掉 `nix flake lock` 步骤（flake.lock 入库后用户无需刷新）。硬件配置生成失败从 `error exit 1` 降为 `warn`（每台机器硬件私有，用户自行决定是否入库）。git add 只 add `hosts/$HOSTNAME` + `home/hosts/$HOSTNAME.nix` + 可选的 `hardware-configuration.nix`
+- **`home/common/git.nix` 占位符 `mkDefault` 化**（`home/common/git.nix`）: `userName = "Your Name"` / `userEmail = "your.email@example.com"` / `signing.key = "your-gpg-key-id"` / `signByDefault = true` 全部改为 `lib.mkDefault`。install.sh 在生成 `home/hosts/$HOSTNAME.nix` 时追加 `programs.git.settings.user.name/email = lib.mkForce ...` 覆盖默认值——不再 sed home/common/git.nix
+- **NVIDIA 驱动默认关闭**（`modules/hardware/nvidia.nix`）: `enable = lib.mkDefault false`，硬件探测后按需启用。支持 open-kernel-module（RTX 40+）和 proprietary 两种路径
+- **通用显卡驱动**（`hosts/common/hardware-common.nix`）: 新增 `services.xserver.videoDrivers = lib.mkDefault [ "vmwgfx" "virtio" "modesetting" ]`，覆盖 VMware / QEMU / 物理机 fallback。硬件探测后由主机级模块覆盖
+- **`.gitignore` 清掉 `flake.lock` 忽略**：锁文件入库，让 `nix flake check` 能直接验证版本一致性
+- **版本号升级**（`flake.nix` description 注释 `v0.0.6` → `v0.1.0`）
+### Removed
+- **整个 sed 修改已跟踪文件的方案**：flake.nix、home/common/git.nix、hosts/common/default.nix、modules/services/virtualisation.nix 不再被 install.sh 修改
+- **`modules/input-method/default.nix` 的 `fcitx5-rime` addon**（上一轮 wowtype 集成已删，这次确认无残留）
+- **三台主机 `configuration.nix` 里的 `imports = [ ./hardware-configuration.nix ]`**（仓库里没有这个文件，硬件能力由 hardware-common.nix + 主机级模块提供；真实机器硬件配置由 install.sh 本地生成，不入库）
+- **`nix flake lock` 作为安装步骤**：flake.lock 入库后，新 clone 用户首次构建不需要刷新
+
 ## [v0.0.6] - 2026-11-26
 ### Added
 - **集成 WowType 智能拼音输入法**（`flake.nix` + `modules/input-method/default.nix`）: 新增 flake input `wowtype = github:Gloridust/WowType/release`（`inputs.nixpkgs.follows = "nixpkgs"`，保证与系统共用同一份 fcitx5，避免 addon 与框架版本不匹配）。在 `i18n.inputMethod.fcitx5.addons` 中安装为 fcitx5 引擎，并加入 `environment.systemPackages` 以提供 `wowtype-config` / `wowtype-check` / `wowtype-show` 命令。WowType 提供整句输入、半成品词、容错纠错、简拼、中英混打、离线语音、emoji、互译、双拼等功能，词库（89 万词）随包提供、默认全本地运行。**首次启用需执行一次 `wowtype-config --add-to-group`**（写入 `~/.config/fcitx5/profile`，该文件是运行时状态、不由本仓库声明式管理），随后 `fcitx5 -r` 或重新登录生效；也可在 Fcitx 5 配置工具中手动添加

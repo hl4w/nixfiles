@@ -55,12 +55,6 @@ git_track() {
     done
 }
 
-# 转义 sed 替换字符串中的特殊字符（/ & \）
-# 避免用户名、邮箱、主机名等包含元字符时破坏 sed 替换
-sed_escape_replacement() {
-    printf '%s' "$1" | sed -e 's/[\\&/]/\\&/g'
-}
-
 confirm() {
     if [ "$NON_INTERACTIVE" = "true" ]; then
         return 0
@@ -222,6 +216,11 @@ if [ -z "$HOSTNAME" ]; then
     fi
 fi
 
+# 主机名校验（RFC 952 + Linux hostname 扩展：小写字母、数字、连字符）
+if ! [[ "$HOSTNAME" =~ ^[a-z0-9-]+$ ]]; then
+    error "主机名 '$HOSTNAME' 只能包含小写字母、数字和连字符"
+fi
+
 if [ -z "$FLAKE_NAME" ]; then
     read -p "Flake 配置名称（默认使用主机名）：" -e FLAKE_NAME
     if [ -z "$FLAKE_NAME" ]; then
@@ -367,6 +366,19 @@ fi
 echo
 info "开始配置项目..."
 
+# 生成模板用的转义变量（heredoc 展开时需要防止特殊字符破坏 Nix 语法）
+# bash 原生字符串替换实现，不依赖 sed
+_escape_nix() {
+    local s=$1
+    s=${s//\\/\\\\}   # \ → \\
+    s=${s//\//\\/}    # / → \/
+    printf '%s' "$s"
+}
+USERNAME_ESC=$(_escape_nix "$USERNAME")
+GIT_USERNAME_ESC=$(_escape_nix "$GIT_USERNAME")
+GIT_EMAIL_ESC=$(_escape_nix "$GIT_EMAIL")
+unset -f _escape_nix
+
 # =============================================
 # GPU 硬件检测
 # =============================================
@@ -409,20 +421,6 @@ echo "  GPU 类型：     ${GPU_TYPE}"
 echo "------------------------------------------"
 
 # =============================================
-# 配置 flake.nix
-# =============================================
-info "配置 flake.nix..."
-info "更新用户名..."
-USERNAME_ESC=$(sed_escape_replacement "$USERNAME")
-if grep -q 'USERNAME = "youruser"' flake.nix; then
-    sed -i.bak "s/USERNAME = \"youruser\"/USERNAME = \"$USERNAME_ESC\"/g" flake.nix
-    rm -f flake.nix.bak
-    info "flake.nix 用户名已更新: $USERNAME"
-else
-    warn "flake.nix 中未找到 'youruser' 占位符，可能已被替换。跳过用户名更新。"
-fi
-
-# =============================================
 # 创建主机配置目录
 # =============================================
 info "检查主机是否已存在..."
@@ -449,7 +447,7 @@ cat > "hosts/$HOSTNAME/configuration.nix" << EOF
 {
   imports = [
     ../common/default.nix
-    ./hardware-configuration.nix
+    # 硬件配置由用户自行生成后加入（每台机器私有，不强制入库）
 EOF
 
 case $HOST_TYPE_NAME in
@@ -474,6 +472,16 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
   ];
 
   networking.hostName = "$HOSTNAME";
+
+  # 用户声明（install.sh 直接写入目标配置，不再 sed flake.nix）
+  users.users.$USERNAME_ESC = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
+    shell = pkgs.zsh;
+  };
+
+  # Home Manager 用户绑定（install.sh 直接写入目标配置，不再依赖 flake.nix 占位符）
+  home-manager.users.$USERNAME_ESC = import ../../home/hosts/$HOSTNAME.nix;
 EOF
 
 # 添加 GPU 内核参数
@@ -555,103 +563,27 @@ fi
 echo "    ./$HOST_TYPE_NAME/default.nix" >> "home/hosts/$HOSTNAME.nix"
 
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"
+
+# Git 覆盖默认值（home/common/git.nix 用了 mkDefault）
+# 不在 home/common/git.nix 上 sed 修改，改为在主机级文件里覆盖
+cat >> "home/hosts/$HOSTNAME.nix" << GITEOF
+
+  # Git 覆盖默认值
+  programs.git.settings.user.name = "${GIT_USERNAME_ESC}";
+  programs.git.settings.user.email = "${GIT_EMAIL_ESC}";
+GITEOF
+
 echo "}" >> "home/hosts/$HOSTNAME.nix"
 
 # =============================================
-# 更新用户相关配置
+# Git 索引 — 只 add 新生成的主机文件
+# 硬件配置由用户自行生成后决定是否入库（每台机器私有）
+# flake.nix 已自动发现主机（builtins.readDir），无需 install.sh 修改
 # =============================================
-
-info "更新 Git 配置..."
-
-GIT_USERNAME_ESC=$(sed_escape_replacement "$GIT_USERNAME")
-GIT_EMAIL_ESC=$(sed_escape_replacement "$GIT_EMAIL")
-
-# 检查并替换 git.nix 中的 Git 用户名占位符
-# 使用精确模式（含字段名 userName）避免误匹配，并支持幂等运行
-if grep -q 'userName = "Your Name"' home/common/git.nix; then
-    sed -i.bak "s/userName = \"Your Name\"/userName = \"$GIT_USERNAME_ESC\"/" home/common/git.nix
-    rm -f home/common/git.nix.bak
-    info "Git 用户名已更新: $GIT_USERNAME"
-else
-    warn "git.nix 中未找到 'Your Name' 占位符，可能已被替换。跳过用户名更新。"
-    warn "如需修改 Git 用户名，请手动编辑 home/common/git.nix 中的 userName 字段"
+git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix"
+if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
+  git_track "hosts/$HOSTNAME/hardware-configuration.nix"
 fi
-
-# 检查并替换 git.nix 中的 Git 邮箱占位符
-if grep -q 'userEmail = "your.email@example.com"' home/common/git.nix; then
-    sed -i.bak "s/userEmail = \"your.email@example.com\"/userEmail = \"$GIT_EMAIL_ESC\"/" home/common/git.nix
-    rm -f home/common/git.nix.bak
-    info "Git 邮箱已更新: $GIT_EMAIL"
-else
-    warn "git.nix 中未找到 'your.email@example.com' 占位符，可能已被替换。跳过邮箱更新。"
-    warn "如需修改 Git 邮箱，请手动编辑 home/common/git.nix 中的 userEmail 字段"
-fi
-
-info "更新用户相关占位符..."
-
-# 用户名可能包含 sed 元字符，必须先转义才能安全用于替换串
-for target in hosts/common/default.nix modules/services/virtualisation.nix; do
-    if [ ! -f "$target" ]; then
-        warn "文件不存在，跳过: $target"
-        continue
-    fi
-    if grep -q 'youruser' "$target"; then
-        sed -i.bak "s/youruser/${USERNAME_ESC}/g" "$target"
-        rm -f "${target}.bak"
-        # 替换后校验，避免静默失败
-        if grep -q 'youruser' "$target"; then
-            error "用户名占位符替换失败: $target"
-        fi
-        info "用户名占位符已更新: $target"
-    else
-        info "未找到 'youruser' 占位符，跳过: $target"
-    fi
-done
-
-# =============================================
-# 配置 flake.nix 主机输出
-# =============================================
-info "配置 flake.nix 添加新主机..."
-
-# FLAKE_NAME 作为 nix 属性名必须加引号
-# 否则含连字符的名称（如 my-desktop）会被 nix 解析为减法运算，导致语法错误
-FLAKE_ENTRY="      \"${FLAKE_NAME}\" = mkHost \"${HOSTNAME}\";"
-
-# 检查是否已存在该主机配置（使用引号包裹的属性名精确匹配）
-if grep -qF "\"${FLAKE_NAME}\" = mkHost" flake.nix; then
-    warn "主机 $FLAKE_NAME 已存在于 flake.nix 中"
-    if confirm "是否更新现有配置？"; then
-        # 删除旧配置行
-        sed -i.bak "/\"${FLAKE_NAME}\" = mkHost/d" flake.nix
-        rm -f flake.nix.bak
-        # 插入新配置行（使用 awk 避免 sed 'a' 命令的跨版本兼容性问题）
-        awk -v entry="$FLAKE_ENTRY" 'index($0, "nixosConfigurations = {") {print; print entry; next} {print}' flake.nix > flake.nix.tmp && mv flake.nix.tmp flake.nix
-        info "主机配置已更新: \"${FLAKE_NAME}\" = mkHost \"${HOSTNAME}\""
-    else
-        error "用户取消更新配置"
-    fi
-else
-    # 添加新主机配置
-    awk -v entry="$FLAKE_ENTRY" 'index($0, "nixosConfigurations = {") {print; print entry; next} {print}' flake.nix > flake.nix.tmp && mv flake.nix.tmp flake.nix
-    info "已添加主机配置: \"${FLAKE_NAME}\" = mkHost \"${HOSTNAME}\""
-fi
-
-# 验证插入是否成功
-if grep -qF "\"${FLAKE_NAME}\" = mkHost" flake.nix; then
-    info "flake.nix 主机配置验证成功"
-else
-    error "flake.nix 主机配置插入失败，请手动检查 flake.nix 中的 nixosConfigurations 块"
-fi
-
-# 生成的新文件必须加入 Git 索引，否则 nix 读取 flake 时会报 not tracked by Git
-git_track flake.nix "hosts/$HOSTNAME/configuration.nix" "home/hosts/$HOSTNAME.nix" hosts/common/default.nix home/common/git.nix
-
-# =============================================
-# 生成 flake.lock
-# =============================================
-info "生成 flake.lock..."
-"${NIX[@]}" flake lock
-git_track flake.lock
 
 # =============================================
 # 生成硬件配置
@@ -670,17 +602,18 @@ if confirm "是否立即生成硬件配置？(需要 sudo 权限)"; then
         if sudo nixos-generate-config "${GEN_ARGS[@]}" > "hosts/$HOSTNAME/hardware-configuration.nix"; then
             info "硬件配置已生成: hosts/$HOSTNAME/hardware-configuration.nix"
             info "建议检查并编辑硬件配置文件，确保磁盘 UUID 和挂载点正确"
-            git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+            # 硬件配置包含私有硬件信息，由用户自行决定是否入库
+            if confirm "是否将硬件配置加入 Git 索引？（硬件配置包含每台机器私有信息，通常需要手动编辑后再提交）"; then
+                git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+            fi
         else
-            error "生成硬件配置失败，请手动运行: sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix"
+            warn "自动生成硬件配置失败，请手动运行: sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix"
         fi
     else
         warn "nixos-generate-config 命令不可用（可能不在 NixOS 安装介质中）"
-        info "请在 NixOS 安装介质中运行以下命令:"
+        info "请在 NixOS 安装介质中运行以下命令生成硬件配置:"
         info "  sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix"
-        info "  git add hosts/$HOSTNAME/hardware-configuration.nix   # Nix 只读取已跟踪文件"
-        exit 1
-    fi
+        warn "硬件配置未生成，后续需要手动处理"
 else
     info "跳过自动生成硬件配置"
     warn "⚠️  硬件配置文件尚未创建!"
@@ -696,7 +629,10 @@ echo
 if confirm "是否验证配置是否正确？"; then
     info "验证 flake 配置..."
     # 兜底：确保所有生成文件都已跟踪，避免 "Path ... is not tracked by Git"
-    git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix" flake.nix flake.lock
+    git_track "hosts/$HOSTNAME/configuration.nix" "home/hosts/$HOSTNAME.nix"
+    if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
+        git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+    fi
     if "${NIX[@]}" flake check; then
         info "✅ flake 配置验证通过"
     else
