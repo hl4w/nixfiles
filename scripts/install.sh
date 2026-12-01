@@ -209,6 +209,12 @@ if [ -z "$USERNAME" ]; then
     fi
 fi
 
+# Linux 用户名规则：小写字母/数字/下划线/连字符，首字符必须是小写字母或下划线
+# （与 /etc/adduser.conf 的 USER_REGEX 对齐）
+if ! [[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+    error "用户名 '$USERNAME' 只能包含小写字母、数字、下划线和连字符，且首字符必须是小写字母或下划线"
+fi
+
 if [ -z "$HOSTNAME" ]; then
     read -p "主机名：" -e HOSTNAME
     if [ -z "$HOSTNAME" ]; then
@@ -542,7 +548,6 @@ cat > "home/hosts/$HOSTNAME.nix" << EOF
 EOF
 
 if [ "$HOST_TYPE_NAME" != "server" ]; then
-    echo "    ../common/input.nix" >> "home/hosts/$HOSTNAME.nix"
     echo "    ../common/apps.nix" >> "home/hosts/$HOSTNAME.nix"
     # 导入用户级主题基础块（GTK/XDG 图标，无条件）
     echo "    ../common/theme-gtk.nix" >> "home/hosts/$HOSTNAME.nix"

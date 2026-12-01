@@ -209,6 +209,12 @@ if [ -z "$USERNAME" ]; then
     fi
 fi
 
+# Linux username rules: lowercase letters, digits, underscores, hyphens only;
+# first character must be a lowercase letter or underscore (matches adduser USER_REGEX)
+if ! [[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+    error "Username '$USERNAME' may only contain lowercase letters, digits, underscores and hyphens, and must start with a lowercase letter or underscore"
+fi
+
 if [ -z "$HOSTNAME" ]; then
     read -p "Hostname: " -e HOSTNAME
     if [ -z "$HOSTNAME" ]; then
@@ -542,7 +548,6 @@ cat > "home/hosts/$HOSTNAME.nix" << EOF
 EOF
 
 if [ "$HOST_TYPE_NAME" != "server" ]; then
-    echo "    ../common/input.nix" >> "home/hosts/$HOSTNAME.nix"
     echo "    ../common/apps.nix" >> "home/hosts/$HOSTNAME.nix"
     # Import user-level theme base block (GTK/XDG icons, unconditional)
     echo "    ../common/theme-gtk.nix" >> "home/hosts/$HOSTNAME.nix"
