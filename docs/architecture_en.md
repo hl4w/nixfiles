@@ -1,4 +1,4 @@
-# HL4W Architecture
+﻿# HL4W Architecture
 
 **Version: v0.1.0**
 
@@ -87,7 +87,7 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 ├── wallpapers/           # Wallpaper images directory
 │   ├── default.jpg       # Default wallpaper (Chinese style dark theme)
 │   └── README.md         # Wallpaper documentation with full collection URL
-├── templates/            # Host templates
+├── templates/            # Pure reference (install.sh does NOT use this; only for hand-crafting hosts)
 │   └── host-template/
 │       └── configuration.nix
 ├── docs/                 # Documentation

@@ -1,4 +1,4 @@
-# HL4W 架构说明
+﻿# HL4W 架构说明
 
 **Version: v0.1.0**
 
@@ -87,9 +87,8 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 ├── wallpapers/           # 壁纸图片目录
 │   ├── default.jpg       # 默认壁纸（中式深色主题）
 │   └── README.md         # 壁纸说明及完整壁纸仓库地址
-├── templates/            # 主机模板
-│   └── host-template/
-│       └── configuration.nix
+├── templates/            # 纯参考模板（install.sh 不依赖，仅手写主机时参考）
+│   └── host-template/   # configuration.nix 完整示例
 ├── docs/                 # 文档
 │   ├── architecture.md   # 架构说明
 │   ├── architecture_en.md # 架构说明（英文）

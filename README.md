@@ -212,8 +212,8 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 │   │                         #   input、hyprland、niri、theme-gtk、theme-hyprland、pywal、wallpaper-watcher）
 │   └── hosts/                # 主机特定用户配置（每个主机一个 .nix 文件，install.sh 生成）
 ├── scripts/                  # 安装与维护脚本（中英文各一套）
-├── templates/                # 模板文件
-│   └── host-template/        # 主机配置模板
+├── templates/                # 纯参考模板（install.sh 不依赖，仅手写主机时参考）
+│   └── host-template/        # configuration.nix 完整示例（desktop/laptop/server 差异、GPU 参数都有注释）
 ├── wallpapers/               # 桌面壁纸（自动同步到 ~/.wallpapers）
 ├── docs/                     # 文档
 ├── secrets/                  # 敏感配置（不纳入版本控制）
