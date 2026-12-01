@@ -209,10 +209,11 @@ if [ -z "$USERNAME" ]; then
     fi
 fi
 
-# Linux 用户名规则：小写字母/数字/下划线/连字符，首字符必须是小写字母或下划线
-# （与 /etc/adduser.conf 的 USER_REGEX 对齐）
-if ! [[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
-    error "用户名 '$USERNAME' 只能包含小写字母、数字、下划线和连字符，且首字符必须是小写字母或下划线"
+# Linux 用户名放宽规则（自定义，允许大写）: 字母/数字/下划线/连字符，首字符必须是字母或下划线
+# 注: 系统默认 adduser 规则只允许小写，若遇到 useradd 拒绝大写用户名的情况，
+#     可在生成主机配置后手动修改 Nix 配置或切换为小写
+if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
+    error "用户名 '$USERNAME' 只能包含字母、数字、下划线和连字符，且首字符必须是字母或下划线"
 fi
 
 if [ -z "$HOSTNAME" ]; then
@@ -222,9 +223,9 @@ if [ -z "$HOSTNAME" ]; then
     fi
 fi
 
-# 主机名校验（RFC 952 + Linux hostname 扩展：小写字母、数字、连字符）
-if ! [[ "$HOSTNAME" =~ ^[a-z0-9-]+$ ]]; then
-    error "主机名 '$HOSTNAME' 只能包含小写字母、数字和连字符"
+# 主机名校验（放宽 RFC 952，允许大写字母: 内核和 hostnamectl 实际接受大写 hostname）
+if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
+    error "主机名 '$HOSTNAME' 只能包含字母、数字和连字符"
 fi
 
 if [ -z "$FLAKE_NAME" ]; then
@@ -235,10 +236,10 @@ if [ -z "$FLAKE_NAME" ]; then
     fi
 fi
 
-# Flake 配置名校验: 作为 nixosConfigurations 的子键，首字符必须是小写字母/数字/下划线/连字符，
-# 后续只能是小写字母/数字/下划线/连字符（避免空格/@/# 等特殊字符导致命令行引用失败）
-if ! [[ "$FLAKE_NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
-    error "Flake 配置名 '$FLAKE_NAME' 只能包含小写字母、数字、下划线和连字符，且首字符不能是连字符"
+# Flake 配置名校验: 作为 nixosConfigurations 的子键，首字符必须是字母/数字/下划线/连字符，
+# 后续只能是字母/数字/下划线/连字符（允许大写，nix 属性名完全支持大写）
+if ! [[ "$FLAKE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
+    error "Flake 配置名 '$FLAKE_NAME' 只能包含字母、数字、下划线和连字符，且首字符不能是连字符"
 fi
 
 if [ -z "$GIT_USERNAME" ]; then

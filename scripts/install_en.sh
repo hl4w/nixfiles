@@ -209,10 +209,12 @@ if [ -z "$USERNAME" ]; then
     fi
 fi
 
-# Linux username rules: lowercase letters, digits, underscores, hyphens only;
-# first character must be a lowercase letter or underscore (matches adduser USER_REGEX)
-if ! [[ "$USERNAME" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
-    error "Username '$USERNAME' may only contain lowercase letters, digits, underscores and hyphens, and must start with a lowercase letter or underscore"
+# Relaxed Linux username (custom rule, uppercase allowed): letters/digits/underscore/hyphen,
+# first char must be a letter or underscore
+# Note: system default adduser USER_REGEX only allows lowercase. If useradd rejects uppercase,
+#       adjust the generated Nix config or switch to lowercase afterwards.
+if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
+    error "Username '$USERNAME' may only contain letters, digits, underscores and hyphens, and must start with a letter or underscore"
 fi
 
 if [ -z "$HOSTNAME" ]; then
@@ -222,9 +224,9 @@ if [ -z "$HOSTNAME" ]; then
     fi
 fi
 
-# Hostname validation (RFC 952 + Linux hostname extension: lowercase letters, digits, hyphens only)
-if ! [[ "$HOSTNAME" =~ ^[a-z0-9-]+$ ]]; then
-    error "Hostname '$HOSTNAME' may only contain lowercase letters, digits, and hyphens"
+# Hostname validation (relaxed RFC 952, uppercase allowed: kernel and hostnamectl accept uppercase)
+if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
+    error "Hostname '$HOSTNAME' may only contain letters, digits, and hyphens"
 fi
 
 if [ -z "$FLAKE_NAME" ]; then
@@ -236,10 +238,10 @@ if [ -z "$FLAKE_NAME" ]; then
 fi
 
 # Flake configuration name validation: as a sub-key of nixosConfigurations,
-# first character must be lowercase letter/digit/underscore/hyphen,
-# subsequent characters only lowercase letters/digits/underscores/hyphens
-if ! [[ "$FLAKE_NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
-    error "Flake name '$FLAKE_NAME' may only contain lowercase letters, digits, underscores and hyphens, and must not start with a hyphen"
+# first character must be letter/digit/underscore/hyphen,
+# subsequent characters only letters/digits/underscores/hyphens (uppercase allowed)
+if ! [[ "$FLAKE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
+    error "Flake name '$FLAKE_NAME' may only contain letters, digits, underscores and hyphens, and must not start with a hyphen"
 fi
 
 if [ -z "$GIT_USERNAME" ]; then
