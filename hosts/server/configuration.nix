@@ -10,7 +10,8 @@
 
   networking.hostName = "server";
 
-  # 用户声明（已从 flake.nix + hosts/common 下沉）
+  # 用户声明（示例名 silas，社区版用户请改成自己的用户名；
+  # 新主机由 install.sh 动态生成，仓库预置的 demo 主机用 demo 用户名）
   users.users.silas = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
