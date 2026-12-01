@@ -28,7 +28,9 @@
 
   programs.zsh = {
     enable = true;
-    oh-my-zsh = {
+    # 注意: HM 26.05 里选项路径是 programs.zsh.ohMyZsh（驼峰），
+    #       oh-my-zsh（连字符）不是合法的 Nix 标识符，会导致 unmatched definition
+    ohMyZsh = {
       enable = true;
       theme = "robbyrussell";
     };
