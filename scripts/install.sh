@@ -487,7 +487,10 @@ cat > "hosts/$HOSTNAME/configuration.nix" << EOF
 {
   imports = [
     ../common/default.nix
-    # 硬件配置由用户自行生成后加入（每台机器私有，不强制入库）
+    # hardware-configuration.nix 由 nixos-generate-config 生成（install.sh 自动尝试），
+    # 包含每台机器独有的硬件信息: fileSystems、swap、网卡、显卡、固件加载等
+    # 若未自动生成，请手动执行: sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix
+    ./hardware-configuration.nix
 EOF
 
 case $HOST_TYPE_NAME in

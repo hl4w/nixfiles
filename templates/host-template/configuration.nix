@@ -36,10 +36,10 @@
   # ====== 必须的导入（install.sh 第一行固定）======
   imports = [
     ../common/default.nix
-    # 硬件配置由用户自行生成后加入（每台机器私有，不强制入库）
-    # sudo nixos-generate-config --show-hardware-config > hosts/<host>/hardware-configuration.nix
-    # 然后取消下一行注释（install.sh 生成的主机也不强制包含）
-    # ./hardware-configuration.nix
+    # hardware-configuration.nix 由 nixos-generate-config 生成
+    # 包含 fileSystems、swap、网卡、显卡、固件等每台机器独有的硬件信息
+    # 生成命令: sudo nixos-generate-config --show-hardware-config > hosts/<host>/hardware-configuration.nix
+    ./hardware-configuration.nix
 
     # =============== 按主机类型添加 ===============
 
