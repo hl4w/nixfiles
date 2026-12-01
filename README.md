@@ -198,10 +198,8 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 .
 ├── hosts/                    # 主机配置（系统级，NixOS 原生选项）
 │   ├── common/               # 通用系统配置（default / desktop-common / hardware-common）
-│   ├── demo/                 # 预置 demo 主机（Hyprland + SDDM + Fcitx5 + WowType）
-│   ├── desktop/              # 桌面主机配置
-│   ├── laptop/               # 笔记本主机配置
-│   └── server/               # 服务器主机配置
+│   ├── demo/                 # 预置 demo 主机（Hyprland + SDDM + Fcitx5 + WowType，全新 clone 可直接构建）
+│   └── <host>/               # 新主机目录（install.sh 生成或手动创建）
 ├── modules/                  # 系统模块
 │   ├── boot/                 # 启动配置（systemd-boot、Plymouth）
 │   ├── desktops/             # 桌面环境（hyprland、niri、sddm、shell-dms、shell-noctalia、unified-theme）

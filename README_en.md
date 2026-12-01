@@ -199,10 +199,8 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 .
 ├── hosts/                    # Host configurations (system level, native NixOS options)
 │   ├── common/               # Shared system config (default / desktop-common / hardware-common)
-│   ├── demo/                 # Pre-built demo host (Hyprland + SDDM + Fcitx5 + WowType)
-│   ├── desktop/              # Desktop host configuration
-│   ├── laptop/               # Laptop host configuration
-│   └── server/               # Server host configuration
+│   ├── demo/                 # Preset demo host (Hyprland + SDDM + Fcitx5 + WowType, buildable out of a fresh clone)
+│   └── <host>/               # New host dir (install.sh-generated or hand-crafted)
 ├── modules/                  # System modules
 │   ├── boot/                 # Boot configuration (systemd-boot, Plymouth)
 │   ├── desktops/             # Desktop environments (hyprland, niri, sddm, shell-dms, shell-noctalia, unified-theme)

@@ -17,11 +17,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   └── hardware-common.nix # 硬件通用配置（GPU、音频基础）
 │   ├── demo/             # 预置 demo 主机（全新 clone 可直接构建，Hyprland + SDDM + Fcitx5 + WowType）
 │   │   └── configuration.nix
-│   ├── desktop/          # 桌面配置（由 install.sh 生成）
-│   │   └── configuration.nix
-│   ├── laptop/           # 笔记本配置（由 install.sh 生成；VPN 插件、WiFi 省电、电源管理）
-│   │   └── configuration.nix
-│   └── server/           # 服务器配置（由 install.sh 生成）
+│   └── <host>/           # 新主机目录（install.sh 生成或手动创建）
 │       └── configuration.nix
 ├── modules/              # 可复用的系统模块
 │   ├── boot/             # 启动相关模块（UEFI、systemd-boot）
@@ -70,15 +66,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   └── wallpaper-watcher.nix  # 壁纸监听器用户服务
 │   └── hosts/            # 主机特定用户配置（用户级）
 │       ├── demo.nix     # 预置 demo 用户配置（与 hosts/demo/configuration.nix 对应）
-│       ├── desktop.nix  # 桌面用户入口（import common + desktop/default.nix）
-│       ├── desktop/     # 桌面主机专属补充（可选子目录；install.sh 生成的主机只有扁平文件）
-│       │   └── default.nix
-│       ├── laptop.nix   # 笔记本用户入口
-│       ├── laptop/
-│       │   └── default.nix
-│       ├── server.nix   # 服务器用户入口
-│       └── server/
-│           └── default.nix
+│       └── <hostname>.nix  # 新主机用户配置（install.sh 生成或手动创建，import ../../home/common + 覆盖）
 ├── secrets/              # 预留密钥目录（首发不带 secrets；需按 secrets/README.md 自行接入 agenix / sops-nix）
 │   └── README.md         # 密钥管理说明（.gitignore 已排除 *.age / *.key）
 ├── scripts/              # 实用脚本
@@ -239,7 +227,7 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 
 ### 输出 (outputs)
 
-- **nixosConfigurations**: 由 `builtins.readDir` 自动发现 `hosts/*` 子目录生成，预置 `demo` / `desktop` / `laptop` / `server` 四台
+- **nixosConfigurations**: 由 `builtins.readDir` 自动发现 `hosts/*` 子目录生成；仓库预置 demo 主机，用户通过 install.sh 生成新主机
 - **checks**: 同主机列表，`nix flake check` 对所有主机做语法 + 求值验证
 
 ### 添加新主机
