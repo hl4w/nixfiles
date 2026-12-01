@@ -55,8 +55,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# Generate flake.lock before the first run (includes the WowType input engine)
-nix flake update
+# flake.lock is committed (pinned to the v0.1.0 release), no refresh needed
 
 # Run installation script (prompts interactively for each configuration item)
 chmod +x scripts/install.sh
@@ -90,7 +89,6 @@ See `docs/architecture.md` for detailed instructions, or simply run `./scripts/i
 
 `flake.lock` locks all input versions (nixpkgs, home-manager, wowtype, etc.). Regenerate it when:
 
-- You first clone the repo (the repo does not commit `flake.lock`)
 - You modify the `inputs` list in `flake.nix`
 - You want to update an input to its latest version
 

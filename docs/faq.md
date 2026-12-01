@@ -55,8 +55,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 首次运行前生成 flake.lock（包含 WowType 输入法引擎）
-nix flake update
+# flake.lock 已入库（对应 v0.1.0 固定版本），无需刷新
 
 # 运行安装脚本（交互模式下依次询问各配置项）
 chmod +x scripts/install.sh
@@ -90,7 +89,6 @@ chmod +x scripts/install.sh
 
 flake.lock 锁定所有输入的版本（nixpkgs、home-manager、wowtype 等）。以下场景需要重建：
 
-- 首次 clone 仓库（仓库未提交 `flake.lock`）
 - 修改了 flake.nix 的 inputs 列表
 - 想更新某个输入到最新版本
 
