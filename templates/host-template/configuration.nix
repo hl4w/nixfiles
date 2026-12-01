@@ -1,27 +1,29 @@
 # ========================================================================
 # 主机配置模板（手动新建主机时参考）
-# install.sh 会自动生成对应模板，本文件仅作手动创建时的参考
 # ========================================================================
 #
-# 手动新建主机的步骤：
-#   1. 复制本模板: cp -r templates/host-template hosts/<新主机名>
-#   2. 重命名: mv hosts/<新主机名>/configuration.template.nix hosts/<新主机名>/configuration.nix
-#      或者直接创建 hosts/<新主机名>/configuration.nix 并参考本文件结构
-#   3. 修改 networking.hostName、users.users.<你的用户名>、home-manager.users.<你的用户名>
-#   4. 创建 home/hosts/<新主机名>.nix（参考 install.sh 生成的内容）
-#   5. 无需修改 flake.nix —— builtins.readDir 自动发现新目录
-#   6. 如果有私有硬件配置，运行 sudo nixos-generate-config --show-hardware-config
-#      并将输出加入 imports 列表（与 install.sh 保持一致的可选行为）
+# 强烈建议直接跑 install.sh 生成——它根据 -T desktop|laptop|server
+# 自动处理全部类型差异。本文件仅在你想完全手写主机配置时参考。
+#
+# 三种主机类型的完整差异（install.sh 已自动实现，列出来供手动参考）：
+#
+#   | 差异点                | desktop          | laptop                        | server               |
+#   |-----------------------|------------------|-------------------------------|----------------------|
+#   | imports 额外          | desktop.nix      | desktop.nix + bluetooth.nix   | （无）               |
+#   | powerManagement       | —                | enable + cpuFreqGovernor=ps   | —                    |
+#   | services.openssh      | —                | —                             | enable = true        |
+#   | home/hosts 额外 import| apps + GTK + WM  | apps + GTK + WM               | （仅 common/default）|
+#   | desktop.* config      | windowManager + shell + polkit | 同 desktop         | —                    |
 # ========================================================================
 
 { config, lib, pkgs, ... }:
 
 let
-  # 主机名会在 flake.nix mkHost 自动推断，这里覆盖也可
+  # 主机名（flake.nix mkHost 会从目录名推断，这里显式写也可）
   hostName = "your-hostname";
 
   # ====== 用户声明（改为你的真实用户名，与 home-manager.users 保持一致）======
-  # install.sh 生成的主机直接用脚本输入的 -U 用户名替换两处 <YOUR_USERNAME>
+  # install.sh 用脚本输入的 -U 用户名替换
   username = "youruser";
 in
 {
@@ -30,26 +32,28 @@ in
     # 通用系统配置（default + hardware-common 通用驱动 + desktop-common）
     ../common/default.nix
 
-    # ====== 主机类型模块（按需添加）======
-    # 桌面/笔记本 + 桌面环境
+    # =============== 按主机类型添加 ===============
+
+    # 【desktop / laptop 桌面环境】
     ../../modules/desktops/desktop.nix
 
-    # 笔记本额外: WiFi 省电 / 电源管理 / 蓝牙
+    # 【laptop 笔记本额外】WiFi 省电 + 蓝牙服务
     # ../../modules/hardware/bluetooth.nix
 
-    # NVIDIA 显卡（RTX 30/40 推荐 open-kernel-module，40+ 自动用它）
+    # 【NVIDIA 显卡】RTX 30/40 推荐 open-kernel-module，40+ 自动用它
     # ../../modules/hardware/nvidia.nix
+
+    # 【server 服务器】不需要 desktop.nix / bluetooth.nix / nvidia.nix
 
     # ====== 可选: 私有硬件配置 ======
     # sudo nixos-generate-config --show-hardware-config > hosts/<host>/hardware-configuration.nix
-    # 然后取消下一行注释
+    # 然后取消下一行注释（install.sh 生成的主机也不强制包含）
     # ./hardware-configuration.nix
   ];
 
   networking.hostName = hostName;
 
   # ====== 用户声明下沉到每台主机 ======
-  # 预置 demo 主机用 users.users.demo; 真实主机请改为自己的用户名
   users.users.${username} = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
@@ -60,10 +64,25 @@ in
   # 每台主机自己声明，mkHost 不再硬编码 USERNAME
   home-manager.users.${username} = import ../../home/hosts/${hostName}.nix;
 
-  # ====== 硬件内核参数（GPU 自动检测示例）======
-  # NVIDIA (legacy proprietary: RTX < 30)
-  # boot.kernelParams = [ "nvidia_drm.modeset=1" "fbdev=1" ];
+  # ====== desktop / laptop 桌面配置块（server 不写）======
+  desktop = {
+    windowManager = "hyprland";  # 或 "niri"（Niri 对笔记本触摸板更友好）
+    shell = "dms";                # 或 "noctalia"
+    polkitAgent = "kde";          # 或 "hyprland"
+  };
 
-  # AMD (gcn2/gcn3 + gcn4+)
+  # ====== laptop 电源管理块 ======
+  # powerManagement = {
+  #   enable = true;
+  #   cpuFreqGovernor = "powersave";
+  # };
+
+  # ====== server SSH ======
+  # services.openssh.enable = true;
+
+  # ====== 硬件内核参数（GPU 自动检测示例）======
+  # NVIDIA legacy proprietary: RTX < 30
+  # boot.kernelParams = [ "nvidia_drm.modeset=1" "fbdev=1" ];
+  # AMD gcn2/gcn3 + gcn4+
   # boot.kernelParams = [ "amdgpu.si_support=1" "amdgpu.cik_support=1" ];
 }

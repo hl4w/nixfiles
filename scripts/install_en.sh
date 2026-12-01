@@ -578,9 +578,6 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
     esac
 fi
 
-# Import host-type specific user-level configuration
-echo "    ./$HOST_TYPE_NAME/default.nix" >> "home/hosts/$HOSTNAME.nix"
-
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"
 
 # Git overrides (home/common/git.nix uses mkDefault)

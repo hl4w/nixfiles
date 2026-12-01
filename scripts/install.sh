@@ -576,9 +576,6 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
     esac
 fi
 
-# 导入主机类型特定的用户级配置
-echo "    ./$HOST_TYPE_NAME/default.nix" >> "home/hosts/$HOSTNAME.nix"
-
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"
 
 # Git 覆盖默认值（home/common/git.nix 用了 mkDefault）
