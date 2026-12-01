@@ -29,6 +29,27 @@
 - **三台主机 `configuration.nix` 里的 `imports = [ ./hardware-configuration.nix ]`**（仓库里没有这个文件，硬件能力由 hardware-common.nix + 主机级模块提供；真实机器硬件配置由 install.sh 本地生成，不入库）
 - **`nix flake lock` 作为安装步骤**：flake.lock 入库后，新 clone 用户首次构建不需要刷新
 
+### 2026-12-02（社区版首次构建验证）
+> silas 在 NixOS 实体机上跑完 install.sh + nix flake check，暴露了 5 个 option 路径 bug 和 flake.nix 作用域问题。全部修复，demo 主机构建通过，flake.lock 入库。
+
+#### Added
+- **`flake.lock` 入库**（commit `ed87ea0`）：锁定 nixpkgs `nixos-26.05`（`9aa1957`）、home-manager `release-26.05`（`8427ce8`）、wowtype `release`。新 clone 用户 `nix flake check` / `nix build` 零刷新
+
+#### Fixed
+- **`services.qemuGuest` 路径**（`modules/hardware/qemu-guest-agent.nix`）：原 `services.qemu-guest-agent.enable`（连字符）在 NixOS 26.05 中**不存在**，正确路径是驼峰 `services.qemuGuest.enable`。NixOS 模块文件名叫 `qemu-guest-agent.nix` 但注册的 option path 是驼峰——从文件名臆测路径导致
+- **flake.nix checks 输出作用域**（`flake.nix`）：原 `checks = ... nixosConfigurations.${name} ...` 在 `in { ... }` 块内引用同层 attrset `nixosConfigurations`，Nix attrset 成员**并行求值**互相不可见。修复：把 foldl' 结果提到 let 绑定 `nixosConfs`，`nixosConfigurations` 和 `checks` 都引用 let 变量
+- **`demo.nix` 缺 `lib` 形参**（`home/hosts/demo.nix`）：函数签名 `{ pkgs, config, ... }:` 里没有 `lib`，但 L15-16 用了 `lib.mkForce "Demo User"` / `lib.mkForce "demo@example.com"` 覆盖 git 默认值 → `undefined variable 'lib'`
+- **install.sh 缺 fi**（`scripts/install.sh` L630-659）：4 层嵌套 if-else-fi 里 `command -v nixos-generate-config` 的 if 块缺少 fi，bash 解析时 L653 的 `else` 找不到匹配的 if → `unexpected token 'else'` 语法错误。install_en.sh 已正确
+- **install.sh 生成的 configuration.nix 缺 `./hardware-configuration.nix` import**（两个脚本）：硬件配置会生成（`nixos-generate-config`）但 imports 里只留了注释"由用户自行生成后加入"，真实主机构建时报 `fileSystems 未声明根文件系统`。修复：无条件写入 `./hardware-configuration.nix` + 详细注释
+- **`trusted-public-keys` restricted setting**（`flake.nix`）：`nixConfig.trusted-public-keys` 对普通用户是 restricted setting，Nix 会输出 `Ignoring the client-specified setting` 警告（不是错误，但每次跑都烦）。公钥仍通过 outputs let 里的 `trusted-public-keys` → `specialArgs.nixTrustedPublicKeys` → `modules/system/default.nix` 的 `nix.settings.trusted-public-keys` 下发（系统层非 restricted）
+
+#### Reverted
+- **`programs.zsh.oh-my-zsh` → `ohMyZsh` 改反了**（`home/common/shell.nix`）：错误分析以为连字符在 attrpath 里非法，但 Nix 会**自动把连字符 attrpath segment 解析为字符串键**（`a.b-c.d` ≡ `a."b-c".d`）。HM 26.05 官方 option 路径确实是 `programs.zsh.oh-my-zsh`（见 HM manual 选项页和 `modules/programs/zsh/plugins/oh-my-zsh.nix`）。silas 构建时 Nix 提示 `ohMyZsh` 不存在、建议 `oh-my-zsh`——立即回滚并确认规则
+
+#### Changed
+- **install.sh / 模板 imports 首行**：install.sh（两个脚本）和 `templates/host-template/configuration.nix` 现在都无条件写入 `./hardware-configuration.nix` 作为第二 import（在 `../common/default.nix` 之后），含详细注释说明 fileSystems/swap/UUID 是每台机器独有的硬件信息
+- **demo 主机加注释说明故意不带 hardware-configuration.nix**：它是 VM 通用配置，`nix flake check` 只做语法+选项校验不检查 hardware assertions；真实主机（install.sh 生成）强制 import
+
 ## [v0.0.6] - 2026-11-26
 ### Added
 - **集成 WowType 智能拼音输入法**（`flake.nix` + `modules/input-method/default.nix`）: 新增 flake input `wowtype = github:Gloridust/WowType/release`（`inputs.nixpkgs.follows = "nixpkgs"`，保证与系统共用同一份 fcitx5，避免 addon 与框架版本不匹配）。在 `i18n.inputMethod.fcitx5.addons` 中安装为 fcitx5 引擎，并加入 `environment.systemPackages` 以提供 `wowtype-config` / `wowtype-check` / `wowtype-show` 命令。WowType 提供整句输入、半成品词、容错纠错、简拼、中英混打、离线语音、emoji、互译、双拼等功能，词库（89 万词）随包提供、默认全本地运行。**首次启用需执行一次 `wowtype-config --add-to-group`**（写入 `~/.config/fcitx5/profile`，该文件是运行时状态、不由本仓库声明式管理），随后 `fcitx5 -r` 或重新登录生效；也可在 Fcitx 5 配置工具中手动添加

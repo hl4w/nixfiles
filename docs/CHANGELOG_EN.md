@@ -29,6 +29,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **`imports = [ ./hardware-configuration.nix ]` from all three host configuration files** (file doesn't exist in the repo; hardware capability comes from hardware-common.nix + host-level modules; real-machine hardware config is generated locally by install.sh and not committed)
 - **`nix flake lock` as an install step**: With flake.lock committed, users on fresh clone don't need to refresh it before first build
 
+### 2026-12-02 (First community build verification)
+> Silas ran install.sh + nix flake check on a real NixOS machine. Five option path bugs and the flake.nix scope issue surfaced. All fixed, demo host builds, flake.lock committed.
+
+#### Added
+- **`flake.lock` committed** (commit `ed87ea0`): Pins nixpkgs `nixos-26.05` (`9aa1957`), home-manager `release-26.05` (`8427ce8`), wowtype `release`. Fresh clone users get zero-refresh `nix flake check` / `nix build`
+
+#### Fixed
+- **`services.qemuGuest` path** (`modules/hardware/qemu-guest-agent.nix`): Original `services.qemu-guest-agent.enable` (hyphenated) **does not exist** on NixOS 26.05 — correct path is camelCase `services.qemuGuest.enable`. The NixOS module file is named `qemu-guest-agent.nix` but registers the option path as camelCase; I extrapolated from filename
+- **flake.nix checks output scope** (`flake.nix`): Original `checks = ... nixosConfigurations.${name} ...` inside `in { ... }` block referenced a sibling attrset member. Nix attrset members are evaluated **in parallel** and can't see each other. Fix: hoist foldl' result into let-bound `nixosConfs`, both `nixosConfigurations` and `checks` reference the let variable
+- **`demo.nix` missing `lib` formal arg** (`home/hosts/demo.nix`): Function signature `{ pkgs, config, ... }:` had no `lib`, but L15-16 used `lib.mkForce "Demo User"` / `lib.mkForce "demo@example.com"` to override git defaults → `undefined variable 'lib'`
+- **install.sh missing fi** (`scripts/install.sh` L630-659): 4-level nested if-else-fi where the `command -v nixos-generate-config` if-block lacked its closing `fi`, so L653's `else` had no matching `if` → bash `unexpected token 'else'` syntax error. install_en.sh was correct
+- **install.sh generated configuration.nix missing `./hardware-configuration.nix` import** (both scripts): Hardware config generation (`nixos-generate-config`) was attempted but imports only left a comment saying "user should add manually". Real-host build failed with `fileSystems does not specify your root file system`. Fix: unconditionally write `./hardware-configuration.nix` with detailed comment
+- **`trusted-public-keys` restricted setting** (`flake.nix`): `nixConfig.trusted-public-keys` is a restricted setting for non-trusted users; Nix outputs `Ignoring the client-specified setting` on every run (not an error, but annoying). Keys still flow through outputs let → `specialArgs.nixTrustedPublicKeys` → `modules/system/default.nix` `nix.settings.trusted-public-keys` (system-level, non-restricted)
+
+#### Reverted
+- **`programs.zsh.oh-my-zsh` → `ohMyZsh` was wrong** (`home/common/shell.nix`): Wrong analysis assumed hyphens in attrpath segments are illegal identifiers, but Nix **auto-quotes hyphenated segments as string keys** (`a.b-c.d` ≡ `a."b-c".d`). HM 26.05's official option path IS `programs.zsh.oh-my-zsh` (see HM manual options page and `modules/programs/zsh/plugins/oh-my-zsh.nix`). Silas's build errored with `ohMyZsh does not exist, did you mean oh-my-zsh?` — reverted immediately and confirmed the rule
+
+#### Changed
+- **install.sh / template imports first line**: Both install scripts and `templates/host-template/configuration.nix` now unconditionally write `./hardware-configuration.nix` as second import (after `../common/default.nix`), with detailed comment explaining fileSystems/swap/UUID are per-machine unique hardware info
+- **demo host annotated to intentionally omit hardware-configuration.nix**: It's a VM-generic config, `nix flake check` does syntax+option validation only without hardware assertions; real hosts (install.sh-generated) always import it
+
 ## [v0.0.6] - 2026-11-26
 ### Added
 - **Integrated the WowType smart pinyin input method** (`flake.nix` + `modules/input-method/default.nix`): new flake input `wowtype = github:Gloridust/WowType/release` with `inputs.nixpkgs.follows = "nixpkgs"` so it shares the system's fcitx5 and the addon cannot drift from the framework version. Installed as a fcitx5 engine via `i18n.inputMethod.fcitx5.addons` and added to `environment.systemPackages` to expose `wowtype-config` / `wowtype-check` / `wowtype-show`. WowType offers sentence input, partial-word candidates, typo tolerance, abbreviated pinyin, mixed Chinese/English, offline voice input, emoji, translation, double-pinyin and more; its 890k-word lexicon ships with the package and runs fully locally. **Run `wowtype-config --add-to-group` once to enable it** (it writes `~/.config/fcitx5/profile`, a runtime state file not managed declaratively by this repo), then `fcitx5 -r` or log in again; it can also be added manually in the Fcitx 5 config tool
