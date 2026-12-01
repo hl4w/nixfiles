@@ -120,7 +120,7 @@ tr:hover td { background: rgba(137,180,250,0.04); }
       <a href="index.html" class="lang-switch">🇨🇳 中文</a>
     </nav>
     <h1>HL4W NixOS Installation Guide</h1>
-    <p class="tagline">A modern configuration repo built on NixOS 26.05 + Home Manager<br>Hyprland · Niri · DMS Shell · Noctalia Shell · Fcitx5 + RIME</p>
+    <p class="tagline">A modern configuration repo built on NixOS 26.05 + Home Manager<br>Hyprland · Niri · DMS Shell · Noctalia Shell · Fcitx5 + WowType</p>
     <div class="hero-meta">
       <span>📦 <code>flake.nix</code> driven</span>
       <span>🔐 LUKS2 + LVM encrypted install</span>
@@ -249,7 +249,7 @@ sudo nixos-install --flake .#my-hostname</code></pre>
         <pre><code>git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# Generate flake.lock before the first run (pins deps, incl. oh-my-rime)
+# Generate flake.lock before the first run (pins deps, incl. WowType)
 nix flake update</code></pre>
       </div></div>
 
@@ -332,7 +332,7 @@ sudo nixos-rebuild switch --generation &lt;number&gt;
     <section id="post-install">
       <h2>Post-install config</h2>
       <h3>Switch Catppuccin flavor</h3>
-      <p>Edit the Theme value in <code>classicui.conf</code> inside <code>home/common/input.nix</code> — format <code>catppuccin-{latte|frappe|macchiato|mocha}-{accent}</code>. Then restart fcitx5 with <code>fcitx5 -r</code>.</p>
+      <p>The input method's Catppuccin theme is configured in <code>modules/input-method/default.nix</code>. Run <code>wowtype-config --add-to-group</code> once to enable WowType, then <code>fcitx5 -r</code> to restart.</p>
       <h3>Host-specific config options</h3>
       <p>Edit <code>hosts/&lt;hostname&gt;/configuration.nix</code>:</p>
       <pre><code>desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };

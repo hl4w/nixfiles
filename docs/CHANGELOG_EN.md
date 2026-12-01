@@ -27,6 +27,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **`home-manager` command missing after deployment** (`home/common/cli.nix`): The repo only imported HM as a NixOS module (`home-manager.nixosModules.home-manager`) and never installed the CLI into the user environment. Now installs `inputs.home-manager.packages.${system}.home-manager` — taken from the flake input rather than nixpkgs so it stays strictly in sync with the module version (verified that HM release-26.05 exposes `packages.<system>.home-manager`). **Note**: the flake exports no `homeConfigurations`, so activation/rollback should still use `sudo nixos-rebuild switch --flake .#<hostname>`; `home-manager switch` will fail with no matching output
 - Verified `hyperfine`: already present in `home/common/cli.nix` (confirmed in nixpkgs 26.05 at `pkgs/by-name/hy/hyperfine`), no change needed
 
+### Removed
+- **Removed the oh-my-rime RIME configuration** (`flake.nix` / `home/common/input.nix` / `modules/input-method/default.nix`): WowType is now the sole Chinese input engine, so the `oh-my-rime` flake input, `home/common/input.nix` and the `fcitx5-rime` addon were removed; all docs and install pages updated accordingly
+
 ### Documentation
 - **Docs synced with the Rofi module**: `docs/shortcuts.md` / `shortcuts_en.md` updated to the actual launcher and power menu commands, plus a new "Rofi Launcher" subsection (config file, appearance, modi, power menu implementation); `docs/architecture.md` / `architecture_en.md` add `rofi.nix` to the `home/common` tree and module table; `README.md` / `README_en.md` update the `home/common` directory listing
 - **Docs synced with the fastfetch module**: `docs/architecture.md` / `architecture_en.md` add `fastfetch.nix` to the `home/common` tree and module table, and note the first-terminal display behavior in the `shell.nix` description; `README.md` / `README_en.md` update the `home/common` directory listing

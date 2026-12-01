@@ -27,6 +27,9 @@
 - **部署后 `home-manager` 命令不存在**（`home/common/cli.nix`）: 仓库只把 HM 作为 NixOS 模块引入（`home-manager.nixosModules.home-manager`），从未把命令行工具装进用户环境。现补装 `inputs.home-manager.packages.${system}.home-manager`——取自 flake input 而非 nixpkgs，保证与模块严格同版本（已核实 HM release-26.05 的 flake 暴露 `packages.<system>.home-manager`）。**注意**：flake 未导出 `homeConfigurations`，激活/回滚仍应使用 `sudo nixos-rebuild switch --flake .#<hostname>`，`home-manager switch` 没有对应输出会失败
 - 核实 `hyperfine`：已存在于 `home/common/cli.nix`（nixpkgs 26.05 的 `pkgs/by-name/hy/hyperfine` 确认在库），无需改动
 
+### Removed
+- **移除 oh-my-rime RIME 配置**（`flake.nix` / `home/common/input.nix` / `modules/input-method/default.nix`）：WowType 已是唯一中文输入法引擎，因此删除 `oh-my-rime` flake input、`home/common/input.nix` 与 `fcitx5-rime` addon；同步更新所有文档与安装页
+
 ### Documentation
 - **文档同步 Rofi 模块**: `docs/shortcuts.md` / `shortcuts_en.md` 更新启动器与电源菜单的实际命令，并新增「Rofi 启动器」小节（配置文件、外观、模组、电源菜单实现）；`docs/architecture.md` / `architecture_en.md` 的 `home/common` 目录树与模块表新增 `rofi.nix`；`README.md` / `README_en.md` 的 `home/common` 目录说明同步
 - **文档同步 fastfetch 模块**: `docs/architecture.md` / `architecture_en.md` 的 `home/common` 目录树与模块表新增 `fastfetch.nix`，`shell.nix` 描述补充首次终端展示行为；`README.md` / `README_en.md` 的 `home/common` 目录说明同步

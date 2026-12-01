@@ -55,7 +55,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 首次运行前生成 flake.lock（包含 oh-my-rime 输入法框架）
+# 首次运行前生成 flake.lock（包含 WowType 输入法引擎）
 nix flake update
 
 # 运行安装脚本（交互模式下依次询问各配置项）
@@ -88,7 +88,7 @@ chmod +x scripts/install.sh
 
 ### 如何重建 flake.lock？
 
-flake.lock 锁定所有输入的版本（nixpkgs、home-manager、oh-my-rime 等）。以下场景需要重建：
+flake.lock 锁定所有输入的版本（nixpkgs、home-manager、wowtype 等）。以下场景需要重建：
 
 - 首次 clone 仓库（仓库未提交 `flake.lock`）
 - 修改了 flake.nix 的 inputs 列表
@@ -210,20 +210,7 @@ desktop.shell = "dms";       // 或 "noctalia"
 
 ### 如何配置输入法（中文）？
 
-配置使用 Fcitx5 + RIME 搭配 oh-my-rime（薄荷拼音）预设：
-- 系统级：`modules/input-method/default.nix`（Fcitx5 引擎、RIME 插件、Catppuccin 主题包）
-- 用户级：`home/common/input.nix`（oh-my-rime 配置框架部署、方案列表、主题设置）
-
-**oh-my-rime 配置机制**：
-- oh-my-rime 作为 flake input 拉取，默认源为 CNB 官方镜像 `git+https://cnb.cool/Mintimate/rime/oh-my-rime`（国内访问稳定）；如需切回 GitHub 上游，启用 `flake.nix` 中 `inputs.oh-my-rime` 下已注释的 `github:Mintimate/oh-my-rime/main`（并注释掉镜像地址），然后执行 `nix flake update oh-my-rime`
-- 通过 `home.file` 将 schema/dict/lua 文件符号链接到 `~/.local/share/fcitx5/rime/`
-- 用 `default.custom.yaml` 覆盖 `schema_list` 指定启用的方案（默认 rime_mint、rime_mint_flypy、terra_pinyin、stroke）
-
-**Catppuccin 主题切换**：
-修改 `home/common/input.nix` 中 `classicui.conf` 的 `Theme` 值，格式为 `catppuccin-{flavor}-{accent}`：
-- flavor：`latte`（亮）、`frappe`、`macchiato`、`mocha`（暗）
-- accent：`rosewater`、`flamingo`、`pink`、`mauve`、`red`、`maroon`、`peach`、`yellow`、`green`、`teal`、`sky`、`sapphire`、`blue`、`lavender`
-- 切换后执行 `fcitx5 -r` 重启 fcitx5 生效
+输入法引擎为 WowType（整句拼音，fcitx5 addon），由 flake input `wowtype` 提供，装在 `modules/input-method/default.nix`。首次启用需执行 `wowtype-config --add-to-group` 加入输入法列表，之后 `fcitx5 -r` 或重新登录生效。Catppuccin 主题切换在同文件内配置。
 
 ### 如何使用壁纸自动取色功能？
 
@@ -419,8 +406,8 @@ fcitx5-chinese-addons
 # 1. 验证 fcitx5 正在运行
 fcitx5 -d
 
-# 2. 查看 RIME 方案
-rime_dict_manager list-schemas
+# 2. 检查 WowType 引擎
+wowtype-check
 fcitx5-diagnose
 
 # 3. 确认环境变量（SDDM 启动器应自动设置）

@@ -48,12 +48,11 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 │   │   ├── security.nix  # Firewall, security settings
 │   │   └── virtualisation.nix # Docker, Libvirt
 │   └── input-method/     # Input method configuration
-│       └── default.nix   # Fcitx5 + RIME + WowType input method (Wayland only)
+│       └── default.nix   # Fcitx5 + WowType input method (Wayland only)
 ├── home/                 # Home Manager configurations
 │   ├── common/           # Shared user configurations
 │   │   ├── shell.nix     # Zsh, Starship
 │   │   ├── editor.nix    # Neovim, Emacs
-│   │   ├── input.nix     # Fcitx5 + RIME (oh-my-rime)
 │   │   ├── cli.nix       # eza, bat, fd, rg, fzf, yazi (zoxide integration), fastfetch, btop, vlc
 │   │   ├── apps.nix      # GUI applications
 │   │   ├── dev-lsp.nix   # LSP servers (Nix / C/C++ / Go / Python / Rust)
@@ -133,7 +132,7 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 | `services/virtualisation.nix` | Docker and Libvirt configuration (optional) |
 | `boot/default.nix` | UEFI boot with systemd-boot, keep 3 boot entries, quiet boot parameters |
 | `boot/plymouth.nix` | Plymouth boot animation configuration (with systemd initrd) |
-| `input-method/default.nix` | Fcitx5 + RIME input method (Wayland only) with Catppuccin theme; also integrates the WowType sentence-based pinyin engine (`inputs.wowtype`, installed as a fcitx5 addon — run `wowtype-config --add-to-group` once to add it to the input method list) |
+| `input-method/default.nix` | Fcitx5 + WowType input method (Wayland only) with Catppuccin theme; WowType sentence-based pinyin engine (`inputs.wowtype`, installed as a fcitx5 addon — run `wowtype-config --add-to-group` once to add it to the input method list) |
 | `desktops/desktop.nix` | Desktop environment configuration module (dynamic window manager and shell selection) |
 | `desktops/hyprland.nix` | Hyprland system-level install (programs.hyprland) |
 | `desktops/niri.nix` | Niri system-level install (programs.niri) |
@@ -156,7 +155,6 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 | `fastfetch.nix` | fastfetch config (`xdg.configFile."fastfetch/config.jsonc"`, NixOS logo + OS/kernel/WM/CPU/GPU/memory/disk modules) |
 | `rofi.nix` | Rofi launcher (`xdg.configFile."rofi/config.rasi"` pointing at `home/common/rofi/config.rasi`; the `powermenu` script uses `rofi -dmenu` for log out / reboot / shutdown; an activation writes a `~/.cache/current_wallpaper.rasi` fallback) |
 | `editor.nix` | Neovim (treesitter parsers installed via `nvim-treesitter.withPlugins`; LSP configured with the new `vim.lsp.config` / `vim.lsp.enable` API for nil_ls, clangd, gopls, pyright, rust_analyzer), Emacs |
-| `input.nix` | Fcitx5 + RIME (oh-my-rime configuration) |
 | `cli.nix` | CLI tools: eza, bat, fd, rg, fzf, yazi (terminal file manager with zoxide integration), zoxide (smart directory navigation), fastfetch, btop, dust, duf, tokei, hyperfine, procs, starship, plus the `home-manager` command (from the flake input, matching the module version) |
 | `apps.nix` | GUI applications (browser, office, media) |
 | `dev-lsp.nix` | Development tools and LSP servers (Nix: nil/nixpkgs-fmt; C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb; Go: go/gopls; Python: python3/pyright; Rust: rustc/rust-analyzer/rustfmt/cargo) |
@@ -196,7 +194,6 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 | `nixpkgs` | `github:NixOS/nixpkgs/nixos-26.05` | NixOS 26.05 stable |
 | `home-manager` | `github:nix-community/home-manager/release-26.05` | Home Manager, synced with nixpkgs version |
 | `wowtype` | `github:Gloridust/WowType/release` | WowType smart pinyin input method (fcitx5 engine). `inputs.nixpkgs.follows = "nixpkgs"` keeps it on the same fcitx5 as the system; pin a version with a tag such as `github:Gloridust/WowType/v0.3.10` and upgrade via `nix flake update wowtype` |
-| `oh-my-rime` | `git+https://cnb.cool/Mintimate/rime/oh-my-rime` | RIME input method configuration framework (`flake = false`, source-only input). Defaults to the CNB official mirror, which is reliably reachable from mainland China (default branch `main`); to go back to the GitHub upstream, enable the commented `github:Mintimate/oh-my-rime/main` under `inputs.oh-my-rime`, comment out the mirror URL, then run `nix flake update oh-my-rime` to refresh the lock entry |
 
 ### Global Configuration (nixConfig)
 
@@ -556,7 +553,7 @@ Existing system, host configuration only:
 ```bash
 # Clone the repository and cd into it
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
-# Generate flake.lock before the first build (includes the oh-my-rime input)
+# Generate flake.lock before the first build (includes the WowType input engine)
 nix flake update
 
 # Use installation script for initial host configuration

@@ -12,7 +12,7 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 | configuration repository | — | What this repository is | config repo, dotfiles repo |
 | NixOS 26.05 | `nixos-26.05` | Target release; spell out on first use | `26.05 system`, `NixOS 26` |
 | Nix Flakes | `flake.nix`, `flake.lock` | Dependency locking and configuration entry point | `Flakes`, `flake file` (when meaning the entry point) |
-| flake input | `inputs.*` | Flake dependency (nixpkgs, oh-my-rime, ...) | flake dependency, inputs |
+| flake input | `inputs.*` | Flake dependency (nixpkgs, wowtype) | flake dependency, inputs |
 | flake configuration name | `-N/--name`, `nixosConfigurations.<name>` | Configuration name used by the installer, defaults to the hostname | flake name |
 
 ## Configuration layers
@@ -37,7 +37,7 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 | DMS Shell | `dms-shell` (package/command), `programs.dms-shell` (module), `shell-dms.nix` | DankMaterialShell, lightweight desktop shell | DMS-Shell, DMS, dms shell |
 | Noctalia Shell | `noctalia-shell` (v4 package), `shell-noctalia.nix` | Noctalia desktop shell (v4 currently used) | Noctalia-Shell, Noctalia, noctalia shell |
 | polkit agent | `-P/--polkit-agent`, `kde`, `hyprland` | Privilege escalation agent | polkit-agent, polkit helper |
-| input method | `fcitx5`, `rime`, `oh-my-rime` | Fcitx5 + RIME combination | IME, input framework |
+| input method | `fcitx5`, `wowtype` | Fcitx5 + WowType combination | IME, input framework |
 | color scheme / theme | `catppuccin` | "theme" is the overall style, "color scheme" is the palette | skin, color theme |
 
 ## Installation and maintenance

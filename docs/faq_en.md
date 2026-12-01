@@ -55,7 +55,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# Generate flake.lock before the first run (includes the oh-my-rime input)
+# Generate flake.lock before the first run (includes the WowType input engine)
 nix flake update
 
 # Run installation script (prompts interactively for each configuration item)
@@ -88,7 +88,7 @@ See `docs/architecture.md` for detailed instructions, or simply run `./scripts/i
 
 ### How do I regenerate flake.lock?
 
-`flake.lock` locks all input versions (nixpkgs, home-manager, oh-my-rime, etc.). Regenerate it when:
+`flake.lock` locks all input versions (nixpkgs, home-manager, wowtype, etc.). Regenerate it when:
 
 - You first clone the repo (the repo does not commit `flake.lock`)
 - You modify the `inputs` list in `flake.nix`
@@ -210,20 +210,7 @@ desktop.shell = "dms";       // or "noctalia"
 
 ### How do I configure input method (Chinese)?
 
-The configuration uses Fcitx5 + RIME with oh-my-rime (Mint Pinyin) preset:
-- System level: `modules/input-method/default.nix` (Fcitx5 engine, RIME addon, Catppuccin theme package)
-- User level: `home/common/input.nix` (oh-my-rime framework deployment, schema list, theme settings)
-
-**oh-my-rime configuration mechanism**:
-- oh-my-rime is fetched as a flake input, defaulting to the CNB official mirror `git+https://cnb.cool/Mintimate/rime/oh-my-rime` (reliably reachable from mainland China); to go back to the GitHub upstream, enable the commented `github:Mintimate/oh-my-rime/main` under `inputs.oh-my-rime` in `flake.nix` (and comment out the mirror URL), then run `nix flake update oh-my-rime`
-- schema/dict/lua files are symlinked to `~/.local/share/fcitx5/rime/` via `home.file`
-- `default.custom.yaml` overrides `schema_list` to specify enabled schemes (default: rime_mint, rime_mint_flypy, terra_pinyin, stroke)
-
-**Catppuccin theme switching**:
-Modify the `Theme` value in `classicui.conf` within `home/common/input.nix`, format: `catppuccin-{flavor}-{accent}`:
-- flavor: `latte` (light), `frappe`, `macchiato`, `mocha` (dark)
-- accent: `rosewater`, `flamingo`, `pink`, `mauve`, `red`, `maroon`, `peach`, `yellow`, `green`, `teal`, `sky`, `sapphire`, `blue`, `lavender`
-- Restart fcitx5 with `fcitx5 -r` to apply changes
+The input engine is WowType (sentence pinyin, fcitx5 addon), provided by the flake input `wowtype` and wired up in `modules/input-method/default.nix`. Run `wowtype-config --add-to-group` once to add it to the input method list, then `fcitx5 -r` or log in again. The Catppuccin theme is configured in the same file.
 
 ### How do I use the wallpaper auto-color feature?
 
@@ -419,8 +406,8 @@ fcitx5-chinese-addons
 # 1. Verify fcitx5 is running
 fcitx5 -d
 
-# 2. List RIME schemes
-rime_dict_manager list-schemas
+# 2. Check WowType engine
+wowtype-check
 fcitx5-diagnose
 
 # 3. Check environment variables (SDDM launcher should set them)

@@ -43,20 +43,6 @@
     };
 
     # ------------------------------------------------------------
-    # oh-my-rime RIME 输入法配置框架（薄荷拼音）
-    # 默认源: https://cnb.cool/Mintimate/rime/oh-my-rime（CNB 官方镜像，国内访问稳定，默认分支 main）
-    # 上游仓库: https://github.com/Mintimate/oh-my-rime（默认分支 main）
-    #
-    # 如需回到 GitHub 上游，把下面第 1 行注释掉、启用第 2 行即可；
-    # 切换后需刷新该输入对应的锁文件条目: nix flake update oh-my-rime
-    # ------------------------------------------------------------
-    oh-my-rime = {
-      url = "git+https://cnb.cool/Mintimate/rime/oh-my-rime";
-      # url = "github:Mintimate/oh-my-rime/main";
-      flake = false;  # 非 flake 仓库，仅作为源码输入给 modules 使用
-    };
-
-    # ------------------------------------------------------------
     # WowType 智能拼音输入法（fcitx5 引擎，官方提供 flake）
     # - release 分支跟正式版；锁定某版可写 github:Gloridust/WowType/v0.3.10
     # - inputs.nixpkgs.follows = "nixpkgs" 保证与系统共用同一份 fcitx5，
@@ -71,7 +57,7 @@
   # ============================================================
   # Flake 输出配置
   # ============================================================
-  # 签名: outputs = { self, nixpkgs, home-manager, oh-my-rime, ... }@inputs:
+  # 签名: outputs = { self, nixpkgs, home-manager, ... }@inputs:
   # inputs 绑定所有 inputs + self，可在 outputs 内自由使用
   outputs = { self, nixpkgs, home-manager, ... }@inputs: let
     # 缓存配置 —— outputs 内的模块（modules/system/default.nix）需要消费
@@ -117,13 +103,13 @@
           home-manager.users.${USERNAME} = import ./home/hosts/${name}.nix;
 
           # 把所有 flake inputs 注入给 HM 模块（home/common/*.nix 才能解构 { inputs }）
-          # 这是 HM 模块消费外部源码输入（oh-my-rime）的唯一途径
+          # 目前 WowType 包已在 modules/input-method/default.nix 通过 inputs.wowtype 消费
           home-manager.extraSpecialArgs = { inherit inputs; };
         }
       ];
 
       # 向所有 NixOS 模块注入参数（通过 config.specialArgs 可解构）
-      # - inputs:    让 NixOS 模块也能消费 flake 输入（如 oh-my-rime）
+      # - inputs:    让 NixOS 模块也能消费 flake 输入（如 wowtype）
       # - 缓存配置:  modules/system/default.nix 会 null-coalesce 到这些值
       specialArgs = {
         inherit inputs;

@@ -12,7 +12,7 @@
 | 配置仓库 | configuration repository | — | 本仓库定位 | 配置库、dotfiles 仓库 |
 | NixOS 26.05 | NixOS 26.05 | `nixos-26.05` | 目标系统版本，首次出现写全称 | `26.05 系统`、`NixOS 26` |
 | Nix Flakes | Nix Flakes | `flake.nix`、`flake.lock` | 依赖锁定与配置入口 | `Flakes`、`flake 文件`（指代入口时） |
-| flake 输入 | flake input | `inputs.*` | flake 的依赖项（如 nixpkgs、oh-my-rime） | flake 依赖项、inputs |
+| flake 输入 | flake input | `inputs.*` | flake 的依赖项（如 nixpkgs、wowtype） | flake 依赖项、inputs |
 | flake 配置名称 | flake configuration name | `-N/--name`、`nixosConfigurations.<name>` | 安装脚本中的配置名，默认取主机名 | Flake 名称、flake 名称 |
 
 ## 配置层级
@@ -37,7 +37,7 @@
 | DMS Shell | DMS Shell | `dms-shell`（包/命令）、`programs.dms-shell`（模块）、`shell-dms.nix` | DankMaterialShell，轻量级桌面 Shell | DMS-Shell、DMS、dms shell |
 | Noctalia Shell | Noctalia Shell | `noctalia-shell`（包，v4）、`shell-noctalia.nix` | Noctalia 桌面 Shell（当前采用 v4） | Noctalia-Shell、Noctalia、noctalia shell |
 | polkit 代理 | polkit agent | `-P/--polkit-agent`、`kde`、`hyprland` | 权限提权代理 | polkit 代理程序、polkit-agent |
-| 输入法 | input method | `fcitx5`、`rime`、`oh-my-rime` | Fcitx5 + RIME 组合 | 输入法框架（泛指整体时）、IME |
+| 输入法 | input method | `fcitx5`、`wowtype` | Fcitx5 + WowType 组合 | 输入法框架（泛指整体时）、IME |
 | 配色 / 主题 | color scheme / theme | `catppuccin` | 「主题」指整体风格，「配色」指颜色方案 | 皮肤、颜色主题（混用） |
 
 ## 运维与安装

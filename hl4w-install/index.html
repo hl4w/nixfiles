@@ -341,7 +341,7 @@ tr:hover td { background: rgba(137,180,250,0.04); }
       <a href="index_en.html" class="lang-switch">🇺🇸 English</a>
     </nav>
     <h1>HL4W NixOS 安装指南</h1>
-    <p class="tagline">基于 NixOS 26.05 + Home Manager 的现代化配置仓库<br>Hyprland · Niri · DMS Shell · Noctalia Shell · Fcitx5 + RIME</p>
+    <p class="tagline">基于 NixOS 26.05 + Home Manager 的现代化配置仓库<br>Hyprland · Niri · DMS Shell · Noctalia Shell · Fcitx5 + WowType</p>
     <div class="hero-meta">
       <span>📦 <code>flake.nix</code> 驱动</span>
       <span>🔐 LUKS2 + LVM 加密安装</span>
@@ -483,7 +483,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 首次运行，生成 flake.lock（锁定依赖版本，含 oh-my-rime）
+# 首次运行，生成 flake.lock（锁定依赖版本，含 WowType）
 nix flake update</code></pre></div>
       </div></div>
 
@@ -573,7 +573,7 @@ sudo nixos-rebuild switch --generation &lt;number&gt;
       <h2>安装后配置</h2>
 
       <h3>切换 Catppuccin 主题 flavor</h3>
-      <p>编辑 <code>home/common/input.nix</code> 中 <code>classicui.conf</code> 的 Theme 值：<code>catppuccin-{latte|frappe|macchiato|mocha}-{accent}</code>，然后执行 <code>fcitx5 -r</code> 重启 fcitx5。</p>
+      <p>输入法的 Catppuccin 主题在 <code>modules/input-method/default.nix</code> 中配置。WowType 首次启用需执行 <code>wowtype-config --add-to-group</code> 加入输入法列表，之后 <code>fcitx5 -r</code> 重启生效。</p>
 
       <h3>自定义主机配置</h3>
       <p>编辑 <code>hosts/&lt;hostname&gt;/configuration.nix</code> 中的以下选项：</p>

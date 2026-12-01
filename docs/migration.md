@@ -25,7 +25,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 生成 flake.lock（首次构建前必须执行，包含 oh-my-rime 输入）
+# 生成 flake.lock（首次构建前必须执行，包含 WowType 输入法引擎）
 nix flake update
 
 # 运行安装脚本
@@ -436,7 +436,7 @@ nix show-config | grep substituters
 - [ ] 系统已部署：`sudo nixos-rebuild switch --flake .#<hostname>`
 - [ ] Home Manager 用户配置已随系统重建激活：`sudo nixos-rebuild switch --flake .#<hostname>`
 - [ ] 窗口管理器正确启动
-- [ ] 输入法正常工作（Fcitx5 + RIME）
+- [ ] 输入法正常工作（Fcitx5 + WowType）
 - [ ] 音频正常工作（PipeWire）
 - [ ] 中国镜像已配置并正常工作
 - [ ] 壁纸自动取色系统已配置（可选）

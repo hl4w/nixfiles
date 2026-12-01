@@ -28,7 +28,7 @@ A modern configuration repository built on NixOS 26.05, featuring a deeply tuned
 
 ### Chinese & Office
 
-- **Chinese input method**: Fcitx5 + RIME with the oh-my-rime framework (Mint Pinyin), supporting Pinyin, Shuangpin and Terra Pinyin schemes, plus a Catppuccin theme [(architecture)](docs/architecture.md)
+- **Chinese input method**: Fcitx5 + WowType (sentence-based pinyin, error-tolerant, hybrid input), plus a Catppuccin theme [(architecture)](docs/architecture.md)
 - **Chinese fonts**: full coverage with Noto CJK, Source Han and WenQuanYi fonts [(architecture)](docs/architecture.md)
 - **Spell checking**: system-level nuspell engine for English spell checking
 - **WPS Office CN**: the Chinese edition of the office suite with better Chinese support
@@ -101,7 +101,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 2. First run: generate flake.lock to pin dependencies (includes the oh-my-rime input)
+# 2. First run: generate flake.lock to pin dependencies (includes the WowType input engine)
 nix flake update
 
 # 3. Run install.sh to generate the host configuration (prompts interactively)
@@ -127,8 +127,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 2. Generate flake.lock (pins dependencies, includes the oh-my-rime input)
-#    oh-my-rime is fetched from the CNB mirror by default; to use the GitHub upstream instead, enable the commented URL under inputs.oh-my-rime in flake.nix
+# 2. Generate flake.lock (pins dependencies, includes the WowType input engine)
 nix flake update
 
 # 3. Copy the host template
@@ -182,7 +181,7 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 │   ├── boot/                 # Boot configuration (systemd-boot, Plymouth)
 │   ├── desktops/             # Desktop environments (hyprland, niri, sddm, shell-dms, shell-noctalia, unified-theme)
 │   ├── hardware/             # Hardware config (nvidia, sound, bluetooth, firmware, mouse)
-│   ├── input-method/         # Input method (Fcitx5 + RIME + oh-my-rime + Catppuccin theme)
+│   ├── input-method/         # Input method (Fcitx5 + WowType + Catppuccin theme)
 │   ├── services/             # Services (network, security, virtualisation)
 │   └── system/               # System basics (fonts, Lix, ...)
 ├── home/                     # Home Manager user config (user level, Home Manager-only options)
@@ -230,7 +229,7 @@ Every script ships in two variants (`*.sh` in Chinese, `*_en.sh` in English).
 # Apply system module (modules/) and user configuration (home/) changes
 sudo nixos-rebuild switch --flake .#<hostname>
 
-# Update all flake inputs (nixpkgs, home-manager, oh-my-rime, ...)
+# Update all flake inputs (nixpkgs, home-manager, wowtype, ...)
 nix flake update
 
 # One-click update (flake update + system rebuild)

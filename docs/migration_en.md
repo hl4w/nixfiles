@@ -25,7 +25,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# Generate flake.lock before the first build (includes the oh-my-rime input)
+# Generate flake.lock (must run before the first build, includes the WowType input engine)
 nix flake update
 
 # Run installation script
@@ -436,7 +436,7 @@ If mirrors are not showing, add them to `flake.nix` and `modules/system/default.
 - [ ] System deployed: `sudo nixos-rebuild switch --flake .#<hostname>`
 - [ ] Home Manager user configuration activated with the system rebuild: `sudo nixos-rebuild switch --flake .#<hostname>`
 - [ ] Window manager starts correctly
-- [ ] Input method works (Fcitx5 + RIME)
+- [ ] Input method works (Fcitx5 + WowType)
 - [ ] Audio works (PipeWire)
 - [ ] Chinese mirrors configured and working
 - [ ] Wallpaper auto-color system configured (optional)

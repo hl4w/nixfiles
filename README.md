@@ -28,7 +28,7 @@
 
 ### 中文与办公
 
-- **中文输入法**: Fcitx5 + RIME 集成 oh-my-rime（薄荷拼音）配置框架，支持拼音、双拼、地球拼音等方案，附带 Catppuccin 主题 [(架构文档)](docs/architecture.md)
+- **中文输入法**: Fcitx5 + WowType（整句拼音、容错纠错、中英混打），附带 Catppuccin 主题 [(架构文档)](docs/architecture.md)
 - **中文字体**: Noto CJK、思源、文泉驿等字体完整支持 [(架构文档)](docs/architecture.md)
 - **拼写检查**: 系统级安装 nuspell 引擎，支持英文拼写检查
 - **WPS Office CN**: 中国版办公套件，中文支持更好
@@ -100,7 +100,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 2. 首次运行，生成 flake.lock 锁定依赖版本（含 oh-my-rime 输入法框架）
+# 2. 首次运行，生成 flake.lock 锁定依赖版本（含 WowType 输入法引擎）
 nix flake update
 
 # 3. 运行 install.sh 生成主机配置（交互模式下依次询问各组件）
@@ -126,8 +126,7 @@ install.sh 会替换 `flake.nix` 中的 `USERNAME = "youruser"` 占位符、在 
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 2. 生成 flake.lock（锁定依赖版本，含 oh-my-rime 输入法框架）
-#    oh-my-rime 默认从 CNB 镜像拉取；如需改用 GitHub 上游，启用 flake.nix 中 inputs.oh-my-rime 下已注释的地址
+# 2. 生成 flake.lock（锁定依赖版本，含 WowType 输入法引擎）
 nix flake update
 
 # 3. 复制主机模板
@@ -181,7 +180,7 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 │   ├── boot/                 # 启动配置（systemd-boot、Plymouth）
 │   ├── desktops/             # 桌面环境（hyprland、niri、sddm、shell-dms、shell-noctalia、unified-theme）
 │   ├── hardware/             # 硬件配置（nvidia、sound、bluetooth、firmware、mouse）
-│   ├── input-method/         # 输入法（Fcitx5 + RIME + oh-my-rime + Catppuccin 主题）
+│   ├── input-method/         # 输入法（Fcitx5 + WowType + Catppuccin 主题）
 │   ├── services/             # 服务（network、security、virtualisation）
 │   └── system/               # 系统基础（fonts、Lix 等）
 ├── home/                     # Home Manager 用户配置（用户级，Home Manager 专属选项）
@@ -229,7 +228,7 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 # 应用系统模块（modules/）与用户配置（home/）改动
 sudo nixos-rebuild switch --flake .#<hostname>
 
-# 更新全部 flake 输入（nixpkgs、home-manager、oh-my-rime 等）
+# 更新全部 flake 输入（nixpkgs、home-manager、wowtype 等）
 nix flake update
 
 # 一键更新（flake update + 系统重建）
