@@ -235,6 +235,12 @@ if [ -z "$FLAKE_NAME" ]; then
     fi
 fi
 
+# Flake 配置名校验: 作为 nixosConfigurations 的子键，首字符必须是小写字母/数字/下划线/连字符，
+# 后续只能是小写字母/数字/下划线/连字符（避免空格/@/# 等特殊字符导致命令行引用失败）
+if ! [[ "$FLAKE_NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+    error "Flake 配置名 '$FLAKE_NAME' 只能包含小写字母、数字、下划线和连字符，且首字符不能是连字符"
+fi
+
 if [ -z "$GIT_USERNAME" ]; then
     read -p "Git 用户名：" -e GIT_USERNAME
     if [ -z "$GIT_USERNAME" ]; then
@@ -249,6 +255,11 @@ if [ -z "$GIT_EMAIL" ]; then
         warn "Git 邮箱为空，将使用默认值"
         GIT_EMAIL="$USERNAME@example.com"
     fi
+fi
+
+# Git 邮箱格式校验: 简单正则（git 对邮箱格式要求宽松，不做 RFC 5322 严格校验）
+if ! [[ "$GIT_EMAIL" =~ ^.+@.+\..+$ ]]; then
+    error "Git 邮箱 '$GIT_EMAIL' 格式不正确"
 fi
 
 if [ -z "$HOST_TYPE_NAME" ]; then

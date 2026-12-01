@@ -235,6 +235,13 @@ if [ -z "$FLAKE_NAME" ]; then
     fi
 fi
 
+# Flake configuration name validation: as a sub-key of nixosConfigurations,
+# first character must be lowercase letter/digit/underscore/hyphen,
+# subsequent characters only lowercase letters/digits/underscores/hyphens
+if ! [[ "$FLAKE_NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+    error "Flake name '$FLAKE_NAME' may only contain lowercase letters, digits, underscores and hyphens, and must not start with a hyphen"
+fi
+
 if [ -z "$GIT_USERNAME" ]; then
     read -p "Git username: " -e GIT_USERNAME
     if [ -z "$GIT_USERNAME" ]; then
@@ -249,6 +256,11 @@ if [ -z "$GIT_EMAIL" ]; then
         warn "Git email is empty, will use default value"
         GIT_EMAIL="$USERNAME@example.com"
     fi
+fi
+
+# Git email format validation: simple regex (git is lenient on email format; skip RFC 5322 strict check)
+if ! [[ "$GIT_EMAIL" =~ ^.+@.+\..+$ ]]; then
+    error "Git email '$GIT_EMAIL' has invalid format"
 fi
 
 if [ -z "$HOST_TYPE_NAME" ]; then
