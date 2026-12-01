@@ -650,6 +650,7 @@ if confirm "是否立即生成硬件配置？(需要 sudo 权限)"; then
         info "请在 NixOS 安装介质中运行以下命令生成硬件配置:"
         info "  sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix"
         warn "硬件配置未生成，后续需要手动处理"
+    fi
 else
     info "跳过自动生成硬件配置"
     warn "⚠️  硬件配置文件尚未创建!"
