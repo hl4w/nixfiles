@@ -1,7 +1,7 @@
 # Home Manager 用户配置 - Demo 主机
 # 最小可构建集合: shell + rofi + editor + cli + git + theme + Hyprland
 # 故意不 import home/common/apps.nix — 浏览器、办公套件、云盘客户端都太重
-{ pkgs, config, ... }:
+{ pkgs, lib, config, ... }:
 
 {
   imports = [
