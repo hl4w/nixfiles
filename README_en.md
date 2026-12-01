@@ -308,6 +308,7 @@ Full documentation lives in `docs/`:
 | Document | Description |
 |----------|-------------|
 | `docs/architecture.md` / `docs/architecture_en.md` | Architecture, module layout, configuration flow and CI |
+| `docs/hardware-compatibility.md` / `docs/hardware-compatibility_en.md` | Hardware compatibility table (GPUs / audio / networking / Bluetooth / storage / VM guest agents) |
 | `docs/migration.md` / `docs/migration_en.md` | Migration and installation guide |
 | `docs/faq.md` / `docs/faq_en.md` | Common questions and troubleshooting |
 | `docs/shortcuts.md` / `docs/shortcuts_en.md` | Shortcut reference (Hyprland / Niri) |

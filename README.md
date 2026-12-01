@@ -307,6 +307,7 @@ nix flake check
 | 文档 | 说明 |
 |------|------|
 | `docs/architecture.md` / `docs/architecture_en.md` | 架构说明、模块结构、配置流程与构建验证 |
+| `docs/hardware-compatibility.md` / `docs/hardware-compatibility_en.md` | 硬件兼容性表（GPU / 音频 / 网络 / 蓝牙 / 存储 / 虚拟机 Guest Agent） |
 | `docs/migration.md` / `docs/migration_en.md` | 迁移与安装指南 |
 | `docs/faq.md` / `docs/faq_en.md` | 常见问题与故障排除 |
 | `docs/shortcuts.md` / `docs/shortcuts_en.md` | 快捷键速查（Hyprland / Niri） |
