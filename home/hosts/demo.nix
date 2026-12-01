@@ -15,9 +15,9 @@
   programs.git.settings.user.name = lib.mkForce "Demo User";
   programs.git.settings.user.email = lib.mkForce "demo@example.com";
 
-  # Demo 基础应用（比 apps.nix 精简）
+  # Demo 基础应用（比 apps.nix 精简；默认终端必须匹配 hyprland.nix / niri.nix 的快捷键绑定）
   home.packages = with pkgs; [
-    alacritty
+    foot
     rofi
     nemo
     evince
