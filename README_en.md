@@ -1,45 +1,47 @@
 # HL4W (Hack Linux for Workflow) - Nixfiles for NixOS
 
-**Version: v0.0.6**
+**Version: v0.1.0**
 
-A modern configuration repository built on NixOS 26.05, featuring a deeply tuned Hyprland & Niri desktop suite with native support for DMS Shell and Noctalia Shell. Nix Flakes + Home Manager manage system and user environments across multiple machines.
+A modern configuration repository built on NixOS 26.05, featuring a deeply tuned Hyprland & Niri desktop suite with native support for DMS Shell and Noctalia Shell. Nix Flakes + Home Manager manage system and user environments across multiple machines. The flake auto-discovers every subdirectory under `hosts/` via `builtins.readDir` — create `hosts/<host>/configuration.nix` and it appears in `nixosConfigurations` automatically, no flake.nix edits needed.
 
 ## Features
 
 ### Desktop & Appearance
 
-- **Hyprland** / **Niri**: Wayland window managers (Hyprland uses the Lua config format since 0.55) [(details)](docs/architecture.md) [(shortcuts)](docs/shortcuts.md)
-- **Selectable desktop shell**: native support for DMS Shell and Noctalia Shell, freely combined with KDE / Hyprland polkit agents [(architecture)](docs/architecture.md)
-- **Unified theming**: GTK / Qt / Hyprland / Niri / Shell / SDDM / Fcitx5 all themed with Catppuccin [(architecture)](docs/architecture.md)
-- **Wallpaper auto-coloring**: pywal extracts colors from the wallpaper and a watcher service follows wallpaper changes [(architecture)](docs/architecture.md)
-- **Day/night theme switching**: automatically switches between light and dark styles by time of day [(architecture)](docs/architecture.md)
+- **Hyprland** / **Niri**: Wayland window managers (Hyprland uses the Lua config format since 0.55) [(details)](docs/architecture_en.md) [(shortcuts)](docs/shortcuts_en.md)
+- **Selectable desktop shell**: native support for DMS Shell and Noctalia Shell, freely combined with KDE / Hyprland polkit agents [(architecture)](docs/architecture_en.md)
+- **Unified theming**: GTK / Qt / Hyprland / Niri / Shell / SDDM / Fcitx5 all themed with Catppuccin [(architecture)](docs/architecture_en.md)
+- **Wallpaper auto-coloring**: pywal extracts colors from the wallpaper and a watcher service follows wallpaper changes [(architecture)](docs/architecture_en.md)
+- **Day/night theme switching**: automatically switches between light and dark styles by time of day [(architecture)](docs/architecture_en.md)
 
 ### Installation & System
 
 - **One-command install**: `setup-disk.sh` handles GPT partitioning, LUKS2 + LVM encryption, formatting, mounting and config deployment; `install.sh` initializes the host configuration [(scripts)](#scripts)
-- **GPU auto-detection**: detects NVIDIA / AMD / Intel GPUs during installation and configures drivers and kernel parameters accordingly [(architecture)](docs/architecture.md)
-- **Modular architecture**: clear directory layout with a strict system/user boundary, easy to extend and maintain [(architecture)](docs/architecture.md)
-- **Multi-host support**: desktops, laptops and servers managed together, with modules assembled by host type [(architecture)](docs/architecture.md)
+- **GPU auto-detection**: detects NVIDIA / AMD / Intel GPUs during installation and configures drivers and kernel parameters accordingly [(architecture)](docs/architecture_en.md)
+- **Modular architecture**: clear directory layout with a strict system/user boundary, easy to extend and maintain [(architecture)](docs/architecture_en.md)
+- **Multi-host support**: desktops, laptops and servers managed together, with modules assembled by host type [(architecture)](docs/architecture_en.md)
+- **Auto-discovered hosts**: flake.nix scans `hosts/` subdirectories with `builtins.readDir` — creating `hosts/<host>/configuration.nix` adds it to `nixosConfigurations` without touching flake.nix
 - **NixOS 26.05 compatible**: uses `kdePackages` for consistent KDE package versions and `hardware.graphics` (NixOS 24.11+) instead of `hardware.opengl`
 - **Lix-powered Nix**: uses Lix instead of vanilla Nix for faster evaluation and fetching
 - **Optimized boot**: systemd-boot + Plymouth quiet boot with reduced boot logs
 - **Modular audio**: unified audio module (rtkit + PipeWire + PulseAudio compatibility layer)
 - **China mirror acceleration**: USTC, Tsinghua and BFSU mirrors configured by default to speed up binary downloads
+- **flake.lock committed**: the pinned lock file ships in the repo root (v0.1.0), no `nix flake update` needed after cloning
 
 ### Chinese & Office
 
-- **Chinese input method**: Fcitx5 + WowType (sentence-based pinyin, error-tolerant, hybrid input), plus a Catppuccin theme [(architecture)](docs/architecture.md)
-- **Chinese fonts**: full coverage with Noto CJK, Source Han and WenQuanYi fonts [(architecture)](docs/architecture.md)
+- **Chinese input method**: Fcitx5 + WowType (sentence-based pinyin, error-tolerant, hybrid input), plus a Catppuccin theme [(architecture)](docs/architecture_en.md)
+- **Chinese fonts**: full coverage with Noto CJK, Source Han and WenQuanYi fonts [(architecture)](docs/architecture_en.md)
 - **Spell checking**: system-level nuspell engine for English spell checking
 - **WPS Office CN**: the Chinese edition of the office suite with better Chinese support
-- **Nextcloud client**: cloud file synchronization support [(architecture)](docs/architecture.md)
+- **Nextcloud client**: cloud file synchronization support [(architecture)](docs/architecture_en.md)
 
 ### Terminal & Development
 
-- **Default terminal foot**: lightweight high-performance terminal, with kitty and alacritty as alternatives [(architecture)](docs/architecture.md)
+- **Default terminal foot**: lightweight high-performance terminal, with kitty and alacritty as alternatives [(architecture)](docs/architecture_en.md)
 - **Modern CLI toolset**: eza, bat, fd, ripgrep, fzf, yazi (terminal file manager), zoxide (smart navigation), fastfetch, btop, dust, duf, tokei, hyperfine and procs replace classic tools
-- **Polyglot development**: complete Go, Python, Rust and C/C++ environments with LSP support [(architecture)](docs/architecture.md)
-- **Mouse side buttons**: back/forward bindings in Nemo, Firefox and other applications [(architecture)](docs/architecture.md)
+- **Polyglot development**: complete Go, Python, Rust and C/C++ environments with LSP support [(architecture)](docs/architecture_en.md)
+- **Mouse side buttons**: back/forward bindings in Nemo, Firefox and other applications [(architecture)](docs/architecture_en.md)
 - **Wallpaper repository**: full wallpaper collection at `https://github.com/hl4w/wallpaper.git`
 
 ## Requirements
@@ -51,13 +53,37 @@ A modern configuration repository built on NixOS 26.05, featuring a deeply tuned
 | Privileges | `setup-disk.sh` requires root; `install.sh` needs permission to run `sudo nixos-generate-config` |
 | Disk | The target disk is **completely wiped**; back up your data first |
 
+## Quick Try (no install.sh required)
+
+The repository ships a pre-built **demo** host (Hyprland + SDDM + Fcitx5 + WowType, QEMU/VMware generic hardware). Clone and build it right away to verify the flake:
+
+```bash
+# clone (flake.lock is committed, no nix flake update needed)
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
+cd nixfiles
+
+# list all auto-discovered hosts
+nix eval --apply builtins.attrNames .#nixosConfigurations
+
+# full flake check (syntax + evaluation for every host)
+nix flake check
+
+# build the demo host
+nix build .#nixosConfigurations.demo.config.system.build.toplevel
+
+# deploy into a VMware or QEMU VM (login: demo / demo)
+# VMware: enable "Accelerate 3D graphics"
+# QEMU/KVM: qemu-guest-agent is already included via modules/hardware/qemu-guest-agent.nix
+sudo nixos-rebuild switch --flake .#demo
+```
+
 ## Quick Start
 
 Pick the path that matches your situation: option 1 for a fresh machine, option 2 for an existing NixOS system, option 3 for full manual control.
 
 ### Option 1: Fresh install (boot from NixOS ISO)
 
-No repository needs to be pre-cloned inside the ISO environment—`setup-disk.sh` clones the configuration repository to `/mnt/etc/nixos` after mounting the target disk, then calls `install.sh` non-interactively to generate the host configuration, `nix flake lock` to pin dependencies, and `nixos-generate-config --root /mnt` to write the hardware configuration. The user only needs to review the generated files and run `nixos-install`.
+No repository needs to be pre-cloned inside the ISO environment—`setup-disk.sh` clones the configuration repository to `/mnt/etc/nixos` after mounting the target disk, then calls `install.sh` non-interactively to generate the host configuration, `nix flake check` to validate syntax, and `nixos-generate-config --root /mnt` to write the hardware configuration. The user only needs to review the generated files and run `nixos-install`.
 
 ```bash
 # 1. Download setup-disk.sh from Gitee or GitHub
@@ -80,7 +106,7 @@ sudo ./setup-disk.sh <disk> <hostname> <username>
 # 3. When the script finishes, the repository is already at /mnt/etc/nixos;
 #    review the hardware configuration, then install the system
 cd /mnt/etc/nixos
-# The first run may need `nix flake update` to refresh from your chosen mirror
+# flake.lock is committed, no nix flake update needed on first build
 sudo nixos-install --flake .#<hostname>
 
 # 4. Reboot into the new system
@@ -101,24 +127,23 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 2. First run: generate flake.lock to pin dependencies (includes the WowType input engine)
-nix flake update
+# flake.lock is committed, no nix flake update needed
 
-# 3. Run install.sh to generate the host configuration (prompts interactively)
+# 2. Run install.sh to generate the host configuration (prompts interactively)
 chmod +x scripts/install.sh
 ./scripts/install.sh
 
 # Or pass every argument in one go
-# ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W hyprland -S dms -P kde
+# ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W hyprland -S dms
 
-# 4. After install.sh finishes, confirm the hardware configuration exists
+# 3. After install.sh finishes, confirm the hardware configuration exists
 ls hosts/<hostname>/hardware-configuration.nix || sudo nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
 
-# 5. Deploy the system configuration (includes the Home Manager user configuration; the first build is slower)
+# 4. Deploy the system configuration (includes the Home Manager user configuration; the first build is slower)
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-`install.sh` replaces the `USERNAME = "youruser"` placeholder in `flake.nix`, inserts a new host into `nixosConfigurations`, updates the Git username and email in `home/common/git.nix`, generates `flake.lock` with `nix flake lock`, writes the hardware configuration via `nixos-generate-config --root /` (existing system), and finishes with `nix flake check` to validate syntax.
+`install.sh` only creates `hosts/<hostname>/configuration.nix` and `home/hosts/<hostname>.nix` — no sed, no edits to tracked files. `builtins.readDir` in flake.nix auto-discovers the new host, so it immediately appears in `nixosConfigurations`. `install.sh` runs `git add hosts/<hostname> home/hosts/<hostname>.nix` at the end (Nix only reads tracked files in a git-backed flake, otherwise "not tracked by Git"), then finishes with `nix flake check` to validate syntax.
 
 ### Option 3: Manual deployment
 
@@ -127,25 +152,25 @@ sudo nixos-rebuild switch --flake .#<hostname>
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 2. Generate flake.lock (pins dependencies, includes the WowType input engine)
-nix flake update
+# flake.lock is committed, no nix flake update needed
 
-# 3. Copy the host template
-cp -r templates/host-template hosts/<hostname>
+# 2. Create the host configuration directory
+mkdir -p hosts/<hostname>
 
-# 4. Generate the hardware configuration (add --root /mnt when the target root is mounted there)
-nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
+# 3. Write hosts/<hostname>/configuration.nix
+#    — declare users.users.<username> and home-manager.users.<username>
+#    — flake.nix auto-discovers it, no flake.nix edit needed
 
-# 5. Add the host entry to nixosConfigurations in flake.nix
-#    "<hostname>" = mkHost "<hostname>";
-
-# 6. Create the Home Manager user configuration
+# 4. Create the Home Manager user configuration
 touch home/hosts/<hostname>.nix
 
-# 7. Stage the new files (Nix only reads tracked files in a git repo, otherwise "not tracked by Git")
-git add flake.nix hosts/<hostname> home/hosts/<hostname>.nix
+# 5. Generate the hardware configuration (add --root /mnt when the target root is mounted there)
+nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
 
-# 8. Test build and deploy the system (the user profile is activated with the system rebuild)
+# 6. Stage the new files (Nix only reads tracked files in a git repo, otherwise "not tracked by Git")
+git add hosts/<hostname> home/hosts/<hostname>.nix
+
+# 7. Test build and deploy the system (the user profile is activated with the system rebuild)
 nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
@@ -155,18 +180,18 @@ sudo nixos-rebuild switch --flake .#<hostname>
 ### Pre-deployment verification
 
 ```bash
-# Evaluation check (no compilation)
-nix flake check
-
-# List declared hosts (troubleshoot "does not provide attribute 'nixosConfigurations.<host>'")
+# list all auto-discovered hosts
 nix eval --apply builtins.attrNames .#nixosConfigurations
 
-# Test build (no deployment)
+# evaluation check (no compilation, covers syntax + evaluation for every host)
+nix flake check
+
+# test build (no deployment)
 nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
-> This repository exposes hosts via `nixosConfigurations`, so always use the full attribute path; `nix build .#<hostname>` only works when the flake additionally exposes `packages.<system>.<hostname>`.
-> `nixosConfigurations` starts as an empty set; host entries are written into `flake.nix` by `install.sh` when it runs from the **repository root**. An empty list above means `install.sh` has not been run (or was run from the wrong directory).
+> This repository exposes hosts via auto-discovery into `nixosConfigurations`, so always use the full attribute path; `nix build .#<hostname>` only works when the flake additionally exposes `packages.<system>.<hostname>`.
+> The pre-built demo host guarantees that `nix flake check` always succeeds. If `nix eval --apply builtins.attrNames .#nixosConfigurations` returns an empty list, the repository structure is incomplete or the `common` subdirectory is missing.
 
 ## Project Structure
 
@@ -174,27 +199,30 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 .
 ├── hosts/                    # Host configurations (system level, native NixOS options)
 │   ├── common/               # Shared system config (default / desktop-common / hardware-common)
+│   ├── demo/                 # Pre-built demo host (Hyprland + SDDM + Fcitx5 + WowType)
 │   ├── desktop/              # Desktop host configuration
 │   ├── laptop/               # Laptop host configuration
 │   └── server/               # Server host configuration
 ├── modules/                  # System modules
 │   ├── boot/                 # Boot configuration (systemd-boot, Plymouth)
 │   ├── desktops/             # Desktop environments (hyprland, niri, sddm, shell-dms, shell-noctalia, unified-theme)
-│   ├── hardware/             # Hardware config (nvidia, sound, bluetooth, firmware, mouse)
+│   ├── hardware/             # Hardware config (nvidia, sound, bluetooth, firmware, mouse, qemu-guest-agent)
 │   ├── input-method/         # Input method (Fcitx5 + WowType + Catppuccin theme)
 │   ├── services/             # Services (network, security, virtualisation)
 │   └── system/               # System basics (fonts, Lix, ...)
 ├── home/                     # Home Manager user config (user level, Home Manager-only options)
 │   ├── common/               # Shared user modules (apps, cli, dev-lsp, editor, git, shell, fastfetch, rofi,
 │   │                         #   input, hyprland, niri, theme-gtk, theme-hyprland, pywal, wallpaper-watcher)
-│   └── hosts/                # Host-specific user config (desktop / laptop / server)
+│   └── hosts/                # Host-specific user config (one .nix file per host, generated by install.sh)
 ├── scripts/                  # Install and maintenance scripts (Chinese and English variants)
 ├── templates/                # Template files
 │   └── host-template/        # Host configuration template
 ├── wallpapers/               # Desktop wallpapers (auto-synced to ~/.wallpapers)
 ├── docs/                     # Documentation
 ├── secrets/                  # Sensitive configuration (not tracked)
-└── flake.nix                 # Entry point (run nix flake update first to generate flake.lock)
+├── flake.nix                 # Entry point — auto-discovers hosts/* subdirectories (builtins.readDir);
+│                             #   zero edits to flake.nix are required to build a new host
+└── flake.lock                # Pinned dependency lock file (v0.1.0, committed)
 ```
 
 ### Configuration Layers
@@ -207,6 +235,23 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 
 > The two layers stay strictly separated: Home Manager options such as `gtk.*`, `xdg.*` and `wayland.windowManager.*` must not appear under `modules/`; conversely, system options such as `environment.systemPackages` and `services.*` must not be written into `home/`.
 
+## User Declaration Sink
+
+Since v0.1.0 the username is no longer hard-coded in flake.nix or hosts/common/default.nix. Each host's `configuration.nix` declares it directly:
+
+```nix
+# hosts/<hostname>/configuration.nix
+users.users.<username> = {
+  isNormalUser = true;
+  extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
+  shell = pkgs.zsh;
+};
+
+home-manager.users.<username> = import ../../home/hosts/<hostname>.nix;
+```
+
+The placeholder `userName` / `email` fields in `home/common/git.nix` now use `lib.mkDefault`. `install.sh` appends an override into the generated `home/hosts/<hostname>.nix` instead of sed-modifying any tracked file.
+
 ## Scripts
 
 Every script ships in two variants (`*.sh` in Chinese, `*_en.sh` in English).
@@ -214,7 +259,7 @@ Every script ships in two variants (`*.sh` in Chinese, `*_en.sh` in English).
 | Script | Purpose | Common options |
 |--------|---------|----------------|
 | `setup-disk.sh <disk> <host> <user>` | Fresh install: partitioning, LUKS2 + LVM encryption, format/mount, config deployment | `-y` non-interactive, `-c` disable encryption, `-r` repository URL, `-T/-W/-S` host type / window manager / desktop shell (interactive when omitted) |
-| `install.sh` | Initialize host config: generate `hosts/<host>`, `home/hosts/<host>.nix` and the hardware config, replace placeholders | `-y` non-interactive, `-U` username, `-H` hostname, `-G/-E` Git user/email, `-T/-W/-S/-P` component selection, `-N` flake configuration name |
+| `install.sh` | Initialize host config: generate `hosts/<host>/configuration.nix` and `home/hosts/<host>.nix`, auto-git-add both paths when done, never touches tracked files | `-y` non-interactive, `-U` username, `-H` hostname, `-G/-E` Git user/email, `-T/-W/-S/-P` component selection, `-N` flake configuration name |
 | `update.sh` | Update flake inputs and rebuild the system | `-H` hostname (auto-detected by default) |
 | `clean.sh` | Clean the Nix store and old generations | `-s` store only, `-g` generations only, `-a` all (default), `-y` auto-confirm |
 | `setup-direnv.sh` | Configure direnv automatic environment loading | `-y` non-interactive |
@@ -226,11 +271,25 @@ Every script ships in two variants (`*.sh` in Chinese, `*_en.sh` in English).
 ## Daily Operations
 
 ```bash
-# Apply system module (modules/) and user configuration (home/) changes
+# Deploy (system + user config in one command)
 sudo nixos-rebuild switch --flake .#<hostname>
+
+# Build only, no deployment
+sudo nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
+
+# Rollback
+sudo nixos-rebuild switch --rollback
+sudo nixos-rebuild switch --generation <number>
+
+# Inspect Home Manager generations (read-only; do not switch HM independently — generations roll over together with system rebuilds)
+home-manager generations
+home-manager news
 
 # Update all flake inputs (nixpkgs, home-manager, wowtype, ...)
 nix flake update
+
+# ⚠️  If you ran nix flake update after pulling and flake.lock changed, DO NOT commit —
+# the repository flake.lock corresponds to the pinned v0.1.0 baseline
 
 # One-click update (flake update + system rebuild)
 ./scripts/update.sh
@@ -238,9 +297,8 @@ nix flake update
 # Clean old generations and the Nix store
 ./scripts/clean.sh
 
-# Evaluation check and test build
+# Evaluation check
 nix flake check
-nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
 ## Documentation

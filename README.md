@@ -1,8 +1,8 @@
 # HL4W（Hack Linux for Workflow） - Nixfiles for NixOS
 
-**Version: v0.0.6**
+**Version: v0.1.0**
 
-一套基于 NixOS 26.05 的现代化配置仓库，内置深度优化的 Hyprland & Niri 桌面套件，原生兼容 DMS Shell 与 Noctalia Shell 桌面组件。使用 Nix Flakes + Home Manager 统一管理多台设备的系统与用户环境。
+一套基于 NixOS 26.05 的现代化配置仓库，内置深度优化的 Hyprland & Niri 桌面套件，原生兼容 DMS Shell 与 Noctalia Shell 桌面组件。使用 Nix Flakes + Home Manager 统一管理多台设备的系统与用户环境。仓库通过 `builtins.readDir` 自动发现 `hosts/` 下所有子目录，新建 `hosts/<host>/configuration.nix` 即自动出现在 `nixosConfigurations`，无需编辑 flake.nix。
 
 ## 特性
 
@@ -20,11 +20,13 @@
 - **GPU 自动检测**: 安装时自动识别 NVIDIA / AMD / Intel 显卡，智能配置驱动与内核参数 [(架构文档)](docs/architecture.md)
 - **模块化架构**: 清晰的目录结构与严格的系统层 / 用户层边界，易于扩展与维护 [(架构文档)](docs/architecture.md)
 - **多主机支持**: 桌面、笔记本、服务器统一管理，按主机类型自动装配模块 [(架构文档)](docs/architecture.md)
+- **主机自动发现**: flake.nix 通过 `builtins.readDir` 扫描 `hosts/` 子目录，新建 `hosts/<host>/configuration.nix` 自动进入 `nixosConfigurations`，无需编辑 flake.nix
 - **NixOS 26.05 兼容**: 使用 `kdePackages` 保证 KDE 包版本一致，以 `hardware.graphics`（NixOS 24.11+）替代 `hardware.opengl`
 - **Lix 高性能 Nix**: 使用 Lix 替代原生 Nix，求值与拉取性能更优
 - **优化启动配置**: systemd-boot + Plymouth 静默启动，减少启动日志输出
 - **模块化音频配置**: 统一音频模块（rtkit + PipeWire + PulseAudio 兼容层）
 - **中国镜像加速**: 默认配置中科大、清华、北外镜像，加速二进制包下载
+- **flake.lock 已入库**: 仓库根目录的 flake.lock 锁定 v0.1.0 固定版本，新 clone 用户无需刷新
 
 ### 中文与办公
 
@@ -51,13 +53,37 @@
 | 权限 | `setup-disk.sh` 需 root；`install.sh` 需能执行 `sudo nixos-generate-config` |
 | 磁盘 | 目标磁盘数据会被**完全清空**，请提前备份 |
 
+## 快速体验（无需 install.sh）
+
+仓库预置了 **demo** 主机（Hyprland + SDDM + Fcitx5 + WowType，QEMU/VMware 通用硬件），clone 后即可直接构建验证 flake 结构：
+
+```bash
+# clone 仓库（flake.lock 已入库，无需 nix flake update）
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
+cd nixfiles
+
+# 查看所有自动发现的主机
+nix eval --apply builtins.attrNames .#nixosConfigurations
+
+# 验证 flake 结构正确（对所有主机做语法 + 求值检查）
+nix flake check
+
+# 构建 demo 主机
+nix build .#nixosConfigurations.demo.config.system.build.toplevel
+
+# 部署到 VMware 或 QEMU 虚拟机（登录用户 demo，密码 demo）
+# VMware 需启用 "Accelerate 3D graphics"
+# QEMU/KVM 已内置 qemu-guest-agent 模块（modules/hardware/qemu-guest-agent.nix）
+sudo nixos-rebuild switch --flake .#demo
+```
+
 ## 快速开始
 
 按场景选择一种方式：全新机器用方式一，已有 NixOS 用方式二，需要完全掌控细节用方式三。
 
 ### 方式一：全新安装（从 NixOS ISO 启动）
 
-ISO 环境无需预先 clone 仓库，`setup-disk.sh` 会在挂载目标磁盘后自动把配置仓库克隆到 `/mnt/etc/nixos`，再以非交互方式调用 `install.sh` 生成主机配置、`nix flake lock` 锁定依赖、`nixos-generate-config --root /mnt` 生成硬件配置。用户只需检查生成的配置后执行 `nixos-install`。
+ISO 环境无需预先 clone 仓库，`setup-disk.sh` 会在挂载目标磁盘后自动把配置仓库克隆到 `/mnt/etc/nixos`，再以非交互方式调用 `install.sh` 生成主机配置、`nix flake check` 验证语法、`nixos-generate-config --root /mnt` 生成硬件配置。用户只需检查生成的配置后执行 `nixos-install`。
 
 ```bash
 # 1. 从 Gitee 或 GitHub 下载 setup-disk.sh
@@ -79,7 +105,7 @@ sudo ./setup-disk.sh <disk> <hostname> <username>
 
 # 3. 脚本完成后，配置仓库已在 /mnt/etc/nixos；检查硬件配置，然后安装系统
 cd /mnt/etc/nixos
-# 首次从特定镜像源拉取时，可先执行：nix flake update
+# flake.lock 已入库，首次构建无需 nix flake update
 sudo nixos-install --flake .#<hostname>
 
 # 4. 重启并进入系统
@@ -100,24 +126,23 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 2. 首次运行，生成 flake.lock 锁定依赖版本（含 WowType 输入法引擎）
-nix flake update
+# flake.lock 已入库，无需 nix flake update
 
-# 3. 运行 install.sh 生成主机配置（交互模式下依次询问各组件）
+# 2. 运行 install.sh 生成主机配置（交互模式下依次询问各组件）
 chmod +x scripts/install.sh
 ./scripts/install.sh
 
 # 也可一次性传入所有参数
-# ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W hyprland -S dms -P kde
+# ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W hyprland -S dms
 
-# 4. install.sh 完成后，确认硬件配置已生成
+# 3. install.sh 完成后，确认硬件配置已生成
 ls hosts/<hostname>/hardware-configuration.nix || sudo nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
 
-# 5. 部署系统配置（含 Home Manager 用户配置，首次构建较慢）
+# 4. 部署系统配置（含 Home Manager 用户配置，首次构建较慢）
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-install.sh 会替换 `flake.nix` 中的 `USERNAME = "youruser"` 占位符、在 `nixosConfigurations` 中插入新主机、更新 `home/common/git.nix` 中的 Git 用户名与邮箱、`nix flake lock` 生成锁文件、`nixos-generate-config --root /`（已有系统）生成硬件配置，最后 `nix flake check` 验证语法。
+install.sh 只生成 `hosts/<hostname>/configuration.nix` 和 `home/hosts/<hostname>.nix`，不再 sed 修改任何已跟踪文件。flake.nix 的 `builtins.readDir` 自动发现新主机，主机创建后直接出现在 `nixosConfigurations` 中。install.sh 在完成后自动 `git add hosts/<hostname> home/hosts/<hostname>.nix`（Nix 对 git 类型的 flake 只读取已跟踪文件），最后 `nix flake check` 验证语法。
 
 ### 方式三：手动部署
 
@@ -126,25 +151,25 @@ install.sh 会替换 `flake.nix` 中的 `USERNAME = "youruser"` 占位符、在 
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 2. 生成 flake.lock（锁定依赖版本，含 WowType 输入法引擎）
-nix flake update
+# flake.lock 已入库，无需 nix flake update
 
-# 3. 复制主机模板
-cp -r templates/host-template hosts/<hostname>
+# 2. 创建主机配置目录
+mkdir -p hosts/<hostname>
 
-# 4. 生成硬件配置（安装介质中目标系统根目录挂载于 /mnt 时需加 --root /mnt）
-nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
+# 3. 编辑 hosts/<hostname>/configuration.nix
+#    —— 声明 users.users.<username> 和 home-manager.users.<username>
+#    —— flake.nix 自动发现，无需修改
 
-# 5. 在 flake.nix 的 nixosConfigurations 中添加主机条目
-#    "<hostname>" = mkHost "<hostname>";
-
-# 6. 创建 Home Manager 用户配置
+# 4. 创建 Home Manager 用户配置
 touch home/hosts/<hostname>.nix
 
-# 7. 把新建文件加入 Git 索引（Nix 对 git 仓库只读取已跟踪文件，否则报 not tracked by Git）
-git add flake.nix hosts/<hostname> home/hosts/<hostname>.nix
+# 5. 生成硬件配置（安装介质中目标系统根目录挂载于 /mnt 时需加 --root /mnt）
+nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
 
-# 8. 测试构建并部署系统（用户配置随系统重建一并激活）
+# 6. 把新建文件加入 Git 索引（Nix 对 git 仓库只读取已跟踪文件，否则报 not tracked by Git）
+git add hosts/<hostname> home/hosts/<hostname>.nix
+
+# 7. 测试构建并部署系统（用户配置随系统重建一并激活）
 nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
@@ -154,18 +179,18 @@ sudo nixos-rebuild switch --flake .#<hostname>
 ### 部署前验证
 
 ```bash
-# 求值检查（不编译）
-nix flake check
-
-# 查看已声明的主机列表（排查 does not provide attribute 'nixosConfigurations.<host>'）
+# 查看所有自动发现的主机
 nix eval --apply builtins.attrNames .#nixosConfigurations
+
+# 求值检查（不编译，对所有主机做语法 + 求值验证）
+nix flake check
 
 # 测试构建（不部署）
 nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
-> 本仓库通过 `nixosConfigurations` 暴露主机，务必使用完整属性路径；`nix build .#<hostname>` 仅在 flake 额外暴露 `packages.<system>.<hostname>` 时可用。
-> `nixosConfigurations` 初始为空集合，主机条目由 `install.sh` 在**仓库根目录**运行时写入 `flake.nix`；若上一条命令输出为空，说明尚未执行 `install.sh`（或未在仓库根目录执行）。
+> 本仓库通过自动发现暴露主机到 `nixosConfigurations`，务必使用完整属性路径；`nix build .#<hostname>` 仅在 flake 额外暴露 `packages.<system>.<hostname>` 时可用。
+> 预置的 demo 主机确保 `nix flake check` 永远能通过；如果 `nix eval --apply builtins.attrNames .#nixosConfigurations` 输出为空，说明仓库结构不完整或 `common` 子目录缺失。
 
 ## 项目结构
 
@@ -173,27 +198,30 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 .
 ├── hosts/                    # 主机配置（系统级，NixOS 原生选项）
 │   ├── common/               # 通用系统配置（default / desktop-common / hardware-common）
+│   ├── demo/                 # 预置 demo 主机（Hyprland + SDDM + Fcitx5 + WowType）
 │   ├── desktop/              # 桌面主机配置
 │   ├── laptop/               # 笔记本主机配置
 │   └── server/               # 服务器主机配置
 ├── modules/                  # 系统模块
 │   ├── boot/                 # 启动配置（systemd-boot、Plymouth）
 │   ├── desktops/             # 桌面环境（hyprland、niri、sddm、shell-dms、shell-noctalia、unified-theme）
-│   ├── hardware/             # 硬件配置（nvidia、sound、bluetooth、firmware、mouse）
+│   ├── hardware/             # 硬件配置（nvidia、sound、bluetooth、firmware、mouse、qemu-guest-agent）
 │   ├── input-method/         # 输入法（Fcitx5 + WowType + Catppuccin 主题）
 │   ├── services/             # 服务（network、security、virtualisation）
 │   └── system/               # 系统基础（fonts、Lix 等）
 ├── home/                     # Home Manager 用户配置（用户级，Home Manager 专属选项）
 │   ├── common/               # 通用用户模块（apps、cli、dev-lsp、editor、git、shell、fastfetch、rofi、
 │   │                         #   input、hyprland、niri、theme-gtk、theme-hyprland、pywal、wallpaper-watcher）
-│   └── hosts/                # 主机特定用户配置（desktop / laptop / server）
+│   └── hosts/                # 主机特定用户配置（每个主机一个 .nix 文件，install.sh 生成）
 ├── scripts/                  # 安装与维护脚本（中英文各一套）
 ├── templates/                # 模板文件
 │   └── host-template/        # 主机配置模板
 ├── wallpapers/               # 桌面壁纸（自动同步到 ~/.wallpapers）
 ├── docs/                     # 文档
 ├── secrets/                  # 敏感配置（不纳入版本控制）
-└── flake.nix                 # 入口配置（首次构建前需运行 nix flake update 生成 flake.lock）
+├── flake.nix                 # 入口配置 —— 自动发现 hosts/* 子目录（builtins.readDir），
+│                             #   新主机零改动 flake.nix 即可构建
+└── flake.lock                # 已入库的依赖锁定文件（对应 v0.1.0 固定版本）
 ```
 
 ### 配置层级
@@ -206,6 +234,23 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 
 > 系统层与用户层严格分离：`gtk.*`、`xdg.*`、`wayland.windowManager.*` 等 Home Manager 选项不得出现在 `modules/` 中；反之 `environment.systemPackages`、`services.*` 等系统选项也不应写入 `home/`。
 
+## 用户声明下沉
+
+v0.1.0 起，用户名不再硬编码在 flake.nix 或 hosts/common/default.nix。每台主机的 `configuration.nix` 自己声明：
+
+```nix
+# hosts/<hostname>/configuration.nix
+users.users.<username> = {
+  isNormalUser = true;
+  extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
+  shell = pkgs.zsh;
+};
+
+home-manager.users.<username> = import ../../home/hosts/<hostname>.nix;
+```
+
+`home/common/git.nix` 的 `userName` / `email` 等占位符已改用 `lib.mkDefault`，`install.sh` 在生成 `home/hosts/<hostname>.nix` 时追加覆盖，不再 sed 修改已跟踪文件。
+
 ## 脚本说明
 
 全部脚本均提供中英文两个版本（`*.sh` 为中文，`*_en.sh` 为英文）。
@@ -213,7 +258,7 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 | 脚本 | 用途 | 常用参数 |
 |------|------|----------|
 | `setup-disk.sh <disk> <host> <user>` | 全新安装：分区、LUKS2 + LVM 加密、格式化挂载并部署配置 | `-y` 非交互执行、`-c` 关闭加密、`-r` 指定仓库、`-T/-W/-S` 指定主机类型 / 窗口管理器 / 桌面 Shell（省略时交互选择） |
-| `install.sh` | 初始化主机配置：生成 `hosts/<host>`、`home/hosts/<host>.nix` 与硬件配置，更新占位符 | `-y` 非交互、`-U` 用户名、`-H` 主机名、`-G/-E` Git 用户名 / 邮箱、`-T/-W/-S/-P` 组件选择、`-N` flake 配置名称 |
+| `install.sh` | 初始化主机配置：生成 `hosts/<host>/configuration.nix` 和 `home/hosts/<host>.nix`，完成后自动 git add 这两个路径，不触碰任何已跟踪文件 | `-y` 非交互、`-U` 用户名、`-H` 主机名、`-G/-E` Git 用户名 / 邮箱、`-T/-W/-S/-P` 组件选择、`-N` flake 配置名称 |
 | `update.sh` | 更新 flake 输入并重建系统 | `-H` 指定主机名（默认自动探测） |
 | `clean.sh` | 清理 Nix store 与旧系统代 | `-s` 仅清理 store、`-g` 仅清理旧系统代、`-a` 全部（默认）、`-y` 自动确认 |
 | `setup-direnv.sh` | 配置 direnv 自动加载开发环境 | `-y` 非交互 |
@@ -225,11 +270,25 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 ## 日常管理
 
 ```bash
-# 应用系统模块（modules/）与用户配置（home/）改动
+# 部署（系统 + 用户配置一条命令全搞定）
 sudo nixos-rebuild switch --flake .#<hostname>
+
+# 只构建不部署
+sudo nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
+
+# 回滚
+sudo nixos-rebuild switch --rollback
+sudo nixos-rebuild switch --generation <number>
+
+# 查看 Home Manager 代（只读，不建议单独操作——HM 代随系统重建自动切换）
+home-manager generations
+home-manager news
 
 # 更新全部 flake 输入（nixpkgs、home-manager、wowtype 等）
 nix flake update
+
+# ⚠️ 如果拉取后跑了 nix flake update 导致 flake.lock 变了，请不要提交
+# ——仓库 flake.lock 对应 v0.1.0 固定版本
 
 # 一键更新（flake update + 系统重建）
 ./scripts/update.sh
@@ -237,9 +296,8 @@ nix flake update
 # 清理旧系统代与 Nix store
 ./scripts/clean.sh
 
-# 求值检查与测试构建
+# 求值检查
 nix flake check
-nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
 ## 文档
