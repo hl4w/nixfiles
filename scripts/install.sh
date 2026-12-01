@@ -209,9 +209,9 @@ if [ -z "$USERNAME" ]; then
     fi
 fi
 
-# Linux 用户名放宽规则（自定义，允许大写）: 字母/数字/下划线/连字符，首字符必须是字母或下划线
-# 注: 系统默认 adduser 规则只允许小写，若遇到 useradd 拒绝大写用户名的情况，
-#     可在生成主机配置后手动修改 Nix 配置或切换为小写
+# Linux 用户名规则（放宽，允许大写）: 字母/数字/下划线/连字符，首字符必须是字母或下划线
+# NixOS 26.05 用 Perl 脚本 update-users-groups.pl 直接写 /etc/passwd，
+# 不走 useradd / adduser 二进制的 USER_REGEX 限制，所以大写用户名可以正常工作
 if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
     error "用户名 '$USERNAME' 只能包含字母、数字、下划线和连字符，且首字符必须是字母或下划线"
 fi

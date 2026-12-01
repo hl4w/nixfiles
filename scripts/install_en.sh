@@ -209,10 +209,10 @@ if [ -z "$USERNAME" ]; then
     fi
 fi
 
-# Relaxed Linux username (custom rule, uppercase allowed): letters/digits/underscore/hyphen,
+# Linux username rule (relaxed, uppercase allowed): letters/digits/underscores/hyphens,
 # first char must be a letter or underscore
-# Note: system default adduser USER_REGEX only allows lowercase. If useradd rejects uppercase,
-#       adjust the generated Nix config or switch to lowercase afterwards.
+# NixOS 26.05 uses a Perl script (update-users-groups.pl) that writes /etc/passwd directly,
+# bypassing useradd/adduser binary's USER_REGEX restriction — uppercase usernames work fine
 if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
     error "Username '$USERNAME' may only contain letters, digits, underscores and hyphens, and must start with a letter or underscore"
 fi
