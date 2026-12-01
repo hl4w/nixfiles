@@ -19,6 +19,9 @@
   description = "HL4W NixOS configuration - Hyprland / Niri, declarative and reproducible";
 
   # Nix 全局配置（缓存源 + 实验性功能）
+  # 注意: trusted-public-keys 是 restricted setting，不能由 flake 的 nixConfig 下发
+  # （会输出 "ignoring the client-specified setting" 警告），改由系统模块
+  # modules/system/default.nix 通过 nix.settings 下发，flake 只写 substituters 和 experimental-features
   nixConfig = {
     # 二进制缓存源（国内镜像加速，官方源作为兜底）
     substituters = [
@@ -27,15 +30,8 @@
       "https://mirrors.bfsu.edu.cn/nix-channels/store"
       "https://cache.nixos.org"
     ];
-    # 信任的公钥（验证缓存签名）
-    trusted-public-keys = [
-      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-      "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-    ];
     # 实验性功能（flakes + nix-command 是必需的）
     experimental-features = [ "nix-command" "flakes" ];
-    # 注意: auto-optimise-store 属于 restricted setting，不能由 flake 的 nixConfig 下发
-    # （会输出 "ignoring the client-specified setting" 警告），改由系统配置 modules/system/default.nix 设置
   };
 
   # ============================================================
