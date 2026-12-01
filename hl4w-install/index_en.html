@@ -226,12 +226,14 @@ sudo ./setup-disk.sh -c /dev/nvme0n1 my-hostname myuser</code></pre>
 
       <div class="step"><div class="step-num">3</div><div class="step-body">
         <strong>Review hardware config, install the system</strong>
-        <p>When the script finishes, the repo is at <code>/mnt/etc/nixos</code>. If this is your first run with a specific substituter you may want to run <code>nix flake update</code>. Then install:</p>
+        <p>When the script finishes, the repo is at <code>/mnt/etc/nixos</code>. flake.lock is committed. Install:</p>
         <pre><code>cd /mnt/etc/nixos
-# Optional: update flake inputs (recommended after a fresh clone from a new mirror)
-nix flake update
-# Install
+# Install (first build is slow — 10–30 min is normal)
 sudo nixos-install --flake .#my-hostname</code></pre>
+        <div class="card card-warn" style="margin-top:12px;">
+          <div class="card-title">When to run nix flake update?</div>
+          <p>Only when you modify the <code>inputs</code> block in <code>flake.nix</code>, or explicitly want to upgrade nixpkgs / HM versions. After a normal clone, just install.</p>
+        </div>
       </div></div>
 
       <div class="step"><div class="step-num">4</div><div class="step-body">
@@ -249,18 +251,29 @@ sudo nixos-install --flake .#my-hostname</code></pre>
         <pre><code>git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# Generate flake.lock before the first run (pins deps, incl. WowType)
-nix flake update</code></pre>
+# flake.lock is committed (pinned to v0.1.0), no refresh needed after clone
+# Run nix flake update only when you want to upgrade nixpkgs / HM</code></pre>
       </div></div>
 
       <div class="step"><div class="step-num">2</div><div class="step-body">
         <strong>Run install.sh</strong>
-        <p>Interactive mode asks in sequence: hostname, username, Git info, host type, window manager, desktop shell, polkit agent.</p>
+        <p>Interactive mode asks in sequence: hostname, username, Git info, host type, window manager, desktop shell, polkit agent. Auto-detects GPU type.</p>
         <pre><code>chmod +x scripts/install.sh
 ./scripts/install.sh
 
 # Or all flags at once (non-interactive)
 # ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W hyprland -S dms -P kde</code></pre>
+        <div class="card card-info" style="margin-top:12px;">
+          <div class="card-title">What install.sh does (does NOT do)</div>
+          <ul>
+            <li>✅ Generates <code>hosts/my-hostname/configuration.nix</code> (users.users / home-manager.users / GPU imports / type-specific diffs)</li>
+            <li>✅ Generates <code>home/hosts/my-hostname.nix</code> (HM imports + Git overrides)</li>
+            <li>✅ Optionally runs <code>nixos-generate-config</code> for hardware config</li>
+            <li>✅ <code>git add</code> only for the two freshly generated paths</li>
+            <li>❌ <strong>Never modifies</strong> flake.nix (<code>builtins.readDir ./hosts</code> auto-discovers new hosts)</li>
+            <li>❌ <strong>Never modifies</strong> tracked files under hosts/common/, home/common/, modules/</li>
+          </ul>
+        </div>
       </div></div>
 
       <div class="step"><div class="step-num">3</div><div class="step-body">
@@ -275,32 +288,49 @@ sudo nixos-rebuild switch --flake .#my-hostname</code></pre>
     </section>
 
     <section id="method-3" class="tab-content">
-      <h3>Option 3: Manual deployment</h3>
-      <p>For full control or when scripts don't apply to your scenario.</p>
+      <h3>Option 3: Manual deployment (not recommended)</h3>
+      <p>For full control or when scripts don't apply to your scenario. install.sh already handles all GPU detection, type diffs, and variable substitution — make sure you replicate those correctly.</p>
 
       <div class="step"><div class="step-num">1</div><div class="step-body">
-        <strong>Clone + generate flake.lock</strong>
+        <strong>Clone the repo</strong>
         <pre><code>git clone --depth 1 https://github.com/hl4w/nixfiles.git && cd nixfiles
-nix flake update</code></pre>
+# flake.lock is committed, no nix flake update needed</code></pre>
       </div></div>
 
       <div class="step"><div class="step-num">2</div><div class="step-body">
-        <strong>Copy host template, generate hardware config</strong>
-        <pre><code>cp -r templates/host-template hosts/my-hostname
-# Add --root /mnt when inside the installer (target root mounted at /mnt)
-nixos-generate-config --show-hardware-config > hosts/my-hostname/hardware-configuration.nix</code></pre>
+        <strong>Create host dir + configuration.nix</strong>
+        <p>Reference <code>templates/host-template/configuration.nix</code> (pure example, not to be copied verbatim). Key requirements:</p>
+        <ul>
+          <li><code>imports</code> must include <code>../common/default.nix</code> + type modules (desktop.nix / bluetooth.nix / nvidia.nix as appropriate)</li>
+          <li><code>users.users.&lt;your username&gt;</code> + <code>home-manager.users.&lt;your username&gt; = import ../../home/hosts/&lt;hostname&gt;.nix</code> (<strong>declared per-host</strong>, mkHost no longer hardcodes USERNAME)</li>
+          <li><code>networking.hostName</code> matches the host directory name</li>
+        </ul>
+        <pre><code>mkdir -p hosts/my-hostname
+# Reference templates/host-template/configuration.nix and write manually
+vim hosts/my-hostname/configuration.nix</code></pre>
       </div></div>
 
       <div class="step"><div class="step-num">3</div><div class="step-body">
-        <strong>Edit flake.nix to add the host + create the Home Manager user file</strong>
-        <p>Inside the <code>nixosConfigurations</code> block of <code>flake.nix</code>, add:</p>
-        <pre><code>"my-hostname" = mkHost "my-hostname";</code></pre>
-        <pre><code>touch home/hosts/my-hostname.nix</code></pre>
+        <strong>Create home/hosts/my-hostname.nix + hardware config</strong>
+        <pre><code># HM user config (mirror the structure install.sh generates)
+# Key points: imports ../../home/common + WM/theme modules + Git overrides
+vim home/hosts/my-hostname.nix
+
+# Hardware config (optional, private)
+nixos-generate-config --show-hardware-config > hosts/my-hostname/hardware-configuration.nix
+# Then add ./hardware-configuration.nix to configuration.nix imports</code></pre>
+        <div class="card card-success" style="margin-top:12px;">
+          <div class="card-title">Zero flake.nix edits</div>
+          <p><code>builtins.readDir ./hosts</code> auto-discovers new directories. Creating <code>hosts/my-hostname/configuration.nix</code> registers it in <code>nixosConfigurations</code> — no flake.nix edit required.</p>
+        </div>
       </div></div>
 
       <div class="step"><div class="step-num">4</div><div class="step-body">
         <strong>Build and deploy</strong>
-        <pre><code># Test build (no deploy)
+        <pre><code># Syntax check
+nix flake check --no-build
+
+# Test build (no deploy)
 nix build .#nixosConfigurations.my-hostname.config.system.build.toplevel
 
 # Deploy system (includes Home Manager user config)
@@ -374,7 +404,12 @@ nix flake update
 
       <details style="background:var(--bg2);border:1px solid var(--rule);border-radius:var(--radius);padding:16px 20px;margin-bottom:12px;">
         <summary style="cursor:pointer;font-weight:600;">How do I regenerate flake.lock?</summary>
-        <p style="margin-top:12px;"><code>nix flake update</code> updates everything; <code>nix flake update nixpkgs</code> updates a single input. Required after any change to the <code>inputs</code> block in <code>flake.nix</code>.</p>
+        <p style="margin-top:12px;"><code>flake.lock</code> is committed (pinned to v0.1.0). <strong>After a normal clone, no regeneration is needed</strong>. Run <code>nix flake update</code> only when:</p>
+        <ul style="margin-top:8px;">
+          <li>You modified the <code>inputs</code> block in <code>flake.nix</code> (added/removed inputs, changed URLs)</li>
+          <li>You explicitly want to upgrade nixpkgs / HM to their latest versions</li>
+          <li>Run <code>nix flake update nixpkgs</code> to update a single input</li>
+        </ul>
       </details>
 
       <details style="background:var(--bg2);border:1px solid var(--rule);border-radius:var(--radius);padding:16px 20px;margin-bottom:12px;">

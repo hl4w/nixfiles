@@ -456,12 +456,14 @@ sudo ./setup-disk.sh -c /dev/nvme0n1 my-hostname myuser</code></pre></div>
 
       <div class="step"><div class="step-num">3</div><div class="step-body">
         <strong>检查硬件配置，安装系统</strong>
-        <p>脚本完成后，配置仓库已在 <code>/mnt/etc/nixos</code>。如果是首次使用特定镜像源，可先执行一次 <code>nix flake update</code> 加速。然后安装系统：</p>
+        <p>脚本完成后，配置仓库已在 <code>/mnt/etc/nixos</code>，flake.lock 已入库。安装系统：</p>
         <div class="code-wrap"><pre><code>cd /mnt/etc/nixos
-# 可选：更新 flake 输入（首次从特定镜像源时推荐）
-nix flake update
-# 执行安装
+# 执行安装（首次构建较慢，10-30 分钟属正常）
 sudo nixos-install --flake .#my-hostname</code></pre></div>
+        <div class="card card-warn" style="margin-top:12px;">
+          <div class="card-title">何时需要 nix flake update？</div>
+          <p>只在你修改了 <code>flake.nix</code> 的 inputs 列表、或想升级 nixpkgs / HM 版本时才跑。正常 clone 仓库后直接装即可。</p>
+        </div>
       </div></div>
 
       <div class="step"><div class="step-num">4</div><div class="step-body">
@@ -483,18 +485,29 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
 # git clone --depth 1 https://github.com/hl4w/nixfiles.git
 cd nixfiles
 
-# 首次运行，生成 flake.lock（锁定依赖版本，含 WowType）
-nix flake update</code></pre></div>
+# flake.lock 已入库（v0.1.0 固定版本），首次 clone 无需刷新
+# 仅当你想升级 nixpkgs / HM 等输入时才跑 nix flake update</code></pre></div>
       </div></div>
 
       <div class="step"><div class="step-num">2</div><div class="step-body">
         <strong>运行 install.sh</strong>
-        <p>交互模式会依次询问：主机名、用户名、Git 信息、主机类型、窗口管理器、桌面 Shell、polkit 代理。</p>
+        <p>交互模式会依次询问：主机名、用户名、Git 信息、主机类型、窗口管理器、桌面 Shell、polkit 代理。脚本自动生成主机配置 + 用户配置，自动检测 GPU 类型。</p>
         <div class="code-wrap"><pre><code>chmod +x scripts/install.sh
 ./scripts/install.sh
 
 # 或一次性传入所有参数（非交互）
 # ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W hyprland -S dms -P kde</code></pre></div>
+        <div class="card card-info" style="margin-top:12px;">
+          <div class="card-title">install.sh 做什么（不做什么）</div>
+          <ul>
+            <li>✅ 生成 <code>hosts/my-hostname/configuration.nix</code>（含 users.users / home-manager.users / GPU 导入 / 类型差异）</li>
+            <li>✅ 生成 <code>home/hosts/my-hostname.nix</code>（含 HM imports + Git 覆盖）</li>
+            <li>✅ 调用 <code>nixos-generate-config</code> 生成硬件配置（可选）</li>
+            <li>✅ <code>git add</code> 只 add 新生成的两个路径</li>
+            <li>❌ <strong>从不修改</strong> flake.nix（<code>builtins.readDir ./hosts</code> 自动发现新主机）</li>
+            <li>❌ <strong>从不修改</strong> hosts/common/、home/common/、modules/ 等已跟踪文件</li>
+          </ul>
+        </div>
       </div></div>
 
       <div class="step"><div class="step-num">3</div><div class="step-body">
@@ -510,33 +523,49 @@ sudo nixos-rebuild switch --flake .#my-hostname</code></pre></div>
 
     <!-- ============ METHOD 3 ============ -->
     <section id="method-3" class="tab-content">
-      <h3>方式三：手动部署</h3>
-      <p>适合需要完全掌控每一步、或脚本不适用的场景。</p>
+      <h3>方式三：手动部署（不推荐）</h3>
+      <p>适合想完全掌控每一步、或脚本不适用的场景。install.sh 已覆盖所有 GPU 检测、类型差异、变量替换，手动请确保这些逻辑都正确。</p>
 
       <div class="step"><div class="step-num">1</div><div class="step-body">
-        <strong>克隆仓库 + 生成 flake.lock</strong>
+        <strong>克隆仓库</strong>
         <div class="code-wrap"><pre><code>git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
-nix flake update</code></pre></div>
+# flake.lock 已入库，无需 nix flake update</code></pre></div>
       </div></div>
 
       <div class="step"><div class="step-num">2</div><div class="step-body">
-        <strong>复制主机模板，生成硬件配置</strong>
-        <div class="code-wrap"><pre><code>cp -r templates/host-template hosts/my-hostname
-# 在安装介质中目标系统根挂载于 /mnt 时需加 --root /mnt
-nixos-generate-config --show-hardware-config > hosts/my-hostname/hardware-configuration.nix</code></pre></div>
+        <strong>创建主机目录 + configuration.nix</strong>
+        <p>参考 <code>templates/host-template/configuration.nix</code>（纯示例，不直接复制当主机用）。关键要素：</p>
+        <ul>
+          <li><code>imports</code> 包含 <code>../common/default.nix</code> + 主机类型模块（desktop.nix / bluetooth.nix / nvidia.nix 等）</li>
+          <li><code>users.users.&lt;你的用户名&gt;</code> + <code>home-manager.users.&lt;你的用户名&gt; = import ../../home/hosts/&lt;主机名&gt;.nix</code>（<strong>必须写在每台主机里</strong>，mkHost 不再硬编码 USERNAME）</li>
+          <li><code>networking.hostName</code> 和主机目录名保持一致</li>
+        </ul>
+        <div class="code-wrap"><pre><code>mkdir -p hosts/my-hostname
+# 参考 templates/host-template/configuration.nix 手动写
+vim hosts/my-hostname/configuration.nix</code></pre></div>
       </div></div>
 
       <div class="step"><div class="step-num">3</div><div class="step-body">
-        <strong>编辑 flake.nix 添加主机 + 创建 Home Manager 配置</strong>
-        <p>在 <code>flake.nix</code> 的 <code>nixosConfigurations</code> 块中添加一行：</p>
-        <div class="code-wrap"><pre><code>"my-hostname" = mkHost "my-hostname";</code></pre></div>
-        <p>创建 Home Manager 用户配置：</p>
-        <div class="code-wrap"><pre><code>touch home/hosts/my-hostname.nix</code></pre></div>
+        <strong>创建 home/hosts/my-hostname.nix + 硬件配置</strong>
+        <div class="code-wrap"><pre><code># HM 用户配置（参考 install.sh 生成的结构）
+# 关键点：imports 包含 ../../home/common + 按需加 apps/WM 主题 + Git 覆盖
+vim home/hosts/my-hostname.nix
+
+# 硬件配置（可选，私有）
+nixos-generate-config --show-hardware-config > hosts/my-hostname/hardware-configuration.nix
+# 然后在 configuration.nix 的 imports 里加 ./hardware-configuration.nix</code></pre></div>
+        <div class="card card-success" style="margin-top:12px;">
+          <div class="card-title">flake.nix 零改动</div>
+          <p><code>builtins.readDir ./hosts</code> 自动发现新目录。创建 <code>hosts/my-hostname/configuration.nix</code> 即自动出现在 <code>nixosConfigurations</code>。<strong>不需要编辑 flake.nix。</strong></p>
+        </div>
       </div></div>
 
       <div class="step"><div class="step-num">4</div><div class="step-body">
         <strong>构建并部署</strong>
-        <div class="code-wrap"><pre><code># 测试构建（不部署）
+        <div class="code-wrap"><pre><code># 语法检查
+nix flake check --no-build
+
+# 测试构建（不部署）
 nix build .#nixosConfigurations.my-hostname.config.system.build.toplevel
 
 # 部署系统（含 Home Manager 用户配置）
@@ -621,7 +650,12 @@ nix flake update
 
       <details style="background:var(--bg2);border:1px solid var(--rule);border-radius:var(--radius);padding:16px 20px;margin-bottom:12px;">
         <summary style="cursor:pointer;font-weight:600;">如何重建 flake.lock？</summary>
-        <p style="margin-top:12px;"><code>nix flake update</code> 全部更新；<code>nix flake update nixpkgs</code> 只更新特定输入。修改 flake.nix 的 inputs 列表后必须重建。</p>
+        <p style="margin-top:12px;"><code>flake.lock</code> 已入库（v0.1.0 固定版本），<strong>正常 clone 仓库后不需要重建</strong>。仅在以下场景才跑：</p>
+        <ul style="margin-top:8px;">
+          <li>修改了 <code>flake.nix</code> 的 <code>inputs</code> 列表（加/删输入、改 URL）</li>
+          <li>想升级 nixpkgs / HM 等依赖到最新版本：<code>nix flake update</code></li>
+          <li>只更新特定输入：<code>nix flake update nixpkgs</code></li>
+        </ul>
       </details>
 
       <details style="background:var(--bg2);border:1px solid var(--rule);border-radius:var(--radius);padding:16px 20px;margin-bottom:12px;">
