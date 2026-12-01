@@ -6,11 +6,13 @@ result-*
 .idea/
 .vscode/
 
-# Secrets
+# Secrets (首发不带 secrets，所有 age/key 文件一律不入库)
 secrets/*.age
 secrets/*.key
-!secrets/README.md
-!secrets/example.age
+
+# Trae local work artifacts (本机 IDE 产物，不应入库)
+.trae/
+.trae-html-share-packages/
 
 # Temporary files
 *.tmp
