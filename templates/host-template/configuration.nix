@@ -4,6 +4,8 @@
 #
 # 【重要】install.sh 不使用本文件 —— 它内联拼接生成主机配置。
 # 本文件仅作为"手动新建主机"时的起点（路径 B，见 README "两种新建路径"）。
+# 本文件的结构和字段**必须与 install.sh 实际输出保持一致**，
+# 否则会误导手动新建的用户遗漏关键字段。
 #
 # 两种新建主机路径：
 #   路径 A（推荐）: bash scripts/install.sh -U 用户名 -H 主机名 -T laptop ...
@@ -13,30 +15,31 @@
 #
 # 三种主机类型的完整差异（install.sh 已自动实现，列出来供手动参考）：
 #
-#   | 差异点                | desktop          | laptop                        | server               |
-#   |-----------------------|------------------|-------------------------------|----------------------|
-#   | imports 额外          | desktop.nix      | desktop.nix + bluetooth.nix   | （无）               |
-#   | powerManagement       | —                | enable + cpuFreqGovernor=ps   | —                    |
-#   | services.openssh      | —                | —                             | enable = true        |
-#   | home/hosts 额外 import| apps + GTK + WM  | apps + GTK + WM               | （仅 common/default）|
-#   | desktop.* config      | windowManager + shell + polkit | 同 desktop         | —                    |
+#   | 差异点                  | desktop                       | laptop                                   | server              |
+#   |-------------------------|-------------------------------|------------------------------------------|---------------------|
+#   | imports 额外            | desktop.nix                   | desktop.nix + bluetooth.nix              | （无）              |
+#   | powerManagement         | —                             | enable + cpuFreqGovernor=powersave       | —                   |
+#   | services.openssh        | —                             | —                                        | enable = true       |
+#   | desktop.* config        | windowManager + shell + polkit + enableInputMethod=true | 同 desktop  | —   |
+#   | home/hosts 额外 import  | apps + GTK + WM 主题          | apps + GTK + WM 主题                     | （仅 common/default）|
+#
+# GPU 自动检测分支（install.sh 实现）：
+#   nvidia  → imports 加 nvidia.nix + boot.kernelParams = [ nvidia_drm.modeset=1 nvidia_drm.fbdev=1 ]
+#   amd     → boot.kernelParams = [ amdgpu.si_support=1 amdgpu.cik_support=1 ]
+#   intel   → 无 GPU 相关 imports / params
+#   unknown → 同上
 # ========================================================================
 
-{ config, lib, pkgs, ... }:
+{ pkgs, ... }:
 
-let
-  # 主机名（flake.nix mkHost 会从目录名推断，这里显式写也可）
-  hostName = "your-hostname";
-
-  # ====== 用户声明（改为你的真实用户名，与 home-manager.users 保持一致）======
-  # install.sh 用脚本输入的 -U 用户名替换
-  username = "youruser";
-in
 {
-  # ====== 必须的导入 ======
+  # ====== 必须的导入（install.sh 第一行固定）======
   imports = [
-    # 通用系统配置（default + hardware-common 通用驱动 + desktop-common）
     ../common/default.nix
+    # 硬件配置由用户自行生成后加入（每台机器私有，不强制入库）
+    # sudo nixos-generate-config --show-hardware-config > hosts/<host>/hardware-configuration.nix
+    # 然后取消下一行注释（install.sh 生成的主机也不强制包含）
+    # ./hardware-configuration.nix
 
     # =============== 按主机类型添加 ===============
 
@@ -46,49 +49,49 @@ in
     # 【laptop 笔记本额外】WiFi 省电 + 蓝牙服务
     # ../../modules/hardware/bluetooth.nix
 
-    # 【NVIDIA 显卡】RTX 30/40 推荐 open-kernel-module，40+ 自动用它
+    # 【NVIDIA 显卡】install.sh 自动检测后加；手动请自行判断
     # ../../modules/hardware/nvidia.nix
 
-    # 【server 服务器】不需要 desktop.nix / bluetooth.nix / nvidia.nix
-
-    # ====== 可选: 私有硬件配置 ======
-    # sudo nixos-generate-config --show-hardware-config > hosts/<host>/hardware-configuration.nix
-    # 然后取消下一行注释（install.sh 生成的主机也不强制包含）
-    # ./hardware-configuration.nix
+    # 【server 服务器】以上 desktop.nix / bluetooth.nix / nvidia.nix 都不加
   ];
 
-  networking.hostName = hostName;
+  networking.hostName = "your-hostname";
 
-  # ====== 用户声明下沉到每台主机 ======
-  users.users.${username} = {
+  # ====== 用户声明下沉到每台主机（install.sh 直接写 users.users.$USERNAME_ESC）======
+  # 改为你的真实用户名。这里的 key 必须和下面 home-manager.users.<key> 一致。
+  users.users.youruser = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
     shell = pkgs.zsh;
   };
 
   # ====== Home Manager 绑定 ======
-  # 每台主机自己声明，mkHost 不再硬编码 USERNAME
-  home-manager.users.${username} = import ../../home/hosts/${hostName}.nix;
+  # mkHost 不再硬编码 USERNAME —— 每台主机自己声明
+  # 第二个 <your-hostname> 目录名必须和 networking.hostName 一致
+  home-manager.users.youruser = import ../../home/hosts/your-hostname.nix;
+
+  # ====== 硬件内核参数（GPU 自动检测示例，install.sh 自动加）======
+  # NVIDIA (legacy proprietary: RTX < 30) —— 注意 fbdev=1 不能漏
+  # boot.kernelParams = [ "nvidia_drm.modeset=1" "nvidia_drm.fbdev=1" ];
+  # AMD (gcn2/gcn3 + gcn4+)
+  # boot.kernelParams = [ "amdgpu.si_support=1" "amdgpu.cik_support=1" ];
 
   # ====== desktop / laptop 桌面配置块（server 不写）======
+  # install.sh 从命令行读取 WINDOW_MANAGER / DESKTOP_SHELL / POLKIT_AGENT 填充
+  # 关键：enableInputMethod = true 必须有（否则 Fcitx5 不会自动启动）
   desktop = {
-    windowManager = "hyprland";  # 或 "niri"（Niri 对笔记本触摸板更友好）
-    shell = "dms";                # 或 "noctalia"
-    polkitAgent = "kde";          # 或 "hyprland"
+    windowManager = "hyprland";      # hyprland / niri
+    shell = "dms";                   # dms / noctalia
+    enableInputMethod = true;
+    polkitAgent = "kde";             # kde / hyprland（install.sh 默认 kde）
   };
 
-  # ====== laptop 电源管理块 ======
+  # ====== laptop 电源管理块（install.sh 仅 HOST_TYPE=laptop 时加）======
   # powerManagement = {
   #   enable = true;
   #   cpuFreqGovernor = "powersave";
   # };
 
-  # ====== server SSH ======
+  # ====== server SSH（install.sh 仅 HOST_TYPE=server 时加）======
   # services.openssh.enable = true;
-
-  # ====== 硬件内核参数（GPU 自动检测示例）======
-  # NVIDIA legacy proprietary: RTX < 30
-  # boot.kernelParams = [ "nvidia_drm.modeset=1" "fbdev=1" ];
-  # AMD gcn2/gcn3 + gcn4+
-  # boot.kernelParams = [ "amdgpu.si_support=1" "amdgpu.cik_support=1" ];
 }
