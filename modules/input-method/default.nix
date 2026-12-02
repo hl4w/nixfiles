@@ -20,22 +20,30 @@ in
         type = "fcitx5";
         fcitx5 = {
           waylandFrontend = true;   # Wayland 桌面支持
-          # addons 会自动处理依赖，无需手动添加到 systemPackages
+          # addons 是 fcitx5 loader 能加载的 .so 插件（输入法引擎、前端模块等）
+          # catppuccin-fcitx5 是**主题数据包**（不是 loader addon），放到 systemPackages + pathsToLink
           addons = with pkgs; [
             qt6Packages.fcitx5-chinese-addons # 中文扩展（云拼音、仓颉等，WowType 已提供核心拼音）
             fcitx5-gtk                       # GTK 应用支持
             qt6Packages.fcitx5-qt           # Qt6 应用支持（NixOS 26.05）
-            catppuccin-fcitx5               # Catppuccin 配色主题（latte/frappe/macchiato/mocha）
             wowtype                         # WowType 整句拼音（需首次执行 wowtype-config --add-to-group）
           ];
         };
       };
     };
 
-    # GUI 配置工具 + WowType 命令行工具
+    # Catppuccin 主题数据包 —— 不是 fcitx5 loader addon，只包含 share/fcitx5/themes/*
+    # pathsToLink 把主题文件从 nix store 软链到系统路径，classicui 才能搜到
     environment.systemPackages = with pkgs; [
-      qt6Packages.fcitx5-configtool  # GUI 配置工具
-      wowtype                        # wowtype-config / wowtype-check / wowtype-show
+      catppuccin-fcitx5               # Catppuccin 配色主题（latte/frappe/macchiato/mocha）
+      qt6Packages.fcitx5-configtool   # GUI 配置工具
+      wowtype                         # wowtype-config / wowtype-check / wowtype-show
+    ];
+
+    # pathsToLink: 把 catppuccin-fcitx5 包内的 share/fcitx5/themes 链接到系统路径
+    # NixOS 默认只链接 /bin /lib /share 顶层，不会自动链接深层子路径
+    environment.pathsToLink = [
+      "/share/fcitx5/themes"
     ];
 
     # 注意: Catppuccin classicui.conf 主题在 home/common/input-method.nix（HM 层），
