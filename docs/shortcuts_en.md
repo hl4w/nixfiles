@@ -1,6 +1,6 @@
 # HL4W NixOS Configuration - Keyboard Shortcuts
 
-**Version: v0.0.6**
+**Version: v0.1.0**
 
 This document details the keyboard shortcuts for Hyprland and Niri window managers, matching the actual configurations in `home/common/hyprland.nix` / `home/common/niri.nix`. Both window managers provide 5 workspaces by default.
 

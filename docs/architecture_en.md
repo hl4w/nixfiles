@@ -63,7 +63,8 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 │   │   ├── theme-gtk.nix   # User-level theme (GTK/icons, unconditionally imported)
 │   │   ├── theme-hyprland.nix  # Hyprland window colors (nested tables in settings.config)
 │   │   ├── pywal.nix     # pywal color service (generates palette cache from wallpaper at login)
-│   │   └── wallpaper-watcher.nix  # Wallpaper watcher user service
+│   │   ├── wallpaper-watcher.nix  # Wallpaper watcher user service
+│   │   └── input-method.nix  # Fcitx5 classicui Catppuccin theme (user-level xdg.configFile)
 │   └── hosts/            # Host-specific user configurations (user-level)
 │       ├── demo.nix     # Preset demo user config (paired with hosts/demo/configuration.nix)
 │       └── <hostname>.nix  # New host user config (install.sh-generated or hand-crafted; imports ../../home/common + overrides)
@@ -157,6 +158,7 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 | `theme-hyprland.nix` | Hyprland window colors (nested tables under `settings.config`'s `general.col` / `decoration`, deep-merged with `hyprland.nix`; desktop host) |
 | `pywal.nix` | pywal color service (oneshot + `RemainAfterExit`; `wal -R` first, falling back to `wal -i`; after extraction it generates the blurred background `~/.cache/blurred_wallpaper.png` (75% + blur 50x30) and writes the rofi background variable file `~/.cache/current_wallpaper.rasi`) |
 | `wallpaper-watcher.nix` | Wallpaper change watcher user service (auto-update colors) |
+| `input-method.nix` | Fcitx5 classicui Catppuccin theme (`xdg.configFile."fcitx5/conf/classicui.conf"`, Theme=catppuccin-mocha-mauve; Wayland defaults to waylandim, classicui is a standby for manual enable) |
 
 ### Documentation (`docs/`)
 
@@ -228,7 +230,7 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 ### Outputs
 
 - **nixosConfigurations**: auto-discovered from `hosts/*`; the repo ships a preset demo host; users generate new ones via install.sh
-- **checks**: same host list; `nix flake check` evaluates every host
+- **No manual checks output**: `nix flake check` automatically evaluates + builds every `nixosConfigurations` (equivalent to running `config.system.build.toplevel` for each host). Hand-writing `checks` fails with a type mismatch (see flake.nix comments)
 
 ### Adding a New Host
 

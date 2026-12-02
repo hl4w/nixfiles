@@ -63,7 +63,8 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   ├── theme-gtk.nix   # 用户级主题（GTK/图标，无条件导入）
 │   │   ├── theme-hyprland.nix  # Hyprland 窗口配色（嵌套表写入 settings.config）
 │   │   ├── pywal.nix     # pywal 取色服务（登录时从壁纸生成配色缓存）
-│   │   └── wallpaper-watcher.nix  # 壁纸监听器用户服务
+│   │   ├── wallpaper-watcher.nix  # 壁纸监听器用户服务
+│   │   └── input-method.nix  # Fcitx5 classicui Catppuccin 主题（用户态 xdg.configFile）
 │   └── hosts/            # 主机特定用户配置（用户级）
 │       ├── demo.nix     # 预置 demo 用户配置（与 hosts/demo/configuration.nix 对应）
 │       └── <hostname>.nix  # 新主机用户配置（install.sh 生成或手动创建，import ../../home/common + 覆盖）
@@ -156,6 +157,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
 | `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成模糊背景 `~/.cache/blurred_wallpaper.png`（75% + blur 50x30）并写入 rofi 背景变量文件 `~/.cache/current_wallpaper.rasi`） |
 | `wallpaper-watcher.nix` | 壁纸变化监听器用户服务（自动更新配色） |
+| `input-method.nix` | Fcitx5 classicui Catppuccin 主题（`xdg.configFile."fcitx5/conf/classicui.conf"`，Theme=catppuccin-mocha-mauve；Wayland 默认 waylandim，classicui 为手动启用备用） |
 
 ### 文档 (`docs/`)
 
@@ -227,7 +229,7 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 ### 输出 (outputs)
 
 - **nixosConfigurations**: 由 `builtins.readDir` 自动发现 `hosts/*` 子目录生成；仓库预置 demo 主机，用户通过 install.sh 生成新主机
-- **checks**: 同主机列表，`nix flake check` 对所有主机做语法 + 求值验证
+- **不定义 checks 输出**: `nix flake check` 会自动对所有 `nixosConfigurations` 做 evaluate + build 验证（等价于对每个主机跑 `config.system.build.toplevel`）。手动写 checks 会因类型不匹配而报错（见 flake.nix 注释）
 
 ### 添加新主机
 
