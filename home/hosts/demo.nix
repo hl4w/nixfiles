@@ -5,10 +5,10 @@
 
 {
   imports = [
-    ../../common/default.nix
-    ../../common/theme-gtk.nix
-    ../../common/hyprland.nix
-    ../../common/theme-hyprland.nix
+    ../common/default.nix
+    ../common/theme-gtk.nix
+    ../common/hyprland.nix
+    ../common/theme-hyprland.nix
   ];
 
   # Git 覆盖默认值（home/common/git.nix 用了 mkDefault）
