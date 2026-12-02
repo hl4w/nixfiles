@@ -38,13 +38,8 @@ in
       wowtype                        # wowtype-config / wowtype-check / wowtype-show
     ];
 
-    # Catppuccin 主题 —— 写入 classicui.conf
-    # 可选值: latte / frappe / macchiato / mocha × 14 种 accent (mauve 是默认)
-    # catppuccin-fcitx5 包提供主题文件，本文件只负责告诉 classicui 用哪个
-    xdg.configFile."fcitx5/conf/classicui.conf".text = ''
-      [ClassicUI]
-      Theme=catppuccin-mocha-mauve
-    '';
+    # 注意: Catppuccin classicui.conf 主题在 home/common/input-method.nix（HM 层），
+    # 不在本 NixOS 层 —— NixOS 层没有 xdg.configFile option。
 
     # 首次启用 WowType：部署后执行一次 `wowtype-config --add-to-group`
     # 把 WowType 写入 fcitx5 的输入法列表（写入 ~/.config/fcitx5/profile，运行时状态，

@@ -16,5 +16,6 @@
     ./dev-lsp.nix
     ./pywal.nix
     ./wallpaper-watcher.nix
+    ./input-method.nix   # fcitx5 classicui Catppuccin 主题（用户态配置）
   ];
 }
