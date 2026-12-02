@@ -1,15 +1,18 @@
 # Demo 主机配置 - Hyprland + QEMU/VMware 通用
-# 社区版预置: 全新 clone 后无需任何硬件配置就能 `nix flake check` 通过
+# 社区版预置: 全新 clone 后 `nix flake check` + `nix build .#nixosConfigurations.demo` 都能过
 # 硬件支持: vmwgfx (VMware) + virtio (QEMU) + modesetting (fallback)
 #
-# 注意: 本文件**故意不 import hardware-configuration.nix** —— 它是 VM 通用配置，
-# 不声明 fileSystems（那是每台真实机器独有的），nix flake check 只做语法+选项校验，
-# 不检查 hardware assertions。install.sh 生成的真实主机**会强制加入** hardware-configuration.nix。
+# 硬件配置: 本文件 import ./hardware-configuration.nix（VM 通用占位），
+#   里面的 /dev/vda* 路径是 QEMU/KVM 默认值。真实部署前必须用
+#   `sudo nixos-generate-config --show-hardware-config` 替换。
+#   install.sh 生成的新主机也是同样的模式 —— 强制 import hardware-configuration.nix，
+#   但内容由 nixos-generate-config 为那台机器实际探测。
 { pkgs, lib, ... }:
 
 {
   imports = [
     ../common/default.nix          # 基础模块 (内核、音频、鼠标、引导、系统服务)
+    ./hardware-configuration.nix   # VM 通用硬件占位 (fileSystems/boot/swap; 真实部署前替换为 nixos-generate-config 输出)
     ../../modules/desktops/desktop.nix  # Hyprland + fcitx5 + WowType + SDDM + 主题
     ../../modules/hardware/qemu-guest-agent.nix  # QEMU/KVM 时间同步与通信
     ../../modules/services/virtualisation.nix    # Docker + VMware guest
