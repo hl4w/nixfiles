@@ -58,6 +58,7 @@
     { device = "/dev/vda3"; }
   ];
 
-  # VMware: open-vm-tools（QEMU/KVM 用 qemu-guest-agent 模块，见 imports）
-  services.vmware.guest.enable = lib.mkDefault true;
+  # VMware open-vm-tools / QEMU guest-agent — 由 modules/services/virtualisation.nix
+  # 和 modules/hardware/qemu-guest-agent.nix 提供（都用 mkDefault，hypervisor 自动探测），
+  # 本 hardware-configuration.nix 不再重复。
 }
