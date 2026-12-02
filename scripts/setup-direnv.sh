@@ -77,7 +77,11 @@ info "      HL4W Direnv Setup Utility"
 info "=========================================="
 echo
 
-info "初始化 direnv..."
+# direnv hook 已由 Home Manager 声明式处理
+# （programs.direnv.enable = true; 自动写入 ~/.zshrc / ~/.bashrc / fish config）
+# 本脚本只负责确保 direnv 已安装 + 允许当前项目目录
+
+info "检查 direnv 安装..."
 if ! command -v direnv &> /dev/null; then
     warn "direnv 未安装，尝试通过 nix profile 安装..."
     # nix-env -iA nixos.* 依赖已配置的 nixos channel，在 flakes 环境下不可用
@@ -91,46 +95,11 @@ else
     direnv allow
 fi
 
-info "配置 Shell hook..."
-
-# 检测当前 Shell
-SHELL_NAME=$(basename "${SHELL:-bash}")
-
-case "$SHELL_NAME" in
-    zsh)
-        HOOK_FILE="$HOME/.zshrc"
-        HOOK_LINE='eval "$(direnv hook zsh)"'
-        ;;
-    bash)
-        HOOK_FILE="$HOME/.bashrc"
-        HOOK_LINE='eval "$(direnv hook bash)"'
-        ;;
-    fish)
-        HOOK_FILE="$HOME/.config/fish/config.fish"
-        HOOK_LINE='direnv hook fish | source'
-        ;;
-    *)
-        warn "未知 Shell: $SHELL_NAME"
-        info "请手动添加 direnv hook 到您的 Shell 配置文件"
-        exit 0
-        ;;
-esac
-
-# 检查是否已存在 hook
-if grep -q "direnv hook" "$HOOK_FILE" 2>/dev/null; then
-    info "direnv hook 已配置在 $HOOK_FILE"
-else
-    info "添加 direnv hook 到 $HOOK_FILE..."
-    mkdir -p "$(dirname "$HOOK_FILE")"
-    touch "$HOOK_FILE"
-    echo "$HOOK_LINE" >> "$HOOK_FILE"
-    info "已添加 direnv hook"
-fi
-
 echo
 info "=========================================="
 info "           配置完成!"
 info "=========================================="
 echo
-info "请重启终端或运行以下命令使配置生效:"
-echo "  source $HOOK_FILE"
+info "direnv hook 已由 Home Manager 自动注入 Shell 配置，"
+info "如果 direnv 没有自动启用，请运行:"
+info "  direnv setup --shell auto | bash | zsh | fish"

@@ -101,4 +101,6 @@ info "=========================================="
 echo
 info "接下来可以运行以下命令部署更新:"
 echo "  sudo nixos-rebuild switch --flake .#$TARGET_HOSTNAME"
-echo "  home-manager switch --flake .#$CURRENT_USER@$TARGET_HOSTNAME"
+echo
+info "注意: Home Manager 已作为 NixOS 模块集成，"
+info "不需要单独运行 home-manager switch —— nixos-rebuild switch 会自动激活 HM 配置。"
