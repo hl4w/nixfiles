@@ -54,8 +54,6 @@ usage() {
 
 # Defaults: prefer $HOSTNAME, fall back to the hostname command
 TARGET_HOSTNAME="${HOSTNAME:-$(hostname 2>/dev/null || true)}"
-# Current user: used to render the Home Manager command hint
-CURRENT_USER="${USER:-$(id -un)}"
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -101,4 +99,6 @@ info "=========================================="
 echo
 info "Next steps to deploy the update:"
 echo "  sudo nixos-rebuild switch --flake .#$TARGET_HOSTNAME"
-echo "  home-manager switch --flake .#$CURRENT_USER@$TARGET_HOSTNAME"
+echo
+info "Note: Home Manager is integrated as a NixOS module — no separate home-manager switch is needed."
+info "nixos-rebuild switch automatically activates the HM user configuration."

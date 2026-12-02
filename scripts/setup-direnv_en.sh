@@ -77,6 +77,10 @@ info "      HL4W Direnv Setup Utility"
 info "=========================================="
 echo
 
+# direnv hook is handled declaratively by Home Manager
+# (programs.direnv.enable = true; auto-injects hook into ~/.zshrc / ~/.bashrc / fish config)
+# This script only ensures direnv is installed + allows the current project directory.
+
 info "Initializing direnv..."
 if ! command -v direnv &> /dev/null; then
     warn "direnv is not installed, attempting to install..."
@@ -91,46 +95,11 @@ else
     direnv allow
 fi
 
-info "Configuring Shell hook..."
-
-# Detect current shell
-SHELL_NAME=$(basename "${SHELL:-bash}")
-
-case "$SHELL_NAME" in
-    zsh)
-        HOOK_FILE="$HOME/.zshrc"
-        HOOK_LINE='eval "$(direnv hook zsh)"'
-        ;;
-    bash)
-        HOOK_FILE="$HOME/.bashrc"
-        HOOK_LINE='eval "$(direnv hook bash)"'
-        ;;
-    fish)
-        HOOK_FILE="$HOME/.config/fish/config.fish"
-        HOOK_LINE='direnv hook fish | source'
-        ;;
-    *)
-        warn "Unknown shell: $SHELL_NAME"
-        info "Please manually add direnv hook to your shell configuration"
-        exit 0
-        ;;
-esac
-
-# Check if hook already exists
-if grep -q "direnv hook" "$HOOK_FILE" 2>/dev/null; then
-    info "direnv hook already configured in $HOOK_FILE"
-else
-    info "Adding direnv hook to $HOOK_FILE..."
-    mkdir -p "$(dirname "$HOOK_FILE")"
-    touch "$HOOK_FILE"
-    echo "$HOOK_LINE" >> "$HOOK_FILE"
-    info "direnv hook added"
-fi
-
 echo
 info "=========================================="
 info "           Setup Complete!"
 info "=========================================="
 echo
-info "Please restart terminal or run the following to apply changes:"
-echo "  source $HOOK_FILE"
+info "direnv hook is auto-injected by Home Manager."
+info "If direnv does not activate automatically, run:"
+info "  direnv setup --shell auto | bash | zsh | fish"
