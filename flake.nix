@@ -130,9 +130,10 @@
     # 构建: nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
     # 部署: sudo nixos-rebuild switch --flake .#<hostname>
     # 新增主机: mkdir -p hosts/<host> && install.sh -U <user> -H <host> ...
+    #
+    # 注意: 不单独定义 checks 输出 —— `nix flake check` 会自动对所有 nixosConfigurations
+    # 做 evaluate + build 验证（等价于对每个主机跑 nixosSystem 的 config.system.build.toplevel）。
+    # 手动写 checks 会因类型不匹配而报错。
     nixosConfigurations = nixosConfs;
-
-    # Flake check: 对所有发现的主机做语法 + 求值验证
-    checks = lib.foldl' (acc: name: let hostCfg = nixosConfs.${name}; in acc // { ${name} = hostCfg.config.system.build.toplevel; }) {} hostNames;
   };
 }
