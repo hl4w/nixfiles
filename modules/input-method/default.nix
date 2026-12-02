@@ -32,10 +32,10 @@ in
       };
     };
 
-    # Catppuccin 主题数据包暂时不放 —— Wayland 下 classicui 不默认加载，
-    # pathsToLink 未生效，主题文件即使在 store 里也不会被 waylandim 使用。
-    # 如果以后需要 classicui 样式：catppuccin-fcitx5 + classicui.conf + 手动启用 classicui
+    # Catppuccin 主题数据包 —— 即使 Wayland 下 classicui 不默认加载也保留，
+    # 以后手动启用 classicui 时立刻有主题可用
     environment.systemPackages = with pkgs; [
+      catppuccin-fcitx5               # Catppuccin 配色主题（latte/frappe/macchiato/mocha）
       qt6Packages.fcitx5-configtool   # GUI 配置工具
       wowtype                         # wowtype-config / wowtype-check / wowtype-show
     ];
