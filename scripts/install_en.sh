@@ -97,6 +97,7 @@ usage() {
     echo "Options:"
     echo "  -h, --help          Show this help message"
     echo "  -y, --yes           Non-interactive mode, auto-confirm all prompts"
+    echo "  -f, --force         Force overwrite of existing host config (default: keep as-is)"
     echo "  -U, --username      Specify username"
     echo "  -H, --hostname      Specify hostname"
     echo "  -G, --git-user      Specify Git username"
@@ -116,6 +117,7 @@ usage() {
 USERNAME=""
 HOSTNAME=""
 FLAKE_NAME=""
+FORCE_OVERWRITE="false"
 GIT_USERNAME=""
 GIT_EMAIL=""
 HOST_TYPE_NAME=""
@@ -134,6 +136,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         -y|--yes)
             NON_INTERACTIVE="true"
+            shift
+            ;;
+        -f|--force)
+            FORCE_OVERWRITE="true"
             shift
             ;;
         -U|--username)
@@ -469,24 +475,45 @@ echo "------------------------------------------"
 
 # =============================================
 # Create host configuration directory
+# Semantics:
+#   Default: host dir exists → keep existing (e.g. repo-prebuilt demo)
+#   Only -f/--force overwrites
+#   -y non-interactive also follows the default (safety first)
 # =============================================
-info "Checking if host already exists..."
+SKIP_CONFIG_GEN="false"
 if [ -d "hosts/$HOSTNAME" ]; then
-    warn "Host $HOSTNAME already exists, will update configuration"
-    if confirm "Overwrite existing configuration?"; then
+    if [ "$FORCE_OVERWRITE" = "true" ]; then
+        warn "Host $HOSTNAME already exists (--force), will overwrite"
         info "Backing up existing configuration..."
         mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+    elif [ "$NON_INTERACTIVE" = "true" ]; then
+        # -y mode: skip by default (repo-prebuilt hosts like demo)
+        info "Host $HOSTNAME already exists — keeping existing config (use -f to force overwrite)"
+        SKIP_CONFIG_GEN="true"
     else
-        error "User cancelled overwrite"
+        # Interactive: let user choose
+        warn "Host $HOSTNAME already exists"
+        if confirm "Keep existing configuration? (Say No to overwrite)"; then
+            info "Keeping existing configuration"
+            SKIP_CONFIG_GEN="true"
+        else
+            info "Backing up existing configuration..."
+            mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+        fi
     fi
 fi
 
-info "Creating host configuration directory..."
-mkdir -p "hosts/$HOSTNAME"
+if [ "$SKIP_CONFIG_GEN" != "true" ]; then
+    info "Creating host configuration directory..."
+    mkdir -p "hosts/$HOSTNAME"
+else
+    info "Skipping config generation (using existing hosts/$HOSTNAME/)"
+fi
 
 # =============================================
 # Generate host configuration.nix
 # =============================================
+if [ "$SKIP_CONFIG_GEN" != "true" ]; then
 info "Generating host configuration.nix..."
 cat > "hosts/$HOSTNAME/configuration.nix" << EOF
 { pkgs, ... }:
@@ -621,14 +648,18 @@ GITEOF
 
 echo "}" >> "home/hosts/$HOSTNAME.nix"
 
+fi  # SKIP_CONFIG_GEN — skip configuration.nix + home config generation
+
 # =============================================
 # Git stage — only the newly-generated host files
 # Hardware config is user-generated per-machine and not committed automatically
 # flake.nix auto-discovers hosts via builtins.readDir; install.sh must not touch it
 # =============================================
-git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix"
-if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
-  git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+if [ "$SKIP_CONFIG_GEN" != "true" ]; then
+    git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix"
+    if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
+        git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+    fi
 fi
 
 # =============================================

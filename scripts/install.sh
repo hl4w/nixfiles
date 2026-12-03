@@ -92,6 +92,7 @@ usage() {
     echo "选项:"
     echo "  -h, --help          显示此帮助信息"
     echo "  -y, --yes           非交互式模式，自动确认所有提示"
+    echo "  -f, --force         强制覆盖已存在的主机配置（默认保留现有）"
     echo "  -U, --username      指定用户名"
     echo "  -H, --hostname      指定主机名"
     echo "  -Q, --password      指定初始登录密码（仅 nixos-install 写入 shadow，之后 passwd 可改）"
@@ -113,6 +114,7 @@ USERNAME=""
 HOSTNAME=""
 INITIAL_PASSWORD=""
 FLAKE_NAME=""
+FORCE_OVERWRITE="false"
 GIT_USERNAME=""
 GIT_EMAIL=""
 HOST_TYPE_NAME=""
@@ -131,6 +133,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         -y|--yes)
             NON_INTERACTIVE="true"
+            shift
+            ;;
+        -f|--force)
+            FORCE_OVERWRITE="true"
             shift
             ;;
         -U|--username)
@@ -527,24 +533,45 @@ echo "------------------------------------------"
 
 # =============================================
 # 创建主机配置目录
+# 关键语义:
+#   默认主机目录已存在 → 保留现有配置（比如仓库里预装的 demo 精简版）
+#   只有显式传 -f/--force 才会覆盖重写
+#   -y 非交互模式下也遵循这个默认（安全优先）
 # =============================================
-info "检查主机是否已存在..."
+SKIP_CONFIG_GEN="false"
 if [ -d "hosts/$HOSTNAME" ]; then
-    warn "主机 $HOSTNAME 已存在，将更新配置"
-    if confirm "是否覆盖现有配置？"; then
+    if [ "$FORCE_OVERWRITE" = "true" ]; then
+        warn "主机 $HOSTNAME 已存在（--force），将覆盖重写"
         info "备份现有配置..."
         mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+    elif [ "$NON_INTERACTIVE" = "true" ]; then
+        # -y 模式下默认跳过（仓库预装主机: demo）
+        info "主机 $HOSTNAME 已存在 —— 保留现有配置（-f 强制覆盖）"
+        SKIP_CONFIG_GEN="true"
     else
-        error "用户取消覆盖配置"
+        # 交互模式：给用户选择
+        warn "主机 $HOSTNAME 已存在"
+        if confirm "是否保留现有配置？（选 No 则覆盖重写）"; then
+            info "保留现有配置"
+            SKIP_CONFIG_GEN="true"
+        else
+            info "备份现有配置..."
+            mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+        fi
     fi
 fi
 
-info "创建主机配置目录..."
-mkdir -p "hosts/$HOSTNAME"
+if [ "$SKIP_CONFIG_GEN" != "true" ]; then
+    info "创建主机配置目录..."
+    mkdir -p "hosts/$HOSTNAME"
+else
+    info "跳过配置生成（使用现有 hosts/$HOSTNAME/）"
+fi
 
 # =============================================
 # 生成主机 configuration.nix
 # =============================================
+if [ "$SKIP_CONFIG_GEN" != "true" ]; then
 info "生成主机 configuration.nix..."
 cat > "hosts/$HOSTNAME/configuration.nix" << EOF
 { pkgs, ... }:
@@ -697,14 +724,18 @@ GITEOF
 
 echo "}" >> "home/hosts/$HOSTNAME.nix"
 
+fi  # SKIP_CONFIG_GEN — 跳过 configuration.nix + home 配置生成
+
 # =============================================
 # Git 索引 — 只 add 新生成的主机文件
 # 硬件配置由用户自行生成后决定是否入库（每台机器私有）
 # flake.nix 已自动发现主机（builtins.readDir），无需 install.sh 修改
 # =============================================
-git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix"
-if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
-  git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+if [ "$SKIP_CONFIG_GEN" != "true" ]; then
+    git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix"
+    if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
+        git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+    fi
 fi
 
 # =============================================
