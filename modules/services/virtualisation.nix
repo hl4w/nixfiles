@@ -5,7 +5,7 @@
 
 {
   virtualisation = {
-    docker.enable = true;
+    docker.enable = lib.mkDefault true;  # mkDefault: demo/特殊主机可以显式 false 砍包
     libvirtd.enable = lib.mkDefault false;
 
     # VMware Workstation 虚拟机支持（open-vm-tools）
