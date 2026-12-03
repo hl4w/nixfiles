@@ -8,8 +8,14 @@
 
 ## [v0.1.0] - 2026-12-01
 > 社区版首次发布。Phase 1 重构完成：flake 自动发现主机、install.sh 不再修改已跟踪文件、预置 demo 主机、模块体系简化。
+
+### 2026-12-03
+- **替换 nemo + nemo-extensions 为 nemo-with-extensions 聚合包**（`home/common/apps.nix`）：nixpkgs 顶层无单独 `nemo-extensions` 属性，`nemo-with-extensions` 自动拉入 nemo 本体 + fileroller/gtkhash/media-columns/renamer 等常用扩展
+- **新增 keepassxc / vscodium**（`home/common/apps.nix`）：密码管理器 + VSCodium 编辑器（开源版 VS Code）
+- **文档全量核验 + 排版统一**（`docs/*.md`）：修复 8 处事实漂移（上轮）+ 6 处 nemo 引用 + 3 处 CHANGELOG demo 应用列表，统一中英文包列表分隔符
+
 ### Added
-- **预置 demo 主机**（`hosts/demo/configuration.nix` + `home/hosts/demo.nix`）: 全新 clone 后不跑 install.sh 也能直接 `nix flake check` / `nix build .#nixosConfigurations.demo`。QEMU/VMware 通用硬件（vmwgfx + virtio + modesetting），Hyprland + SDDM + Fcitx5 + WowType + Catppuccin + 最小应用集（foot / rofi / nemo / evince / loupe / firefox）。用户名 `demo`，由 `home-manager.users.demo = import ../../home/hosts/demo.nix` 在主机配置里声明
+- **预置 demo 主机**（`hosts/demo/configuration.nix` + `home/hosts/demo.nix`）: 全新 clone 后不跑 install.sh 也能直接 `nix flake check` / `nix build .#nixosConfigurations.demo`。QEMU/VMware 通用硬件（vmwgfx + virtio + modesetting），Hyprland + SDDM + Fcitx5 + WowType + Catppuccin + 最小应用集（foot / rofi / nemo-with-extensions / evince / loupe / firefox / keepassxc / vscodium）。用户名 `demo`，由 `home-manager.users.demo = import ../../home/hosts/demo.nix` 在主机配置里声明
 - **QEMU Guest Agent 模块**（`modules/hardware/qemu-guest-agent.nix`）: 与已有的 VMware open-vm-tools 并列，都用 `lib.mkDefault true`，hypervisor 自动探测启用
 - **主机自动发现**（`flake.nix`）: `nixosConfigurations` 由 `builtins.readDir ./hosts` 枚举所有子目录（排除 `common/`），`lib.foldl'` 生成 attrset。新建 `hosts/<host>/configuration.nix` 后自动出现在 `nixosConfigurations` 里，**无需再修改 flake.nix**
 - **install.sh 主机名校验**（`scripts/install.sh` / `install_en.sh`）: HOSTNAME 确定后立即校验 `^[a-z0-9-]+$`，非法值（如 `Bad_Host`）立即报错退出并给出明确提示

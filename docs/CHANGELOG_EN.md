@@ -8,8 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [v0.1.0] - 2026-12-01
 > First community release. Phase 1 refactoring complete: auto-discover hosts, install.sh no longer modifies tracked files, preset demo host, simplified module hierarchy.
+
+### 2026-12-03
+- **Replaced nemo + nemo-extensions with nemo-with-extensions aggregate** (`home/common/apps.nix`): nixpkgs has no top-level `nemo-extensions` attribute; `nemo-with-extensions` pulls in nemo + fileroller/gtkhash/media-columns/renamer etc. automatically
+- **Added keepassxc / vscodium** (`home/common/apps.nix`): Password manager + VSCodium editor (open-source VS Code)
+- **Full document audit + formatting unification** (`docs/*.md`): Fixed 8 fact drifts (previous round) + 6 nemo references + 3 CHANGELOG demo app lists; unified package list separators across CN/EN
+
 ### Added
-- **Preset demo host** (`hosts/demo/configuration.nix` + `home/hosts/demo.nix`): A fresh clone works out of the box with `nix flake check` / `nix build .#nixosConfigurations.demo`. QEMU/VMware generic hardware (vmwgfx + virtio + modesetting), Hyprland + SDDM + Fcitx5 + WowType + Catppuccin + minimal apps (foot / rofi / nemo / evince / loupe / firefox). Username `demo`, declared via `home-manager.users.demo = import ../../home/hosts/demo.nix` inside the host config
+- **Preset demo host** (`hosts/demo/configuration.nix` + `home/hosts/demo.nix`): A fresh clone works out of the box with `nix flake check` / `nix build .#nixosConfigurations.demo`. QEMU/VMware generic hardware (vmwgfx + virtio + modesetting), Hyprland + SDDM + Fcitx5 + WowType + Catppuccin + minimal apps (foot / rofi / nemo-with-extensions / evince / loupe / firefox / keepassxc / vscodium). Username `demo`, declared via `home-manager.users.demo = import ../../home/hosts/demo.nix` inside the host config
 - **QEMU Guest Agent module** (`modules/hardware/qemu-guest-agent.nix`): Paired with existing VMware open-vm-tools, both use `lib.mkDefault true` for hypervisor auto-detection
 - **Automatic host discovery** (`flake.nix`): `nixosConfigurations` enumerates all subdirectories under `./hosts` (excluding `common/`) via `builtins.readDir`, then `lib.foldl'` builds the attribute set. Creating `hosts/<host>/configuration.nix` is enough — **flake.nix must not be edited**
 - **install.sh hostname validation** (`scripts/install.sh` / `install_en.sh`): HOSTNAME validated against `^[a-z0-9-]+$` immediately after being determined. Invalid input (e.g. `Bad_Host`) errors out with a clear message

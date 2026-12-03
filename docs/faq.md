@@ -114,11 +114,11 @@ nix flake check --no-build
 
 | 包类型 | 位置 | 示例 |
 |--------|------|------|
-| 系统包 | `modules/system/default.nix` | git, wget, curl, tmux, zsh |
-| 用户包 | `home/common/cli.nix` | fastfetch, btop, eza, bat, fzf, fd, ripgrep, yazi, zoxide, dust, duf, tokei, hyperfine, procs |
-| 桌面包 | `home/common/apps.nix` | rofi, nemo, nemo-extensions, evince, loupe, alacritty/kitty/foot（默认 foot）, vlc |
-| 开发包 | `home/common/dev-lsp.nix` | clangd, clang-tools, cmake, ninja, gdb, lldb, go, gopls, python3, pyright, rustc, rust-analyzer, rustfmt, cargo |
-| 办公包 | `home/common/apps.nix` | wps-office-cn, nextcloud-client |
+| 系统包 | `modules/system/default.nix` | git、wget、curl、tmux、zsh |
+| 用户包 | `home/common/cli.nix` | fastfetch、btop、eza、bat、fzf、fd、ripgrep、yazi、zoxide、dust、duf、tokei、hyperfine、procs |
+| 桌面包 | `home/common/apps.nix` | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、vlc、keepassxc、vscodium |
+| 开发包 | `home/common/dev-lsp.nix` | clangd、clang-tools、cmake、ninja、gdb、lldb、go、gopls、python3、pyright、rustc、rust-analyzer、rustfmt、cargo |
+| 办公包 | `home/common/apps.nix` | wps-office-cn、nextcloud-client |
 
 ### 如何添加自定义字体？
 

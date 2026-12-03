@@ -139,7 +139,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | 旧包 | 新包 | 原因 |
 |------|------|------|
 | `exa` | `eza` | exa 已弃用，eza 是维护的分支 |
-| `thunar` | `nemo` | nemo 支持 PDF/图片预览 |
+| `thunar` | `nemo-with-extensions` | nemo 支持 PDF/图片预览 + 常用扩展 |
 | `wofi` | `rofi` | rofi 对 Wayland 支持更好 |
 | `waybar` | 窗口管理器内置 | Hyprland/Niri 有内置状态栏 |
 
@@ -166,11 +166,11 @@ kdePackages.polkit-kde-agent-1
 
 | 级别 | 包 | 位置 |
 |------|------|------|
-| 系统 | git, wget, curl, nil, tmux, zsh, tree, highlight, nixpkgs-fmt | `modules/system/default.nix` |
-| 用户 | fastfetch, btop, eza, bat, fzf, fd, ripgrep, yazi, zoxide, dust, duf, tokei, hyperfine, procs | `home/common/cli.nix` |
-| 桌面 | rofi, nemo, nemo-extensions, evince, loupe, alacritty/kitty/foot（默认 foot）, vlc | `home/common/apps.nix` |
-| 开发 | clangd, clang-tools, cmake, ninja, gdb, lldb, go, gopls, python3, pyright, rustc, rust-analyzer, rustfmt, cargo | `home/common/dev-lsp.nix` |
-| 办公 | wps-office-cn, nextcloud-client | `home/common/apps.nix` |
+| 系统 | git、wget、curl、nil、tmux、zsh、tree、highlight、nixpkgs-fmt | `modules/system/default.nix` |
+| 用户 | fastfetch、btop、eza、bat、fzf、fd、ripgrep、yazi、zoxide、dust、duf、tokei、hyperfine、procs | `home/common/cli.nix` |
+| 桌面 | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、vlc、keepassxc、vscodium | `home/common/apps.nix` |
+| 开发 | clangd、clang-tools、cmake、ninja、gdb、lldb、go、gopls、python3、pyright、rustc、rust-analyzer、rustfmt、cargo | `home/common/dev-lsp.nix` |
+| 办公 | wps-office-cn、nextcloud-client | `home/common/apps.nix` |
 
 ### CLI 工具迁移
 

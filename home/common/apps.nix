@@ -14,7 +14,7 @@
     kitty
     foot
     rofi
-    nemo                      # Nemo 文件管理器
+    nemo-with-extensions      # Nemo 文件管理器 + 常用扩展（fileroller/gtkhash/media-columns/renamer 等）
     evince                    # PDF 阅读器
     loupe                     # 图片查看器（GNOME 官方继任者，GTK4/Wayland 原生）
     firefox

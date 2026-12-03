@@ -139,7 +139,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | Old Package | New Package | Reason |
 |-------------|-------------|--------|
 | `exa` | `eza` | exa is deprecated, eza is the maintained fork |
-| `thunar` | `nemo` | nemo supports PDF/image preview |
+| `thunar` | `nemo-with-extensions` | nemo supports PDF/image preview + common extensions |
 | `wofi` | `rofi` | rofi has better Wayland support |
 | `waybar` | WM built-in | Hyprland/Niri have built-in status bars |
 
@@ -168,7 +168,7 @@ Packages are now classified by level:
 |-------|----------|----------|
 | System | git, wget, curl, nil, tmux, zsh, tree, highlight, nixpkgs-fmt | `modules/system/default.nix` |
 | User | fastfetch, btop, eza, bat, fzf, fd, ripgrep, yazi, zoxide, dust, duf, tokei, hyperfine, procs | `home/common/cli.nix` |
-| Desktop | rofi, nemo, nemo-extensions, evince, loupe, alacritty/kitty/foot (foot default), vlc | `home/common/apps.nix` |
+| Desktop | rofi, nemo-with-extensions, evince, loupe, alacritty/kitty/foot (foot default), vlc, keepassxc, vscodium | `home/common/apps.nix` |
 | Development | clangd, clang-tools, cmake, ninja, gdb, lldb, go, gopls, python3, pyright, rustc, rust-analyzer, rustfmt, cargo | `home/common/dev-lsp.nix` |
 | Office | wps-office-cn, nextcloud-client | `home/common/apps.nix` |
 
