@@ -2,20 +2,37 @@
 # 社区版预置: 全新 clone 后 `nix flake check` + `nix build .#nixosConfigurations.demo` 都能过
 # 硬件支持: vmwgfx (VMware) + virtio (QEMU) + modesetting (fallback)
 #
-# 硬件配置: 本文件 import ./hardware-configuration.nix（VM 通用占位），
-#   里面的 /dev/vda* 路径是 QEMU/KVM 默认值。真实部署前必须用
-#   `sudo nixos-generate-config --show-hardware-config` 替换。
-#   install.sh 生成的新主机也是同样的模式 —— 强制 import hardware-configuration.nix，
-#   但内容由 nixos-generate-config 为那台机器实际探测。
+# 磁盘布局（fileSystems / swapDevices）:
+#   默认用 disk-auto.nix 自动探测 —— 求值期读 /sys DMI + /dev 设备路径，
+#   自动在 disk-qemu.nix / disk-vmware-sata.nix / disk-vmware-nvme.nix 中选一个。
+#
+#   如需手动锁定: 注释掉 disk-auto.nix，取消注释对应模块即可:
+#     QEMU / KVM / Proxmox virtio   →  disk-qemu.nix         (/dev/vda*)
+#     VMware SATA (vmw_pvscsi)      →  disk-vmware-sata.nix  (/dev/sda*)
+#     VMware NVMe (vmware-nvme)     →  disk-vmware-nvme.nix  (/dev/nvme0n1p*)
+#
+#   真实部署: 用 `sudo nixos-generate-config --show-hardware-config` 生成
+#   那台机器的 hardware-configuration.nix，它会包含 boot + fileSystems，
+#   自动覆盖本模块（后声明的模块覆盖前面的）。
 { pkgs, lib, ... }:
 
 {
   imports = [
     ../common/default.nix          # 基础模块 (内核、音频、鼠标、引导、系统服务)
-    ./hardware-configuration.nix   # VM 通用硬件占位 (fileSystems/boot/swap; 真实部署前替换为 nixos-generate-config 输出)
+    ./hardware-configuration.nix   # VM 通用 boot + kernel modules（fileSystems 由 disk 模块提供）
+
+    # ===== 磁盘布局选择 =====
+    # 自动探测（默认，推荐）
+    ../../modules/hardware/disk-auto.nix
+
+    # 手动锁定（需要时把 disk-auto.nix 注释掉，改用下面其中一行）:
+    # ../../modules/hardware/disk-qemu.nix           # QEMU / KVM / Proxmox virtio (/dev/vda*)
+    # ../../modules/hardware/disk-vmware-sata.nix    # VMware SATA (vmw_pvscsi, /dev/sda*)
+    # ../../modules/hardware/disk-vmware-nvme.nix    # VMware NVMe (vmware-nvme, /dev/nvme0n1p*)
+
     ../../modules/desktops/desktop.nix  # Hyprland + fcitx5 + WowType + SDDM + 主题
-    ../../modules/hardware/qemu-guest-agent.nix  # QEMU/KVM 时间同步与通信
-    ../../modules/services/virtualisation.nix    # Docker + VMware guest
+    ../../modules/hardware/qemu-guest-agent.nix  # QEMU/KVM 时间同步与通信（mkDefault，自动探测）
+    ../../modules/services/virtualisation.nix    # Docker + VMware guest（mkDefault，自动探测）
   ];
 
   networking.hostName = "demo";
