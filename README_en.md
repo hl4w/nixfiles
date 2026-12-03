@@ -237,6 +237,8 @@ cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>
 reboot
 ```
 
+> setup-disk.sh internally runs `nix flake check` to validate syntax — no manual pre-check needed.
+
 [(Detailed guide)](docs/migration_en.md)
 
 </details>
@@ -258,6 +260,8 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 install.sh only creates `hosts/<hostname>/configuration.nix` and `home/hosts/<hostname>.nix` — no sed, no edits to tracked files. flake.nix auto-discovers the new host.
 
+> install.sh internally runs `nix flake check` to validate syntax — no manual pre-check needed.
+
 </details>
 
 <details>
@@ -277,14 +281,21 @@ touch home/hosts/<hostname>.nix
 # 4. Generate hardware configuration
 nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
 
-# 5. Add to Git + deploy
+# 5. Add to Git (Nix only reads tracked files in a git repo)
 git add hosts/<hostname> home/hosts/<hostname>.nix
+
+# 6. Build verification (the only option that needs this — script options auto-validate)
+nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
+
+# 7. Deploy
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
 </details>
 
-### Pre-deployment verification
+### Repository health check (runnable right after clone)
+
+These commands are hostname-independent — run them right after cloning, before deciding which deployment option to use, to confirm the repository structure is intact:
 
 ```bash
 # list all auto-discovered hosts
@@ -292,13 +303,9 @@ nix eval --apply builtins.attrNames .#nixosConfigurations
 
 # evaluation check (no compilation, covers syntax + evaluation for every host)
 nix flake check
-
-# test build (no deployment)
-nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
-> This repository exposes hosts via auto-discovery into `nixosConfigurations`, so always use the full attribute path; `nix build .#<hostname>` only works when the flake additionally exposes `packages.<system>.<hostname>`.
-> The pre-built Demo host guarantees that `nix flake check` always succeeds. If `nix eval --apply builtins.attrNames .#nixosConfigurations` returns an empty list, the repository structure is incomplete or the `common` subdirectory is missing.
+> The pre-built Demo host guarantees `nix flake check` always succeeds. If `nix eval --apply builtins.attrNames .#nixosConfigurations` returns an empty list, the repository structure is incomplete or the `common` subdirectory is missing.
 
 ## Project Structure
 

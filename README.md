@@ -238,6 +238,8 @@ sudo nixos-install --flake .#<hostname>
 reboot
 ```
 
+> setup-disk.sh 内部已自动跑 `nix flake check` 验证语法，无需手动预检。
+
 [(详细说明)](docs/migration.md)
 
 </details>
@@ -259,6 +261,8 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 install.sh 只生成 `hosts/<hostname>/configuration.nix` 和 `home/hosts/<hostname>.nix`，不 sed 修改已跟踪文件。flake.nix 自动发现新主机。
 
+> install.sh 内部已自动跑 `nix flake check` 验证语法，无需手动预检。
+
 </details>
 
 <details>
@@ -278,14 +282,21 @@ touch home/hosts/<hostname>.nix
 # 4. 生成硬件配置
 nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
 
-# 5. 加入 Git + 部署
+# 5. 加入 Git（Nix 对 git 仓库只读取已跟踪文件）
 git add hosts/<hostname> home/hosts/<hostname>.nix
+
+# 6. 构建验证（手动部署唯一需要手动跑的验证步骤——脚本方式已自动做了）
+nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
+
+# 7. 部署
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
 </details>
 
-### 部署前验证
+### 仓库健康检查（clone 后立即可跑）
+
+以下命令与 hostname 无关，clone 仓库后任何操作前都可以跑一遍，确认仓库结构完好：
 
 ```bash
 # 查看所有自动发现的主机
@@ -293,12 +304,8 @@ nix eval --apply builtins.attrNames .#nixosConfigurations
 
 # 求值检查（不编译，对所有主机做语法 + 求值验证）
 nix flake check
-
-# 测试构建（不部署）
-nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
-> 本仓库通过自动发现暴露主机到 `nixosConfigurations`，务必使用完整属性路径；`nix build .#<hostname>` 仅在 flake 额外暴露 `packages.<system>.<hostname>` 时可用。
 > 预置的 Demo 主机确保 `nix flake check` 永远能通过；如果 `nix eval --apply builtins.attrNames .#nixosConfigurations` 输出为空，说明仓库结构不完整或 `common` 子目录缺失。
 
 ## 项目结构
