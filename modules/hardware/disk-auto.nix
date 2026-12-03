@@ -46,10 +46,10 @@ let
   hasNvme = builtins.pathExists "/dev/nvme0n1";  # VMware NVMe 控制器
 
   # ===== 3. DMI 关键字匹配 =====
-  isVMware    = any (lib.hasInfix _ dmiInfo) [ "VMware" "VMware, Inc." ];
-  isVirtualBox = any (lib.hasInfix _ dmiInfo) [ "VirtualBox" "Oracle" "innotek" ];
+  isVMware    = lib.any (lib.hasInfix _ dmiInfo) [ "VMware" "VMware, Inc." ];
+  isVirtualBox = lib.any (lib.hasInfix _ dmiInfo) [ "VirtualBox" "Oracle" "innotek" ];
   # KVM 宿主机模拟 QEMU，所以 KVM guest 也会报 "QEMU"
-  isQEMU      = any (lib.hasInfix _ dmiInfo) [ "QEMU" "KVM" "Bochs" "QEMU Virtual" ];
+  isQEMU      = lib.any (lib.hasInfix _ dmiInfo) [ "QEMU" "KVM" "Bochs" "QEMU Virtual" ];
 
   # ===== 4. 选目标 disk 模块 =====
   # 优先级: DMI hypervisor 标记 > 设备路径特征 > 兜底
