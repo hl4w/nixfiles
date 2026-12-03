@@ -373,6 +373,34 @@ else
     git clone --depth 1 "$REPO_URL" .
 fi
 
+# =============================================
+# 用户登录密码 —— 与磁盘加密密码独立（setup-disk.sh 永远是全新装机，密码必填）
+# =============================================
+# 优先级：环境变量 INITIAL_PASSWORD > 交互提示（仅 TTY）
+if [ -n "${INITIAL_PASSWORD:-}" ]; then
+    info "使用环境变量 INITIAL_PASSWORD"
+elif [ -t 0 ]; then
+    echo
+    info "设置用户登录密码（用于 SDDM/tty 登录，必填）"
+    while true; do
+        read -rsp "初始登录密码：" INITIAL_PASSWORD
+        echo
+        if [ -n "$INITIAL_PASSWORD" ]; then
+            read -rsp "再次确认密码：" INITIAL_PASSWORD_CONFIRM
+            echo
+            if [ "$INITIAL_PASSWORD" = "$INITIAL_PASSWORD_CONFIRM" ]; then
+                break
+            fi
+            warn "两次输入的密码不一致，请重试"
+            INITIAL_PASSWORD=""
+        else
+            warn "密码不能为空"
+        fi
+    done
+else
+    error "非交互模式下必须设置 INITIAL_PASSWORD 环境变量（全新装机不允许空密码）"
+fi
+
 # 运行安装脚本（使用数组传参，避免 eval 注入）
 info "运行安装脚本..."
 chmod +x scripts/install.sh
@@ -387,9 +415,8 @@ fi
 if [ -n "$DESKTOP_SHELL" ]; then
     INSTALL_ARGS+=(-S "$DESKTOP_SHELL")
 fi
-# 用户登录密码 —— 通过环境变量 INITIAL_PASSWORD 传入（setup-disk.sh 本身不交互询问，
-# 避免与磁盘加密密码混淆）；未设置则 install.sh 会写空密码字段
-if [ -n "${INITIAL_PASSWORD:-}" ]; then
+# 用户登录密码 —— 交互提示 / 环境变量统一通过 -Q 传给 install.sh
+if [ -n "$INITIAL_PASSWORD" ]; then
     INSTALL_ARGS+=(-Q "$INITIAL_PASSWORD")
 fi
 

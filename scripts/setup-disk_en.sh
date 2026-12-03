@@ -375,6 +375,34 @@ else
     git clone --depth 1 "$REPO_URL" .
 fi
 
+# =============================================
+# User login password —— independent from disk encryption (setup-disk.sh is always fresh install, password required)
+# =============================================
+# Priority: env var INITIAL_PASSWORD > interactive prompt (TTY only)
+if [ -n "${INITIAL_PASSWORD:-}" ]; then
+    info "Using INITIAL_PASSWORD from environment"
+elif [ -t 0 ]; then
+    echo
+    info "Set the user login password (required, for SDDM/tty login)"
+    while true; do
+        read -rsp "Initial login password: " INITIAL_PASSWORD
+        echo
+        if [ -n "$INITIAL_PASSWORD" ]; then
+            read -rsp "Confirm password: " INITIAL_PASSWORD_CONFIRM
+            echo
+            if [ "$INITIAL_PASSWORD" = "$INITIAL_PASSWORD_CONFIRM" ]; then
+                break
+            fi
+            warn "Passwords do not match, please retry"
+            INITIAL_PASSWORD=""
+        else
+            warn "Password cannot be empty"
+        fi
+    done
+else
+    error "INITIAL_PASSWORD env var must be set in non-interactive mode (fresh install does not allow empty password)"
+fi
+
 # Run install script (array arguments, no eval injection risk)
 info "Running install script..."
 chmod +x scripts/install.sh
@@ -388,6 +416,10 @@ if [ -n "$WINDOW_MANAGER" ]; then
 fi
 if [ -n "$DESKTOP_SHELL" ]; then
     INSTALL_ARGS+=(-S "$DESKTOP_SHELL")
+fi
+# User login password — passed via -Q from interactive prompt or env var
+if [ -n "$INITIAL_PASSWORD" ]; then
+    INSTALL_ARGS+=(-Q "$INITIAL_PASSWORD")
 fi
 
 ./scripts/install.sh "${INSTALL_ARGS[@]}"

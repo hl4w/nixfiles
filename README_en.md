@@ -94,7 +94,7 @@ Host-side VM creation (VirtualBox 7.x):
 # 1. Login as root, get online (VirtualBox NAT auto-DHCP)
 lsblk    # confirm: VirtualBox SATA → /dev/sda
 
-# 2. One-command install (-c = skip encryption, test-only)
+# 2. One-command install (-c = skip encryption, test-only; prompts for user login password)
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 chmod +x setup-disk.sh
 sudo ./setup-disk.sh -c /dev/sda demo demo
@@ -134,7 +134,7 @@ Host-side VM creation (VMware Workstation 17.x):
 lsblk    # confirm: VMware default SCSI → /dev/sda
 #        if you manually added NVMe controller → /dev/nvme0n1 (disk-auto detects both)
 
-# 2. One-command install (-c = skip encryption, test-only)
+# 2. One-command install (-c = skip encryption, test-only; prompts for user login password)
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 chmod +x setup-disk.sh
 sudo ./setup-disk.sh -c /dev/sda demo demo      # or /dev/nvme0n1
@@ -192,7 +192,7 @@ qemu-system-x86_64 \
 # 1. Login as root, get online (virtio-net auto-DHCP)
 lsblk    # confirm: QEMU/KVM virtio-blk → /dev/vda
 
-# 2. One-command install (-c = skip encryption, test-only)
+# 2. One-command install (-c = skip encryption, test-only; prompts for user login password)
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 chmod +x setup-disk.sh
 sudo ./setup-disk.sh -c /dev/vda demo demo
@@ -370,8 +370,8 @@ Every script ships in two variants (`*.sh` in Chinese, `*_en.sh` in English).
 
 | Script | Purpose | Common options |
 |--------|---------|----------------|
-| `setup-disk.sh <disk> <host> <user>` | Fresh install: partitioning, LUKS2 + LVM encryption, format/mount, config deployment | `-y` non-interactive, `-c` disable encryption, `-r` repository URL, `-T/-W/-S` host type / window manager / desktop shell (interactive when omitted) |
-| `install.sh` | Initialize host config: generate `hosts/<host>/configuration.nix` and `home/hosts/<host>.nix`, auto-git-add both paths when done, never touches tracked files | `-y` non-interactive, `-U` username, `-H` hostname, `-G/-E` Git user/email, `-T/-W/-S/-P` component selection, `-N` flake configuration name |
+| `setup-disk.sh <disk> <host> <user>` | Fresh install: partitioning, LUKS2 + LVM encryption, format/mount, config deployment (prompts for user login password) | `-c` disable encryption, `-r` repository URL, `-T/-W/-S` host type / window manager / desktop shell; env var `INITIAL_PASSWORD` skips interactive prompt |
+| `install.sh` | Initialize host config: generate `hosts/<host>/configuration.nix` and `home/hosts/<host>.nix`, auto-git-add both paths when done, never touches tracked files | `-y` non-interactive, `-U` username, `-H` hostname, `-Q` initial login password, `-G/-E` Git user/email, `-T/-W/-S/-P` component selection, `-N` flake configuration name |
 | `update.sh` | Update flake inputs and rebuild the system | `-H` hostname (auto-detected by default) |
 | `clean.sh` | Clean the Nix store and old generations | `-s` store only, `-g` generations only, `-a` all (default), `-y` auto-confirm |
 | `setup-direnv.sh` | Configure direnv automatic environment loading | `-y` non-interactive |

@@ -94,7 +94,7 @@
 # 1. 登录 root，联网（VirtualBox NAT 网卡自动 DHCP）
 lsblk    # 确认: VirtualBox SATA → /dev/sda
 
-# 2. 一键装机（-c = 跳过加密，测试用）
+# 2. 一键装机（-c = 跳过加密，测试用；执行时会提示设置用户登录密码）
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 chmod +x setup-disk.sh
 sudo ./setup-disk.sh -c /dev/sda demo demo
@@ -134,7 +134,7 @@ sudo nixos-rebuild switch --flake .#demo
 lsblk    # 确认: VMware 默认 SCSI → /dev/sda
 #        如果手动切了 NVMe 控制器 → /dev/nvme0n1（disk-auto 会自动识别）
 
-# 2. 一键装机（-c = 跳过加密，测试用）
+# 2. 一键装机（-c = 跳过加密，测试用；执行时会提示设置用户登录密码）
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 chmod +x setup-disk.sh
 sudo ./setup-disk.sh -c /dev/sda demo demo      # 或 /dev/nvme0n1
@@ -371,8 +371,8 @@ home-manager.users.<username> = import ../../home/hosts/<hostname>.nix;
 
 | 脚本 | 用途 | 常用参数 |
 |------|------|----------|
-| `setup-disk.sh <disk> <host> <user>` | 全新安装：分区、LUKS2 + LVM 加密、格式化挂载并部署配置 | `-y` 非交互执行、`-c` 关闭加密、`-r` 指定仓库、`-T/-W/-S` 指定主机类型 / 窗口管理器 / 桌面 Shell（省略时交互选择） |
-| `install.sh` | 初始化主机配置：生成 `hosts/<host>/configuration.nix` 和 `home/hosts/<host>.nix`，完成后自动 git add 这两个路径，不触碰任何已跟踪文件 | `-y` 非交互、`-U` 用户名、`-H` 主机名、`-G/-E` Git 用户名 / 邮箱、`-T/-W/-S/-P` 组件选择、`-N` flake 配置名称 |
+| `setup-disk.sh <disk> <host> <user>` | 全新安装：分区、LUKS2 + LVM 加密、格式化挂载并部署配置（执行时提示设置用户登录密码） | `-c` 关闭加密、`-r` 指定仓库、`-T/-W/-S` 指定主机类型 / 窗口管理器 / 桌面 Shell；环境变量 `INITIAL_PASSWORD` 可跳过交互提示 |
+| `install.sh` | 初始化主机配置：生成 `hosts/<host>/configuration.nix` 和 `home/hosts/<host>.nix`，完成后自动 git add 这两个路径，不触碰任何已跟踪文件 | `-y` 非交互、`-U` 用户名、`-H` 主机名、`-Q` 初始登录密码、`-G/-E` Git 用户名 / 邮箱、`-T/-W/-S/-P` 组件选择、`-N` flake 配置名称 |
 | `update.sh` | 更新 flake 输入并重建系统 | `-H` 指定主机名（默认自动探测） |
 | `clean.sh` | 清理 Nix store 与旧系统代 | `-s` 仅清理 store、`-g` 仅清理旧系统代、`-a` 全部（默认）、`-y` 自动确认 |
 | `setup-direnv.sh` | 配置 direnv 自动加载开发环境 | `-y` 非交互 |

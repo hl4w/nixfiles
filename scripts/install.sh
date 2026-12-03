@@ -257,11 +257,52 @@ if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
     error "主机名 '$HOSTNAME' 只能包含字母、数字和连字符"
 fi
 
-# 初始登录密码 —— 交互模式下首次提示（不回显），允许回车留空（空密码 = 无法密码登录）
-# 非交互模式下 -Q 未传则 INITIAL_PASSWORD 为空字符串
-if [ -z "$INITIAL_PASSWORD" ] && [ "$NON_INTERACTIVE" != "true" ]; then
-    read -rsp "初始登录密码（可留空，后续 passwd 修改）：" INITIAL_PASSWORD
-    echo
+# 判断是新建主机还是更新现有主机
+# - 新建: hosts/$HOSTNAME/configuration.nix 不存在 → 密码必须设置（空密码 = 无法登录）
+# - 更新: 文件已存在（用户在已有系统上跑 install.sh 做配置升级）→ 密码可选
+#         NixOS nixos-rebuild 不会覆盖 /etc/shadow 中已存在的密码字段
+HOST_EXISTS=0
+if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
+    HOST_EXISTS=1
+    info "检测到已有主机配置 —— 更新模式，用户密码字段可跳过"
+else
+    info "新建主机配置"
+fi
+
+# 初始登录密码
+# - 新建主机: 密码为空 → error（install.sh 负责生成配置 + nixos-install 写入 shadow，
+#   空密码会导致 SDDM/tty 全部无法登录）
+# - 更新主机: 密码为空 → 配置里不写 password 字段（NixOS rebuild 不碰 shadow）
+if [ -z "$INITIAL_PASSWORD" ]; then
+    if [ "$NON_INTERACTIVE" = "true" ]; then
+        # 非交互模式：-Q 缺失
+        if [ "$HOST_EXISTS" -eq 0 ]; then
+            error "非交互模式下必须通过 -Q/--password 指定初始密码（新建主机不允许空密码）"
+        fi
+        # 更新模式允许跳过，留空即可
+    else
+        # 交互模式提示
+        if [ "$HOST_EXISTS" -eq 0 ]; then
+            # 新建主机：必须设置密码
+            while true; do
+                read -rsp "初始登录密码（必填，用于 SDDM/tty 登录）：" INITIAL_PASSWORD
+                echo
+                if [ -n "$INITIAL_PASSWORD" ]; then
+                    read -rsp "再次确认密码：" INITIAL_PASSWORD_CONFIRM
+                    echo
+                    [ "$INITIAL_PASSWORD" = "$INITIAL_PASSWORD_CONFIRM" ] && break
+                    warn "两次输入的密码不一致，请重试"
+                    INITIAL_PASSWORD=""
+                else
+                    warn "密码不能为空"
+                fi
+            done
+        else
+            # 更新主机：可选
+            read -rsp "初始登录密码（可留空保留原密码）：" INITIAL_PASSWORD
+            echo
+        fi
+    fi
 fi
 
 if [ -z "$FLAKE_NAME" ]; then
@@ -545,9 +586,24 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
     shell = pkgs.zsh;
+EOF
+
+# 密码行：仅在非空时写入
+# 新建主机一定有密码（上面已强制）；更新主机可能跳过（保留 shadow 中已有密码）
+if [ -n "$INITIAL_PASSWORD" ]; then
+    cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
     # 初始密码 —— 仅 nixos-install 时写入 shadow；nixos-rebuild 不会覆盖已改密码
     # 首次登录后请运行 passwd 修改
     password = "$INITIAL_PASSWORD_ESC";
+EOF
+else
+    # 更新主机跳过密码字段 —— 显式写 null 表示"不管理此选项"，
+    # NixOS rebuild 不会去 shadow 里清除已存在的密码
+    echo '    # 密码字段跳过（更新模式） —— 使用 shadow 中已有密码' >> "hosts/$HOSTNAME/configuration.nix"
+    echo '    password = null;' >> "hosts/$HOSTNAME/configuration.nix"
+fi
+
+cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
   };
 
   # Home Manager 用户绑定（install.sh 直接写入目标配置，不再依赖 flake.nix 占位符）
