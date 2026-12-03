@@ -255,21 +255,22 @@ if ! confirm "This operation will erase ALL DATA on $DISK! Continue?"; then
 fi
 
 # Unmount possibly mounted partitions + clean all LVM / LUKS remnants
+# Timeout every step — stale mounts / disconnected devices can make umount hang for 2+ minutes
 info "Cleaning existing mounts, LVM and LUKS devices..."
-swapoff -a 2>/dev/null || true
-umount -R /mnt 2>/dev/null || true
+timeout 5 swapoff -a 2>/dev/null || true
+timeout 5 umount -R /mnt 2>/dev/null || true
 # Unmount any partition on the disk (NixOS ISO may auto-mount EFI etc.)
-lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^$' | while read -r mp; do
-    umount -R "$mp" 2>/dev/null || true
+for mp in $(timeout 5 lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^$'); do
+    timeout 5 umount -R "$mp" 2>/dev/null || true
 done
 # Deactivate all LVM volume groups (whatever they're named)
 if command -v vgchange >/dev/null 2>&1; then
-    vgchange -an 2>/dev/null || true
+    timeout 5 vgchange -an 2>/dev/null || true
 fi
 # Close all LUKS mappings (whatever they're named)
 if command -v cryptsetup >/dev/null 2>&1; then
     for mapping in $(ls /dev/mapper 2>/dev/null | grep -v '^control$'); do
-        cryptsetup luksClose "$mapping" 2>/dev/null || true
+        timeout 3 cryptsetup luksClose "$mapping" 2>/dev/null || true
     done
 fi
 
@@ -278,12 +279,12 @@ fi
 # force kernel to drop old partition nodes, then wipefs for filesystem signatures
 info "Wiping old partition table and filesystem signatures..."
 # 1. dd first — wipe GPT header (1 MiB covers protective MBR + GPT header + start of GPT array)
-dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
+timeout 5 dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
 # 2. Force kernel to drop old partition nodes (partx is more thorough than blockdev)
-partx -d "$DISK" 2>/dev/null || true
-blockdev --rereadpt "$DISK" 2>/dev/null || true
+timeout 3 partx -d "$DISK" 2>/dev/null || true
+timeout 3 blockdev --rereadpt "$DISK" 2>/dev/null || true
 # 3. Then wipefs for all filesystem signatures (ext4/vfat/LVM2_member/LUKS...)
-wipefs -af "$DISK" 2>/dev/null || true
+timeout 10 wipefs -af "$DISK" 2>/dev/null || true
 sync
 
 # =============================================

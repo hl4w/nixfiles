@@ -255,22 +255,22 @@ fi
 
 # 卸载可能已挂载的分区 + 清理所有 LVM / LUKS 残留
 # 真实环境可能有非默认名的 VG / cryptsetup mapping，不能只清理我们自己的
+# 所有操作都加 timeout —— stale mount / 断开的设备会让 umount 卡 2 分钟
 info "清理已有挂载、LVM 和 LUKS 设备..."
-swapoff -a 2>/dev/null || true
-# 卸载所有挂载点（不仅仅是 /mnt）
-umount -R /mnt 2>/dev/null || true
+timeout 5 swapoff -a 2>/dev/null || true
+timeout 5 umount -R /mnt 2>/dev/null || true
 # 卸载磁盘上所有分区（NixOS ISO 可能自动挂载了 EFI 等）
-lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^$' | while read -r mp; do
-    umount -R "$mp" 2>/dev/null || true
+for mp in $(timeout 5 lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^$'); do
+    timeout 5 umount -R "$mp" 2>/dev/null || true
 done
 # 停用所有 LVM 卷组（不管叫什么名字）
 if command -v vgchange >/dev/null 2>&1; then
-    vgchange -an 2>/dev/null || true
+    timeout 5 vgchange -an 2>/dev/null || true
 fi
 # 关闭所有 LUKS 映射（不管叫什么名字）
 if command -v cryptsetup >/dev/null 2>&1; then
     for mapping in $(ls /dev/mapper 2>/dev/null | grep -v '^control$'); do
-        cryptsetup luksClose "$mapping" 2>/dev/null || true
+        timeout 3 cryptsetup luksClose "$mapping" 2>/dev/null || true
     done
 fi
 
@@ -279,12 +279,12 @@ fi
 # 如果此时 GPT 头还在，内核可能重新识别旧分区
 info "擦除旧分区表与文件系统签名..."
 # 1. dd 先擦 GPT 头（前 1MiB = protective MBR + GPT header + GPT partition array 开头）
-dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
+timeout 5 dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
 # 2. 强制内核丢弃这块盘上所有旧分区节点（partx 比 blockdev 更彻底）
-partx -d "$DISK" 2>/dev/null || true
-blockdev --rereadpt "$DISK" 2>/dev/null || true
+timeout 3 partx -d "$DISK" 2>/dev/null || true
+timeout 3 blockdev --rereadpt "$DISK" 2>/dev/null || true
 # 3. 再 wipefs 清所有文件系统签名（ext4/vfat/LVM2_member/LUKS...）
-wipefs -af "$DISK" 2>/dev/null || true
+timeout 10 wipefs -af "$DISK" 2>/dev/null || true
 sync
 
 # =============================================
