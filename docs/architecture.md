@@ -16,7 +16,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   ├── desktop-common.nix # 桌面通用配置（用户组等）
 │   │   └── hardware-common.nix # 硬件通用配置（GPU、音频基础）
 │   ├── demo/             # 预置 demo 主机（全新 clone 可直接构建，Hyprland + SDDM + Fcitx5 + WowType）
-│   │   └── configuration.nix
+│   │   └── configuration.nix  # import disk-auto.nix — 自动探测 VMware/QEMU/KVM 磁盘布局
 │   └── <host>/           # 新主机目录（install.sh 生成或手动创建）
 │       └── configuration.nix
 ├── modules/              # 可复用的系统模块
@@ -29,6 +29,10 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   ├── mouse.nix       # 鼠标侧键配置说明
 │   │   ├── nvidia.nix
 │   │   ├── qemu-guest-agent.nix # QEMU Guest Agent（mkDefault true，hypervisor 自动探测）
+│   │   ├── disk-auto.nix        # ⭐ demo 主机磁盘自动探测 — 求值期读 DMI + /dev 选 disk-qemu/vmware-sata/vmware-nvme
+│   │   ├── disk-qemu.nix       # QEMU/KVM/Proxmox virtio → /dev/vda1/vda2/vda3
+│   │   ├── disk-sata.nix # VMware SATA (vmw_pvscsi) → /dev/sda1/sda2/sda3
+│   │   ├── disk-vmware-nvme.nix # VMware NVMe (vmware-nvme) → /dev/nvme0n1p1/p2/p3
 │   │   └── sound.nix       # 音频配置
 │   ├── desktops/         # 桌面环境配置（NixOS 系统级）
 │   │   ├── desktop.nix    # 桌面配置模块（动态选择窗口管理器和 shell）
@@ -229,6 +233,7 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 ### 输出 (outputs)
 
 - **nixosConfigurations**: 由 `builtins.readDir` 自动发现 `hosts/*` 子目录生成；仓库预置 demo 主机，用户通过 install.sh 生成新主机
+- **demo 主机 hypervisor 自动适配**: `hosts/demo/configuration.nix` import `modules/hardware/disk-auto.nix`，在 **求值期**（而非运行时）用 `builtins.readFile` 读 DMI (`/sys/class/dmi/id/*`) + `builtins.pathExists` 查 `/dev/vda` `/dev/sda` `/dev/nvme0n1`，自动选对 `disk-qemu.nix`（QEMU/KVM）/ `disk-sata.nix`（VMware SATA + VirtualBox）/ `disk-vmware-nvme.nix`（VMware NVMe）。**为什么不能 mkDefault？** NixOS fileSystems 是纯求值期静态的（不像 qemu-guest-agent 那样可以运行时 systemd 服务自动判断 hypervisor）；disk-auto.nix 等价于在运行前最后一刻做判断。Guest Additions 层（qemu-guest-agent / open-vm-tools / VirtualBox Guest Additions）统一用 mkDefault，在 `modules/services/virtualisation.nix` + `modules/hardware/qemu-guest-agent.nix` 里声明。真实机器用 `nixos-generate-config` 生成 hardware-configuration.nix 会覆盖 disk-auto.nix 的值
 - **不定义 checks 输出**: `nix flake check` 会自动对所有 `nixosConfigurations` 做 evaluate + build 验证（等价于对每个主机跑 `config.system.build.toplevel`）。手动写 checks 会因类型不匹配而报错（见 flake.nix 注释）
 
 ### 添加新主机

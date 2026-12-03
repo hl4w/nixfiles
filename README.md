@@ -1,4 +1,4 @@
-# HL4W（Hack Linux for Workflow） - Nixfiles for NixOS
+﻿# HL4W（Hack Linux for Workflow） - Nixfiles for NixOS
 
 **Version: v0.1.0**
 
@@ -55,7 +55,26 @@
 
 ## 快速体验（无需 install.sh）
 
-仓库预置了 **demo** 主机（Hyprland + SDDM + Fcitx5 + WowType，QEMU/VMware 通用硬件），clone 后即可直接构建验证 flake 结构：
+仓库预置了 **demo** 主机（Hyprland + SDDM + Fcitx5 + WowType），磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读 DMI + `/dev` 设备路径，自动选对的 `/dev/vda*`（QEMU/KVM）或 `/dev/sda*` / `/dev/nvme0n1p*`（VMware）。
+
+### demo 主机可直接运行的场景
+
+| Hypervisor | 磁盘控制器 | 自动选择的模块 | 设备路径 | 备注 |
+|------------|-----------|---------------|---------|------|
+| **VMware Workstation/ESXi** | SATA (vmw_pvscsi) | `disk-sata.nix` | `/dev/sda*` | VMware 默认；需开启 "Accelerate 3D graphics" |
+| **VMware (NVMe 模式)** | NVMe (vmware-nvme) | `disk-vmware-nvme.nix` | `/dev/nvme0n1p*` | 需在 VM 设置里手动添加 NVMe 控制器 |
+| **VirtualBox** | SATA (AHCI) | `disk-sata.nix` | `/dev/sda*` | 默认 SATA；已包含 Guest Additions (`virtualisation.virtualbox.guest.enable`)，提供时间同步、剪贴板共享、分辨率自适应 |
+| **QEMU / KVM** | virtio-blk（默认） | `disk-qemu.nix` | `/dev/vda*` | qemu-system-x86_64 默认就是 virtio |
+| **Proxmox VE** | virtio-blk | `disk-qemu.nix` | `/dev/vda*` | 同 QEMU/KVM |
+
+### demo 主机不适用的场景
+
+以下场景请不要直接用 demo 部署——跑 `sudo nixos-generate-config --show-hardware-config` 生成那台机器专属的 `hardware-configuration.nix`（会覆盖 disk-auto.nix 的 fileSystems）：
+
+- **Hyper-V / Xen / bhyve**（磁盘控制器不在探测范围内）
+- **真实物理机**（即使探测碰巧猜对了设备路径，也建议用 nixos-generate-config 拿正确 UUID 和分区表）
+- **LVM / LUKS / 自定义分区表**（demo 固定 GPT + EFI 1G + root / swap 三分区）
+- **ARM / aarch64 / RISC-V**（demo 按 x86_64 编译）
 
 ```bash
 # clone 仓库（flake.lock 已入库，无需 nix flake update）
@@ -71,9 +90,12 @@ nix flake check
 # 构建 demo 主机
 nix build .#nixosConfigurations.demo.config.system.build.toplevel
 
-# 部署到 VMware 或 QEMU 虚拟机（登录用户 demo，密码 demo）
+# 部署到 VMware / VirtualBox / QEMU 虚拟机（登录用户 demo，密码 demo）
+# 首次部署前建议先确认 disk-auto.nix 选对了模块:
+#   nix eval .#nixosConfigurations.demo.config.fileSystems."/".device
 # VMware 需启用 "Accelerate 3D graphics"
-# QEMU/KVM 已内置 qemu-guest-agent 模块（modules/hardware/qemu-guest-agent.nix）
+# VirtualBox 已包含 Guest Additions（vboxvideo + VBoxService）
+# QEMU/KVM 已内置 qemu-guest-agent（mkDefault 自动探测）
 sudo nixos-rebuild switch --flake .#demo
 ```
 

@@ -1,4 +1,4 @@
-# HL4W NixOS Configuration Changelog
+﻿# HL4W NixOS Configuration Changelog
 
 所有重要的项目变更都将记录在此文件中。
 
@@ -10,9 +10,12 @@
 > 社区版首次发布。Phase 1 重构完成：flake 自动发现主机、install.sh 不再修改已跟踪文件、预置 demo 主机、模块体系简化。
 
 ### 2026-12-03
+- **demo 主机 hypervisor 自动探测磁盘布局**（`modules/hardware/disk-auto.nix` + `hosts/demo/configuration.nix`）：fileSystems 从 hardware-configuration.nix 抽离，拆成 `disk-qemu.nix`（/dev/vda*）/ `disk-sata.nix`（/dev/sda*，VirtualBox 也复用）/ `disk-vmware-nvme.nix`（/dev/nvme0n1p*）三个独立模块；disk-auto.nix 在 **Nix 求值期** 用 `builtins.readFile` 读 DMI (`/sys/class/dmi/id/*`) + `builtins.pathExists` 查 `/dev/{vda,sda,nvme0n1}` 自动选对模块，优先级 DMI > 设备路径 > fallback disk-qemu.nix。真实机器用 nixos-generate-config 生成 hardware-configuration.nix 后自动覆盖（后声明的模块覆盖前面的）
+- **VirtualBox hypervisor 支持**：disk-auto.nix 新增 DMI 关键字 "VirtualBox"/"Oracle"/"innotek"，复用 disk-sata.nix（VirtualBox 默认 SATA → /dev/sda*）；hardware-configuration.nix 补 vboxvideo/vboxguest/vboxsf 内核模块；modules/services/virtualisation.nix 加 `virtualisation.virtualbox.guest.enable = mkDefault true`（Guest Additions，提供时间同步/剪贴板/分辨率自适应）
+- **为什么不能 mkDefault 自动探测 fileSystems？** NixOS fileSystems 是纯求值期静态的（不像 qemu-guest-agent 那样可以运行时 systemd 服务自动判断 hypervisor），disk-auto.nix 等价于"运行前最后一刻"做决定
 - **替换 nemo + nemo-extensions 为 nemo-with-extensions 聚合包**（`home/common/apps.nix`）：nixpkgs 顶层无单独 `nemo-extensions` 属性，`nemo-with-extensions` 自动拉入 nemo 本体 + fileroller/gtkhash/media-columns/renamer 等常用扩展
 - **新增 keepassxc / vscodium**（`home/common/apps.nix`）：密码管理器 + VSCodium 编辑器（开源版 VS Code）
-- **文档全量核验 + 排版统一**（`docs/*.md`）：修复 8 处事实漂移（上轮）+ 6 处 nemo 引用 + 3 处 CHANGELOG demo 应用列表，统一中英文包列表分隔符
+- **文档全量核验 + demo 适配场景说明**（`README.md` / `README_en.md` / `docs/architecture.md` / `_en.md`）：快速体验段新增 hypervisor 支持表（VMware SATA/NVMe、VirtualBox、QEMU/KVM、Proxmox）和不适用场景（Hyper-V/Xen/bhyve、物理机、LVM/LUKS、ARM），architecture 目录树补 disk-*.nix 说明，outputs 段解释"为什么 fileSystems 不能 mkDefault"
 
 ### Added
 - **预置 demo 主机**（`hosts/demo/configuration.nix` + `home/hosts/demo.nix`）: 全新 clone 后不跑 install.sh 也能直接 `nix flake check` / `nix build .#nixosConfigurations.demo`。QEMU/VMware 通用硬件（vmwgfx + virtio + modesetting），Hyprland + SDDM + Fcitx5 + WowType + Catppuccin + 最小应用集（foot / rofi / nemo-with-extensions / evince / loupe / firefox / keepassxc / vscodium）。用户名 `demo`，由 `home-manager.users.demo = import ../../home/hosts/demo.nix` 在主机配置里声明

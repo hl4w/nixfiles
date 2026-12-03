@@ -1,14 +1,14 @@
-# Demo 主机配置 - Hyprland + QEMU/VMware 通用
+﻿# Demo 主机配置 - Hyprland + QEMU/VMware 通用
 # 社区版预置: 全新 clone 后 `nix flake check` + `nix build .#nixosConfigurations.demo` 都能过
 # 硬件支持: vmwgfx (VMware) + virtio (QEMU) + modesetting (fallback)
 #
 # 磁盘布局（fileSystems / swapDevices）:
 #   默认用 disk-auto.nix 自动探测 —— 求值期读 /sys DMI + /dev 设备路径，
-#   自动在 disk-qemu.nix / disk-vmware-sata.nix / disk-vmware-nvme.nix 中选一个。
+#   自动在 disk-qemu.nix / disk-sata.nix / disk-vmware-nvme.nix 中选一个。
 #
 #   如需手动锁定: 注释掉 disk-auto.nix，取消注释对应模块即可:
 #     QEMU / KVM / Proxmox virtio   →  disk-qemu.nix         (/dev/vda*)
-#     VMware SATA (vmw_pvscsi)      →  disk-vmware-sata.nix  (/dev/sda*)
+#     VMware SATA (vmw_pvscsi)      →  disk-sata.nix  (/dev/sda*)
 #     VMware NVMe (vmware-nvme)     →  disk-vmware-nvme.nix  (/dev/nvme0n1p*)
 #
 #   真实部署: 用 `sudo nixos-generate-config --show-hardware-config` 生成
@@ -27,7 +27,7 @@
 
     # 手动锁定（需要时把 disk-auto.nix 注释掉，改用下面其中一行）:
     # ../../modules/hardware/disk-qemu.nix           # QEMU / KVM / Proxmox virtio (/dev/vda*)
-    # ../../modules/hardware/disk-vmware-sata.nix    # VMware SATA (vmw_pvscsi, /dev/sda*)
+    # ../../modules/hardware/disk-sata.nix    # VMware SATA (vmw_pvscsi, /dev/sda*)
     # ../../modules/hardware/disk-vmware-nvme.nix    # VMware NVMe (vmware-nvme, /dev/nvme0n1p*)
 
     ../../modules/desktops/desktop.nix  # Hyprland + fcitx5 + WowType + SDDM + 主题

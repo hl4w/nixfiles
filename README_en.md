@@ -1,4 +1,4 @@
-# HL4W (Hack Linux for Workflow) - Nixfiles for NixOS
+﻿# HL4W (Hack Linux for Workflow) - Nixfiles for NixOS
 
 **Version: v0.1.0**
 
@@ -55,7 +55,26 @@ A modern configuration repository built on NixOS 26.05, featuring a deeply tuned
 
 ## Quick Try (no install.sh required)
 
-The repository ships a pre-built **demo** host (Hyprland + SDDM + Fcitx5 + WowType, QEMU/VMware generic hardware). Clone and build it right away to verify the flake:
+The repository ships a pre-built **demo** host (Hyprland + SDDM + Fcitx5 + WowType). Disk layout is auto-detected at Nix eval time by `modules/hardware/disk-auto.nix` — reads DMI (`/sys/class/dmi/id/*`) + `/dev` paths, picks the correct `/dev/vda*` (QEMU/KVM) or `/dev/sda*` / `/dev/nvme0n1p*` (VMware).
+
+### Supported hypervisors for direct demo deploy
+
+| Hypervisor | Disk controller | Auto-picked module | Device path | Notes |
+|------------|----------------|--------------------|-------------|-------|
+| **VMware Workstation/ESXi** | SATA (vmw_pvscsi) | `disk-sata.nix` | `/dev/sda*` | VMware default; enable "Accelerate 3D graphics" |
+| **VMware (NVMe mode)** | NVMe (vmware-nvme) | `disk-vmware-nvme.nix` | `/dev/nvme0n1p*` | Add NVMe controller in VM settings manually |
+| **VirtualBox** | SATA (AHCI) | `disk-sata.nix` | `/dev/sda*` | Default SATA; Guest Additions included (`virtualisation.virtualbox.guest.enable`) for time sync, clipboard, auto-resize |
+| **QEMU / KVM** | virtio-blk (default) | `disk-qemu.nix` | `/dev/vda*` | `qemu-system-x86_64` defaults to virtio |
+| **Proxmox VE** | virtio-blk | `disk-qemu.nix` | `/dev/vda*` | Same as QEMU/KVM |
+
+### Scenarios where demo is NOT recommended
+
+Run `sudo nixos-generate-config --show-hardware-config` on those machines (its output overrides disk-auto.nix's `fileSystems`):
+
+- **Hyper-V / Xen / bhyve** (disk controller not covered)
+- **Bare-metal physical machines** (even if auto-detection happens to guess right, use nixos-generate-config for proper UUIDs and partition tables)
+- **LVM / LUKS / custom partitioning** (demo assumes GPT + EFI 1G + root/swap 3 partitions)
+- **ARM / aarch64 / RISC-V** (demo targets x86_64)
 
 ```bash
 # clone (flake.lock is committed, no nix flake update needed)
@@ -71,9 +90,12 @@ nix flake check
 # build the demo host
 nix build .#nixosConfigurations.demo.config.system.build.toplevel
 
-# deploy into a VMware or QEMU VM (login: demo / demo)
+# deploy into a VMware / VirtualBox / QEMU VM (login: demo / demo)
+# First-time sanity check — confirm disk-auto picked the right module:
+#   nix eval .#nixosConfigurations.demo.config.fileSystems."/".device
 # VMware: enable "Accelerate 3D graphics"
-# QEMU/KVM: qemu-guest-agent is already included via modules/hardware/qemu-guest-agent.nix
+# VirtualBox: Guest Additions included (vboxvideo + VBoxService)
+# QEMU/KVM: qemu-guest-agent already included (mkDefault, auto-detected)
 sudo nixos-rebuild switch --flake .#demo
 ```
 

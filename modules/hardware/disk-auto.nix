@@ -1,14 +1,15 @@
-# 自动探测 hypervisor 并选择正确的磁盘布局
+﻿# 自动探测 hypervisor 并选择正确的磁盘布局
 #
 # 探测策略（Nix 求值期，builtins 系列纯函数 + 内核已挂载的 /sys /dev）：
 #   1. 读 DMI 信息 —— hypervisor 厂商名/产品名都会留明文标记
 #      /sys/class/dmi/id/sys_vendor + /sys/class/dmi/id/product_name
-#        VMware → "VMware, Inc." / "VMware Virtual Platform" / ...
-#        QEMU/KVM → "QEMU" / "KVM" / "Bochs" (KVM 宿主机模拟 QEMU)
+#        VMware     → "VMware, Inc." / "VMware Virtual Platform" / ...
+#        VirtualBox → "VirtualBox" / "Oracle" / "innotek GmbH"
+#        QEMU/KVM   → "QEMU" / "KVM" / "Bochs" (KVM 宿主机模拟 QEMU)
 #   2. 设备路径交叉验证 —— DMI 可能不准（某些平台桥接了 DMI）
-#        /dev/vda 存在 → QEMU virtio
-#        /dev/sda 存在 → VMware SATA / 通用 SATA
-#        /dev/nvme0n1 存在 → VMware NVMe / 真实物理机 NVMe
+#        /dev/vda 存在      → QEMU virtio
+#        /dev/sda 存在      → VMware SATA / VirtualBox SATA / 通用 SATA
+#        /dev/nvme0n1 存在  → VMware NVMe / 真实物理机 NVMe
 #   3. 最终 fallback → disk-qemu.nix
 #      （chroot / 构建环境 / flake check 里 /sys /dev 不可用时的兜底）
 #
@@ -45,16 +46,20 @@ let
   hasNvme = builtins.pathExists "/dev/nvme0n1";  # VMware NVMe 控制器
 
   # ===== 3. DMI 关键字匹配 =====
-  isVMware = any (lib.hasInfix _ dmiInfo) [ "VMware" "VMware, Inc." ];
+  isVMware    = any (lib.hasInfix _ dmiInfo) [ "VMware" "VMware, Inc." ];
+  isVirtualBox = any (lib.hasInfix _ dmiInfo) [ "VirtualBox" "Oracle" "innotek" ];
   # KVM 宿主机模拟 QEMU，所以 KVM guest 也会报 "QEMU"
-  isQEMU  = any (lib.hasInfix _ dmiInfo) [ "QEMU" "KVM" "Bochs" "QEMU Virtual" ];
+  isQEMU      = any (lib.hasInfix _ dmiInfo) [ "QEMU" "KVM" "Bochs" "QEMU Virtual" ];
 
   # ===== 4. 选目标 disk 模块 =====
   # 优先级: DMI hypervisor 标记 > 设备路径特征 > 兜底
+  # VirtualBox 默认 SATA → 和 VMware SATA 用同一模块 (/dev/sda*)
   diskPath =
     if isVMware then
       if hasNvme then ./disk-vmware-nvme.nix
-      else ./disk-vmware-sata.nix
+      else ./disk-sata.nix
+    else if isVirtualBox then
+      ./disk-sata.nix           # VirtualBox 默认 SATA → /dev/sda*
     else if isQEMU || hasVda then
       ./disk-qemu.nix
     else if hasNvme then
@@ -62,7 +67,7 @@ let
       # 保守选 VMware NVMe（demo VM 场景优先）
       ./disk-vmware-nvme.nix
     else if hasSda then
-      ./disk-vmware-sata.nix
+      ./disk-sata.nix
     else
       # 最终兜底: disk-qemu.nix（chroot / 构建环境 / flake check 里设备路径不可达）
       ./disk-qemu.nix;

@@ -1,11 +1,11 @@
-# QEMU / KVM virtio 磁盘布局
+﻿# QEMU / KVM virtio 磁盘布局
 #
 # 对应设备路径:
 #   /dev/vda1 — root (ext4)
 #   /dev/vda2 — /boot (vfat, EFI)
 #   /dev/vda3 — swap
 #
-# 如果部署到 VMware，需要换成 disk-vmware-sata.nix 或 disk-vmware-nvme.nix
+# 如果部署到 VMware，需要换成 disk-sata.nix 或 disk-vmware-nvme.nix
 # （在 hosts/<hostname>/configuration.nix 的 imports 里切换一行即可）。
 
 { config, lib, pkgs, ... }:

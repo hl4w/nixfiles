@@ -1,4 +1,4 @@
-# HL4W NixOS Configuration Changelog
+﻿# HL4W NixOS Configuration Changelog
 
 All significant project changes will be documented in this file.
 
@@ -10,9 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 > First community release. Phase 1 refactoring complete: auto-discover hosts, install.sh no longer modifies tracked files, preset demo host, simplified module hierarchy.
 
 ### 2026-12-03
+- **Demo hypervisor-aware disk auto-detection** (`modules/hardware/disk-auto.nix` + `hosts/demo/configuration.nix`): Split fileSystems out of hardware-configuration.nix into 3 per-hypervisor modules — `disk-qemu.nix` (`/dev/vda*`), `disk-sata.nix` (`/dev/sda*`, also reused by VirtualBox), `disk-vmware-nvme.nix` (`/dev/nvme0n1p*`). disk-auto.nix uses `builtins.readFile` on DMI (`/sys/class/dmi/id/*`) + `builtins.pathExists` on `/dev/{vda,sda,nvme0n1}` **at Nix eval time** to pick the correct module. Priority: DMI marker > device path > fallback disk-qemu.nix. On real hardware, `nixos-generate-config` generates a full `hardware-configuration.nix` that overrides disk-auto.nix
+- **VirtualBox hypervisor support**: disk-auto.nix gained DMI keywords "VirtualBox"/"Oracle"/"innotek", reuses disk-sata.nix (VirtualBox defaults to SATA → `/dev/sda*`); hardware-configuration.nix gained vboxvideo/vboxguest/vboxsf kernel modules; `modules/services/virtualisation.nix` added `virtualisation.virtualbox.guest.enable = mkDefault true` (Guest Additions — time sync, clipboard, auto-resize)
+- **Why can't fileSystems use mkDefault?** NixOS `fileSystems` is purely evaluated at build time (unlike qemu-guest-agent, which is late-bound by a runtime systemd service). disk-auto.nix is "the last moment before runtime" to decide
 - **Replaced nemo + nemo-extensions with nemo-with-extensions aggregate** (`home/common/apps.nix`): nixpkgs has no top-level `nemo-extensions` attribute; `nemo-with-extensions` pulls in nemo + fileroller/gtkhash/media-columns/renamer etc. automatically
 - **Added keepassxc / vscodium** (`home/common/apps.nix`): Password manager + VSCodium editor (open-source VS Code)
-- **Full document audit + formatting unification** (`docs/*.md`): Fixed 8 fact drifts (previous round) + 6 nemo references + 3 CHANGELOG demo app lists; unified package list separators across CN/EN
+- **Full document audit + demo adaptability guide** (`README_en.md` + `docs/architecture_en.md`): Quick Try section now has a hypervisor support table (VMware SATA/NVMe, VirtualBox, QEMU/KVM, Proxmox) + a "scenarios NOT recommended" list (Hyper-V/Xen/bhyve, bare-metal, LVM/LUKS, ARM). Architecture tree updated with disk-*.nix entries; outputs section explains the "why not mkDefault" trade-off
 
 ### Added
 - **Preset demo host** (`hosts/demo/configuration.nix` + `home/hosts/demo.nix`): A fresh clone works out of the box with `nix flake check` / `nix build .#nixosConfigurations.demo`. QEMU/VMware generic hardware (vmwgfx + virtio + modesetting), Hyprland + SDDM + Fcitx5 + WowType + Catppuccin + minimal apps (foot / rofi / nemo-with-extensions / evince / loupe / firefox / keepassxc / vscodium). Username `demo`, declared via `home-manager.users.demo = import ../../home/hosts/demo.nix` inside the host config

@@ -25,18 +25,21 @@
       };
     };
 
-    # 内核模块 — VM 常用驱动（同时覆盖 QEMU/KVM + VMware，非对应 hypervisor 上模块不加载无副作用）
+    # 内核模块 — VM 常用驱动（同时覆盖 QEMU/KVM + VMware + VirtualBox，非对应 hypervisor 上模块不加载无副作用）
     initrd.availableKernelModules = [
       "virtio_pci"   # QEMU/KVM virtio
       "vmw_pvscsi"   # VMware paravirtual SCSI
-      "ahci"         # SATA 通用
+      "ahci"         # SATA 通用（VMware + VirtualBox 默认 SATA 控制器）
       "xhci_pci"     # USB 3.0
-      "e1000"        # 虚拟网卡 fallback
+      "e1000"        # 虚拟网卡 fallback（VMware / VirtualBox / QEMU 都支持）
     ];
     kernelModules = [
       "virtio_net"
       "virtio_blk"
-      "vmw_vmci"
+      "vmw_vmci"          # VMware guest 通信
+      "vboxvideo"         # VirtualBox 显卡驱动
+      "vboxguest"         # VirtualBox Guest Additions 内核接口
+      "vboxsf"            # VirtualBox 共享文件夹
     ];
   };
 
