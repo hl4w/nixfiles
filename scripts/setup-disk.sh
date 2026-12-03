@@ -340,10 +340,11 @@ partprobe "$DISK" 2>/dev/null || true
 
 # 暴力：删除所有内核已知的旧分区节点，让它重新读 GPT
 # ls /sys/block/sda/sda* 列出 sda1 sda2 ...
-for p in /sys/block/$(basename "$DISK")/$(basename "$DISK")*; do
+SYSFS_BLOCK="/sys/block/$(basename "$DISK")"
+for p in "$SYSFS_BLOCK"/$(basename "$DISK")*; do
     [ -d "$p" ] || continue
     pnum="${p##*}"                      # sda1 → 1
-    echo "-$pnum" > "$DISK/partition" 2>/dev/null || true   # 从 /sys/block/sda/partition 删除
+    echo "-$pnum" > "$SYSFS_BLOCK/partition" 2>/dev/null || true   # 从 /sys/block/sda/partition 删除
     partx -d -p "$pnum" "$DISK" 2>/dev/null || true
 done
 

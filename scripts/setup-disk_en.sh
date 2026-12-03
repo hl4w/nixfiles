@@ -342,10 +342,11 @@ partprobe "$DISK" 2>/dev/null || true
 
 # Brute force: remove EVERY old partition node that the kernel knows about,
 # forcing it to re-read the GPT from disk
-for p in /sys/block/$(basename "$DISK")/$(basename "$DISK")*; do
+SYSFS_BLOCK="/sys/block/$(basename "$DISK")"
+for p in "$SYSFS_BLOCK"/$(basename "$DISK")*; do
     [ -d "$p" ] || continue
     pnum="${p##*}"                      # sda1 → 1
-    echo "-$pnum" > "$DISK/partition" 2>/dev/null || true
+    echo "-$pnum" > "$SYSFS_BLOCK/partition" 2>/dev/null || true
     partx -d -p "$pnum" "$DISK" 2>/dev/null || true
 done
 
