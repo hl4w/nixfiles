@@ -261,6 +261,16 @@ umount -R /mnt 2>/dev/null || true
 vgchange -an vg 2>/dev/null || true
 cryptsetup luksClose cryptroot 2>/dev/null || true
 
+# Wipe old partition table and filesystem signatures
+# Disks that previously ran NixOS or other OS leave behind GPT/MBR/ext4/vfat/
+# LVM2_member/LUKS signatures that make parted/mkfs/pvcreate refuse to overwrite
+# or prompt interactively — wipefs -a clears everything in one shot
+info "Wiping old partition table and filesystem signatures..."
+wipefs -af "$DISK" 2>/dev/null || true
+# Extra safeguard: dd the first 1 MiB (GPT header + MBR) so parted mklabel never asks
+dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
+sync
+
 # Create partition table
 info "Creating GPT partition table..."
 parted -s "$DISK" -- mklabel gpt

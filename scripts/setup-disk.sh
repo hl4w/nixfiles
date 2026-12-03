@@ -260,6 +260,15 @@ umount -R /mnt 2>/dev/null || true
 vgchange -an vg 2>/dev/null || true
 cryptsetup luksClose cryptroot 2>/dev/null || true
 
+# 擦除旧分区表和文件系统签名
+# 磁盘可能之前装过 NixOS / 其他系统，残留的 GPT / MBR / ext4 / vfat / LVM2_member / LUKS 签名
+# 会让 parted / mkfs / pvcreate 拒绝覆盖或交互提示 —— wipefs -a 一次性清空
+info "擦除旧分区表与文件系统签名..."
+wipefs -af "$DISK" 2>/dev/null || true
+# 额外保护：dd 擦除前 1MiB（GPT 头和 MBR），即使 wipefs 失败也能让 parted mklabel 不询问
+dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
+sync
+
 # 创建分区表
 info "创建 GPT 分区表..."
 parted -s "$DISK" -- mklabel gpt
