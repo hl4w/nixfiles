@@ -286,28 +286,72 @@ blockdev --rereadpt "$DISK" 2>/dev/null || true
 wipefs -af "$DISK" 2>/dev/null || true
 sync
 
-# Create partition table
-info "Creating GPT partition table..."
-parted -s "$DISK" -- mklabel gpt
+# =============================================
+# Install required tools (NixOS ISO may not ship gptfdisk / sgdisk)
+# =============================================
+if ! command -v sgdisk >/dev/null 2>&1; then
+    info "Installing gptfdisk (sgdisk)..."
+    if command -v nix-env >/dev/null 2>&1; then
+        nix-env -iA nixos.gptfdisk -q 2>/dev/null || true
+    fi
+    if ! command -v sgdisk >/dev/null 2>&1; then
+        warn "sgdisk install failed, falling back to parted (known to fail on some kernels)"
+    fi
+fi
 
-# Create EFI partition (512MiB)
-info "Creating EFI partition..."
-parted -s "$DISK" -- mkpart ESP fat32 1MiB 512MiB
-parted -s "$DISK" -- set 1 esp on
+# =============================================
+# Create GPT partition table — using sgdisk (gptfdisk) instead of parted
+# Reason: parted's mklabel gpt internally calls BLRRDPT ioctl to make the
+#         kernel refresh the partition table, which gets rejected as long as
+#         the kernel considers any old partition "in use" (stale device
+#         references, udev DB entries, etc.). sgdisk writes GPT data
+#         structures directly to disk without triggering kernel ioctls;
+#         one partprobe after creation is enough for the kernel to pick it up.
+# =============================================
 
-# Create the data partition (a LUKS container with encryption, otherwise a plain LVM PV)
-info "Creating data partition..."
-parted -s "$DISK" -- mkpart primary 512MiB 100%
+if command -v sgdisk >/dev/null 2>&1; then
+    info "Creating GPT partition with sgdisk..."
 
-# Notify the kernel — triple insurance: partprobe + partx + blockdev
+    # 1. Zero all GPT data (equivalent to parted mklabel gpt + wipe)
+    sgdisk -Z "$DISK"
+
+    # 2. EFI partition (512 MiB), type EF00 (EFI System)
+    sgdisk -n 1:1MiB:512MiB -t 1:EF00 "$DISK"
+
+    # 3. Data partition (rest of disk), type 8300 (Linux filesystem)
+    #    End 0 = "end of disk"
+    sgdisk -n 2:512MiB:0 -t 2:8300 "$DISK"
+
+    # 4. Set EFI attributes (legacy BIOS bootable, prevents VMs that can't boot from GPT ESP)
+    sgdisk -A 1:set:2 "$DISK"
+else
+    warn "sgdisk (gptfdisk) not available, falling back to parted"
+    info "Install first in the ISO environment: nix-shell -p gptfdisk"
+
+    info "Creating GPT partition table..."
+    parted -s "$DISK" -- mklabel gpt
+
+    info "Creating EFI partition (512MiB)..."
+    parted -s "$DISK" -- mkpart ESP fat32 1MiB 512MiB
+    parted -s "$DISK" -- set 1 esp on
+
+    info "Creating data partition..."
+    parted -s "$DISK" -- mkpart primary 512MiB 100%
+fi
+
+# Notify the kernel — sgdisk does NOT trigger kernel ioctls, must refresh explicitly
 info "Refreshing kernel partition table..."
 partprobe "$DISK" 2>/dev/null || true
-partx -u "$DISK" 2>/dev/null || true
-blockdev --rereadpt "$DISK" 2>/dev/null || true
 udevadm settle 2>/dev/null || true
 
+# Device node resolution (both tools follow standard naming)
 EFI_PART="$(part_name "$DISK" 1)"
 DATA_PART="$(part_name "$DISK" 2)"
+# fallback: if part_name helper unavailable, concatenate directly
+if [ -z "$EFI_PART" ]; then
+    EFI_PART="${DISK}1"
+    DATA_PART="${DISK}2"
+fi
 
 # Wait for device nodes to appear (udev can lag)
 for i in 1 2 3 4 5; do
