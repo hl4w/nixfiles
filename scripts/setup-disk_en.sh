@@ -254,21 +254,36 @@ if ! confirm "This operation will erase ALL DATA on $DISK! Continue?"; then
     exit 0
 fi
 
-# Unmount possibly mounted partitions
-info "Unmounting mounted partitions..."
+# Unmount possibly mounted partitions + clean all LVM / LUKS remnants
+info "Cleaning existing mounts, LVM and LUKS devices..."
 swapoff -a 2>/dev/null || true
 umount -R /mnt 2>/dev/null || true
-vgchange -an vg 2>/dev/null || true
-cryptsetup luksClose cryptroot 2>/dev/null || true
+# Unmount any partition on the disk (NixOS ISO may auto-mount EFI etc.)
+lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^$' | while read -r mp; do
+    umount -R "$mp" 2>/dev/null || true
+done
+# Deactivate all LVM volume groups (whatever they're named)
+if command -v vgchange >/dev/null 2>&1; then
+    vgchange -an 2>/dev/null || true
+fi
+# Close all LUKS mappings (whatever they're named)
+if command -v cryptsetup >/dev/null 2>&1; then
+    for mapping in $(ls /dev/mapper 2>/dev/null | grep -v '^control$'); do
+        cryptsetup luksClose "$mapping" 2>/dev/null || true
+    done
+fi
 
 # Wipe old partition table and filesystem signatures
-# Disks that previously ran NixOS or other OS leave behind GPT/MBR/ext4/vfat/
-# LVM2_member/LUKS signatures that make parted/mkfs/pvcreate refuse to overwrite
-# or prompt interactively — wipefs -a clears everything in one shot
+# Order matters: dd first (wipes GPT header before udev re-reads), then partx to
+# force kernel to drop old partition nodes, then wipefs for filesystem signatures
 info "Wiping old partition table and filesystem signatures..."
-wipefs -af "$DISK" 2>/dev/null || true
-# Extra safeguard: dd the first 1 MiB (GPT header + MBR) so parted mklabel never asks
+# 1. dd first — wipe GPT header (1 MiB covers protective MBR + GPT header + start of GPT array)
 dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
+# 2. Force kernel to drop old partition nodes (partx is more thorough than blockdev)
+partx -d "$DISK" 2>/dev/null || true
+blockdev --rereadpt "$DISK" 2>/dev/null || true
+# 3. Then wipefs for all filesystem signatures (ext4/vfat/LVM2_member/LUKS...)
+wipefs -af "$DISK" 2>/dev/null || true
 sync
 
 # Create partition table
@@ -284,12 +299,24 @@ parted -s "$DISK" -- set 1 esp on
 info "Creating data partition..."
 parted -s "$DISK" -- mkpart primary 512MiB 100%
 
-# Notify the kernel to reload the partition table
+# Notify the kernel — triple insurance: partprobe + partx + blockdev
+info "Refreshing kernel partition table..."
 partprobe "$DISK" 2>/dev/null || true
-udevadm settle
+partx -u "$DISK" 2>/dev/null || true
+blockdev --rereadpt "$DISK" 2>/dev/null || true
+udevadm settle 2>/dev/null || true
 
 EFI_PART="$(part_name "$DISK" 1)"
 DATA_PART="$(part_name "$DISK" 2)"
+
+# Wait for device nodes to appear (udev can lag)
+for i in 1 2 3 4 5; do
+    if [ -b "$EFI_PART" ] && [ -b "$DATA_PART" ]; then
+        break
+    fi
+    info "Waiting for partition device nodes... ($i/5)"
+    sleep 1
+done
 
 info "EFI partition:  $EFI_PART"
 info "Data partition: $DATA_PART"

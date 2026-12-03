@@ -253,20 +253,38 @@ if ! confirm "此操作将清除 $DISK 上的所有数据！继续?"; then
     exit 0
 fi
 
-# 卸载可能已挂载的分区
-info "卸载已挂载的分区..."
+# 卸载可能已挂载的分区 + 清理所有 LVM / LUKS 残留
+# 真实环境可能有非默认名的 VG / cryptsetup mapping，不能只清理我们自己的
+info "清理已有挂载、LVM 和 LUKS 设备..."
 swapoff -a 2>/dev/null || true
+# 卸载所有挂载点（不仅仅是 /mnt）
 umount -R /mnt 2>/dev/null || true
-vgchange -an vg 2>/dev/null || true
-cryptsetup luksClose cryptroot 2>/dev/null || true
+# 卸载磁盘上所有分区（NixOS ISO 可能自动挂载了 EFI 等）
+lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^$' | while read -r mp; do
+    umount -R "$mp" 2>/dev/null || true
+done
+# 停用所有 LVM 卷组（不管叫什么名字）
+if command -v vgchange >/dev/null 2>&1; then
+    vgchange -an 2>/dev/null || true
+fi
+# 关闭所有 LUKS 映射（不管叫什么名字）
+if command -v cryptsetup >/dev/null 2>&1; then
+    for mapping in $(ls /dev/mapper 2>/dev/null | grep -v '^control$'); do
+        cryptsetup luksClose "$mapping" 2>/dev/null || true
+    done
+fi
 
 # 擦除旧分区表和文件系统签名
-# 磁盘可能之前装过 NixOS / 其他系统，残留的 GPT / MBR / ext4 / vfat / LVM2_member / LUKS 签名
-# 会让 parted / mkfs / pvcreate 拒绝覆盖或交互提示 —— wipefs -a 一次性清空
+# 注意：dd 擦前 1MiB 必须在 wipefs 之前 —— wipefs 触发 udev 读分区表，
+# 如果此时 GPT 头还在，内核可能重新识别旧分区
 info "擦除旧分区表与文件系统签名..."
-wipefs -af "$DISK" 2>/dev/null || true
-# 额外保护：dd 擦除前 1MiB（GPT 头和 MBR），即使 wipefs 失败也能让 parted mklabel 不询问
+# 1. dd 先擦 GPT 头（前 1MiB = protective MBR + GPT header + GPT partition array 开头）
 dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
+# 2. 强制内核丢弃这块盘上所有旧分区节点（partx 比 blockdev 更彻底）
+partx -d "$DISK" 2>/dev/null || true
+blockdev --rereadpt "$DISK" 2>/dev/null || true
+# 3. 再 wipefs 清所有文件系统签名（ext4/vfat/LVM2_member/LUKS...）
+wipefs -af "$DISK" 2>/dev/null || true
 sync
 
 # 创建分区表
@@ -282,12 +300,24 @@ parted -s "$DISK" -- set 1 esp on
 info "创建数据分区..."
 parted -s "$DISK" -- mkpart primary 512MiB 100%
 
-# 通知内核刷新分区表
+# 通知内核刷新分区表（三重保险：partprobe + partx + blockdev）
+info "刷新内核分区表..."
 partprobe "$DISK" 2>/dev/null || true
-udevadm settle
+partx -u "$DISK" 2>/dev/null || true
+blockdev --rereadpt "$DISK" 2>/dev/null || true
+udevadm settle 2>/dev/null || true
 
 EFI_PART="$(part_name "$DISK" 1)"
 DATA_PART="$(part_name "$DISK" 2)"
+
+# 额外等待设备节点出现（udev 有时慢半拍）
+for i in 1 2 3 4 5; do
+    if [ -b "$EFI_PART" ] && [ -b "$DATA_PART" ]; then
+        break
+    fi
+    info "等待分区设备节点出现... ($i/5)"
+    sleep 1
+done
 
 info "EFI 分区:  $EFI_PART"
 info "数据分区: $DATA_PART"
