@@ -387,6 +387,11 @@ fi
 if [ -n "$DESKTOP_SHELL" ]; then
     INSTALL_ARGS+=(-S "$DESKTOP_SHELL")
 fi
+# 用户登录密码 —— 通过环境变量 INITIAL_PASSWORD 传入（setup-disk.sh 本身不交互询问，
+# 避免与磁盘加密密码混淆）；未设置则 install.sh 会写空密码字段
+if [ -n "${INITIAL_PASSWORD:-}" ]; then
+    INSTALL_ARGS+=(-Q "$INITIAL_PASSWORD")
+fi
 
 ./scripts/install.sh "${INSTALL_ARGS[@]}"
 

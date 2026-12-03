@@ -42,6 +42,9 @@
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
     shell = pkgs.zsh;
+    # 初始密码 —— 仅 nixos-install 时写入 shadow；nixos-rebuild 不会覆盖已改密码
+    # 首次登录后请运行 passwd 修改
+    password = "demo";
   };
 
   # Home Manager 用户绑定（下沉到主机配置）

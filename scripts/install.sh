@@ -94,6 +94,7 @@ usage() {
     echo "  -y, --yes           非交互式模式，自动确认所有提示"
     echo "  -U, --username      指定用户名"
     echo "  -H, --hostname      指定主机名"
+    echo "  -Q, --password      指定初始登录密码（仅 nixos-install 写入 shadow，之后 passwd 可改）"
     echo "  -G, --git-user      指定 Git 用户名"
     echo "  -E, --git-email     指定 Git 邮箱"
     echo "  -T, --host-type     指定主机类型: desktop/laptop/server"
@@ -103,13 +104,14 @@ usage() {
     echo "  -N, --name          指定 flake 配置名称（默认使用主机名）"
     echo
     echo "示例:"
-    echo "  $0 -y -U john -H my-desktop -N my-desktop-config -T desktop -W hyprland -S dms -P kde"
+    echo "  $0 -y -U john -H my-desktop -Q secret -T desktop -W hyprland -S dms"
     exit 0
 }
 
 # 默认值
 USERNAME=""
 HOSTNAME=""
+INITIAL_PASSWORD=""
 FLAKE_NAME=""
 GIT_USERNAME=""
 GIT_EMAIL=""
@@ -139,6 +141,11 @@ while [[ $# -gt 0 ]]; do
         -H|--hostname)
             [ -n "${2:-}" ] || error "选项 $1 缺少主机名参数"
             HOSTNAME="$2"
+            shift 2
+            ;;
+        -Q|--password)
+            [ -n "${2:-}" ] || error "选项 $1 缺少密码参数"
+            INITIAL_PASSWORD="$2"
             shift 2
             ;;
         -G|--git-user)
@@ -248,6 +255,13 @@ fi
 # 主机名校验（放宽 RFC 952，允许大写字母: 内核和 hostnamectl 实际接受大写 hostname）
 if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
     error "主机名 '$HOSTNAME' 只能包含字母、数字和连字符"
+fi
+
+# 初始登录密码 —— 交互模式下首次提示（不回显），允许回车留空（空密码 = 无法密码登录）
+# 非交互模式下 -Q 未传则 INITIAL_PASSWORD 为空字符串
+if [ -z "$INITIAL_PASSWORD" ] && [ "$NON_INTERACTIVE" != "true" ]; then
+    read -rsp "初始登录密码（可留空，后续 passwd 修改）：" INITIAL_PASSWORD
+    echo
 fi
 
 if [ -z "$FLAKE_NAME" ]; then
@@ -390,6 +404,7 @@ info "配置摘要:"
 echo "------------------------------------------"
 echo "用户名：        $USERNAME"
 echo "主机名：        $HOSTNAME"
+echo "初始密码：      $([ -n "$INITIAL_PASSWORD" ] && echo "已设置" || echo "未设置（空密码）")"
 echo "Flake 名称:      $FLAKE_NAME"
 echo "主机类型：      $HOST_TYPE_NAME"
 echo "窗口管理器：    ${WINDOW_MANAGER:-无}"
@@ -417,7 +432,16 @@ _escape_nix() {
 USERNAME_ESC=$(_escape_nix "$USERNAME")
 GIT_USERNAME_ESC=$(_escape_nix "$GIT_USERNAME")
 GIT_EMAIL_ESC=$(_escape_nix "$GIT_EMAIL")
-unset -f _escape_nix
+
+# 密码需要转义双引号和反斜杠，因为在 Nix 字符串字面量里用双引号包裹
+_escape_nix_string() {
+    local s=$1
+    s=${s//\\/\\\\}   # \ → \\
+    s=${s//\"/\\\"}   # " → \"
+    printf '%s' "$s"
+}
+INITIAL_PASSWORD_ESC=$(_escape_nix_string "$INITIAL_PASSWORD")
+unset -f _escape_nix _escape_nix_string
 
 # =============================================
 # GPU 硬件检测
@@ -521,6 +545,9 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
     shell = pkgs.zsh;
+    # 初始密码 —— 仅 nixos-install 时写入 shadow；nixos-rebuild 不会覆盖已改密码
+    # 首次登录后请运行 passwd 修改
+    password = "$INITIAL_PASSWORD_ESC";
   };
 
   # Home Manager 用户绑定（install.sh 直接写入目标配置，不再依赖 flake.nix 占位符）
