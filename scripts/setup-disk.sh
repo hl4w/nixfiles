@@ -308,7 +308,27 @@ fi
 #       导致后续所有 parted mkpart 都报 "unable to inform the kernel of the change"。
 #       sgdisk 直接写磁盘上的 GPT 数据结构，不触发内核 ioctl，
 #       写完后只需一次 partprobe 让内核读新分区表。
+#
+# EFI 分区大小根据磁盘容量动态调整：
+#   磁盘 ≥ 10GiB  → 512MiB (标准)
+#   磁盘 2-10GiB  → 256MiB
+#   磁盘 < 2GiB   → 32MiB
+#   数据分区始终 EFI_END+1 → 磁盘末尾
 # =============================================
+
+# 获取磁盘大小并动态算 EFI 分区大小
+DISK_SIZE_BYTES="$(blockdev --getsize64 "$DISK")"
+DISK_SIZE_MIB=$(( DISK_SIZE_BYTES / 1024 / 1024 ))
+if [ "$DISK_SIZE_MIB" -ge 10240 ]; then        # ≥ 10GiB
+    EFI_SIZE_MIB=512
+elif [ "$DISK_SIZE_MIB" -ge 2048 ]; then       # 2-10GiB
+    EFI_SIZE_MIB=256
+elif [ "$DISK_SIZE_MIB" -ge 512 ]; then        # 512MiB-2GiB
+    EFI_SIZE_MIB=128
+else                                           # < 512MiB (极小型 VM 测试盘)
+    EFI_SIZE_MIB=32
+fi
+info "磁盘容量: ${DISK_SIZE_MIB}MiB → EFI 分区: ${EFI_SIZE_MIB}MiB"
 
 # 确保 sgdisk 可用（NixOS 安装介质默认没装 gptfdisk，需要用 parted 做 fallback）
 if command -v sgdisk >/dev/null 2>&1; then
@@ -317,14 +337,13 @@ if command -v sgdisk >/dev/null 2>&1; then
     # 1. 零化所有 GPT 数据（相当于 parted mklabel gpt + wipe old）
     sgdisk -Z "$DISK"
 
-    # 2. 创建 EFI 分区 (512MiB), 类型 EF00 (EFI System)
-    sgdisk -n 1:1MiB:512MiB -t 1:EF00 "$DISK"
+    # 2. 创建 EFI 分区, 类型 EF00 (EFI System)
+    sgdisk -n 1:1MiB:"${EFI_SIZE_MIB}MiB" -t 1:EF00 "$DISK"
 
     # 3. 创建数据分区 (剩余全部), 类型 8300 (Linux filesystem)
-    #    末尾用 0 表示"磁盘末尾"
-    sgdisk -n 2:512MiB:0 -t 2:8300 "$DISK"
+    sgdisk -n 2:"${EFI_SIZE_MIB}MiB":0 -t 2:8300 "$DISK"
 
-    # 4. 设置 EFI 属性（legacy BIOS 可启动，防止某些 VM 无法从 GPT ESP 启动）
+    # 4. 设置 EFI 属性（legacy BIOS 可启动）
     sgdisk -A 1:set:2 "$DISK"
 else
     warn "sgdisk (gptfdisk) 未安装，降级使用 parted —— 已知在某些内核上会因设备忙而失败"
@@ -333,12 +352,12 @@ else
     info "创建 GPT 分区表..."
     parted -s "$DISK" -- mklabel gpt
 
-    info "创建 EFI 分区 (512MiB)..."
-    parted -s "$DISK" -- mkpart ESP fat32 1MiB 512MiB
+    info "创建 EFI 分区 (${EFI_SIZE_MIB}MiB)..."
+    parted -s "$DISK" -- mkpart ESP fat32 1MiB "${EFI_SIZE_MIB}MiB"
     parted -s "$DISK" -- set 1 esp on
 
     info "创建数据分区..."
-    parted -s "$DISK" -- mkpart primary 512MiB 100%
+    parted -s "$DISK" -- mkpart primary "${EFI_SIZE_MIB}MiB" 100%
 fi
 
 # 通知内核刷新分区表（sgdisk 不触发内核 ioctl，必须显式刷新）

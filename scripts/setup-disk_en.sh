@@ -307,7 +307,28 @@ fi
 #         references, udev DB entries, etc.). sgdisk writes GPT data
 #         structures directly to disk without triggering kernel ioctls;
 #         one partprobe after creation is enough for the kernel to pick it up.
+#
+# EFI partition size auto-scales with disk capacity:
+#   ≥ 10 GiB → 512 MiB (standard)
+#   2-10 GiB → 256 MiB
+#   512 MiB-2 GiB → 128 MiB
+#   < 512 MiB → 32 MiB (tiny VM test disks)
+#   Data partition always spans from EFI_END+1 to disk end
 # =============================================
+
+# Detect disk size and compute EFI partition size
+DISK_SIZE_BYTES="$(blockdev --getsize64 "$DISK")"
+DISK_SIZE_MIB=$(( DISK_SIZE_BYTES / 1024 / 1024 ))
+if [ "$DISK_SIZE_MIB" -ge 10240 ]; then        # ≥ 10 GiB
+    EFI_SIZE_MIB=512
+elif [ "$DISK_SIZE_MIB" -ge 2048 ]; then       # 2-10 GiB
+    EFI_SIZE_MIB=256
+elif [ "$DISK_SIZE_MIB" -ge 512 ]; then        # 512 MiB-2 GiB
+    EFI_SIZE_MIB=128
+else                                           # < 512 MiB
+    EFI_SIZE_MIB=32
+fi
+info "Disk: ${DISK_SIZE_MIB} MiB → EFI: ${EFI_SIZE_MIB} MiB"
 
 if command -v sgdisk >/dev/null 2>&1; then
     info "Creating GPT partition with sgdisk..."
@@ -315,12 +336,12 @@ if command -v sgdisk >/dev/null 2>&1; then
     # 1. Zero all GPT data (equivalent to parted mklabel gpt + wipe)
     sgdisk -Z "$DISK"
 
-    # 2. EFI partition (512 MiB), type EF00 (EFI System)
-    sgdisk -n 1:1MiB:512MiB -t 1:EF00 "$DISK"
+    # 2. EFI partition, type EF00 (EFI System)
+    sgdisk -n 1:1MiB:"${EFI_SIZE_MIB}MiB" -t 1:EF00 "$DISK"
 
     # 3. Data partition (rest of disk), type 8300 (Linux filesystem)
     #    End 0 = "end of disk"
-    sgdisk -n 2:512MiB:0 -t 2:8300 "$DISK"
+    sgdisk -n 2:"${EFI_SIZE_MIB}MiB":0 -t 2:8300 "$DISK"
 
     # 4. Set EFI attributes (legacy BIOS bootable, prevents VMs that can't boot from GPT ESP)
     sgdisk -A 1:set:2 "$DISK"
@@ -331,12 +352,12 @@ else
     info "Creating GPT partition table..."
     parted -s "$DISK" -- mklabel gpt
 
-    info "Creating EFI partition (512MiB)..."
-    parted -s "$DISK" -- mkpart ESP fat32 1MiB 512MiB
+    info "Creating EFI partition (${EFI_SIZE_MIB}MiB)..."
+    parted -s "$DISK" -- mkpart ESP fat32 1MiB "${EFI_SIZE_MIB}MiB"
     parted -s "$DISK" -- set 1 esp on
 
     info "Creating data partition..."
-    parted -s "$DISK" -- mkpart primary 512MiB 100%
+    parted -s "$DISK" -- mkpart primary "${EFI_SIZE_MIB}MiB" 100%
 fi
 
 # Notify the kernel — sgdisk does NOT trigger kernel ioctls, must refresh explicitly
