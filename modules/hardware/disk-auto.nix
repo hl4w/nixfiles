@@ -73,4 +73,7 @@ let
       # 最终兜底: disk-qemu.nix（chroot / 构建环境 / flake check 里设备路径不可达）
       ./disk-qemu.nix;
 
-in import diskPath
+in {
+  # 让 NixOS 递归处理被选中的子模块（fileSystems + swapDevices）
+  imports = [ diskPath ];
+}
