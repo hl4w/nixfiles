@@ -53,7 +53,7 @@ A modern configuration repository built on NixOS 26.05, featuring a deeply tuned
 | Privileges | `setup-disk.sh` requires root; `install.sh` needs permission to run `sudo nixos-generate-config` |
 | Disk | The target disk is **completely wiped**; back up your data first |
 
-## Quick Try (no install.sh required)
+## Quick Try
 
 The repository ships a pre-built **demo** host (Hyprland + SDDM + Fcitx5 + WowType). Disk layout is auto-detected at Nix eval time by `modules/hardware/disk-auto.nix` — reads DMI (`/sys/class/dmi/id/*`) + `/dev` paths, picks the correct `/dev/vda*` (QEMU/KVM) or `/dev/sda*` / `/dev/nvme0n1p*` (VMware).
 
@@ -76,7 +76,7 @@ Run `sudo nixos-generate-config --show-hardware-config` on those machines (its o
 - **LVM / LUKS / custom partitioning** (demo assumes GPT + EFI 1G + root/swap 3 partitions)
 - **ARM / aarch64 / RISC-V** (demo targets x86_64)
 
-### Demo test walkthroughs (click to expand)
+### Demo test walkthroughs
 
 <details>
 <summary><strong>🟦 VirtualBox</strong> — Works on Windows/macOS/Linux, fastest path to try the demo</summary>
@@ -217,103 +217,72 @@ sudo nixos-rebuild switch --flake .#demo
 
 ## Quick Start
 
-Pick the path that matches your situation: option 1 for a fresh machine, option 2 for an existing NixOS system, option 3 for full manual control.
+<details>
+<summary><strong>Option 1 · Fresh install</strong> — Boot from NixOS ISO, one-command partition + deploy + hardware config</summary>
 
-### Option 1: Fresh install (boot from NixOS ISO)
-
-No repository needs to be pre-cloned inside the ISO environment—`setup-disk.sh` clones the configuration repository to `/mnt/etc/nixos` after mounting the target disk, then calls `install.sh` non-interactively to generate the host configuration, `nix flake check` to validate syntax, and `nixos-generate-config --root /mnt` to write the hardware configuration. The user only needs to review the generated files and run `nixos-install`.
+No repository needs to be pre-cloned inside the ISO environment—`setup-disk.sh` clones the configuration repository to `/mnt/etc/nixos` after mounting the target disk, then calls `install.sh` to generate the host configuration and hardware configuration.
 
 ```bash
-# 1. Download setup-disk.sh from Gitee or GitHub
+# 1. Download setup-disk.sh
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-# curl -fsSL -o setup-disk.sh https://raw.githubusercontent.com/hl4w/nixfiles/master/scripts/setup-disk.sh
 chmod +x setup-disk.sh
 
 # 2. Partition + encrypt + deploy config in one command (wipes the target disk)
-#    <disk>      target disk device (e.g. /dev/nvme0n1, /dev/sda); partition names are derived
-#    <hostname>  host name (also used as the flake configuration name)
-#    <username>  user name
 sudo ./setup-disk.sh <disk> <hostname> <username>
 
-# Components are chosen interactively when omitted; they can also be passed explicitly
-# sudo ./setup-disk.sh -T desktop -W hyprland -S dms <disk> <hostname> <username>
+# 3. Review hardware config, install the system
+cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>
 
-# To skip disk encryption (not recommended): add -c before the positional arguments
-# sudo ./setup-disk.sh -c <disk> <hostname> <username>
-
-# 3. When the script finishes, the repository is already at /mnt/etc/nixos;
-#    review the hardware configuration, then install the system
-cd /mnt/etc/nixos
-# flake.lock is committed, no nix flake update needed on first build
-sudo nixos-install --flake .#<hostname>
-
-# 4. Reboot into the new system
+# 4. Reboot
 reboot
 ```
 
-`setup-disk.sh` runs: GPT partition table → EFI partition → data partition (a LUKS2 container when encryption is enabled) → LVM (swap/root logical volumes) → formatting → mounting → clone the repository to `/mnt/etc/nixos` → call `install.sh` with `-y` to generate host configuration and hardware configuration. LVM is used with or without encryption: the disk has only an EFI and a data partition, `/` and swap are logical volumes, and `/home` lives under `/`; swap takes 10% of the disk capacity (clamped to 2–16 GiB).
+[(Detailed guide)](docs/migration_en.md)
 
-`-T` (`desktop`/`laptop`/`server`), `-W` (`hyprland`/`niri`) and `-S` (`dms`/`noctalia`) select the components. When omitted, an interactive terminal prompts for them (Enter keeps the defaults `desktop`/`hyprland`/`dms`); with `-y` or non-TTY stdin the defaults are used and automation never blocks; choosing `server` skips the window manager and desktop shell prompts. Invalid values fail fast.
+</details>
 
-> If you have already cloned the repository you can run `sudo ./scripts/setup-disk.sh` directly from the repo root—behavior is identical; the script always clones into `/mnt/etc/nixos` and continues the install flow from there.
-
-### Option 2: Existing NixOS system, host configuration only
-
-```bash
-# 1. Clone the repository and cd into it
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
-# git clone --depth 1 https://github.com/hl4w/nixfiles.git
-cd nixfiles
-
-# flake.lock is committed, no nix flake update needed
-
-# 2. Run install.sh to generate the host configuration (prompts interactively)
-chmod +x scripts/install.sh
-./scripts/install.sh
-
-# Or pass every argument in one go
-# ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W hyprland -S dms
-
-# 3. After install.sh finishes, confirm the hardware configuration exists
-ls hosts/<hostname>/hardware-configuration.nix || sudo nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
-
-# 4. Deploy the system configuration (includes the Home Manager user configuration; the first build is slower)
-sudo nixos-rebuild switch --flake .#<hostname>
-```
-
-`install.sh` only creates `hosts/<hostname>/configuration.nix` and `home/hosts/<hostname>.nix` — no sed, no edits to tracked files. `builtins.readDir` in flake.nix auto-discovers the new host, so it immediately appears in `nixosConfigurations`. `install.sh` runs `git add hosts/<hostname> home/hosts/<hostname>.nix` at the end (Nix only reads tracked files in a git-backed flake, otherwise "not tracked by Git"), then finishes with `nix flake check` to validate syntax.
-
-### Option 3: Manual deployment
+<details>
+<summary><strong>Option 2 · Existing NixOS</strong> — Initialise host configuration only, install.sh auto-generates + adds to Git</summary>
 
 ```bash
 # 1. Clone repository
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
-cd nixfiles
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 
-# flake.lock is committed, no nix flake update needed
+# 2. Run install.sh (prompts interactively for each component)
+chmod +x scripts/install.sh
+./scripts/install.sh
 
-# 2. Create the host configuration directory
-mkdir -p hosts/<hostname>
-
-# 3. Write hosts/<hostname>/configuration.nix
-#    — declare users.users.<username> and home-manager.users.<username>
-#    — flake.nix auto-discovers it, no flake.nix edit needed
-
-# 4. Create the Home Manager user configuration
-touch home/hosts/<hostname>.nix
-
-# 5. Generate the hardware configuration (add --root /mnt when the target root is mounted there)
-nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
-
-# 6. Stage the new files (Nix only reads tracked files in a git repo, otherwise "not tracked by Git")
-git add hosts/<hostname> home/hosts/<hostname>.nix
-
-# 7. Test build and deploy the system (the user profile is activated with the system rebuild)
-nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
+# 3. Deploy system configuration
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-[(Detailed installation guide)](docs/migration_en.md)
+install.sh only creates `hosts/<hostname>/configuration.nix` and `home/hosts/<hostname>.nix` — no sed, no edits to tracked files. flake.nix auto-discovers the new host.
+
+</details>
+
+<details>
+<summary><strong>Option 3 · Manual deployment</strong> — Full control over configuration, for customised setups</summary>
+
+```bash
+# 1. Clone repository
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
+
+# 2. Create host configuration
+mkdir -p hosts/<hostname>
+# Edit hosts/<hostname>/configuration.nix (declare users.users.<username>)
+
+# 3. Create Home Manager user configuration
+touch home/hosts/<hostname>.nix
+
+# 4. Generate hardware configuration
+nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
+
+# 5. Add to Git + deploy
+git add hosts/<hostname> home/hosts/<hostname>.nix
+sudo nixos-rebuild switch --flake .#<hostname>
+```
+
+</details>
 
 ### Pre-deployment verification
 

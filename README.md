@@ -53,7 +53,7 @@
 | 权限 | `setup-disk.sh` 需 root；`install.sh` 需能执行 `sudo nixos-generate-config` |
 | 磁盘 | 目标磁盘数据会被**完全清空**，请提前备份 |
 
-## 快速体验（无需 install.sh）
+## 快速体验
 
 仓库预置了 **demo** 主机（Hyprland + SDDM + Fcitx5 + WowType），磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读 DMI + `/dev` 设备路径，自动选对的 `/dev/vda*`（QEMU/KVM）或 `/dev/sda*` / `/dev/nvme0n1p*`（VMware）。
 
@@ -76,7 +76,7 @@
 - **LVM / LUKS / 自定义分区表**（demo 固定 GPT + EFI 1G + root / swap 三分区）
 - **ARM / aarch64 / RISC-V**（demo 按 x86_64 编译）
 
-### Demo 测试步骤（点击展开）
+### Demo 测试步骤
 
 <details>
 <summary><strong>🟦 VirtualBox</strong> — Windows/macOS/Linux 都能跑，最快体验路径</summary>
@@ -217,102 +217,73 @@ sudo nixos-rebuild switch --flake .#demo
 
 ## 快速开始
 
-按场景选择一种方式：全新机器用方式一，已有 NixOS 用方式二，需要完全掌控细节用方式三。
-
-### 方式一：全新安装（从 NixOS ISO 启动）
+<details>
+<summary><strong>方式一 · 全新安装</strong> — 从 NixOS ISO 启动，一键分区 + 部署 + 生成硬件配置</summary>
 
 ISO 环境无需预先 clone 仓库，`setup-disk.sh` 会在挂载目标磁盘后自动把配置仓库克隆到 `/mnt/etc/nixos`，再以非交互方式调用 `install.sh` 生成主机配置、`nix flake check` 验证语法、`nixos-generate-config --root /mnt` 生成硬件配置。用户只需检查生成的配置后执行 `nixos-install`。
 
 ```bash
-# 1. 从 Gitee 或 GitHub 下载 setup-disk.sh
+# 1. 下载 setup-disk.sh
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-# curl -fsSL -o setup-disk.sh https://raw.githubusercontent.com/hl4w/nixfiles/master/scripts/setup-disk.sh
 chmod +x setup-disk.sh
 
 # 2. 一键分区 + 加密 + 部署配置（会清空目标磁盘）
-#    <disk>      目标磁盘设备（如 /dev/nvme0n1、/dev/sda），分区名自动推导
-#    <hostname>  主机名（同时作为 flake 配置名称）
-#    <username>  用户名
 sudo ./setup-disk.sh <disk> <hostname> <username>
 
-# 组件未指定时进入交互选择；也可显式指定主机类型 / 窗口管理器 / 桌面 Shell
-# sudo ./setup-disk.sh -T desktop -W hyprland -S dms <disk> <hostname> <username>
-
-# 如需跳过磁盘加密（不推荐）：在设备参数前加 -c
-# sudo ./setup-disk.sh -c <disk> <hostname> <username>
-
-# 3. 脚本完成后，配置仓库已在 /mnt/etc/nixos；检查硬件配置，然后安装系统
+# 3. 脚本完成后检查硬件配置，安装系统
 cd /mnt/etc/nixos
-# flake.lock 已入库，首次构建无需 nix flake update
 sudo nixos-install --flake .#<hostname>
 
-# 4. 重启并进入系统
+# 4. 重启
 reboot
 ```
 
-`setup-disk.sh` 依次完成：GPT 分区表 → EFI 分区 → 数据分区（启用加密时为 LUKS2 容器）→ LVM（swap/root 逻辑卷）→ 格式化 → 挂载 → 克隆配置仓库到 `/mnt/etc/nixos` → 以 `-y` 模式调用 `install.sh` 生成主机配置与硬件配置。无论是否加密都使用 LVM：磁盘只划分 EFI 与数据两个分区，`/` 与 swap 均为逻辑卷，`/home` 位于 `/` 下；swap 大小取磁盘容量的 10%（限制 2–16 GiB）。
+[(详细说明)](docs/migration.md)
 
-`-T`（`desktop`/`laptop`/`server`）、`-W`（`hyprland`/`niri`）、`-S`（`dms`/`noctalia`）用于指定组件；省略时脚本在交互终端中依次提示选择（回车使用默认 `desktop`/`hyprland`/`dms`），`-y` 或 stdin 非终端时直接采用默认值，不会阻塞自动化流程；选择 `server` 会跳过窗口管理器与桌面 Shell 的询问。非法取值会直接报错。
+</details>
 
-> 已 clone 仓库的场景也可直接在仓库根目录执行 `sudo ./scripts/setup-disk.sh`，行为完全相同——脚本内部始终会克隆到 `/mnt/etc/nixos` 并从那里继续安装流程。
-
-### 方式二：已有 NixOS 系统，仅初始化主机配置
+<details>
+<summary><strong>方式二 · 已有 NixOS</strong> — 仅初始化主机配置，install.sh 自动生成 + 加入 Git</summary>
 
 ```bash
-# 1. 克隆仓库并 cd 进去
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
-# git clone --depth 1 https://github.com/hl4w/nixfiles.git
-cd nixfiles
-
-# flake.lock 已入库，无需 nix flake update
+# 1. 克隆仓库
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 
 # 2. 运行 install.sh 生成主机配置（交互模式下依次询问各组件）
 chmod +x scripts/install.sh
 ./scripts/install.sh
 
-# 也可一次性传入所有参数
-# ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W hyprland -S dms
-
-# 3. install.sh 完成后，确认硬件配置已生成
-ls hosts/<hostname>/hardware-configuration.nix || sudo nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
-
-# 4. 部署系统配置（含 Home Manager 用户配置，首次构建较慢）
+# 3. install.sh 完成后，部署系统配置
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-install.sh 只生成 `hosts/<hostname>/configuration.nix` 和 `home/hosts/<hostname>.nix`，不再 sed 修改任何已跟踪文件。flake.nix 的 `builtins.readDir` 自动发现新主机，主机创建后直接出现在 `nixosConfigurations` 中。install.sh 在完成后自动 `git add hosts/<hostname> home/hosts/<hostname>.nix`（Nix 对 git 类型的 flake 只读取已跟踪文件），最后 `nix flake check` 验证语法。
+install.sh 只生成 `hosts/<hostname>/configuration.nix` 和 `home/hosts/<hostname>.nix`，不 sed 修改已跟踪文件。flake.nix 自动发现新主机。
 
-### 方式三：手动部署
+</details>
+
+<details>
+<summary><strong>方式三 · 手动部署</strong> — 完全掌控配置细节，适合定制化需求</summary>
 
 ```bash
 # 1. 克隆仓库
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
-cd nixfiles
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 
-# flake.lock 已入库，无需 nix flake update
-
-# 2. 创建主机配置目录
+# 2. 创建主机配置
 mkdir -p hosts/<hostname>
+# 编辑 hosts/<hostname>/configuration.nix（声明 users.users.<username>）
 
-# 3. 编辑 hosts/<hostname>/configuration.nix
-#    —— 声明 users.users.<username> 和 home-manager.users.<username>
-#    —— flake.nix 自动发现，无需修改
-
-# 4. 创建 Home Manager 用户配置
+# 3. 创建 Home Manager 用户配置
 touch home/hosts/<hostname>.nix
 
-# 5. 生成硬件配置（安装介质中目标系统根目录挂载于 /mnt 时需加 --root /mnt）
+# 4. 生成硬件配置
 nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
 
-# 6. 把新建文件加入 Git 索引（Nix 对 git 仓库只读取已跟踪文件，否则报 not tracked by Git）
+# 5. 加入 Git + 部署
 git add hosts/<hostname> home/hosts/<hostname>.nix
-
-# 7. 测试构建并部署系统（用户配置随系统重建一并激活）
-nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-[(详细安装指南)](docs/migration.md)
+</details>
 
 ### 部署前验证
 
