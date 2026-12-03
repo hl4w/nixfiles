@@ -67,6 +67,58 @@
 | **QEMU / KVM** | virtio-blk（默认） | `disk-qemu.nix` | `/dev/vda*` | qemu-system-x86_64 默认就是 virtio |
 | **Proxmox VE** | virtio-blk | `disk-qemu.nix` | `/dev/vda*` | 同 QEMU/KVM |
 
+### VirtualBox 测试步骤
+
+VirtualBox 是体验 demo 最快的途径——Windows/macOS/Linux 宿主机都能跑，而且 demo 已内置 Guest Additions（无需手动装 ISO）。
+
+**宿主机创建 VM（VirtualBox 7.x）：**
+
+1. 新建虚拟机 → 类型 `Linux`，版本 `Other Linux (64-bit)`，内存 ≥ 4G，CPU ≥ 2 核
+2. **磁盘控制器保持默认 SATA (AHCI)** —— 不要手动切换到 virtio-scsi 或 NVMe（demo 未覆盖）
+3. 创建 VDI 磁盘 ≥ 20G（动态分配即可）
+4. 系统 → 固件类型选 **EFI**（demo 用 systemd-boot EFI loader，BIOS 不行）
+5. 显示 → 显卡控制器选 **VMSVGA**，显存 64M 以上，勾 **启用 3D 加速**（Hyprland 需要）
+6. 存储 → 给 SATA 控制器挂上 NixOS ISO，启动安装
+
+**ISO 安装（NixOS Minimal ISO）：**
+
+```bash
+# 1. 登录 root，联网（VirtualBox NAT 网卡自动 DHCP）
+#    确认磁盘设备: VirtualBox SATA → /dev/sda
+lsblk    # 应该看到 /dev/sda
+
+# 2. 一键装机（setup-disk.sh 自动分区 + 加密 + 部署配置 + 生成 hardware-configuration.nix）
+#    -c = 跳过加密（测试用）；生产环境去掉 -c
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+chmod +x setup-disk.sh
+sudo ./setup-disk.sh -c /dev/sda demo demo
+
+# 3. 重启进新系统后，验证 disk-auto.nix 选对了模块（VirtualBox 应该是 /dev/sda1）
+nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
+# → 预期输出: /dev/sda1
+
+# 4. 验证 DMI 探测（VirtualBox 应该能看到 "VirtualBox" 或 "Oracle"）
+cat /sys/class/dmi/id/product_name
+cat /sys/class/dmi/id/sys_vendor
+
+# 5. 验证 Guest Additions 内核模块已加载
+lsmod | grep vbox        # 应该看到 vboxvideo / vboxguest / vboxsf
+
+# 6. 验证时间同步（Guest Additions 提供）
+timedatectl status       # "System clock synchronized: yes"
+
+# 7. 验证分辨率自适应（Hyprland 启动后拉伸窗口看是否跟随调整）
+#    Host+F 切换全屏 / 无缝模式，分辨率应自动适配
+
+# 8. 部署（默认会触发 rebuild，首次较慢）
+sudo nixos-rebuild switch --flake .#demo
+```
+
+**已知限制：**
+
+- VirtualBox Guest Additions 的**双向剪贴板**需要手动在 VirtualBox 菜单 → 输入 → 键盘/鼠标设置里启用"共享剪贴板"
+- VirtualBox VMSVGA 驱动下 Hyprland 的 GPU 加速性能弱于 VMware vmwgfx；日常体验足够，重度视频/3D 建议换 VMware
+
 ### demo 主机不适用的场景
 
 以下场景请不要直接用 demo 部署——跑 `sudo nixos-generate-config --show-hardware-config` 生成那台机器专属的 `hardware-configuration.nix`（会覆盖 disk-auto.nix 的 fileSystems）：

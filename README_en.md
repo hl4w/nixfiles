@@ -67,6 +67,58 @@ The repository ships a pre-built **demo** host (Hyprland + SDDM + Fcitx5 + WowTy
 | **QEMU / KVM** | virtio-blk (default) | `disk-qemu.nix` | `/dev/vda*` | `qemu-system-x86_64` defaults to virtio |
 | **Proxmox VE** | virtio-blk | `disk-qemu.nix` | `/dev/vda*` | Same as QEMU/KVM |
 
+### VirtualBox test walkthrough
+
+VirtualBox is the fastest way to try the demo — works on Windows/macOS/Linux hosts, and Guest Additions are bundled (no manual ISO install needed).
+
+**Host-side VM creation (VirtualBox 7.x):**
+
+1. New VM → Type `Linux`, Version `Other Linux (64-bit)`, RAM ≥ 4G, CPUs ≥ 2
+2. **Disk controller: keep default SATA (AHCI)** — don't manually switch to virtio-scsi or NVMe (demo doesn't cover those)
+3. Create VDI disk ≥ 20G (dynamically expanding is fine)
+4. System → Firmware type: **EFI** (demo uses systemd-boot EFI loader, BIOS won't boot)
+5. Display → Graphics controller: **VMSVGA**, VRAM 64M+, tick **Enable 3D acceleration** (Hyprland needs it)
+6. Storage → Attach NixOS ISO to the SATA controller, boot it
+
+**ISO install (NixOS Minimal ISO):**
+
+```bash
+# 1. Login as root, get online (VirtualBox NAT auto-DHCP)
+#    Confirm disk: VirtualBox SATA → /dev/sda
+lsblk    # should show /dev/sda
+
+# 2. One-command install (setup-disk.sh partitions + deploys config + generates hardware-configuration.nix)
+#    -c = skip encryption (test-only); remove for production
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+chmod +x setup-disk.sh
+sudo ./setup-disk.sh -c /dev/sda demo demo
+
+# 3. After reboot, verify disk-auto picked the right module (VirtualBox → /dev/sda1)
+nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
+# → expected output: /dev/sda1
+
+# 4. Verify DMI detection (should see "VirtualBox" or "Oracle")
+cat /sys/class/dmi/id/product_name
+cat /sys/class/dmi/id/sys_vendor
+
+# 5. Verify Guest Additions kernel modules loaded
+lsmod | grep vbox        # should show vboxvideo / vboxguest / vboxsf
+
+# 6. Verify time sync (provided by Guest Additions)
+timedatectl status       # "System clock synchronized: yes"
+
+# 7. Verify auto-resize (launch Hyprland, stretch window — resolution should follow)
+#    Host+F toggles fullscreen / seamless mode; resolution auto-adapts
+
+# 8. Deploy (triggers nixos-rebuild under the hood, first run is slow)
+sudo nixos-rebuild switch --flake .#demo
+```
+
+**Known limitations:**
+
+- Bidirectional clipboard **must be enabled manually** in VirtualBox → Input → Keyboard/Mouse → Shared Clipboard
+- Hyprland GPU acceleration is weaker under VMSVGA than VMware vmwgfx; daily use is fine, heavy video/3D workloads should switch to VMware
+
 ### Scenarios where demo is NOT recommended
 
 Run `sudo nixos-generate-config --show-hardware-config` on those machines (its output overrides disk-auto.nix's `fileSystems`):
