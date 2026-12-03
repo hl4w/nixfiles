@@ -1,4 +1,4 @@
-﻿# QEMU / KVM virtio 磁盘布局
+# QEMU / KVM virtio 磁盘布局
 #
 # 对应设备路径:
 #   /dev/vda1 — root (ext4)

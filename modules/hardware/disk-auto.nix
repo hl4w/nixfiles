@@ -1,4 +1,4 @@
-﻿# 自动探测 hypervisor 并选择正确的磁盘布局
+# 自动探测 hypervisor 并选择正确的磁盘布局
 #
 # 探测策略（Nix 求值期，builtins 系列纯函数 + 内核已挂载的 /sys /dev）：
 #   1. 读 DMI 信息 —— hypervisor 厂商名/产品名都会留明文标记

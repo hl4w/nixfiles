@@ -1,4 +1,4 @@
-﻿# Demo 主机配置 - Hyprland + QEMU/VMware 通用
+# Demo 主机配置 - Hyprland + QEMU/VMware 通用
 # 社区版预置: 全新 clone 后 `nix flake check` + `nix build .#nixosConfigurations.demo` 都能过
 # 硬件支持: vmwgfx (VMware) + virtio (QEMU) + modesetting (fallback)
 #

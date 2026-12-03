@@ -1,4 +1,4 @@
-﻿# VMware NVMe 磁盘布局
+# VMware NVMe 磁盘布局
 #
 # 对应设备路径:
 #   /dev/nvme0n1p1 — root (ext4)
