@@ -11,7 +11,7 @@
 
 {
   imports = [
-    ../common-lite.nix
+    ../common/lite.nix
     ../common/theme-gtk.nix
     ../common/hyprland.nix
     ../common/theme-hyprland.nix

@@ -16,10 +16,10 @@
   home.stateVersion = "26.05";
 
   imports = [
-    ./common/shell.nix
-    ./common/fastfetch.nix
-    ./common/rofi.nix
-    ./common/cli.nix
-    ./common/git.nix
+    ./shell.nix
+    ./fastfetch.nix
+    ./rofi.nix
+    ./cli.nix
+    ./git.nix
   ];
 }
