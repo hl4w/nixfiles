@@ -287,33 +287,24 @@ wipefs -af "$DISK" 2>/dev/null || true
 sync
 
 # =============================================
-# Install required tools (NixOS ISO may not ship gptfdisk / sgdisk)
-# =============================================
-if ! command -v sgdisk >/dev/null 2>&1; then
-    info "Installing gptfdisk (sgdisk)..."
-    if command -v nix-env >/dev/null 2>&1; then
-        nix-env -iA nixos.gptfdisk -q 2>/dev/null || true
-    fi
-    if ! command -v sgdisk >/dev/null 2>&1; then
-        warn "sgdisk install failed, falling back to parted (known to fail on some kernels)"
-    fi
-fi
-
-# =============================================
-# Create GPT partition table — using sgdisk (gptfdisk) instead of parted
-# Reason: parted's mklabel gpt internally calls BLRRDPT ioctl to make the
-#         kernel refresh the partition table, which gets rejected as long as
-#         the kernel considers any old partition "in use" (stale device
-#         references, udev DB entries, etc.). sgdisk writes GPT data
-#         structures directly to disk without triggering kernel ioctls;
-#         one partprobe after creation is enough for the kernel to pick it up.
+# Create GPT partition table — parted + forced kernel refresh
+#
+# parted may print "unable to inform the kernel of the change, probably
+# because it/they are in use" after mklabel/mkpart. This is ONLY a warning!
+# parted already wrote the GPT to disk successfully; the ioctl request was
+# rejected by the kernel because it still considers old partitions "in use".
+# The real problem is that the kernel keeps the stale partition table cached,
+# so subsequent steps can't find /dev/sda1.
+#
+# Solution: after parted runs (warning is OK), FORCE the kernel to drop old
+# partition nodes and re-read the on-disk GPT using four layers of brute force:
+#   1. partprobe                normal path (may succeed now)
+#   2. Loop /sys/block/xxx/xxxY   remove every old partition node explicitly
+#   3. partprobe + blockdev     tell kernel to re-read GPT
+#   4. udevadm settle + sleep   wait for /dev nodes to appear
 #
 # EFI partition size auto-scales with disk capacity:
-#   ≥ 10 GiB → 512 MiB (standard)
-#   2-10 GiB → 256 MiB
-#   512 MiB-2 GiB → 128 MiB
-#   < 512 MiB → 32 MiB (tiny VM test disks)
-#   Data partition always spans from EFI_END+1 to disk end
+#   ≥ 10 GiB → 512 MiB | 2-10 GiB → 256 MiB | 512 MiB-2 GiB → 128 MiB | < 512 MiB → 32 MiB
 # =============================================
 
 # Detect disk size and compute EFI partition size
@@ -330,42 +321,42 @@ else                                           # < 512 MiB
 fi
 info "Disk: ${DISK_SIZE_MIB} MiB → EFI: ${EFI_SIZE_MIB} MiB"
 
-if command -v sgdisk >/dev/null 2>&1; then
-    info "Creating GPT partition with sgdisk..."
+# parted with explicit "unit MiB" — avoids locale-dependent parsing of 1MiB/512MiB strings
+info "Creating GPT partition table..."
+parted -s "$DISK" -- unit MiB mklabel gpt
 
-    # 1. Zero all GPT data (equivalent to parted mklabel gpt + wipe)
-    sgdisk -Z "$DISK"
+info "Creating EFI partition (${EFI_SIZE_MIB} MiB)..."
+parted -s "$DISK" -- unit MiB mkpart ESP fat32 1MiB "${EFI_SIZE_MIB}MiB"
+parted -s "$DISK" -- set 1 esp on
 
-    # 2. EFI partition, type EF00 (EFI System)
-    sgdisk -n 1:1MiB:"${EFI_SIZE_MIB}MiB" -t 1:EF00 "$DISK"
+info "Creating data partition..."
+parted -s "$DISK" -- unit MiB mkpart primary "${EFI_SIZE_MIB}MiB" 100%
 
-    # 3. Data partition (rest of disk), type 8300 (Linux filesystem)
-    #    End 0 = "end of disk"
-    sgdisk -n 2:"${EFI_SIZE_MIB}MiB":0 -t 2:8300 "$DISK"
+# parted may warn about kernel refusal — that's fine, GPT was written to disk.
+# Now FORCE the kernel to catch up:
+info "Forcing kernel partition-table refresh..."
 
-    # 4. Set EFI attributes (legacy BIOS bootable, prevents VMs that can't boot from GPT ESP)
-    sgdisk -A 1:set:2 "$DISK"
-else
-    warn "sgdisk (gptfdisk) not available, falling back to parted"
-    info "Install first in the ISO environment: nix-shell -p gptfdisk"
-
-    info "Creating GPT partition table..."
-    parted -s "$DISK" -- mklabel gpt
-
-    info "Creating EFI partition (${EFI_SIZE_MIB}MiB)..."
-    parted -s "$DISK" -- mkpart ESP fat32 1MiB "${EFI_SIZE_MIB}MiB"
-    parted -s "$DISK" -- set 1 esp on
-
-    info "Creating data partition..."
-    parted -s "$DISK" -- mkpart primary "${EFI_SIZE_MIB}MiB" 100%
-fi
-
-# Notify the kernel — sgdisk does NOT trigger kernel ioctls, must refresh explicitly
-info "Refreshing kernel partition table..."
+# First try: partprobe (may work if kernel state is clean enough now)
 partprobe "$DISK" 2>/dev/null || true
+
+# Brute force: remove EVERY old partition node that the kernel knows about,
+# forcing it to re-read the GPT from disk
+for p in /sys/block/$(basename "$DISK")/$(basename "$DISK")*; do
+    [ -d "$p" ] || continue
+    pnum="${p##*}"                      # sda1 → 1
+    echo "-$pnum" > "$DISK/partition" 2>/dev/null || true
+    partx -d -p "$pnum" "$DISK" 2>/dev/null || true
+done
+
+# Now ask kernel nicely to read the new on-disk GPT
+partprobe "$DISK" 2>/dev/null || true
+blockdev --rereadpt "$DISK" 2>/dev/null || true
 udevadm settle 2>/dev/null || true
 
-# Device node resolution (both tools follow standard naming)
+# Safety margin for udev to create nodes
+sleep 2
+
+# Device node resolution
 EFI_PART="$(part_name "$DISK" 1)"
 DATA_PART="$(part_name "$DISK" 2)"
 # fallback: if part_name helper unavailable, concatenate directly

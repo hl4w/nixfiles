@@ -288,32 +288,22 @@ wipefs -af "$DISK" 2>/dev/null || true
 sync
 
 # =============================================
-# 安装必需工具（NixOS ISO 默认可能没装 gptfdisk / sgdisk）
-# =============================================
-if ! command -v sgdisk >/dev/null 2>&1; then
-    info "安装 gptfdisk (sgdisk)..."
-    if command -v nix-env >/dev/null 2>&1; then
-        nix-env -iA nixos.gptfdisk -q 2>/dev/null || true
-    fi
-    # 检查安装是否成功
-    if ! command -v sgdisk >/dev/null 2>&1; then
-        warn "sgdisk 安装失败，将降级使用 parted（已知在某些内核上会失败）"
-    fi
-fi
-
-# =============================================
-# 创建 GPT 分区表 —— 用 sgdisk (gptfdisk) 而非 parted
-# 原因: parted 在 mklabel gpt 时会调 BLRRDPT ioctl 让内核刷新分区表，
-#       只要内核认为"旧分区还在使用"（残留的设备引用、udev 数据库条目等）就拒绝，
-#       导致后续所有 parted mkpart 都报 "unable to inform the kernel of the change"。
-#       sgdisk 直接写磁盘上的 GPT 数据结构，不触发内核 ioctl，
-#       写完后只需一次 partprobe 让内核读新分区表。
+# 创建 GPT 分区表 —— parted + 暴力内核刷新
+#
+# parted 在 mklabel/mkpart 时会打印 "unable to inform the kernel of the
+# change, probably because it/they are in use" —— 但这只是警告！
+# parted 实际上已经成功写入了磁盘上的 GPT，只是内核拒绝了 ioctl 请求。
+# 真正的问题是：警告后内核仍缓存着旧分区表，后续脚本找不到 /dev/sda1。
+#
+# 解法：parted 跑完（带警告也没关系）后，用三重暴力手段强制内核丢弃
+# 旧分区节点并重新读取：
+#   1. partx -d   删除 /sys/block/xxx/xxxY（Y=所有分区号）
+#   2. partprobe  让内核读新 GPT
+#   3. blockdev --rereadpt 再保险一次
+#   4. udevadm settle 等 udev 创建设备节点
 #
 # EFI 分区大小根据磁盘容量动态调整：
-#   磁盘 ≥ 10GiB  → 512MiB (标准)
-#   磁盘 2-10GiB  → 256MiB
-#   磁盘 < 2GiB   → 32MiB
-#   数据分区始终 EFI_END+1 → 磁盘末尾
+#   ≥ 10GiB → 512MiB | 2-10GiB → 256MiB | 512MiB-2GiB → 128MiB | < 512MiB → 32MiB
 # =============================================
 
 # 获取磁盘大小并动态算 EFI 分区大小
@@ -330,45 +320,45 @@ else                                           # < 512MiB (极小型 VM 测试�
 fi
 info "磁盘容量: ${DISK_SIZE_MIB}MiB → EFI 分区: ${EFI_SIZE_MIB}MiB"
 
-# 确保 sgdisk 可用（NixOS 安装介质默认没装 gptfdisk，需要用 parted 做 fallback）
-if command -v sgdisk >/dev/null 2>&1; then
-    info "使用 sgdisk 创建 GPT 分区..."
+# parted 分区创建 —— 加 "unit MiB" 避免 1MiB/512MiB 这种字符串在不同 locale 下解析出错
+info "创建 GPT 分区表..."
+parted -s "$DISK" -- unit MiB mklabel gpt
 
-    # 1. 零化所有 GPT 数据（相当于 parted mklabel gpt + wipe old）
-    sgdisk -Z "$DISK"
+info "创建 EFI 分区 (${EFI_SIZE_MIB}MiB)..."
+parted -s "$DISK" -- unit MiB mkpart ESP fat32 1MiB "${EFI_SIZE_MIB}MiB"
+parted -s "$DISK" -- set 1 esp on
 
-    # 2. 创建 EFI 分区, 类型 EF00 (EFI System)
-    sgdisk -n 1:1MiB:"${EFI_SIZE_MIB}MiB" -t 1:EF00 "$DISK"
+info "创建数据分区..."
+parted -s "$DISK" -- unit MiB mkpart primary "${EFI_SIZE_MIB}MiB}" 100%
 
-    # 3. 创建数据分区 (剩余全部), 类型 8300 (Linux filesystem)
-    sgdisk -n 2:"${EFI_SIZE_MIB}MiB":0 -t 2:8300 "$DISK"
+# parted 可能报 "unable to inform the kernel of the change" —— 不要紧，
+# 磁盘上的 GPT 已经改了。现在强制让内核跟上：
+info "刷新内核分区表（强制）..."
 
-    # 4. 设置 EFI 属性（legacy BIOS 可启动）
-    sgdisk -A 1:set:2 "$DISK"
-else
-    warn "sgdisk (gptfdisk) 未安装，降级使用 parted —— 已知在某些内核上会因设备忙而失败"
-    info "可在 ISO 环境执行: nix-shell -p gptfdisk"
-
-    info "创建 GPT 分区表..."
-    parted -s "$DISK" -- mklabel gpt
-
-    info "创建 EFI 分区 (${EFI_SIZE_MIB}MiB)..."
-    parted -s "$DISK" -- mkpart ESP fat32 1MiB "${EFI_SIZE_MIB}MiB"
-    parted -s "$DISK" -- set 1 esp on
-
-    info "创建数据分区..."
-    parted -s "$DISK" -- mkpart primary "${EFI_SIZE_MIB}MiB" 100%
-fi
-
-# 通知内核刷新分区表（sgdisk 不触发内核 ioctl，必须显式刷新）
-info "刷新内核分区表..."
+# 先让 partprobe 处理一次（如果内核还能接受）
 partprobe "$DISK" 2>/dev/null || true
+
+# 暴力：删除所有内核已知的旧分区节点，让它重新读 GPT
+# ls /sys/block/sda/sda* 列出 sda1 sda2 ...
+for p in /sys/block/$(basename "$DISK")/$(basename "$DISK")*; do
+    [ -d "$p" ] || continue
+    pnum="${p##*}"                      # sda1 → 1
+    echo "-$pnum" > "$DISK/partition" 2>/dev/null || true   # 从 /sys/block/sda/partition 删除
+    partx -d -p "$pnum" "$DISK" 2>/dev/null || true
+done
+
+# 告诉内核重新读磁盘上的 GPT
+partprobe "$DISK" 2>/dev/null || true
+blockdev --rereadpt "$DISK" 2>/dev/null || true
 udevadm settle 2>/dev/null || true
 
-# 分区设备节点解析（两种工具都遵循标准命名约定）
+# 再保险等 2 秒
+sleep 2
+
+# 分区设备节点解析
 EFI_PART="$(part_name "$DISK" 1)"
 DATA_PART="$(part_name "$DISK" 2)"
-# fallback: 如果 part_name 没命令，直接拼路径
+# fallback: 如果 part_name helper 没定义或失败，直接拼路径
 if [ -z "$EFI_PART" ]; then
     EFI_PART="${DISK}1"
     DATA_PART="${DISK}2"
