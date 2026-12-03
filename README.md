@@ -57,7 +57,7 @@
 
 仓库预置了 **demo** 主机（Hyprland + SDDM + Fcitx5 + WowType），磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读 DMI + `/dev` 设备路径，自动选对的 `/dev/vda*`（QEMU/KVM）或 `/dev/sda*` / `/dev/nvme0n1p*`（VMware）。
 
-### demo 主机可直接运行的场景
+### Demo 主机可直接运行的场景
 
 | Hypervisor | 磁盘控制器 | 自动选择的模块 | 设备路径 | 备注 |
 |------------|-----------|---------------|---------|------|
@@ -67,59 +67,7 @@
 | **QEMU / KVM** | virtio-blk（默认） | `disk-qemu.nix` | `/dev/vda*` | qemu-system-x86_64 默认就是 virtio |
 | **Proxmox VE** | virtio-blk | `disk-qemu.nix` | `/dev/vda*` | 同 QEMU/KVM |
 
-### VirtualBox 测试步骤
-
-VirtualBox 是体验 demo 最快的途径——Windows/macOS/Linux 宿主机都能跑，而且 demo 已内置 Guest Additions（无需手动装 ISO）。
-
-**宿主机创建 VM（VirtualBox 7.x）：**
-
-1. 新建虚拟机 → 类型 `Linux`，版本 `Other Linux (64-bit)`，内存 ≥ 4G，CPU ≥ 2 核
-2. **磁盘控制器保持默认 SATA (AHCI)** —— 不要手动切换到 virtio-scsi 或 NVMe（demo 未覆盖）
-3. 创建 VDI 磁盘 ≥ 20G（动态分配即可）
-4. 系统 → 固件类型选 **EFI**（demo 用 systemd-boot EFI loader，BIOS 不行）
-5. 显示 → 显卡控制器选 **VMSVGA**，显存 64M 以上，勾 **启用 3D 加速**（Hyprland 需要）
-6. 存储 → 给 SATA 控制器挂上 NixOS ISO，启动安装
-
-**ISO 安装（NixOS Minimal ISO）：**
-
-```bash
-# 1. 登录 root，联网（VirtualBox NAT 网卡自动 DHCP）
-#    确认磁盘设备: VirtualBox SATA → /dev/sda
-lsblk    # 应该看到 /dev/sda
-
-# 2. 一键装机（setup-disk.sh 自动分区 + 加密 + 部署配置 + 生成 hardware-configuration.nix）
-#    -c = 跳过加密（测试用）；生产环境去掉 -c
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
-chmod +x setup-disk.sh
-sudo ./setup-disk.sh -c /dev/sda demo demo
-
-# 3. 重启进新系统后，验证 disk-auto.nix 选对了模块（VirtualBox 应该是 /dev/sda1）
-nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
-# → 预期输出: /dev/sda1
-
-# 4. 验证 DMI 探测（VirtualBox 应该能看到 "VirtualBox" 或 "Oracle"）
-cat /sys/class/dmi/id/product_name
-cat /sys/class/dmi/id/sys_vendor
-
-# 5. 验证 Guest Additions 内核模块已加载
-lsmod | grep vbox        # 应该看到 vboxvideo / vboxguest / vboxsf
-
-# 6. 验证时间同步（Guest Additions 提供）
-timedatectl status       # "System clock synchronized: yes"
-
-# 7. 验证分辨率自适应（Hyprland 启动后拉伸窗口看是否跟随调整）
-#    Host+F 切换全屏 / 无缝模式，分辨率应自动适配
-
-# 8. 部署（默认会触发 rebuild，首次较慢）
-sudo nixos-rebuild switch --flake .#demo
-```
-
-**已知限制：**
-
-- VirtualBox Guest Additions 的**双向剪贴板**需要手动在 VirtualBox 菜单 → 输入 → 键盘/鼠标设置里启用"共享剪贴板"
-- VirtualBox VMSVGA 驱动下 Hyprland 的 GPU 加速性能弱于 VMware vmwgfx；日常体验足够，重度视频/3D 建议换 VMware
-
-### demo 主机不适用的场景
+### Demo 主机不适用的场景
 
 以下场景请不要直接用 demo 部署——跑 `sudo nixos-generate-config --show-hardware-config` 生成那台机器专属的 `hardware-configuration.nix`（会覆盖 disk-auto.nix 的 fileSystems）：
 
@@ -128,28 +76,144 @@ sudo nixos-rebuild switch --flake .#demo
 - **LVM / LUKS / 自定义分区表**（demo 固定 GPT + EFI 1G + root / swap 三分区）
 - **ARM / aarch64 / RISC-V**（demo 按 x86_64 编译）
 
+### Demo 测试步骤（点击展开）
+
+<details>
+<summary><strong>🟦 VirtualBox</strong> — Windows/macOS/Linux 都能跑，最快体验路径</summary>
+
+宿主机创建 VM（VirtualBox 7.x）：
+
+1. 新建虚拟机 → 类型 `Linux`，版本 `Other Linux (64-bit)`，内存 ≥ 4G，CPU ≥ 2 核
+2. **磁盘控制器保持默认 SATA (AHCI)** —— 不要手动切换到 virtio-scsi 或 NVMe（demo 未覆盖）
+3. 创建 VDI 磁盘 ≥ 20G（动态分配即可）
+4. 系统 → 固件类型选 **EFI**（demo 用 systemd-boot EFI loader，BIOS 不行）
+5. 显示 → 显卡控制器选 **VMSVGA**，显存 64M 以上，勾 **启用 3D 加速**（Hyprland 需要）
+6. 存储 → 给 SATA 控制器挂上 NixOS ISO，启动安装
+
 ```bash
-# clone 仓库（flake.lock 已入库，无需 nix flake update）
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
-cd nixfiles
+# 1. 登录 root，联网（VirtualBox NAT 网卡自动 DHCP）
+lsblk    # 确认: VirtualBox SATA → /dev/sda
 
-# 查看所有自动发现的主机
-nix eval --apply builtins.attrNames .#nixosConfigurations
+# 2. 一键装机（-c = 跳过加密，测试用）
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+chmod +x setup-disk.sh
+sudo ./setup-disk.sh -c /dev/sda demo demo
 
-# 验证 flake 结构正确（对所有主机做语法 + 求值检查）
-nix flake check
+# 3. 重启后验证 disk-auto.nix 选对了模块（→ /dev/sda1）
+nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
 
-# 构建 demo 主机
-nix build .#nixosConfigurations.demo.config.system.build.toplevel
+# 4. 验证 DMI 探测（应该看到 "VirtualBox" 或 "Oracle"）
+cat /sys/class/dmi/id/product_name
+cat /sys/class/dmi/id/sys_vendor
 
-# 部署到 VMware / VirtualBox / QEMU 虚拟机（登录用户 demo，密码 demo）
-# 首次部署前建议先确认 disk-auto.nix 选对了模块:
-#   nix eval .#nixosConfigurations.demo.config.fileSystems."/".device
-# VMware 需启用 "Accelerate 3D graphics"
-# VirtualBox 已包含 Guest Additions（vboxvideo + VBoxService）
-# QEMU/KVM 已内置 qemu-guest-agent（mkDefault 自动探测）
+# 5. 验证 Guest Additions 内核模块已加载
+lsmod | grep vbox        # vboxvideo / vboxguest / vboxsf
+
+# 6. 部署
 sudo nixos-rebuild switch --flake .#demo
 ```
+
+**已知限制：** 双向剪贴板需在 VirtualBox 菜单 → 输入 → 手动启用"共享剪贴板"；VMSVGA GPU 加速弱于 VMware vmwgfx。
+
+</details>
+
+<details>
+<summary><strong>🟧 VMware Workstation / ESXi</strong> — 默认 SATA，性能最佳，Hyprland GPU 加速完整</summary>
+
+宿主机创建 VM（VMware Workstation 17.x）：
+
+1. 新建虚拟机 → 典型配置 → 安装程序光盘映像文件选 NixOS ISO
+2. 虚拟机硬件兼容性保持默认（Workstation 17.x），类型选 **UEFI**（demo 不用 BIOS）
+3. 处理器 ≥ 2 核，内存 ≥ 4G，**勾选 "虚拟化 Intel VT-x/EPT 或 AMD-V/RVI"**
+4. 网络适配器选 **NAT**（最省事），磁盘保持默认 **SCSI (vmw_pvscsi)** → /dev/sda
+5. **显示 → 勾选 "加速 3D 图形"**（Hyprland 必需，否则 GPU 全部 llvmpipe 软渲染）
+6. 磁盘 ≥ 20G（拆分成多个文件即可）
+
+```bash
+# 1. 登录 root，联网（VMware NAT 网卡自动 DHCP）
+lsblk    # 确认: VMware 默认 SCSI → /dev/sda
+#        如果手动切了 NVMe 控制器 → /dev/nvme0n1（disk-auto 会自动识别）
+
+# 2. 一键装机（-c = 跳过加密，测试用）
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+chmod +x setup-disk.sh
+sudo ./setup-disk.sh -c /dev/sda demo demo      # 或 /dev/nvme0n1
+
+# 3. 重启后验证 disk-auto.nix 选对了模块
+nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
+# VMware SATA  → /dev/sda1  (disk-sata.nix)
+# VMware NVMe  → /dev/nvme0n1p1  (disk-vmware-nvme.nix)
+
+# 4. 验证 DMI 探测（应该看到 "VMware" 或 "VMware, Inc."）
+cat /sys/class/dmi/id/product_name
+cat /sys/class/dmi/id/sys_vendor
+
+# 5. 验证 open-vm-tools 服务已就绪
+systemctl status vmtoolsd          # active (running)
+
+# 6. 验证 vmwgfx GPU 驱动（Hyprland 用 VMware 原生加速）
+lspci | grep -i vga                 # VMware SVGA II
+# Hyprland 启动后可验证:
+# hyprctl info | grep renderer      # 应该是 VMware SVGA II，不是 llvmpipe
+
+# 7. 部署
+sudo nixos-rebuild switch --flake .#demo
+```
+
+**已知限制：** VMware NVMe 控制器需在 VM 设置 → 硬件 → 添加设备里手动加（默认没有）；部分企业 IT 环境限制 VT-x 嵌套虚拟化，VMware ESXi 需在 BIOS 里开启 VT-x/EPT。
+
+</details>
+
+<details>
+<summary><strong>🐧 QEMU / KVM / Proxmox</strong> — 默认 virtio-blk → /dev/vda*，最轻量</summary>
+
+宿主机创建 VM（qemu-system-x86_64 / libvirt / Proxmox）：
+
+**QEMU 命令行示例（最简洁）：**
+
+```bash
+qemu-system-x86_64 \
+  -enable-kvm -m 4G -smp 2 \
+  -bios /usr/share/qemu/edk2-x86_64-code.fd \
+  -drive if=virtio,file=nixos.qcow2,format=qcow2 \
+  -netdev user,id=net0 -device virtio-net,netdev=net0 \
+  -cdrom nixos-minimal-26.05.iso -boot d
+```
+
+**libvirt/virt-manager：**
+
+1. 新建虚拟机 → 本地安装介质 → NixOS ISO
+2. 配置 内存 ≥ 4G，CPU ≥ 2
+3. **磁盘总线选 VirtIO**（默认就是，demo 依赖这个探测 virtio-blk → /dev/vda*）
+4. 显卡选 **virtio-gpu-pci**（Hyprland 在 QEMU/KVM 下走 Virgl GPU 加速）
+5. 网卡选 **virtio-net-pci**，启用 EFI（OVMF）
+
+```bash
+# 1. 登录 root，联网（virtio-net 自动 DHCP）
+lsblk    # 确认: QEMU/KVM virtio-blk → /dev/vda
+
+# 2. 一键装机（-c = 跳过加密，测试用）
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+chmod +x setup-disk.sh
+sudo ./setup-disk.sh -c /dev/vda demo demo
+
+# 3. 重启后验证 disk-auto.nix 选对了模块（→ /dev/vda1）
+nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
+
+# 4. 验证 DMI 探测（KVM 宿主机模拟 QEMU → 应该看到 "QEMU"）
+cat /sys/class/dmi/id/product_name
+cat /sys/class/dmi/id/sys_vendor
+
+# 5. 验证 qemu-guest-agent 服务已就绪（demo 内置 mkDefault）
+systemctl status qemu-guest-agent   # active (running)
+
+# 6. 部署
+sudo nixos-rebuild switch --flake .#demo
+```
+
+**已知限制：** QEMU 命令行需自己指定 EFI 固件（`-bios edk2-x86_64-code.fd`），否则 demo 的 systemd-boot 无法启动；Proxmox VE 需在 VM 设置 → BIOS 选 **OVMF (UEFI)**，SCSI 控制器选 **VirtIO SCSI single**。
+
+</details>
 
 ## 快速开始
 
@@ -264,7 +328,7 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
 > 本仓库通过自动发现暴露主机到 `nixosConfigurations`，务必使用完整属性路径；`nix build .#<hostname>` 仅在 flake 额外暴露 `packages.<system>.<hostname>` 时可用。
-> 预置的 demo 主机确保 `nix flake check` 永远能通过；如果 `nix eval --apply builtins.attrNames .#nixosConfigurations` 输出为空，说明仓库结构不完整或 `common` 子目录缺失。
+> 预置的 Demo 主机确保 `nix flake check` 永远能通过；如果 `nix eval --apply builtins.attrNames .#nixosConfigurations` 输出为空，说明仓库结构不完整或 `common` 子目录缺失。
 
 ## 项目结构
 
@@ -272,7 +336,7 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 .
 ├── hosts/                    # 主机配置（系统级，NixOS 原生选项）
 │   ├── common/               # 通用系统配置（default / desktop-common / hardware-common）
-│   ├── demo/                 # 预置 demo 主机（Hyprland + SDDM + Fcitx5 + WowType，全新 clone 可直接构建）
+│   ├── demo/                 # 预置 Demo 主机（Hyprland + SDDM + Fcitx5 + WowType，全新 clone 可直接构建）
 │   └── <host>/               # 新主机目录（install.sh 生成或手动创建）
 ├── modules/                  # 系统模块
 │   ├── boot/                 # 启动配置（systemd-boot、Plymouth）

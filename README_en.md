@@ -57,7 +57,7 @@ A modern configuration repository built on NixOS 26.05, featuring a deeply tuned
 
 The repository ships a pre-built **demo** host (Hyprland + SDDM + Fcitx5 + WowType). Disk layout is auto-detected at Nix eval time by `modules/hardware/disk-auto.nix` — reads DMI (`/sys/class/dmi/id/*`) + `/dev` paths, picks the correct `/dev/vda*` (QEMU/KVM) or `/dev/sda*` / `/dev/nvme0n1p*` (VMware).
 
-### Supported hypervisors for direct demo deploy
+### Supported hypervisors for direct Demo deploy
 
 | Hypervisor | Disk controller | Auto-picked module | Device path | Notes |
 |------------|----------------|--------------------|-------------|-------|
@@ -66,58 +66,6 @@ The repository ships a pre-built **demo** host (Hyprland + SDDM + Fcitx5 + WowTy
 | **VirtualBox** | SATA (AHCI) | `disk-sata.nix` | `/dev/sda*` | Default SATA; Guest Additions included (`virtualisation.virtualbox.guest.enable`) for time sync, clipboard, auto-resize |
 | **QEMU / KVM** | virtio-blk (default) | `disk-qemu.nix` | `/dev/vda*` | `qemu-system-x86_64` defaults to virtio |
 | **Proxmox VE** | virtio-blk | `disk-qemu.nix` | `/dev/vda*` | Same as QEMU/KVM |
-
-### VirtualBox test walkthrough
-
-VirtualBox is the fastest way to try the demo — works on Windows/macOS/Linux hosts, and Guest Additions are bundled (no manual ISO install needed).
-
-**Host-side VM creation (VirtualBox 7.x):**
-
-1. New VM → Type `Linux`, Version `Other Linux (64-bit)`, RAM ≥ 4G, CPUs ≥ 2
-2. **Disk controller: keep default SATA (AHCI)** — don't manually switch to virtio-scsi or NVMe (demo doesn't cover those)
-3. Create VDI disk ≥ 20G (dynamically expanding is fine)
-4. System → Firmware type: **EFI** (demo uses systemd-boot EFI loader, BIOS won't boot)
-5. Display → Graphics controller: **VMSVGA**, VRAM 64M+, tick **Enable 3D acceleration** (Hyprland needs it)
-6. Storage → Attach NixOS ISO to the SATA controller, boot it
-
-**ISO install (NixOS Minimal ISO):**
-
-```bash
-# 1. Login as root, get online (VirtualBox NAT auto-DHCP)
-#    Confirm disk: VirtualBox SATA → /dev/sda
-lsblk    # should show /dev/sda
-
-# 2. One-command install (setup-disk.sh partitions + deploys config + generates hardware-configuration.nix)
-#    -c = skip encryption (test-only); remove for production
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
-chmod +x setup-disk.sh
-sudo ./setup-disk.sh -c /dev/sda demo demo
-
-# 3. After reboot, verify disk-auto picked the right module (VirtualBox → /dev/sda1)
-nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
-# → expected output: /dev/sda1
-
-# 4. Verify DMI detection (should see "VirtualBox" or "Oracle")
-cat /sys/class/dmi/id/product_name
-cat /sys/class/dmi/id/sys_vendor
-
-# 5. Verify Guest Additions kernel modules loaded
-lsmod | grep vbox        # should show vboxvideo / vboxguest / vboxsf
-
-# 6. Verify time sync (provided by Guest Additions)
-timedatectl status       # "System clock synchronized: yes"
-
-# 7. Verify auto-resize (launch Hyprland, stretch window — resolution should follow)
-#    Host+F toggles fullscreen / seamless mode; resolution auto-adapts
-
-# 8. Deploy (triggers nixos-rebuild under the hood, first run is slow)
-sudo nixos-rebuild switch --flake .#demo
-```
-
-**Known limitations:**
-
-- Bidirectional clipboard **must be enabled manually** in VirtualBox → Input → Keyboard/Mouse → Shared Clipboard
-- Hyprland GPU acceleration is weaker under VMSVGA than VMware vmwgfx; daily use is fine, heavy video/3D workloads should switch to VMware
 
 ### Scenarios where demo is NOT recommended
 
@@ -128,28 +76,144 @@ Run `sudo nixos-generate-config --show-hardware-config` on those machines (its o
 - **LVM / LUKS / custom partitioning** (demo assumes GPT + EFI 1G + root/swap 3 partitions)
 - **ARM / aarch64 / RISC-V** (demo targets x86_64)
 
+### Demo test walkthroughs (click to expand)
+
+<details>
+<summary><strong>🟦 VirtualBox</strong> — Works on Windows/macOS/Linux, fastest path to try the demo</summary>
+
+Host-side VM creation (VirtualBox 7.x):
+
+1. New VM → Type `Linux`, Version `Other Linux (64-bit)`, RAM ≥ 4G, CPUs ≥ 2
+2. **Disk controller: keep default SATA (AHCI)** — don't switch to virtio-scsi or NVMe
+3. Create VDI disk ≥ 20G (dynamically expanding is fine)
+4. System → Firmware type: **EFI** (demo uses systemd-boot EFI loader, BIOS won't boot)
+5. Display → Graphics controller: **VMSVGA**, VRAM 64M+, tick **Enable 3D acceleration** (Hyprland needs it)
+6. Storage → Attach NixOS ISO to the SATA controller, boot it
+
 ```bash
-# clone (flake.lock is committed, no nix flake update needed)
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
-cd nixfiles
+# 1. Login as root, get online (VirtualBox NAT auto-DHCP)
+lsblk    # confirm: VirtualBox SATA → /dev/sda
 
-# list all auto-discovered hosts
-nix eval --apply builtins.attrNames .#nixosConfigurations
+# 2. One-command install (-c = skip encryption, test-only)
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+chmod +x setup-disk.sh
+sudo ./setup-disk.sh -c /dev/sda demo demo
 
-# full flake check (syntax + evaluation for every host)
-nix flake check
+# 3. After reboot, verify disk-auto picked the right module (→ /dev/sda1)
+nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
 
-# build the demo host
-nix build .#nixosConfigurations.demo.config.system.build.toplevel
+# 4. Verify DMI detection (should see "VirtualBox" or "Oracle")
+cat /sys/class/dmi/id/product_name
+cat /sys/class/dmi/id/sys_vendor
 
-# deploy into a VMware / VirtualBox / QEMU VM (login: demo / demo)
-# First-time sanity check — confirm disk-auto picked the right module:
-#   nix eval .#nixosConfigurations.demo.config.fileSystems."/".device
-# VMware: enable "Accelerate 3D graphics"
-# VirtualBox: Guest Additions included (vboxvideo + VBoxService)
-# QEMU/KVM: qemu-guest-agent already included (mkDefault, auto-detected)
+# 5. Verify Guest Additions kernel modules loaded
+lsmod | grep vbox        # vboxvideo / vboxguest / vboxsf
+
+# 6. Deploy
 sudo nixos-rebuild switch --flake .#demo
 ```
+
+**Known limitations:** Bidirectional clipboard must be enabled manually in VirtualBox → Input → Shared Clipboard; VMSVGA GPU acceleration is weaker than VMware vmwgfx.
+
+</details>
+
+<details>
+<summary><strong>🟧 VMware Workstation / ESXi</strong> — Default SATA, best performance, full Hyprland GPU acceleration</summary>
+
+Host-side VM creation (VMware Workstation 17.x):
+
+1. New VM → Typical → Pick NixOS ISO as installer
+2. Hardware compatibility keep default, firmware type **UEFI** (demo doesn't use BIOS)
+3. CPUs ≥ 2, RAM ≥ 4G, **tick "Virtualize Intel VT-x/EPT or AMD-V/RVI"**
+4. Network: **NAT** (simplest); Disk keep default **SCSI (vmw_pvscsi)** → /dev/sda
+5. **Display → tick "Accelerate 3D graphics"** (Hyprland requires it — otherwise llvmpipe soft-rendering)
+6. Disk ≥ 20G (split into multiple files is fine)
+
+```bash
+# 1. Login as root, get online (VMware NAT auto-DHCP)
+lsblk    # confirm: VMware default SCSI → /dev/sda
+#        if you manually added NVMe controller → /dev/nvme0n1 (disk-auto detects both)
+
+# 2. One-command install (-c = skip encryption, test-only)
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+chmod +x setup-disk.sh
+sudo ./setup-disk.sh -c /dev/sda demo demo      # or /dev/nvme0n1
+
+# 3. After reboot, verify disk-auto picked the right module
+nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
+# VMware SATA  → /dev/sda1  (disk-sata.nix)
+# VMware NVMe  → /dev/nvme0n1p1  (disk-vmware-nvme.nix)
+
+# 4. Verify DMI detection (should see "VMware" or "VMware, Inc.")
+cat /sys/class/dmi/id/product_name
+cat /sys/class/dmi/id/sys_vendor
+
+# 5. Verify open-vm-tools service is up
+systemctl status vmtoolsd          # active (running)
+
+# 6. Verify vmwgfx GPU driver (Hyprland uses native VMware acceleration)
+lspci | grep -i vga                 # VMware SVGA II
+# After Hyprland starts:
+# hyprctl info | grep renderer      # should be VMware SVGA II, not llvmpipe
+
+# 7. Deploy
+sudo nixos-rebuild switch --flake .#demo
+```
+
+**Known limitations:** VMware NVMe controller must be manually added in VM settings → Hardware → Add Device (not present by default); some corporate IT environments block nested VT-x, ESXi requires BIOS-level VT-x/EPT enable.
+
+</details>
+
+<details>
+<summary><strong>🐧 QEMU / KVM / Proxmox</strong> — Default virtio-blk → /dev/vda*, lightest weight</summary>
+
+Host-side VM creation (qemu-system-x86_64 / libvirt / Proxmox):
+
+**QEMU command-line (minimal):**
+
+```bash
+qemu-system-x86_64 \
+  -enable-kvm -m 4G -smp 2 \
+  -bios /usr/share/qemu/edk2-x86_64-code.fd \
+  -drive if=virtio,file=nixos.qcow2,format=qcow2 \
+  -netdev user,id=net0 -device virtio-net,netdev=net0 \
+  -cdrom nixos-minimal-26.05.iso -boot d
+```
+
+**libvirt/virt-manager:**
+
+1. New VM → Local install media → NixOS ISO
+2. Configure RAM ≥ 4G, CPUs ≥ 2
+3. **Disk bus: VirtIO** (default — demo relies on this to detect virtio-blk → /dev/vda*)
+4. Graphics device: **virtio-gpu-pci** (Hyprland uses Virgl GPU acceleration under QEMU/KVM)
+5. NIC: **virtio-net-pci**, enable EFI (OVMF)
+
+```bash
+# 1. Login as root, get online (virtio-net auto-DHCP)
+lsblk    # confirm: QEMU/KVM virtio-blk → /dev/vda
+
+# 2. One-command install (-c = skip encryption, test-only)
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+chmod +x setup-disk.sh
+sudo ./setup-disk.sh -c /dev/vda demo demo
+
+# 3. After reboot, verify disk-auto picked the right module (→ /dev/vda1)
+nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
+
+# 4. Verify DMI detection (KVM hosts emulate QEMU → should see "QEMU")
+cat /sys/class/dmi/id/product_name
+cat /sys/class/dmi/id/sys_vendor
+
+# 5. Verify qemu-guest-agent service (demo includes it via mkDefault)
+systemctl status qemu-guest-agent   # active (running)
+
+# 6. Deploy
+sudo nixos-rebuild switch --flake .#demo
+```
+
+**Known limitations:** QEMU CLI requires explicit EFI firmware (`-bios edk2-x86_64-code.fd`) — systemd-boot won't boot otherwise; Proxmox VE needs VM → BIOS → **OVMF (UEFI)**, SCSI controller → **VirtIO SCSI single**.
+
+</details>
 
 ## Quick Start
 
@@ -265,7 +329,7 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
 > This repository exposes hosts via auto-discovery into `nixosConfigurations`, so always use the full attribute path; `nix build .#<hostname>` only works when the flake additionally exposes `packages.<system>.<hostname>`.
-> The pre-built demo host guarantees that `nix flake check` always succeeds. If `nix eval --apply builtins.attrNames .#nixosConfigurations` returns an empty list, the repository structure is incomplete or the `common` subdirectory is missing.
+> The pre-built Demo host guarantees that `nix flake check` always succeeds. If `nix eval --apply builtins.attrNames .#nixosConfigurations` returns an empty list, the repository structure is incomplete or the `common` subdirectory is missing.
 
 ## Project Structure
 
@@ -273,7 +337,7 @@ nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 .
 ├── hosts/                    # Host configurations (system level, native NixOS options)
 │   ├── common/               # Shared system config (default / desktop-common / hardware-common)
-│   ├── demo/                 # Preset demo host (Hyprland + SDDM + Fcitx5 + WowType, buildable out of a fresh clone)
+│   ├── demo/                 # Preset Demo host (Hyprland + SDDM + Fcitx5 + WowType, buildable out of a fresh clone)
 │   └── <host>/               # New host dir (install.sh-generated or hand-crafted)
 ├── modules/                  # System modules
 │   ├── boot/                 # Boot configuration (systemd-boot, Plymouth)
