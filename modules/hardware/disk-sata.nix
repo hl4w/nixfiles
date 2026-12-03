@@ -18,7 +18,7 @@
 
 { config, lib, pkgs, ... }:
 
-{
+lib.mkDefault {
   fileSystems = {
     "/" = {
       device = "/dev/sda1";
