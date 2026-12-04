@@ -338,14 +338,18 @@ info "刷新内核分区表（强制）..."
 # 先让 partprobe 处理一次（如果内核还能接受）
 partprobe "$DISK" 2>/dev/null || true
 
-# 暴力：删除所有内核已知的旧分区节点，让它重新读 GPT
-# ls /sys/block/sda/sda* 列出 sda1 sda2 ...
+# 暴力：partx 删除内核缓存的所有旧分区
+# partx -d "$DISK" = 删除整个磁盘的所有分区映射
+# 然后循环删每个分区号以防万一
 SYSFS_BLOCK="/sys/block/$(basename "$DISK")"
+partx -d "$DISK" 2>/dev/null || true
 for p in "$SYSFS_BLOCK"/$(basename "$DISK")*; do
     [ -d "$p" ] || continue
     pnum="${p##*}"                      # sda1 → 1
-    echo "-$pnum" > "$SYSFS_BLOCK/partition" 2>/dev/null || true   # 从 /sys/block/sda/partition 删除
+    # 先尝试 partx（最兼容）
     partx -d -p "$pnum" "$DISK" 2>/dev/null || true
+    # 再尝试 sysfs 单分区节点（echo 0 → 内核忽略此分区）
+    [ -w "$p/partition" ] && echo 0 > "$p/partition" 2>/dev/null || true
 done
 
 # 告诉内核重新读磁盘上的 GPT
