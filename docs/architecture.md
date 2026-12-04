@@ -73,7 +73,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   └── input-method.nix  # Fcitx5 classicui Catppuccin 主题（用户态 xdg.configFile）
 │   └── hosts/            # 主机特定用户配置（用户级）
 │       ├── demo.nix     # 预置 demo 用户配置（与 hosts/demo/configuration.nix 对应）
-│       └── <hostname>.nix  # 新主机用户配置（install.sh 生成或手动创建，import ../../home/common + 覆盖）
+│       └── <hostname>.nix  # 新主机用户配置（install.sh 生成或手动创建，import ../common/default.nix + 覆盖；Demo 主机用 ../common/lite.nix 省空间）
 ├── secrets/              # 预留密钥目录（首发不带 secrets；需按 secrets/README.md 自行接入 agenix / sops-nix）
 │   └── README.md         # 密钥管理说明（.gitignore 已排除 *.age / *.key）
 ├── scripts/              # 实用脚本
@@ -260,7 +260,7 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 
 1. `mkdir -p hosts/<hostname>` 并创建 `hosts/<hostname>/configuration.nix`（参考 `templates/host-template/`）
 2. 在该文件内声明 `users.users.<username>` 和 `home-manager.users.<username> = import ../../home/hosts/<hostname>.nix`
-3. 在 `home/hosts/<hostname>.nix` 写 HM 用户配置（import `../../home/common` + 自定义覆盖）
+3. 在 `home/hosts/<hostname>.nix` 写 HM 用户配置（import `../common/default.nix` 全量入口 + 自定义覆盖；Demo 主机改用 `../common/lite.nix` 精简入口省空间）
 4. `nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix` 生成硬件配置（可选，不入库）
 5. `git add hosts/<hostname> home/hosts/<hostname>.nix`——**flake.nix 会自动发现，无需修改**
 

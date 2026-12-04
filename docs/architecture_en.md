@@ -73,7 +73,7 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 │   │   └── input-method.nix  # Fcitx5 classicui Catppuccin theme (user-level xdg.configFile)
 │   └── hosts/            # Host-specific user configurations (user-level)
 │       ├── demo.nix     # Preset demo user config (paired with hosts/demo/configuration.nix)
-│       └── <hostname>.nix  # New host user config (install.sh-generated or hand-crafted; imports ../../home/common + overrides)
+│       └── <hostname>.nix  # New host user config (install.sh-generated or hand-crafted; imports ../common/default.nix + overrides; Demo host uses ../common/lite.nix for smaller closure)
 ├── secrets/              # Reserved for encrypted secrets (first release ships empty; integrate per secrets/README.md)
 │   └── README.md         # Secrets management documentation (.gitignore excludes *.age / *.key)
 ├── scripts/              # Utility scripts
@@ -261,7 +261,7 @@ The script will guide you through:
 
 1. `mkdir -p hosts/<hostname>` and create `hosts/<hostname>/configuration.nix` (see `templates/host-template/`)
 2. In that file, declare `users.users.<username>` and `home-manager.users.<username> = import ../../home/hosts/<hostname>.nix`
-3. Write the HM user config in `home/hosts/<hostname>.nix` (import `../../home/common` + your overrides)
+3. Write the HM user config in `home/hosts/<hostname>.nix` (import `../common/default.nix` full entrypoint + your overrides; Demo host uses `../common/lite.nix` slim entrypoint for smaller closure)
 4. Optionally generate `hosts/<hostname>/hardware-configuration.nix` — not committed
 5. `git add hosts/<hostname> home/hosts/<hostname>.nix` — **flake.nix discovers it automatically**
 
