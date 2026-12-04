@@ -54,6 +54,8 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │       └── default.nix   # Fcitx5 + WowType 输入法（仅 Wayland）
 ├── home/                 # Home Manager 配置
 │   ├── common/           # 共享用户配置
+│   │   ├── default.nix   # 全量入口（import 所有 shell/editor/cli/apps/dev-lsp/git/hyprland/niri/fastfetch/rofi/theme-*）
+│   │   ├── lite.nix      # 精简入口（仅 shell/fastfetch/rofi/cli/git，Demo 主机用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method 省 ~1.5GB closure）
 │   │   ├── shell.nix     # Zsh、Starship
 │   │   ├── editor.nix    # Neovim、Emacs
 │   │   ├── cli.nix       # eza、bat、fd、rg、fzf、yazi（zoxide 集成）、fastfetch、btop、vlc
@@ -147,6 +149,8 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 
 | 模块 | 描述 |
 |------|------|
+| `default.nix` | **全量入口** —— import 下列所有模块（正式主机用，~4.5GB closure） |
+| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/cli/git（Demo 主机用，~1.5GB closure；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method） |
 | `shell.nix` | Bash + Zsh + Starship 提示符（支持 pywal 动态配色；zsh 首次登录终端展示 fastfetch） |
 | `fastfetch.nix` | fastfetch 配置（`xdg.configFile."fastfetch/config.jsonc"`，NixOS logo + OS/内核/窗口管理器/CPU/GPU/内存/磁盘等模块） |
 | `rofi.nix` | Rofi 启动器（`xdg.configFile."rofi/config.rasi"` 引用 `home/common/rofi/config.rasi`；`powermenu` 脚本用 `rofi -dmenu` 提供注销/重启/关机；activation 兜底生成 `~/.cache/current_wallpaper.rasi`） |

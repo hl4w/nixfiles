@@ -54,6 +54,8 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 │       └── default.nix   # Fcitx5 + WowType input method (Wayland only)
 ├── home/                 # Home Manager configurations
 │   ├── common/           # Shared user configurations
+│   │   ├── default.nix   # Full entrypoint (imports shell/editor/cli/apps/dev-lsp/git/hyprland/niri/fastfetch/rofi/theme-*)
+│   │   ├── lite.nix      # Slim entrypoint (shell/fastfetch/rofi/cli/git only, Demo host; skips editor/dev-lsp/pywal/wallpaper-watcher/input-method saves ~1.5GB closure)
 │   │   ├── shell.nix     # Zsh, Starship
 │   │   ├── editor.nix    # Neovim, Emacs
 │   │   ├── cli.nix       # eza, bat, fd, rg, fzf, yazi (zoxide integration), fastfetch, btop, vlc
@@ -148,6 +150,8 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 
 | Module | Description |
 |--------|-------------|
+| `default.nix` | **Full entrypoint** — imports every module below (production hosts, ~4.5GB closure) |
+| `lite.nix` | **Slim entrypoint** — imports only shell/fastfetch/rofi/cli/git (Demo host, ~1.5GB closure; skips editor/dev-lsp/pywal/wallpaper-watcher/input-method) |
 | `shell.nix` | Bash + Zsh + Starship prompt (with pywal dynamic coloring; zsh shows fastfetch in the first terminal after login) |
 | `fastfetch.nix` | fastfetch config (`xdg.configFile."fastfetch/config.jsonc"`, NixOS logo + OS/kernel/WM/CPU/GPU/memory/disk modules) |
 | `rofi.nix` | Rofi launcher (`xdg.configFile."rofi/config.rasi"` pointing at `home/common/rofi/config.rasi`; the `powermenu` script uses `rofi -dmenu` for log out / reboot / shutdown; an activation writes a `~/.cache/current_wallpaper.rasi` fallback) |
