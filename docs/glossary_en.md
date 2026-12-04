@@ -60,5 +60,5 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 - Wrap code, commands, paths and option names in backticks, e.g. `scripts/install.sh`, `programs.dms-shell`, `home.stateVersion`.
 - Chinese documents use full-width punctuation; English documents use half-width punctuation with a single space between sentences.
 - Keep paired ordering consistent: **DMS Shell / Noctalia Shell**, **Hyprland / Niri**, **GTK / Qt**.
-- Always write version numbers as `v0.0.6` (lowercase `v`).
+- Always write version numbers as `v0.1.0` (lowercase `v`).
 - Use "desktop suite" when referring to the component bundle this repository provides; keep "desktop environment" for the desktop session itself.

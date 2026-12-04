@@ -30,7 +30,7 @@ A modern configuration repository built on NixOS 26.05, featuring a deeply tuned
 
 ### Chinese & Office
 
-- **Chinese input method**: Fcitx5 + WowType (sentence-based pinyin, error-tolerant, hybrid input), plus a Catppuccin theme [(architecture)](docs/architecture_en.md)
+- **Chinese input method**: Fcitx5 + WowType (sentence-based pinyin, error-tolerant, hybrid input), plus a Catppuccin theme [(architecture)](docs/architecture_en.md). **Disabled by default on the slim demo host** (`desktop.enableInputMethod = false`, saves ~200MB); full production hosts auto-enable it
 - **Chinese fonts**: full coverage with Noto CJK, Source Han and WenQuanYi fonts [(architecture)](docs/architecture_en.md)
 - **Spell checking**: system-level nuspell engine for English spell checking
 - **WPS Office CN**: the Chinese edition of the office suite with better Chinese support
@@ -55,7 +55,7 @@ A modern configuration repository built on NixOS 26.05, featuring a deeply tuned
 
 ## Quick Try
 
-The repository ships a pre-built **demo** host (Hyprland + SDDM + Fcitx5 + WowType). Disk layout is auto-detected at Nix eval time by `modules/hardware/disk-auto.nix` — reads DMI (`/sys/class/dmi/id/*`) + `/dev` paths, picks the correct `/dev/vda*` (QEMU/KVM) or `/dev/sda*` / `/dev/nvme0n1p*` (VMware).
+The repository ships a pre-built **demo slim host** (Hyprland + SDDM, Fcitx5/WowType and Docker stripped — saves ~400MB, ideal for quick VM tryouts). Disk layout is auto-detected at Nix eval time by `modules/hardware/disk-auto.nix` — reads DMI (`/sys/class/dmi/id/*`) + `/dev` paths, picks the correct `/dev/vda*` (QEMU/KVM) or `/dev/sda*` / `/dev/nvme0n1p*` (VMware). Full production hosts (with input method / Docker / complete dev toolchain) should be generated via install.sh.
 
 ### Supported hypervisors for direct Demo deploy
 
@@ -313,7 +313,7 @@ nix flake check
 .
 ├── hosts/                    # Host configurations (system level, native NixOS options)
 │   ├── common/               # Shared system config (default / desktop-common / hardware-common)
-│   ├── demo/                 # Preset Demo host (Hyprland + SDDM + Fcitx5 + WowType, buildable out of a fresh clone)
+│   ├── demo/                 # Preset demo slim host (Hyprland + SDDM, Fcitx5/WowType/Docker stripped ~400MB, buildable out of a fresh clone)
 │   └── <host>/               # New host dir (install.sh-generated or hand-crafted)
 ├── modules/                  # System modules
 │   ├── boot/                 # Boot configuration (systemd-boot, Plymouth)
@@ -370,8 +370,8 @@ Every script ships in two variants (`*.sh` in Chinese, `*_en.sh` in English).
 
 | Script | Purpose | Common options |
 |--------|---------|----------------|
-| `setup-disk.sh <disk> <host> <user>` | Fresh install: partitioning, LUKS2 + LVM encryption, format/mount, config deployment (prompts for user login password) | `-c` disable encryption, `-r` repository URL, `-T/-W/-S` host type / window manager / desktop shell; env var `INITIAL_PASSWORD` skips interactive prompt |
-| `install.sh` | Initialize host config: generate `hosts/<host>/configuration.nix` and `home/hosts/<host>.nix`, auto-git-add both paths when done, never touches tracked files | `-y` non-interactive, `-U` username, `-H` hostname, `-Q` initial login password, `-G/-E` Git user/email, `-T/-W/-S/-P` component selection, `-N` flake configuration name |
+| `setup-disk.sh <disk> <host> <user>` | Fresh install: `parted` partitioning, LUKS2 + LVM encryption, format/mount, config deployment; **enforced interactive password prompt** (two confirmations, errors on non-TTY), `timeout` on every cleanup step, EFI partition auto-scaled by disk capacity | `-c` disable encryption, `-r` repository URL, `-T/-W/-S` host type / window manager / desktop shell; env var `INITIAL_PASSWORD` skips interactive prompt |
+| `install.sh` | Initialize host config: generate `hosts/<host>/configuration.nix` and `home/hosts/<host>.nix`, auto-git-add both paths when done, never touches tracked files; **preserves existing host config by default — use `-f` to force overwrite** | `-y` non-interactive, `-U` username, `-H` hostname, `-Q` initial login password (required for new hosts, optional for updates), `-f` force overwrite existing host config, `-G/-E` Git user/email, `-T/-W/-S/-P` component selection, `-N` flake configuration name |
 | `update.sh` | Update flake inputs and rebuild the system | `-H` hostname (auto-detected by default) |
 | `clean.sh` | Clean the Nix store and old generations | `-s` store only, `-g` generations only, `-a` all (default), `-y` auto-confirm |
 | `setup-direnv.sh` | Configure direnv automatic environment loading | `-y` non-interactive |

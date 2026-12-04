@@ -29,7 +29,7 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 │   │   ├── mouse.nix       # Mouse side button configuration
 │   │   ├── nvidia.nix
 │   │   ├── qemu-guest-agent.nix # QEMU Guest Agent (mkDefault true, auto-detected)
-│   │   ├── disk-auto.nix        # ⭐ Demo disk auto-detection — reads DMI + /dev at eval time, picks disk-qemu/vmware-sata/vmware-nvme
+│   │   ├── disk-auto.nix        # ⭐ Demo disk auto-detection — reads DMI + /dev at eval time, picks disk-qemu/disk-sata/disk-vmware-nvme
 │   │   ├── disk-qemu.nix       # QEMU/KVM/Proxmox virtio → /dev/vda1/vda2/vda3
 │   │   ├── disk-sata.nix # VMware SATA (vmw_pvscsi) → /dev/sda1/sda2/sda3
 │   │   ├── disk-vmware-nvme.nix # VMware NVMe (vmware-nvme) → /dev/nvme0n1p1/p2/p3
@@ -49,7 +49,7 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 │   │   ├── default.nix   # Service module entry
 │   │   ├── network.nix   # NetworkManager, network stack
 │   │   ├── security.nix  # Firewall, security settings
-│   │   └── virtualisation.nix # Docker, Libvirt
+│   │   └── virtualisation.nix # Docker (mkDefault true, disabled on slim demo), Libvirt
 │   └── input-method/     # Input method configuration
 │       └── default.nix   # Fcitx5 + WowType input method (Wayland only)
 ├── home/                 # Home Manager configurations

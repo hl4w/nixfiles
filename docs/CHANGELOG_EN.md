@@ -38,6 +38,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **`imports = [ ./hardware-configuration.nix ]` from all three host configuration files** (file doesn't exist in the repo; hardware capability comes from hardware-common.nix + host-level modules; real-machine hardware config is generated locally by install.sh and not committed)
 - **`nix flake lock` as an install step**: With flake.lock committed, users on fresh clone don't need to refresh it before first build
 
+### 2026-12-04 (demo slim mode + script hardening + disk module consolidation)
+
+#### Added
+- **`home/common/lite.nix`** (demo slim home config): imports only shell.nix, fastfetch.nix, rofi.nix, cli.nix, git.nix; skips dev-lsp, editor, pywal, wallpaper-watcher, input-method (~200MB). Replaces old `home/common-lite.nix` path
+- **`modules/hardware/disk-auto.nix`** rewritten hypervisor detection: dual probe (DMI keywords + `/dev` device paths), fallback to `disk-qemu.nix`; returns attrset `{ imports = [ diskPath ]; }` instead of bare import
+- **`modules/hardware/disk-sata.nix`** (renamed from `disk-vmware-sata.nix`): shared SATA template for both VMware and VirtualBox
+- **`modules/hardware/disk-qemu.nix` / `disk-sata.nix` / `disk-vmware-nvme.nix`**: all wrapped in `lib.mkDefault true` so hardware-configuration.nix always takes precedence
+- **setup-disk.sh hardened**: enforced interactive password prompt (two confirmations + non-TTY error), piped to install.sh via `INITIAL_PASSWORD` env var; every cleanup step wrapped with `timeout`; wipe sequence: swapoff → umount -R → vgchange -an → cryptsetup luksClose → wipefs -a → dd 1MiB GPT header → `parted` partitioning → partprobe → `partx -d` brute-force kernel partition table refresh; EFI partition auto-scaled by disk capacity (10GiB+: 512MiB, 2-10GiB: 256MiB, 512MiB-2GiB: 128MiB, <512MiB: 32MiB)
+- **install.sh `-Q/--password` and `-f/--force`**: password enforced (while loop) for new hosts, optional for updates; preserves existing host config by default (SKIP_CONFIG_GEN=true), requires explicit `-f` to overwrite; `_escape_nix_string` escapes password values
+
+#### Changed
+- **demo/configuration.nix slimmed**: added `desktop.enableInputMethod = false` (drops WowType+fcitx5+Catppuccin ~200MB), added `virtualisation.docker.enable = false` (drops Docker ~200MB), `extraGroups` drops docker group, initial `password = "demo"`; import path switched to `../../modules/hardware/disk-auto.nix`
+- **home/hosts/demo.nix**: imports `../common/lite.nix` (not `../common/default.nix`), home.packages = foot + rofi + nemo only
+- **modules/desktops/desktop.nix**: `desktop.enableInputMethod` is now a `lib.mkOption` (bool, default=true); input-method/default.nix uses `lib.mkIf config.desktop.enableInputMethod` to skip the entire module
+- **modules/services/virtualisation.nix**: added `virtualisation.virtualbox.guest.enable = lib.mkDefault true` (VirtualBox Guest Additions); `virtualisation.docker.enable` wrapped in `lib.mkDefault`
+- **All guest agent packages wrapped `lib.mkDefault true`**: qemu-guest-agent.nix and virtualisation.nix guest tools all use `lib.mkDefault true` (no-op on non-matching hypervisors)
+- **home/apps.nix**: `nemo` → `nemo-with-extensions` (aggregate package)
+
+#### Fixed
+- **disk-auto.nix bugs**: all bare `any` → `lib.any`, all bare `_` → lambda `needle:`; returns attrset `{ imports = [ diskPath ]; }` not bare `import diskPath`
+- **All .nix files stripped of UTF-8 BOM**
+- **Full md documentation sync**: glossary version v0.0.6 → v0.1.0, demo slim-mode notes, disk-sata.nix naming unified, script flags (-f/-Q, setup-disk.sh interactive password) documented
+
 ### 2026-12-02 (First community build verification)
 > Silas ran install.sh + nix flake check on a real NixOS machine. Five option path bugs and the flake.nix scope issue surfaced. All fixed, demo host builds, flake.lock committed.
 

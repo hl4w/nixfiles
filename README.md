@@ -30,7 +30,7 @@
 
 ### 中文与办公
 
-- **中文输入法**: Fcitx5 + WowType（整句拼音、容错纠错、中英混打），附带 Catppuccin 主题 [(架构文档)](docs/architecture.md)
+- **中文输入法**: Fcitx5 + WowType（整句拼音、容错纠错、中英混打），附带 Catppuccin 主题 [(架构文档)](docs/architecture.md)。**demo 精简版主机默认关闭**（`desktop.enableInputMethod = false`，节省约 200MB），全量正式主机自动启用
 - **中文字体**: Noto CJK、思源、文泉驿等字体完整支持 [(架构文档)](docs/architecture.md)
 - **拼写检查**: 系统级安装 nuspell 引擎，支持英文拼写检查
 - **WPS Office CN**: 中国版办公套件，中文支持更好
@@ -55,7 +55,7 @@
 
 ## 快速体验
 
-仓库预置了 **demo** 主机（Hyprland + SDDM + Fcitx5 + WowType），磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读 DMI + `/dev` 设备路径，自动选对的 `/dev/vda*`（QEMU/KVM）或 `/dev/sda*` / `/dev/nvme0n1p*`（VMware）。
+仓库预置了 **demo** 精简版主机（Hyprland + SDDM，砍掉 Fcitx5/WowType 和 Docker 约 400MB，适合 VM 快速体验），磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读 DMI + `/dev` 设备路径，自动选对的 `/dev/vda*`（QEMU/KVM）或 `/dev/sda*` / `/dev/nvme0n1p*`（VMware）。全量正式主机（含输入法/Docker/完整开发环境）请自行通过 install.sh 生成。
 
 ### Demo 主机可直接运行的场景
 
@@ -314,7 +314,7 @@ nix flake check
 .
 ├── hosts/                    # 主机配置（系统级，NixOS 原生选项）
 │   ├── common/               # 通用系统配置（default / desktop-common / hardware-common）
-│   ├── demo/                 # 预置 Demo 主机（Hyprland + SDDM + Fcitx5 + WowType，全新 clone 可直接构建）
+│   ├── demo/                 # 预置 demo 精简版主机（Hyprland + SDDM，砍 Fcitx5/WowType/Docker 约 400MB，全新 clone 可直接构建）
 │   └── <host>/               # 新主机目录（install.sh 生成或手动创建）
 ├── modules/                  # 系统模块
 │   ├── boot/                 # 启动配置（systemd-boot、Plymouth）
@@ -371,8 +371,8 @@ home-manager.users.<username> = import ../../home/hosts/<hostname>.nix;
 
 | 脚本 | 用途 | 常用参数 |
 |------|------|----------|
-| `setup-disk.sh <disk> <host> <user>` | 全新安装：分区、LUKS2 + LVM 加密、格式化挂载并部署配置（执行时提示设置用户登录密码） | `-c` 关闭加密、`-r` 指定仓库、`-T/-W/-S` 指定主机类型 / 窗口管理器 / 桌面 Shell；环境变量 `INITIAL_PASSWORD` 可跳过交互提示 |
-| `install.sh` | 初始化主机配置：生成 `hosts/<host>/configuration.nix` 和 `home/hosts/<host>.nix`，完成后自动 git add 这两个路径，不触碰任何已跟踪文件 | `-y` 非交互、`-U` 用户名、`-H` 主机名、`-Q` 初始登录密码、`-G/-E` Git 用户名 / 邮箱、`-T/-W/-S/-P` 组件选择、`-N` flake 配置名称 |
+| `setup-disk.sh <disk> <host> <user>` | 全新安装：parted 分区、LUKS2 + LVM 加密、格式化挂载并部署配置；**交互强制提示两次确认密码**（非 TTY 报错），`timeout` 保护每步清理命令，EFI 分区大小按磁盘容量自动缩放 | `-c` 关闭加密、`-r` 指定仓库、`-T/-W/-S` 指定主机类型 / 窗口管理器 / 桌面 Shell；环境变量 `INITIAL_PASSWORD` 可跳过交互提示 |
+| `install.sh` | 初始化主机配置：生成 `hosts/<host>/configuration.nix` 和 `home/hosts/<host>.nix`，完成后自动 git add 这两个路径，不触碰任何已跟踪文件；**默认保留已有主机配置，需显式 `-f` 才覆盖** | `-y` 非交互、`-U` 用户名、`-H` 主机名、`-Q` 初始登录密码（新建主机强制，更新可留空）、`-f` 强制覆盖已有主机配置、`-G/-E` Git 用户名 / 邮箱、`-T/-W/-S/-P` 组件选择、`-N` flake 配置名称 |
 | `update.sh` | 更新 flake 输入并重建系统 | `-H` 指定主机名（默认自动探测） |
 | `clean.sh` | 清理 Nix store 与旧系统代 | `-s` 仅清理 store、`-g` 仅清理旧系统代、`-a` 全部（默认）、`-y` 自动确认 |
 | `setup-direnv.sh` | 配置 direnv 自动加载开发环境 | `-y` 非交互 |

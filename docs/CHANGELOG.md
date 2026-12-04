@@ -38,6 +38,29 @@
 - **三台主机 `configuration.nix` 里的 `imports = [ ./hardware-configuration.nix ]`**（仓库里没有这个文件，硬件能力由 hardware-common.nix + 主机级模块提供；真实机器硬件配置由 install.sh 本地生成，不入库）
 - **`nix flake lock` 作为安装步骤**：flake.lock 入库后，新 clone 用户首次构建不需要刷新
 
+### 2026-12-04（demo 精简版 + 脚本硬化 + 磁盘模块归一化）
+
+#### Added
+- **`home/common/lite.nix`**（demo 精简版 home 配置）：只 import shell.nix、fastfetch.nix、rofi.nix、cli.nix、git.nix；跳过 dev-lsp、editor、pywal、wallpaper-watcher、input-method（约 200MB）。替代原 `home/common-lite.nix` 路径
+- **`modules/hardware/disk-auto.nix`** 重写 hypervisor 自动探测：DMI 关键字 + `/dev` 设备路径双重探测，fallback 到 `disk-qemu.nix`；返回 `{ imports = [ diskPath ]; }` attrset 而非裸 import
+- **`modules/hardware/disk-sata.nix`**（`disk-vmware-sata.nix` 重命名）：VMware 和 VirtualBox 共用 SATA 磁盘模板
+- **`modules/hardware/disk-qemu.nix` / `disk-sata.nix` / `disk-vmware-nvme.nix`**：全部包 `lib.mkDefault true`，让 hardware-configuration.nix 永远优先覆盖
+- **setup-disk.sh 硬化**：交互强制密码提示（两次确认 + 非 TTY 报错），通过 `INITIAL_PASSWORD` 环境变量透传给 install.sh；所有清理命令加 `timeout` 防卡死；擦除序列：swapoff → umount -R → vgchange -an → cryptsetup luksClose → wipefs -a → dd 1MiB GPT 头 → parted 创建分区 → partprobe → partx -d 暴力刷新内核分区表；EFI 分区大小按磁盘容量自动缩放（10GiB+: 512MiB, 2-10GiB: 256MiB, 512MiB-2GiB: 128MiB, <512MiB: 32MiB）
+- **install.sh 新增 `-Q/--password` 和 `-f/--force`**：新建主机时密码强制（while 循环），更新已有主机时可留空；默认保留已有主机配置（SKIP_CONFIG_GEN=true），需显式 `-f` 才覆盖；`_escape_nix_string` 转义密码
+
+#### Changed
+- **demo/configuration.nix 精简**：新增 `desktop.enableInputMethod = false`（砍 WowType+fcitx5+Catppuccin ~200MB），新增 `virtualisation.docker.enable = false`（砍 Docker ~200MB），`extraGroups` 去掉 docker 组，加初始 `password = "demo"`；import 路径改为 `../../modules/hardware/disk-auto.nix`
+- **home/hosts/demo.nix**：import `../common/lite.nix`（不是 `../common/default.nix`），home.packages 只有 foot + rofi + nemo
+- **modules/desktops/desktop.nix**：`desktop.enableInputMethod` 改为 `lib.mkOption`（bool，default=true），input-method/default.nix 用 `lib.mkIf config.desktop.enableInputMethod` 跳过整个输入法模块
+- **modules/services/virtualisation.nix**：`virtualisation.virtualbox.guest.enable = lib.mkDefault true`（VirtualBox Guest Additions）；`virtualisation.docker.enable` 加 `lib.mkDefault`
+- **所有 guest 工具包 `lib.mkDefault true`**：qemu-guest-agent.nix 和 virtualisation.nix 里的所有 hypervisor guest 工具都用 `lib.mkDefault true`（非对应 hypervisor 无副作用）
+- **home/apps.nix**：`nemo` → `nemo-with-extensions`（聚合包）
+
+#### Fixed
+- **disk-auto.nix Bug**：所有裸 `any` → `lib.any`，所有裸 `_` → lambda `needle:`；返回 attrset `{ imports = [ diskPath ]; }` 而不是裸 `import diskPath`
+- **所有 .nix 文件清除 UTF-8 BOM**
+- **全量 md 文档同步**：glossary 版本号更新 v0.0.6 → v0.1.0、demo 精简版说明、disk-sata.nix 命名统一、脚本参数（-f/-Q、setup-disk.sh 交互密码）补充
+
 ### 2026-12-02（社区版首次构建验证）
 > silas 在 NixOS 实体机上跑完 install.sh + nix flake check，暴露了 5 个 option 路径 bug 和 flake.nix 作用域问题。全部修复，demo 主机构建通过，flake.lock 入库。
 

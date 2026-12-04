@@ -15,7 +15,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   ├── default.nix        # 默认导入配置
 │   │   ├── desktop-common.nix # 桌面通用配置（用户组等）
 │   │   └── hardware-common.nix # 硬件通用配置（GPU、音频基础）
-│   ├── demo/             # 预置 demo 主机（全新 clone 可直接构建，Hyprland + SDDM + Fcitx5 + WowType）
+│   ├── demo/             # 预置 demo 精简版主机（全新 clone 可直接构建，Hyprland + SDDM，砍 Fcitx5/WowType/Docker）
 │   │   └── configuration.nix  # import disk-auto.nix — 自动探测 VMware/QEMU/KVM 磁盘布局
 │   └── <host>/           # 新主机目录（install.sh 生成或手动创建）
 │       └── configuration.nix
@@ -29,7 +29,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   ├── mouse.nix       # 鼠标侧键配置说明
 │   │   ├── nvidia.nix
 │   │   ├── qemu-guest-agent.nix # QEMU Guest Agent（mkDefault true，hypervisor 自动探测）
-│   │   ├── disk-auto.nix        # ⭐ demo 主机磁盘自动探测 — 求值期读 DMI + /dev 选 disk-qemu/vmware-sata/vmware-nvme
+│   │   ├── disk-auto.nix        # ⭐ demo 主机磁盘自动探测 — 求值期读 DMI + /dev 选 disk-qemu/disk-sata/disk-vmware-nvme
 │   │   ├── disk-qemu.nix       # QEMU/KVM/Proxmox virtio → /dev/vda1/vda2/vda3
 │   │   ├── disk-sata.nix # VMware SATA (vmw_pvscsi) → /dev/sda1/sda2/sda3
 │   │   ├── disk-vmware-nvme.nix # VMware NVMe (vmware-nvme) → /dev/nvme0n1p1/p2/p3
@@ -49,7 +49,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   ├── default.nix   # 服务模块入口
 │   │   ├── network.nix   # NetworkManager、网络栈
 │   │   ├── security.nix  # 防火墙、安全设置
-│   │   └── virtualisation.nix # Docker、Libvirt
+│   │   └── virtualisation.nix # Docker（mkDefault true，demo 精简版关闭）、Libvirt
 │   └── input-method/     # 输入法配置
 │       └── default.nix   # Fcitx5 + WowType 输入法（仅 Wayland）
 ├── home/                 # Home Manager 配置
