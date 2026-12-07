@@ -90,26 +90,27 @@
       Mod+Ctrl+K      { move-window-up; }
 
       // ── 窗口状态（与 Hyprland 同物理键）─────────────────────────────────
-      Mod+F           { toggle-floating; }
-      // Hyprland 用 Shift+Return 做 fullscreen toggle，
-      // Niri 默认是 Shift+F。为了统一用 Shift+F（更直观），
-      // 如果希望完全对齐 Hyprland，可以改成 Mod+Shift+Return
-      Mod+Shift+F     { toggle-fullscreen; }
+      // Niri 官方名: toggle-window-floating / fullscreen-window
+      Mod+F           { toggle-window-floating; }
+      // Hyprland 用 Shift+Return 做 fullscreen toggle；
+      // Niri 官方默认是 Shift+F，这里保持与 Hyprland 物理键一致
+      Mod+Shift+F     { fullscreen-window; }
 
       // ── 工作区（与 Hyprland SUPER+N / SUPER+SHIFT+N 同物理键）──────────────
-      // SUPER+1..5  = 切换到工作区
-      // SUPER+SHIFT+1..5 = 把当前列移到工作区
-      Mod+1           { focus-workspace-by-index "1"; }
-      Mod+2           { focus-workspace-by-index "2"; }
-      Mod+3           { focus-workspace-by-index "3"; }
-      Mod+4           { focus-workspace-by-index "4"; }
-      Mod+5           { focus-workspace-by-index "5"; }
+      // Niri 官方名不带 -by-index 后缀，且参数是位置参数（不是属性）
+      // focus-workspace 1..5  = 切换到第 N 个工作区
+      // move-column-to-workspace 1..5 = 把当前列移到第 N 个工作区
+      Mod+1           { focus-workspace 1; }
+      Mod+2           { focus-workspace 2; }
+      Mod+3           { focus-workspace 3; }
+      Mod+4           { focus-workspace 4; }
+      Mod+5           { focus-workspace 5; }
 
-      Mod+Shift+1     { move-column-to-workspace-by-index "1"; }
-      Mod+Shift+2     { move-column-to-workspace-by-index "2"; }
-      Mod+Shift+3     { move-column-to-workspace-by-index "3"; }
-      Mod+Shift+4     { move-column-to-workspace-by-index "4"; }
-      Mod+Shift+5     { move-column-to-workspace-by-index "5"; }
+      Mod+Shift+1     { move-column-to-workspace 1; }
+      Mod+Shift+2     { move-column-to-workspace 2; }
+      Mod+Shift+3     { move-column-to-workspace 3; }
+      Mod+Shift+4     { move-column-to-workspace 4; }
+      Mod+Shift+5     { move-column-to-workspace 5; }
 
       // ── 工作区上下切换（滚轮）──────────────────────────────────────────
       Mod+WheelScrollDown   { focus-workspace-down; }
@@ -120,12 +121,11 @@
       Mod+Shift+Slash { show-hotkey-overlay; }
 
       // [Niri-only] resize（Hyprland 没有直接等价物）
-      //   - / = 列宽缩放，  Shift+ = 窗口高度缩放
-      //   Ctrl+R = 重置窗口高度为自动
-      Mod+Minus       { decrease-column-width "10%"; }
-      Mod+Equal       { increase-column-width "10%"; }
-      Mod+Shift+Minus { decrease-window-height "10%"; }
-      Mod+Shift+Equal  { increase-window-height "10%"; }
+      // set-column-width / set-window-height 接收 KDL 位置参数："-10%" / "+10%"
+      Mod+Minus       { set-column-width "-10%"; }
+      Mod+Equal       { set-column-width "+10%"; }
+      Mod+Shift+Minus { set-window-height "-10%"; }
+      Mod+Shift+Equal  { set-window-height "+10%"; }
       Mod+Ctrl+R      { reset-window-height; }
     }
   '';
