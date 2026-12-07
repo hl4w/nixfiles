@@ -74,7 +74,7 @@
     };
 
     # ==================== SDDM 登录界面 ====================
-    # SDDM 的启用与主题（theme = "breeze"）由 modules/desktops/sddm.nix 统一配置。
+    # SDDM 的启用与主题（theme = "astronaut"，使用 pkgs.sddm-astronaut）由 modules/desktops/sddm.nix 统一配置。
     # 注意: services.displayManager.sddm 在 26.05 中只有 enable/package/theme/settings/
     #       wayland 等选项，不存在 greeterEnvironment、displayServer、themePackages。
 
