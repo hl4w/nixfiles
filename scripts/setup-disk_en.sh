@@ -44,7 +44,7 @@ usage() {
     echo "Options:"
     echo "  -h, --help          Show this help message"
     echo "  -y, --yes           Non-interactive mode, auto-confirm all prompts"
-    echo "  -c, --no-crypto     Do not use encryption (WARNING: not recommended)"
+    echo "  -e, --crypto        Use LUKS2 encryption (off by default)"
     echo "  -r, --repo-url      Specify config repository URL"
     echo "  -T, --host-type     Specify host type: desktop/laptop/server"
     echo "  -W, --wm            Specify window manager: hyprland/niri"
@@ -133,7 +133,7 @@ prompt_choice() {
 
 # Defaults
 NON_INTERACTIVE=false
-USE_ENCRYPTION=true
+USE_ENCRYPTION=false
 REPO_URL="https://gitee.com/hl4w/nixfiles.git"
 HOST_TYPE=""
 WINDOW_MANAGER=""
@@ -149,9 +149,9 @@ while [[ $# -gt 0 ]]; do
             NON_INTERACTIVE=true
             shift
             ;;
-        -c|--no-crypto)
-            USE_ENCRYPTION=false
-            warn "Warning: Disk encryption will not be used, this reduces system security!"
+        -e|--crypto)
+            USE_ENCRYPTION=true
+            info "Enabling LUKS2 disk encryption"
             shift
             ;;
         -r|--repo-url)
@@ -385,6 +385,25 @@ info "Data partition: $DATA_PART"
 # Format EFI partition
 info "Formatting EFI partition..."
 mkfs.fat -F 32 -n BOOT "$EFI_PART"
+
+# Interactive encryption prompt (only when NOT in -y mode and -e/--crypto not already set)
+if [ "$NON_INTERACTIVE" = false ] && [ "$USE_ENCRYPTION" = false ]; then
+    echo
+    warn "==========================================================="
+    warn "  Enable LUKS2 encryption for the data partition?"
+    warn "  You will need to enter a password at boot to unlock it."
+    warn "  Recommendation: laptop / portable device → encrypt;"
+    warn "                  VM / server → optional."
+    warn "==========================================================="
+    echo
+    if confirm "Enable disk encryption?"; then
+        USE_ENCRYPTION=true
+        info "Encryption enabled"
+    else
+        info "Skipping encryption (disk will store data in plaintext)"
+    fi
+    echo
+fi
 
 if [ "$USE_ENCRYPTION" = true ]; then
     # Ask for the passphrase twice to avoid an unbootable system
