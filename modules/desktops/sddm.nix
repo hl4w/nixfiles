@@ -37,18 +37,28 @@ in
     enable = true;                    # 启用 SDDM
     wayland.enable = true;            # 以 Wayland 方式运行 greeter
     package = pkgs.kdePackages.sddm;  # 使用 Qt6 版本的 SDDM（NixOS 26.05）
-    theme = "astronaut";              # sddm-astronaut 主题（现代极简风格）
+    # theme 名必须与主题包在 share/sddm/themes/ 下的子目录名一致。
+    # nixpkgs.sddm-astronaut 安装到 share/sddm/themes/sddm-astronaut-theme/
+    # 所以这里是 "sddm-astronaut-theme"，不是包名 "sddm-astronaut"。
+    theme = "sddm-astronaut-theme";
+
+    # extraPackages 注入到 SDDM greeter 的 Qt/QML 运行时环境。
+    # sddm-astronaut 的 Main.qml 里 import QtMultimedia，必须显式提供 QML 模块。
+    extraPackages = with pkgs.kdePackages; [
+      qtmultimedia      # QML QtMultimedia（sddm-astronaut 硬依赖）
+      qtsvg              # SVG 图标/图片渲染
+      qtvirtualkeyboard  # 虚拟键盘支持
+    ];
   };
 
-  # SDDM 主题包 —— 必须安装到 systemPackages 让 SDDM 能在
-  # /run/current-system/sw/share/sddm/themes/astronaut/ 找到它
+  # SDDM 主题包 —— 必须在 systemPackages 中，让 SDDM 能在
+  # /run/current-system/sw/share/sddm/themes/sddm-astronaut-theme/ 找到主题目录
   #
-  # 为什么 breeze 不可用：
-  #   pkgs.kdePackages.breeze 是 Plasma Style 包（安装到 share/plasma/plasmastyles/），
+  # 为什么不用 breeze：
+  #   pkgs.kdePackages.breeze 是 Plasma Style（share/plasma/plasmastyles/），
   #   不是 SDDM 主题（需要 share/sddm/themes/<name>/）。
   #   只有 pkgs.kdePackages.plasma-desktop 包含 SDDM breeze 主题文件，
-  #   但它会拉入整个 Plasma 桌面，closure 膨胀严重。
-  #   sddm-astronaut 是专为 SDDM 设计的 Qt6 原生主题，独立无 Plasma 依赖。
+  #   但它拉入整个 Plasma 桌面，closure 膨胀严重。
   environment.systemPackages = [
     pkgs.sddm-astronaut
   ];
