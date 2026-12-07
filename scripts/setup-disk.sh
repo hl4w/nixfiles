@@ -44,7 +44,7 @@ usage() {
     echo "选项:"
     echo "  -h, --help          显示此帮助信息"
     echo "  -y, --yes           非交互式模式，自动确认所有提示"
-    echo "  -c, --no-crypto     不使用加密（WARNING: 不推荐）"
+    echo "  -e, --crypto        使用 LUKS2 加密（默认不加密）"
     echo "  -r, --repo-url      指定配置仓库 URL"
     echo "  -T, --host-type     指定主机类型: desktop/laptop/server"
     echo "  -W, --wm            指定窗口管理器: hyprland/niri"
@@ -132,7 +132,7 @@ prompt_choice() {
 
 # 默认值
 NON_INTERACTIVE=false
-USE_ENCRYPTION=true
+USE_ENCRYPTION=false
 REPO_URL="https://gitee.com/hl4w/nixfiles.git"
 HOST_TYPE=""
 WINDOW_MANAGER=""
@@ -148,9 +148,9 @@ while [[ $# -gt 0 ]]; do
             NON_INTERACTIVE=true
             shift
             ;;
-        -c|--no-crypto)
-            USE_ENCRYPTION=false
-            warn "警告: 将不使用磁盘加密，这会降低系统安全性！"
+        -e|--crypto)
+            USE_ENCRYPTION=true
+            info "启用 LUKS2 磁盘加密"
             shift
             ;;
         -r|--repo-url)
@@ -387,6 +387,24 @@ info "数据分区: $DATA_PART"
 # 格式化 EFI 分区
 info "格式化 EFI 分区..."
 mkfs.fat -F 32 -n BOOT "$EFI_PART"
+
+# 交互询问是否加密（仅在非 -y 模式下；-e/--crypto 已显式设置则跳过）
+if [ "$NON_INTERACTIVE" = false ] && [ "$USE_ENCRYPTION" = false ]; then
+    echo
+    warn "==========================================================="
+    warn "  是否对数据分区启用 LUKS2 加密？"
+    warn "  加密后开机需要输入密码才能解锁磁盘。"
+    warn "  建议: 笔记本电脑 / 便携设备 → 加密；VM / 服务器 → 按需。"
+    warn "==========================================================="
+    echo
+    if confirm "启用磁盘加密?"; then
+        USE_ENCRYPTION=true
+        info "已启用加密模式"
+    else
+        info "跳过加密（磁盘将以明文存储）"
+    fi
+    echo
+fi
 
 if [ "$USE_ENCRYPTION" = true ]; then
     # 读取并确认加密密码，避免输入错误导致系统无法启动
