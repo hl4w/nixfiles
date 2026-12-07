@@ -19,8 +19,8 @@
 
     // ===== 布局 =====
     layout {
-        gaps 8
-        border-width 2
+      gaps 8
+      border-width 2
     }
 
     // ===== 配色 =====
@@ -29,28 +29,28 @@
 
     // ===== 字体 =====
     font {
-        family "JetBrainsMono Nerd Font"
-        size 14
+      family "JetBrainsMono Nerd Font"
+      size 14
     }
 
     // ===== 工作区条 =====
     workspace-strip {
-        position top
-        show-workspace-numbers
-        show-window-titles
+      position top
+      show-workspace-numbers
+      show-window-titles
     }
 
     // ===== 快捷键 =====
     binds {
-        Mod+Shift+Return { spawn "foot"; }
-        Mod+d { spawn "rofi -show drun -replace -i"; }
-        Mod+e { spawn "nemo"; }
-        Mod+b { spawn "firefox"; }
-        Mod+q { close-window; }
-        Mod+c { spawn "codium"; }
-        Mod+p { spawn "powermenu"; }
-        Mod+Shift+q { quit; }
-        Mod+Shift+e { power-menu; }
+      Mod+Shift+Return { spawn "foot"; }
+      Mod+d { spawn "rofi -show drun -replace -i"; }
+      Mod+e { spawn "nemo"; }
+      Mod+b { spawn "firefox"; }
+      Mod+q { close-window; }
+      Mod+c { spawn "codium"; }
+      Mod+p { spawn "powermenu"; }
+      Mod+Shift+q { quit; }
+      Mod+Shift+e { power-menu; }
     }
   '';
 }
