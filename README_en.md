@@ -56,7 +56,7 @@ A modern configuration repository built on **NixOS 26.05**, structured around tw
 ## Installation
 
 > [!IMPORTANT]
-> This repository targets NixOS 26.05. A basic understanding of Nix / NixOS concepts is assumed. Reading the [NixOS manual](https://nixos.org/manual/nixos/stable/) beforehand is recommended.
+> This repository targets NixOS 26.05, requires basic Nix / NixOS concepts, and we recommend reading the [NixOS manual](https://nixos.org/manual/nixos/stable/) beforehand.
 
 ### Option A · Fresh install (recommended)
 

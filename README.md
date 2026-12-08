@@ -56,7 +56,7 @@
 ## 快速安装
 
 > [!IMPORTANT]
-> 本仓库面向 NixOS 26.05。需要基础的 Nix / NixOS 概念。建议先阅读 [NixOS 手册](https://nixos.org/manual/nixos/stable/)。
+> 本仓库面向 NixOS 26.05,需要基础的 Nix / NixOS 概念，建议先阅读 [NixOS 手册](https://nixos.org/manual/nixos/stable/)。
 
 ### 方式一 · 全新安装（推荐）
 
