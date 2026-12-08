@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./.github/assets/logo.svg" width="100px" />
+  <img src="./.github/assets/logo.svg" width="128px" />
   <h1>HL4W - Hack Linux for Work</h1>
   <p><b>A modern NixOS 26.05 config — Hyprland + Niri dual window managers, native Noctalia & DMS Shell support.</b></p>
   <div align="center" style="margin-top: 10px">

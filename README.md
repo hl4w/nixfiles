@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./.github/assets/logo.svg" width="100px" />
+  <img src="./.github/assets/logo.svg" width="128px" />
   <h1>HL4W - Hack Linux for Work</h1>
   <p><b>一套现代化 NixOS 26.05 配置 — Hyprland + Niri 双窗口管理器，并原生兼容 Noctalia 与 DMS Shell。</b></p>
   <div align="center" style="margin-top: 10px">
