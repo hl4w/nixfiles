@@ -21,33 +21,41 @@
     // 由 home/common/niri.nix 通过 xdg.configFile 生成
     // Home Manager release-26.05 无 wayland.windowManager.niri 模块
     //
-    // 顶层节点参考:
-    //   layout {}, border {}, font {}, input {}, focus-ring {},
-    //   binds {}, spawn-at-startup, output "..." {}, window-rule {}
-    // 完整列表: https://niri-wm.github.io/niri/Configuration:-Introduction
+    // 参考 default-config.kdl 的完整顶层节点列表（缩进 0）:
+    //   input {}, layout {}, spawn-at-startup "...", spawn-sh-at-startup "...",
+    //   hotkey-overlay {}, screenshot-path "...", animations {},
+    //   window-rule {}, binds {}
+    //
+    // 注意 layout {} 内部还可嵌套子块:
+    //   focus-ring {}, border {}, shadow {}, struts {}, preset-column-widths {}
+    //   这些不是顶层节点！它们是 layout 的子节点。
+    //
+    // Niri 没有内置字体 / workspace-strip —— 字体靠 GTK/Qt 环境变量，
+    // workspace 条用外部 waybar/ags。
 
     // ===== 布局 =====
     layout {
       gaps 8
-    }
 
-    // ===== 边框（独立顶层节点，不是 layout 的子属性）=====
-    // 参考: https://niri-wm.github.io/niri/Configuration:-Layout.html
-    border {
-      width 2
-      active-color "rgba(34, 197, 94)"
-      inactive-color "rgba(71, 85, 105)"
-    }
+      // Focus ring（聚焦环，默认 on，active-color / inactive-color 控制颜色）
+      focus-ring {
+        width 2
+        active-color "#22c55e"
+        inactive-color "#475569"
+      }
 
-    // ===== 字体（Niri 原生支持）=====
-    font {
-      family "JetBrainsMono Nerd Font"
-      size 14
+      // Border（始终可见的边框，默认 off —— 必须显式 on）
+      border {
+        on
+        width 2
+        active-color "#22c55e"
+        inactive-color "#475569"
+      }
     }
 
     // ===== 启动进程 =====
-    // Niri 没有内置 workspace strip —— 用外部 bar（waybar / ags 等）
-    // spawn-at-startup "waybar"
+    // spawn-at-startup "waybar"  // 需要的话启用外部 bar
+    // Niri 原生支持 xdg-desktop-autostart（Noctalia 就是靠这个启动的）
 
     // ===== 快捷键 =====
     // 与 Hyprland (home/common/hyprland.nix) 相同物理键位映射
