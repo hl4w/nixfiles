@@ -12,9 +12,9 @@
   <p style="margin-top: 12px">
     <a href="#installation">Installation</a> ·
     <a href="#systems">Systems</a> ·
+    <a href="#desktop-environment">Desktop</a> ·
     <a href="#project-structure">Structure</a> ·
     <a href="#documentation">Docs</a> ·
-    <a href="#roadmap">Roadmap</a> ·
     <a href="#contributing">Contributing</a>
   </p>
 </div>
@@ -40,6 +40,17 @@ A modern configuration repository built on **NixOS 26.05**, structured around tw
 - **Unified theming** — overridable.
 
 [(Full feature list)](docs/architecture_en.md)
+
+## Components
+
+| <div align="center">Category</div> | Component |
+|------|------|
+| <div align="center">Window manager</div> | Hyprland · Niri (freely swappable, identical keybinds) |
+| <div align="center">Desktop shell</div> | Noctalia · DMS Shell (combine with either WM) |
+| <div align="center">Display manager</div> | SDDM + sddm-astronaut theme |
+| <div align="center">Theme</div> | Adwaita-dark (accent overridable) |
+| <div align="center">Input method</div> | Fcitx5 + WowType |
+| <div align="center">Nix implementation</div> | Lix |
 
 ## Systems
 

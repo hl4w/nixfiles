@@ -12,9 +12,9 @@
   <p style="margin-top: 12px">
     <a href="#快速安装">快速安装</a> ·
     <a href="#主机列表">主机列表</a> ·
+    <a href="#桌面环境">桌面环境</a> ·
     <a href="#项目结构">项目结构</a> ·
     <a href="#文档导航">文档导航</a> ·
-    <a href="#roadmap">Roadmap</a> ·
     <a href="#参与贡献">参与贡献</a>
   </p>
 </div>
@@ -40,6 +40,17 @@
 - **主题统一** — 可覆盖。
 
 [(完整特性列表)](docs/architecture.md)
+
+## Components
+
+| <div align="center">分类</div> | 组件 |
+|------|------|
+| <div align="center">窗口管理器</div> | Hyprland · Niri（可任意选择，快捷键一致） |
+| <div align="center">桌面 Shell</div> | Noctalia · DMS Shell（与 WM 自由组合） |
+| <div align="center">显示管理器</div> | SDDM + sddm-astronaut 主题 |
+| <div align="center">主题</div> | Adwaita-dark（可覆盖 accent） |
+| <div align="center">输入法</div> | Fcitx5 + WowType |
+| <div align="center">Nix 实现</div> | Lix |
 
 ## 主机列表
 
