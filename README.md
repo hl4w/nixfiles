@@ -60,7 +60,7 @@
 
 ### 方式一 · 全新安装（推荐）
 
-从 NixOS ISO 启动，一键完成分区 + 加密 + 配置部署。详见 [迁移指南](docs/migration.md)。
+从 NixOS ISO 启动，一键完成分区 + 配置部署。
 
 ```bash
 # 1. 下载 setup-disk.sh
@@ -87,7 +87,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-[(方式三 · 手动部署 & Demo hypervisor 详细步骤)](docs/migration.md)
+迁移详见 [迁移指南](docs/migration.md)。
 
 ## 文档导航
 

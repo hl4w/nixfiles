@@ -60,7 +60,7 @@ A modern configuration repository built on **NixOS 26.05**, structured around tw
 
 ### Option A · Fresh install (recommended)
 
-Boot from the NixOS ISO, run one script for partitioning + encryption + config deployment. See the [migration guide](docs/migration_en.md) for details.
+Boot from the NixOS ISO, run one script for partitioning + config deployment.
 
 ```bash
 # 1. Download setup-disk.sh
@@ -87,7 +87,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-[(Option C · Manual setup & detailed hypervisor steps for demo)](docs/migration_en.md)
+For migration details, see the [migration guide](docs/migration_en.md).
 
 ## Documentation
 
