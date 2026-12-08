@@ -106,6 +106,8 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## Documentation
 
+Desktop wallpapers: `https://gitee.com/hl4w/wallpaper`
+
 | <div align="center">Doc</div> | <div align="center">Description</div> |
 |-----|-------------|
 | [Architecture](docs/architecture_en.md) | Architecture, module structure, config layers |
@@ -131,7 +133,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | <div align="center">Networking</div> | NetworkManager · systemd-resolved |
 | <div align="center">Input method</div> | Fcitx5 + WowType |
 | <div align="center">System monitor</div> | btop · fastfetch |
-| <div align="center">File manager</div> | Nemo |
+| <div align="center">File manager</div> | Nemo · yazi |
 | <div align="center">Media player</div> | VLC |
 | <div align="center">Image viewer</div> | Loupe |
 | <div align="center">Screenshots</div> | — |

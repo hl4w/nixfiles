@@ -106,6 +106,8 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## 文档导航
 
+桌面壁纸：`https://gitee.com/hl4w/wallpaper`
+
 | <div align="center">文档</div> | <div align="center">说明</div> |
 |------|------|
 | [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
@@ -131,7 +133,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | <div align="center">网络管理</div> | NetworkManager · systemd-resolved |
 | <div align="center">输入法</div> | Fcitx5 + WowType |
 | <div align="center">系统监控</div> | btop · fastfetch |
-| <div align="center">文件管理器</div> | Nemo |
+| <div align="center">文件管理器</div> | Nemo · yazi |
 | <div align="center">媒体播放器</div> | VLC |
 | <div align="center">图片查看器</div> | Loupe |
 | <div align="center">截图</div> | — |
