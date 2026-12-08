@@ -130,26 +130,26 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 <div align="center">
 
-| NixOS (Wayland) |
-|:---|
-| Display manager: SDDM + sddm-astronaut |
-| Window manager: Hyprland · Niri |
-| Desktop shell: Noctalia · DMS Shell |
-| Terminal emulator: foot · kitty · alacritty |
-| Terminal multiplexer: tmux |
-| Shell: zsh (oh-my-zsh) · bash |
-| Editors / IDE: vscodium |
-| Color scheme: Adwaita-dark (overridable) |
-| Networking: NetworkManager · systemd-resolved |
-| Input method: Fcitx5 + WowType |
-| System monitor: btop · fastfetch |
-| File manager: Nemo · yazi |
-| Media player: VLC |
-| Image viewer: Loupe |
-| Screenshots: — |
-| Screen recording: — |
-| Fonts: Noto Sans / Serif CJK · JetBrains Mono |
-| Filesystem & Encryption: GPT + systemd-boot EFI · encryption via `-e` flag |
+| Category | Component |
+|:---:|:---|
+| Display manager | SDDM + sddm-astronaut |
+| Window manager | Hyprland · Niri |
+| Desktop shell | Noctalia · DMS Shell |
+| Terminal emulator | foot · kitty · alacritty |
+| Terminal multiplexer | tmux |
+| Shell | zsh (oh-my-zsh) · bash |
+| Editors / IDE | vscodium |
+| Color scheme | Adwaita-dark (overridable) |
+| Networking | NetworkManager · systemd-resolved |
+| Input method | Fcitx5 + WowType |
+| System monitor | btop · fastfetch |
+| File manager | Nemo · yazi |
+| Media player | VLC |
+| Image viewer | Loupe |
+| Screenshots | — |
+| Screen recording | — |
+| Fonts | Noto Sans / Serif CJK · JetBrains Mono |
+| Filesystem & Encryption | GPT + systemd-boot EFI · encryption via `-e` flag |
 
 </div>
 

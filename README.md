@@ -130,26 +130,26 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 <div align="center">
 
-| NixOS（Wayland） |
-|:---|
-| 显示管理器：SDDM + sddm-astronaut |
-| 窗口管理器：Hyprland · Niri（可任选） |
-| 桌面 Shell：Noctalia · DMS Shell（可任选） |
-| 终端模拟器：foot · kitty · alacritty |
-| 终端复用：tmux |
-| Shell：zsh（oh-my-zsh）· bash |
-| 编辑器 / IDE：vscodium |
-| 配色方案：Adwaita-dark（可覆盖） |
-| 网络管理：NetworkManager · systemd-resolved |
-| 输入法：Fcitx5 + WowType |
-| 系统监控：btop · fastfetch |
-| 文件管理器：Nemo · yazi |
-| 媒体播放器：VLC |
-| 图片查看器：Loupe |
-| 截图：— |
-| 屏幕录制：— |
-| 字体：Noto Sans / Serif CJK · JetBrains Mono |
-| 文件系统 & 加密：GPT + systemd-boot EFI · 加密可 `-e` 开启 |
+| 分类 | 组件 |
+|:---:|:---|
+| 显示管理器 | SDDM + sddm-astronaut |
+| 窗口管理器 | Hyprland · Niri（可任选） |
+| 桌面 Shell | Noctalia · DMS Shell（可任选） |
+| 终端模拟器 | foot · kitty · alacritty |
+| 终端复用 | tmux |
+| Shell | zsh（oh-my-zsh）· bash |
+| 编辑器 / IDE | vscodium |
+| 配色方案 | Adwaita-dark（可覆盖） |
+| 网络管理 | NetworkManager · systemd-resolved |
+| 输入法 | Fcitx5 + WowType |
+| 系统监控 | btop · fastfetch |
+| 文件管理器 | Nemo · yazi |
+| 媒体播放器 | VLC |
+| 图片查看器 | Loupe |
+| 截图 | — |
+| 屏幕录制 | — |
+| 字体 | Noto Sans / Serif CJK · JetBrains Mono |
+| 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 |
 
 </div>
 
