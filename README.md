@@ -49,7 +49,7 @@
 <div align="center">
 
 | 主机 | 架构 | 类型 | 说明 |
-|:---:|:---:|:---:|:---|
+|:---:|:---:|:---:|:---:|
 | 💻 Demo | `x86_64-linux` | VM 精简版 | NixOS + Hyprland + SDDM + Noctalia |
 | 🖥️ Desktop | `x86_64-linux` | 台式机 | install.sh 生成，默认完整环境 |
 | 💾 Laptop | `x86_64-linux` | 笔记本 | install.sh 生成，默认完整环境 |
@@ -115,7 +115,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 <div align="center">
 
 | 文档 | 说明 |
-|:---:|:---|
+|:---:|:---:|
 | [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
 | [迁移指南](docs/migration.md) / [Migration](docs/migration_en.md) | 迁移与安装指南 |
 | [Demo](docs/demo.md) / [Demo](docs/demo_en.md) | Demo 精简版主机测试指南 |
@@ -131,7 +131,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 <div align="center">
 
 |     | NixOS（Wayland） |
-|:---:|:---|
+|:---:|:---:|
 | 显示管理器 | SDDM + sddm-astronaut |
 | 窗口管理器 | Hyprland · Niri（可任选） |
 | 桌面 Shell | Noctalia · DMS Shell（可任选） |
