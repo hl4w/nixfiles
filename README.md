@@ -130,7 +130,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 <div align="center">
 
-| 分类 | 组件 |
+|     | NixOS（Wayland） |
 |:---:|:---|
 | 显示管理器 | SDDM + sddm-astronaut |
 | 窗口管理器 | Hyprland · Niri（可任选） |
