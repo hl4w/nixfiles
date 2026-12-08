@@ -6,43 +6,17 @@
 #       theme-hyprland.nix、theme-niri.nix）。
 #       因为 gtk、xdg.iconTheme、wayland.windowManager.* 是 Home Manager 选项，
 #       在 NixOS 系统层不存在。
+#
+# 本文件的职责分工：
+#   - option 定义: 拆到 ./theme-options.nix（纯 option，两层共享）
+#   - NixOS-only config: 保留在这里（qt.style / environment.sessionVariables / GTK skel / etc.）
+#     这些只在 NixOS 层被求值，不能进 HM 层（类型冲突）
 { pkgs, config, lib, ... }:
 
 {
-  # ==================== 主题模式选项 ====================
-  options.desktop.unified-theme = {
-    themeMode = lib.mkOption {
-      type = lib.types.enum [ "dark" "light" "auto" ];
-      default = "auto";
-      description = "主题模式：dark（深色）、light（浅色）、auto（自动根据时间切换）";
-    };
-    dayStart = lib.mkOption {
-      type = lib.types.int;
-      default = 6;
-      description = "白天开始时间（小时），用于自动模式判断";
-    };
-    nightStart = lib.mkOption {
-      type = lib.types.int;
-      default = 18;
-      description = "夜晚开始时间（小时），用于自动模式判断";
-    };
-
-    # 导出窗口管理器边框配色，供 Hyprland / Niri 读取
-    # 默认跟随 Adwaita-dark（与 qt.style = "adwaita-dark" 和 GTK 设置一致）
-    colors = lib.mkOption {
-      type = lib.types.attrs;
-      default = {
-        # Adwaita-dark accent blue —— GNOME 默认强调色
-        accent-hex   = "#3584e4";
-        accent-rgba  = "rgba(53, 132, 228)";
-
-        # 非活动边框：深灰，与 Adwaita-dark window_bg_color 一致
-        inactive-hex  = "#3d3d3d";
-        inactive-rgba = "rgba(61, 61, 61)";
-      };
-      description = "窗口管理器边框配色（Adwaita-dark 主题），供 Hyprland/Niri 读取";
-    };
-  };
+  imports = [
+    ./theme-options.nix
+  ];
 
   config = let
     currentThemeMode = config.desktop.unified-theme.themeMode;
