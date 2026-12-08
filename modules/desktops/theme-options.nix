@@ -37,8 +37,12 @@
 
     # 导出窗口管理器边框配色，供 Hyprland / Niri 读取
     # 默认跟随 Adwaita-dark（与 qt.style = "adwaita-dark" 和 GTK 设置一致）
+    #
+    # 重要: 不指定 type —— 让 Nix 从 default 推断。
+    #   lib.types.attrs 在 nixpkgs 26.05 的 merge 函数会对子 key 递归做
+    #   filterAttrsByKey，遇到字符串值时把它当列表 head 解包 → 崩溃:
+    #     "expected a list but found a string: '#3584e4'"
     colors = lib.mkOption {
-      type = lib.types.attrs;
       default = {
         # Adwaita-dark accent blue —— GNOME 默认强调色
         accent-hex   = "#3584e4";
