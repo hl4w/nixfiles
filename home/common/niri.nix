@@ -14,12 +14,14 @@
 # 配色（border-color 等）也合并在此文件，因为 KDL 配置是单一文件，
 # 不能像 attrset 那样由多个模块自动 merge。
 #
-# 注意: desktop.unified-theme.colors 是 NixOS 层定义的 option（在 theme-options.nix），
-#   不在 HM 的 config 树里。通过 HM 的 specialArgs.osConfig 跨层读取。
-{ pkgs, osConfig, ... }:
+# 边框配色硬编码 Adwaita-dark accent blue #3584e4。
+# 为什么不读 NixOS option？见 theme-hyprland.nix 注释——
+#   lib.types.attrs merge 会对子 key 递归 filterAttrsByKey，字符串传 head() 崩溃。
+{ pkgs, ... }:
 
 let
-  colors = osConfig.desktop.unified-theme.colors;
+  accentHex   = "#3584e4";
+  inactiveHex = "#3d3d3d";
 in
 {
   xdg.configFile."niri/config.kdl".text = ''
@@ -46,16 +48,16 @@ in
       // Focus ring（聚焦环，默认 on，跟随 unified-theme Adwaita-dark 配色）
       focus-ring {
         width 2
-        active-color "${colors.accent-hex}"
-        inactive-color "${colors.inactive-hex}"
+        active-color "${accentHex}"
+        inactive-color "${inactiveHex}"
       }
 
       // Border（始终可见的边框，默认 off —— 必须显式 on；颜色同 focus-ring）
       border {
         on
         width 2
-        active-color "${colors.accent-hex}"
-        inactive-color "${colors.inactive-hex}"
+        active-color "${accentHex}"
+        inactive-color "${inactiveHex}"
       }
     }
 
