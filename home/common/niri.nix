@@ -67,7 +67,10 @@
     //   toggle-window-floating, fullscreen-window, toggle-overview,
     //   focus-workspace, move-column-to-workspace,
     //   focus-workspace-up/down, show-hotkey-overlay,
-    //   set-column-width, set-window-height, reset-window-height
+    //   set-column-width, set-window-height, reset-window-height,
+    //   move-column-to-workspace-down/up, switch-preset-column-width,
+    //   maximize-column, consume-or-expel-window-left/right,
+    //   focus-next-floating-window, focus-next-tiling-window  (TODO: 待确认)
     //
     // KDL 参数写法（来自 default-config.kdl + 官方 wiki）:
     //   spawn  "binary" "arg1" "arg2"  — 多字符串，直接 exec
@@ -132,6 +135,31 @@
       // ── 其他 Niri 默认有用键 ──────────────────────────────────────────
       Mod+D           { toggle-overview; }
       Mod+Shift+Slash { show-hotkey-overlay; }
+
+      // ── 工作区上下滚动（整列移动到上/下一个工作区）───────────────────────
+      // Hyprland 没有 move-column-to-workspace-down/up 等价物
+      Mod+Ctrl+Page_Down  { move-column-to-workspace-down; }
+      Mod+Ctrl+Page_Up    { move-column-to-workspace-up; }
+
+      // ── 列宽预设切换（1/3 ↔ 1/2 ↔ 2/3 循环）──────────────────────────────
+      // Niri 默认 Mod+R，但我们 Mod+R 留给 rofi
+      Mod+Shift+R     { switch-preset-column-width; }
+
+      // ── 列最大化（占满剩余空间）────────────────────────────────────────
+      // Niri 默认 Mod+F，但我们 Mod+F 留给 toggle-window-floating
+      Mod+Ctrl+F      { maximize-column; }
+
+      // ── Consume / Expel（合并或拆出窗口到相邻列）──────────────────────────
+      // Niri 默认 Mod+BracketLeft / Mod+BracketRight
+      Mod+BracketLeft   { consume-or-expel-window-left; }
+      Mod+BracketRight  { consume-or-expel-window-right; }
+
+      // ── 窗口在 Floating ↔ Tiling 间切换焦点 ─────────────────────────────
+      // 默认 Mod+Shift+V；dispatcher 名待确认（见下方注释）
+      // TODO: 首次部署后在 VM 上跑 `niri msg action | head -80` 确认名
+      // 当前猜测: focus-next-floating-window / focus-next-tiling-window
+      // 临时占位，注释掉以免 parse error
+      // Mod+Shift+V   { <dispatcher-name>; }
 
       // [Niri-only] resize（Hyprland 没有直接等价物）
       // set-column-width / set-window-height 接收 KDL 位置参数："-10%" / "+10%"
