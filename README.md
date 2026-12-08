@@ -46,12 +46,16 @@
 > [!NOTE]
 > `Demo` 是仓库预置精简版，直接 clone 部署，真实三类主机占位待创建，详见 [快速安装](#快速安装)。
 
-| <div align="center">主机</div> | <div align="center">架构</div> | <div align="center">类型</div> | <div align="center">说明</div> |
-|------|------|------|------|
-| 💻 Demo | <div align="center">`x86_64-linux`</div> | <div align="center">VM 精简版</div> | NixOS + Hyprland + SDDM + Noctalia |
-| 🖥️ Desktop | <div align="center">`x86_64-linux`</div> | <div align="center">台式机</div> | install.sh 生成，默认完整环境 |
-| 💾 Laptop | <div align="center">`x86_64-linux`</div> | <div align="center">笔记本</div> | install.sh 生成，默认完整环境 |
-| 🗄️ Server | <div align="center">`x86_64-linux`</div> | <div align="center">服务器</div> | install.sh 生成，默认无头环境 |
+<div align="center">
+
+| 主机 | 架构 | 类型 | 说明 |
+|:---:|:---:|:---:|:---|
+| 💻 Demo | `x86_64-linux` | VM 精简版 | NixOS + Hyprland + SDDM + Noctalia |
+| 🖥️ Desktop | `x86_64-linux` | 台式机 | install.sh 生成，默认完整环境 |
+| 💾 Laptop | `x86_64-linux` | 笔记本 | install.sh 生成，默认完整环境 |
+| 🗄️ Server | `x86_64-linux` | 服务器 | install.sh 生成，默认无头环境 |
+
+</div>
 
 ## 桌面环境
 
@@ -108,8 +112,10 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## 文档导航
 
-| <div align="center">文档</div> | <div align="center">说明</div> |
-|------|------|
+<div align="center">
+
+| 文档 | 说明 |
+|:---:|:---|
 | [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
 | [迁移指南](docs/migration.md) / [Migration](docs/migration_en.md) | 迁移与安装指南 |
 | [Demo](docs/demo.md) / [Demo](docs/demo_en.md) | Demo 精简版主机测试指南 |
@@ -118,28 +124,34 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | [FAQ](docs/faq.md) / [FAQ](docs/faq_en.md) | 常见问题与故障排除 |
 | [变更日志](docs/CHANGELOG.md) / [Changelog](docs/CHANGELOG_EN.md) | 变更日志 |
 
+</div>
+
 ## 组件
 
-| <div align="center">分类</div> | 组件 |
-|------|------|
-| <div align="center">显示管理器</div> | SDDM + sddm-astronaut |
-| <div align="center">窗口管理器</div> | Hyprland · Niri（可任选） |
-| <div align="center">桌面 Shell</div> | Noctalia · DMS Shell（可任选） |
-| <div align="center">终端模拟器</div> | foot · kitty · alacritty |
-| <div align="center">终端复用</div> | tmux |
-| <div align="center">Shell</div> | zsh（oh-my-zsh）· bash |
-| <div align="center">编辑器 / IDE</div> | vscodium |
-| <div align="center">配色方案</div> | Adwaita-dark（可覆盖） |
-| <div align="center">网络管理</div> | NetworkManager · systemd-resolved |
-| <div align="center">输入法</div> | Fcitx5 + WowType |
-| <div align="center">系统监控</div> | btop · fastfetch |
-| <div align="center">文件管理器</div> | Nemo · yazi |
-| <div align="center">媒体播放器</div> | VLC |
-| <div align="center">图片查看器</div> | Loupe |
-| <div align="center">截图</div> | — |
-| <div align="center">屏幕录制</div> | — |
-| <div align="center">字体</div> | Noto Sans / Serif CJK · JetBrains Mono |
-| <div align="center">文件系统 & 加密</div> | GPT + systemd-boot EFI · 加密可 `-e` 开启 |
+<div align="center">
+
+| 分类 | 组件 |
+|:---:|:---|
+| 显示管理器 | SDDM + sddm-astronaut |
+| 窗口管理器 | Hyprland · Niri（可任选） |
+| 桌面 Shell | Noctalia · DMS Shell（可任选） |
+| 终端模拟器 | foot · kitty · alacritty |
+| 终端复用 | tmux |
+| Shell | zsh（oh-my-zsh）· bash |
+| 编辑器 / IDE | vscodium |
+| 配色方案 | Adwaita-dark（可覆盖） |
+| 网络管理 | NetworkManager · systemd-resolved |
+| 输入法 | Fcitx5 + WowType |
+| 系统监控 | btop · fastfetch |
+| 文件管理器 | Nemo · yazi |
+| 媒体播放器 | VLC |
+| 图片查看器 | Loupe |
+| 截图 | — |
+| 屏幕录制 | — |
+| 字体 | Noto Sans / Serif CJK · JetBrains Mono |
+| 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 |
+
+</div>
 
 ## 项目结构
 
