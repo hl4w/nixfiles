@@ -10,11 +10,13 @@
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-1e1e1e?style=flat-square&color=3d3d3d&labelColor=1e1e1e&logo=gnu&logoColor=ff7800" /></a>
   </div>
   <p style="margin-top: 16px">
-    <a href="#installation">Installation</a> ·
+    <a href="#core-features">Core Features</a> ·
     <a href="#systems">Systems</a> ·
     <a href="#desktop-environment">Desktop</a> ·
-    <a href="#project-structure">Structure</a> ·
+    <a href="#installation">Installation</a> ·
+    <a href="#components">Components</a> ·
     <a href="#documentation">Docs</a> ·
+    <a href="#project-structure">Structure</a> ·
     <a href="#contributing">Contributing</a>
   </p>
 </div>

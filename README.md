@@ -10,11 +10,13 @@
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-1e1e1e?style=flat-square&color=3d3d3d&labelColor=1e1e1e&logo=gnu&logoColor=ff7800" /></a>
   </div>
   <p style="margin-top: 16px">
-    <a href="#快速安装">快速安装</a> ·
+    <a href="#核心特性">核心特性</a> ·
     <a href="#主机列表">主机列表</a> ·
     <a href="#桌面环境">桌面环境</a> ·
-    <a href="#项目结构">项目结构</a> ·
+    <a href="#快速安装">快速安装</a> ·
+    <a href="#组件">组件</a> ·
     <a href="#文档导航">文档导航</a> ·
+    <a href="#项目结构">项目结构</a> ·
     <a href="#参与贡献">参与贡献</a>
   </p>
 </div>
