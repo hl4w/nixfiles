@@ -45,14 +45,14 @@
 ## 主机列表
 
 > [!NOTE]
-> `demo` 是仓库预置的精简版主机，全新 clone 可直接部署。`laptop` / `desktop` 占位待创建。
-> 三种 hypervisor（VirtualBox / VMware / QEMU-KVM）的完整测试步骤见 [Demo 测试指南](docs/demo.md)。
+> `Demo` 是仓库预置精简版主机，可直接 clone 部署。`Desktop` / `Laptop` / `Server` 占位待创建，详见 [快速安装](#快速安装)。
 
-| 主机 | 架构 | 类型 | 说明 |
+| <div align="center">主机</div> | <div align="center">架构</div> | <div align="center">类型</div> | <div align="center">说明</div> |
 |------|------|------|------|
-| 💻 demo | `x86_64-linux` | VM 精简版 | Hyprland + SDDM，砍输入法/Docker ~400MB，VM 快速体验 |
-| 🖥️ desktop | `x86_64-linux` | 台式机 | install.sh 生成，默认完整环境 |
-| 💾 laptop | `x86_64-linux` | 笔记本 | install.sh 生成，默认完整环境 |
+| 💻 Demo | `x86_64-linux` | VM 精简版 | NixOS + Hyprland + SDDM + Noctalia |
+| 🖥️ Desktop | `x86_64-linux` | 台式机 | install.sh 生成，默认完整环境 |
+| 💾 Laptop | `x86_64-linux` | 笔记本 | install.sh 生成，默认完整环境 |
+| 🗄️ Server | `x86_64-linux` | 服务器 | install.sh 生成，默认无头环境 |
 
 ## 桌面环境
 
