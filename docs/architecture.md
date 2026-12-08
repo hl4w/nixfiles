@@ -4,7 +4,9 @@
 
 ## 概述
 
-HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库管理多台机器。基于 NixOS 26.05，支持 Hyprland/Niri 窗口管理器，使用 Lix 作为高性能 Nix 实现。flake.nix 通过 `builtins.readDir` 自动发现 `hosts/` 下所有子目录，新建主机只需写入配置文件，**无需修改 flake.nix**。
+HL4W 是一个基于 NixOS 26.05 的现代化配置仓库，采用模块化、主机特定的结构，通过 flake.nix 的 `builtins.readDir` 自动发现 `hosts/` 子目录，新增主机无需修改 flake.nix。
+
+仓库由**窗口管理器**与**桌面 Shell**两个正交维度构成，各自独立取值：窗口管理器可选 Hyprland 或 Niri，桌面 Shell 可选 DMS Shell 或 Noctalia Shell。任一窗口管理器均可与任一桌面 Shell 搭配，四种组合均支持，物理快捷键完全一致。底层使用 Lix 作为高性能 Nix 实现。
 
 ## 目录结构
 
@@ -83,8 +85,8 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   ├── update_en.sh      # 更新脚本（英文版本）
 │   ├── clean.sh          # 清理 Nix store 与旧系统代
 │   ├── clean_en.sh       # 清理脚本（英文版本）
-│   ├── setup-disk.sh     # 磁盘分区、LUKS2 加密与配置部署
-│   ├── setup-disk_en.sh  # 磁盘分区、LUKS2 加密与配置部署（英文版本）
+│   ├── setup-disk.sh     # 磁盘分区、格式化挂载与配置部署（加密可 -e 开启）
+│   ├── setup-disk_en.sh  # 同上（英文版本）
 │   ├── setup-direnv.sh   # direnv 设置脚本
 │   ├── setup-direnv_en.sh # direnv 设置脚本（英文版本）
 │   ├── wallpaper-color.sh # 壁纸自动取色脚本
@@ -165,7 +167,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
 | `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成模糊背景 `~/.cache/blurred_wallpaper.png`（75% + blur 50x30）并写入 rofi 背景变量文件 `~/.cache/current_wallpaper.rasi`） |
 | `wallpaper-watcher.nix` | 壁纸变化监听器用户服务（自动更新配色） |
-| `input-method.nix` | Fcitx5 classicui Catppuccin 主题（`xdg.configFile."fcitx5/conf/classicui.conf"`，Theme=catppuccin-mocha-mauve；Wayland 默认 waylandim，classicui 为手动启用备用） |
+| `input-method.nix` | Fcitx5 classicui 配置（`xdg.configFile."fcitx5/conf/classicui.conf"`；Wayland 默认 waylandim，classicui 为手动启用备用） |
 
 ### 文档 (`docs/`)
 
@@ -316,8 +318,8 @@ nixConfig = {
 统一主题系统支持自动日夜主题切换：
 
 - **功能**: 根据时间自动在浅色和深色主题之间切换
-  - 日间模式（6:00-18:00）：Adwaita（浅色）、Papirus 图标
-  - 夜间模式（18:00-6:00）：Adwaita-dark、Papirus-Dark 图标
+  - 日间模式（6:00-18:00）：Adwaita（浅色）
+  - 夜间模式（18:00-6:00）：Adwaita-dark
 
 - **命令**:
   - `theme-auto`: 根据当前时间自动切换

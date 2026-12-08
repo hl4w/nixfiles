@@ -4,7 +4,9 @@
 
 ## Overview
 
-HL4W NixOS configuration follows a modular, host-specific structure that allows managing multiple machines from a single repository. Based on NixOS 26.05 with Hyprland/Niri window managers, using Lix as the high-performance Nix implementation. `flake.nix` auto-discovers all subdirectories under `hosts/` via `builtins.readDir` — creating a new host's configuration file is enough; **flake.nix never needs editing**.
+HL4W is a modern configuration repository built on NixOS 26.05 with a modular, host-specific structure. `flake.nix` auto-discovers all subdirectories under `hosts/` via `builtins.readDir` — creating a new host's configuration file is enough; flake.nix never needs editing.
+
+The repository is structured around **two orthogonal dimensions** — window manager and desktop shell — each with independent choices: window manager picks Hyprland or Niri; desktop shell picks DMS Shell or Noctalia Shell. Any window manager can pair with any desktop shell; all four combinations are supported, with identical physical keybinds. Uses Lix as the high-performance Nix implementation.
 
 ## Directory Structure
 
@@ -83,8 +85,8 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 │   ├── update_en.sh      # Update script (English)
 │   ├── clean.sh          # Clean nix store and old generations
 │   ├── clean_en.sh       # Cleanup script (English)
-│   ├── setup-disk.sh     # Partitioning, LUKS2 encryption and config deployment
-│   ├── setup-disk_en.sh  # Partitioning, LUKS2 encryption and config deployment (English)
+│   ├── setup-disk.sh     # Partitioning, formatting, mounting and config deployment (enable encryption with -e)
+│   ├── setup-disk_en.sh  # Same (English)
 │   ├── setup-direnv.sh   # direnv setup script
 │   ├── setup-direnv_en.sh # direnv setup script (English)
 │   ├── wallpaper-color.sh # Wallpaper auto-color script
@@ -166,7 +168,7 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 | `theme-hyprland.nix` | Hyprland window colors (nested tables under `settings.config`'s `general.col` / `decoration`, deep-merged with `hyprland.nix`; desktop host) |
 | `pywal.nix` | pywal color service (oneshot + `RemainAfterExit`; `wal -R` first, falling back to `wal -i`; after extraction it generates the blurred background `~/.cache/blurred_wallpaper.png` (75% + blur 50x30) and writes the rofi background variable file `~/.cache/current_wallpaper.rasi`) |
 | `wallpaper-watcher.nix` | Wallpaper change watcher user service (auto-update colors) |
-| `input-method.nix` | Fcitx5 classicui Catppuccin theme (`xdg.configFile."fcitx5/conf/classicui.conf"`, Theme=catppuccin-mocha-mauve; Wayland defaults to waylandim, classicui is a standby for manual enable) |
+| `input-method.nix` | Fcitx5 classicui config (`xdg.configFile."fcitx5/conf/classicui.conf"`; Wayland defaults to waylandim, classicui is a standby for manual enable) |
 
 ### Documentation (`docs/`)
 
@@ -317,8 +319,8 @@ This configuration includes a wallpaper auto-color system using `pywal`:
 The unified theme system supports automatic day/night theme switching:
 
 - **Feature**: Automatically switch between light and dark themes based on time
-  - Day mode (6:00-18:00): Adwaita (light), Papirus icons
-  - Night mode (18:00-6:00): Adwaita-dark, Papirus-Dark icons
+  - Day mode (6:00-18:00): Adwaita (light)
+  - Night mode (18:00-6:00): Adwaita-dark
 
 - **Commands**:
   - `theme-auto`: Auto-switch based on current time

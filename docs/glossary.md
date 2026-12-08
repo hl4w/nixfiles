@@ -38,14 +38,14 @@
 | Noctalia Shell | Noctalia Shell | `noctalia-shell`（包，v4）、`shell-noctalia.nix` | Noctalia 桌面 Shell（当前采用 v4） | Noctalia-Shell、Noctalia、noctalia shell |
 | polkit 代理 | polkit agent | `-P/--polkit-agent`、`kde`、`hyprland` | 权限提权代理 | polkit 代理程序、polkit-agent |
 | 输入法 | input method | `fcitx5`、`wowtype` | Fcitx5 + WowType 组合 | 输入法框架（泛指整体时）、IME |
-| 配色 / 主题 | color scheme / theme | `catppuccin` | 「主题」指整体风格，「配色」指颜色方案 | 皮肤、颜色主题（混用） |
+| 配色 / 主题 | color scheme / theme | `adwaita-dark` | 「主题」指整体风格，「配色」指颜色方案 | 皮肤、颜色主题（混用） |
 
 ## 运维与安装
 
 | 规范术语（中） | 英文规范术语 | 代码 / 标识符 | 说明 | 避免写法 |
 |---------------|-------------|--------------|------|----------|
 | 安装脚本 | installation script | `scripts/install.sh` | 生成主机与用户配置 | 部署脚本（指本脚本时） |
-| 磁盘安装脚本 | disk setup script | `scripts/setup-disk.sh` | 分区、加密、格式化、挂载 | 装机脚本、格式化脚本 |
+| 磁盘安装脚本 | disk setup script | `scripts/setup-disk.sh` | 分区、格式化、挂载（加密可选） | 装机脚本、格式化脚本 |
 | 安装介质 | installer image | NixOS ISO | 用于全新安装的 NixOS 镜像 | 安装盘、安装 U 盘 |
 | 壁纸取色 | wallpaper color extraction | `wal`（pywal） | 从壁纸提取颜色 | 抽色、抓取壁纸颜色 |
 | 应用配色 | apply color scheme | `wal -R`、`wallpaper-color.sh` | 将已有配色写入各应用 | 更新配色（混用） |

@@ -38,14 +38,14 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 | Noctalia Shell | `noctalia-shell` (v4 package), `shell-noctalia.nix` | Noctalia desktop shell (v4 currently used) | Noctalia-Shell, Noctalia, noctalia shell |
 | polkit agent | `-P/--polkit-agent`, `kde`, `hyprland` | Privilege escalation agent | polkit-agent, polkit helper |
 | input method | `fcitx5`, `wowtype` | Fcitx5 + WowType combination | IME, input framework |
-| color scheme / theme | `catppuccin` | "theme" is the overall style, "color scheme" is the palette | skin, color theme |
+| color scheme / theme | `adwaita-dark` | "theme" is the overall style, "color scheme" is the palette | skin, color theme |
 
 ## Installation and maintenance
 
 | Canonical term | Code / identifier | Notes | Avoid |
 |----------------|-------------------|-------|-------|
 | installation script | `scripts/install.sh` | Generates host and user configuration | deploy script (when meaning this script) |
-| disk setup script | `scripts/setup-disk.sh` | Partitioning, encryption, formatting, mounting | install script, formatting script |
+| disk setup script | `scripts/setup-disk.sh` | Partitioning, formatting, mounting (encryption optional) | install script, formatting script |
 | installer image | NixOS ISO | NixOS image used for a fresh install | install disk, USB installer |
 | wallpaper color extraction | `wal` (pywal) | Extracting colors from a wallpaper | auto-color (generic), color grabbing |
 | apply color scheme | `wal -R`, `wallpaper-color.sh` | Writing the palette into applications | update colors |
