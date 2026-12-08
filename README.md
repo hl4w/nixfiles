@@ -20,7 +20,7 @@
 </div>
 
 > [!TIP]
-> **最快上手**：从 NixOS ISO 启动，一键完成分区 + 配置部署。常用虚拟环境都能跑，详见 [Demo 完整步骤](docs/demo.md)。
+> **最快上手**：从 NixOS ISO 启动，一键完成分区 + 配置部署。常见虚机都能跑，详见 [Demo 完整步骤](docs/demo.md)。
 > ```bash
 > curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
 > chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
@@ -32,7 +32,7 @@
 
 一套基于 **NixOS 26.05** 的现代化配置仓库。核心点：
 
-- **双窗口管理器** — Hyprland / Niri 可任意选择，双窗口管理器物理快捷键完全一致。
+- **双窗口管理器** — Hyprland / Niri 任意选择，窗口管理快捷键完全一致。
 - **双桌面 Shell** — Noctalia / DMS Shell，与 WM 自由组合。
 - **一键装机** — `setup-disk.sh` 进行分区、格式化挂载，调用 install.sh 生成配置。
 - **新增主机** — 零 flake.nix 改动，`builtins.readDir` 扫描主机配置，自动进入 `nixosConfigurations`。
@@ -44,7 +44,7 @@
 ## 主机列表
 
 > [!NOTE]
-> `Demo` 是仓库预置精简版主机，可直接 clone 部署。`Desktop` / `Laptop` / `Server` 占位待创建，详见 [快速安装](#快速安装)。
+> `Demo` 是仓库预置精简版，直接 clone 部署，真实三类主机占位待创建，详见 [快速安装](#快速安装)。
 
 | <div align="center">主机</div> | <div align="center">架构</div> | <div align="center">类型</div> | <div align="center">说明</div> |
 |------|------|------|------|

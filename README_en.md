@@ -20,7 +20,7 @@
 </div>
 
 > [!TIP]
-> **Fastest start**: boot from NixOS ISO, one-shot partition + deploy. Works in any common virtualization environment — see [Demo step-by-step](docs/demo_en.md).
+> **Fastest start**: boot from NixOS ISO, one-shot partition + deploy. Works in any common VM — see [Demo step-by-step](docs/demo_en.md).
 > ```bash
 > curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
 > chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
@@ -32,7 +32,7 @@
 
 A modern configuration repository built on **NixOS 26.05**. Highlights:
 
-- **Two window managers** — Hyprland / Niri are freely swappable; both share identical physical keybinds.
+- **Two window managers** — Hyprland / Niri are freely swappable; all keybinds are identical.
 - **Two desktop shells** — Noctalia / DMS Shell, freely combinable with either WM.
 - **One-shot installer** — `setup-disk.sh` handles partitioning, formatting and mounting and invokes install.sh for host configs.
 - **New hosts** — zero flake.nix edits; `builtins.readDir` scans host configs, automatically entering `nixosConfigurations`.
@@ -44,7 +44,7 @@ A modern configuration repository built on **NixOS 26.05**. Highlights:
 ## Systems
 
 > [!NOTE]
-> `Demo` ships as a slim preset and is deployable from a fresh clone. `Desktop` / `Laptop` / `Server` placeholders await creation — see [Installation](#installation).
+> `Demo` is the repo's slim preset — clone and deploy directly. Real Desktop / Laptop / Server placeholders await creation; see [Installation](#installation).
 
 | <div align="center">System</div> | <div align="center">Arch</div> | <div align="center">Type</div> | <div align="center">Description</div> |
 |--------|------|------|-------------|
