@@ -19,8 +19,12 @@ let
 
   # Hyprland 颜色格式：不带 # 的 hex（rgb(rrggbb) 或 rgba(rrggbbaa)）
   # unified-theme.nix 导出的 accent-hex 是 "#3584e4"，需要去掉前导 #
-  hyprActive   = builtins.substring 1 colors.accent-hex;
-  hyprInactive = builtins.substring 1 colors.inactive-hex;
+  #
+  # 注意: builtins.substring 是 3 参数函数 substring start length str，
+  # 只传 2 个会返回部分应用函数（partially applied primop），不是字符串。
+  # 用 builtins.tail 更简洁（单参数，去掉首字符）。
+  hyprActive   = builtins.tail colors.accent-hex;
+  hyprInactive = builtins.tail colors.inactive-hex;
 in
 
 {
