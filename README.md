@@ -21,16 +21,17 @@
 
 > [!TIP]
 > **最快上手**：从 NixOS ISO 启动，一键完成分区 + 配置部署。常见虚机都能跑，详见 [Demo 完整步骤](docs/demo.md)。
-> ```bash
-> curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-> chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
-> ```
+
+```bash
+curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
+chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
+```
 
 ---
 
 ## 核心特性
 
-一套基于 **NixOS 26.05** 的现代化配置仓库，由窗口管理器与桌面 Shell 两个维度构成，二者正交解耦、各自独立取值：窗口管理器可选 Hyprland 或 Niri，桌面 Shell 可选 DMS Shell 或 Noctalia Shell。任一窗口管理器均可与任一桌面 Shell 搭配，四种组合均支持。
+基于 **NixOS 26.05** 的现代化配置仓库，窗口管理器（Hyprland / Niri）与桌面 Shell（Noctalia / DMS Shell）两个维度正交解耦，四种组合自由搭配。
 
 - **双窗口管理器** — Hyprland / Niri 任意选择，窗口管理快捷键完全一致。
 - **双桌面 Shell** — Noctalia / DMS Shell，与 WM 自由组合。
@@ -43,43 +44,39 @@
 
 ## 主机列表
 
-> [!NOTE]
-> `Demo` 是仓库预置精简版，直接 clone 部署，真实三类主机占位待创建，详见 [快速安装](#快速安装)。
-
 <div align="center">
 
 | 主机 | 架构 | 类型 | 说明 |
 |:---:|:---:|:---:|:---:|
 | 💻 Demo | `x86_64-linux` | VM 精简版 | NixOS + Hyprland + SDDM + Noctalia |
-| 🖥️ Desktop | `x86_64-linux` | 台式机 | install.sh 生成，默认完整环境 |
-| 💾 Laptop | `x86_64-linux` | 笔记本 | install.sh 生成，默认完整环境 |
-| 🗄️ Server | `x86_64-linux` | 服务器 | install.sh 生成，默认无头环境 |
+| 🖥️ Desktop | `x86_64-linux` | 台式机 | 占位，install.sh 生成 |
+| 💾 Laptop | `x86_64-linux` | 笔记本 | 占位，install.sh 生成 |
+| 🗄️ Server | `x86_64-linux` | 服务器 | 占位，install.sh 生成 |
 
 </div>
 
 ## 桌面环境
 
 > [!NOTE]
-> 欢迎贡献你的 Hyprland / Niri 桌面截图！请放在 `.github/assets/screenshots/` 下（如 `hyprland-demo.png`、`niri-demo.png`）。
+> 欢迎贡献你的 Hyprland / Niri 桌面截图，请放在 `.github/assets/screenshots/` 下。
 
-**Hyprland + Noctalia**
-<!-- TODO: 截图补充 -->
+<div align="center">
 
-**Hyprland + DMS Shell**
-<!-- TODO: 截图补充 -->
+| WM × Shell | 截图 |
+|:---|:---:|
+| Hyprland + Noctalia | <!-- TODO --> |
+| Hyprland + DMS Shell | <!-- TODO --> |
+| Niri + Noctalia | <!-- TODO --> |
+| Niri + DMS Shell | <!-- TODO --> |
 
-**Niri + Noctalia**
-<!-- TODO: 截图补充 -->
-
-**Niri + DMS Shell**
-<!-- TODO: 截图补充 -->
+</div>
 
 **桌面壁纸**：<https://gitee.com/hl4w/wallpaper>
 
 ## 快速安装
 
 > [!IMPORTANT]
-> 本仓库面向 NixOS 26.05, 需要基础的 Nix / NixOS 概念，建议先阅读 [NixOS 手册](https://nixos.org/manual/nixos/stable/)。
+> 本仓库面向 NixOS 26.05，需要基础的 Nix / NixOS 概念，建议先阅读 [NixOS 手册](https://nixos.org/manual/nixos/stable/)。
 
 ### 方式一 · 全新安装（推荐）
 
@@ -114,8 +111,8 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 <div align="center">
 
-|     | NixOS（Wayland） |
-|:---:|:---:|
+| NixOS（Wayland） | |
+|:---|:---:|
 | 显示管理器 | SDDM + sddm-astronaut |
 | 窗口管理器 | Hyprland · Niri（可任选） |
 | 桌面 Shell | Noctalia · DMS Shell（可任选） |
@@ -130,8 +127,6 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | 文件管理器 | Nemo · yazi |
 | 媒体播放器 | VLC |
 | 图片查看器 | Loupe |
-| 截图 | — |
-| 屏幕录制 | — |
 | 字体 | Noto Sans / Serif CJK · JetBrains Mono |
 | 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 |
 
@@ -155,7 +150,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## 项目结构
 
-```
+```text
 .
 ├── hosts/               # 主机配置（系统级，NixOS 原生选项）
 │   ├── demo/            # 预置精简版（Hyprland + SDDM，砍输入法/Docker）
