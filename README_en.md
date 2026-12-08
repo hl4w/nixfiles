@@ -108,24 +108,6 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-**Desktop wallpapers**: <https://gitee.com/hl4w/wallpaper>
-
-## Documentation
-
-<div align="center">
-
-| Doc | Description |
-|:---:|:---:|
-| [Architecture](docs/architecture_en.md) | Architecture, module structure, config layers |
-| [Migration](docs/migration_en.md) | Migration & installation guide |
-| [Demo](docs/demo_en.md) | Demo slim host test guide |
-| [Shortcuts](docs/shortcuts_en.md) | Shortcut reference (Hyprland / Niri) |
-| [Compatibility](docs/hardware-compatibility_en.md) | Hardware compatibility table |
-| [FAQ](docs/faq_en.md) | FAQ & troubleshooting |
-| [Changelog](docs/CHANGELOG_EN.md) | Changelog |
-
-</div>
-
 ## Components
 
 <div align="center">
@@ -150,6 +132,24 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | Screen recording | — |
 | Fonts | Noto Sans / Serif CJK · JetBrains Mono |
 | Filesystem & Encryption | GPT + systemd-boot EFI · encryption via `-e` flag |
+
+</div>
+
+**Desktop wallpapers**: <https://gitee.com/hl4w/wallpaper>
+
+## Documentation
+
+<div align="center">
+
+| Doc | Description |
+|:---:|:---:|
+| [Architecture](docs/architecture_en.md) | Architecture, module structure, config layers |
+| [Migration](docs/migration_en.md) | Migration & installation guide |
+| [Demo](docs/demo_en.md) | Demo slim host test guide |
+| [Shortcuts](docs/shortcuts_en.md) | Shortcut reference (Hyprland / Niri) |
+| [Compatibility](docs/hardware-compatibility_en.md) | Hardware compatibility table |
+| [FAQ](docs/faq_en.md) | FAQ & troubleshooting |
+| [Changelog](docs/CHANGELOG_EN.md) | Changelog |
 
 </div>
 

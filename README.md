@@ -108,24 +108,6 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-**桌面壁纸**：<https://gitee.com/hl4w/wallpaper>
-
-## 文档导航
-
-<div align="center">
-
-| 文档 | 说明 |
-|:---:|:---:|
-| [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
-| [迁移指南](docs/migration.md) / [Migration](docs/migration_en.md) | 迁移与安装指南 |
-| [Demo](docs/demo.md) / [Demo](docs/demo_en.md) | Demo 精简版主机测试指南 |
-| [快捷键参考](docs/shortcuts.md) / [Shortcuts](docs/shortcuts_en.md) | 快捷键速查（Hyprland / Niri） |
-| [硬件兼容性](docs/hardware-compatibility.md) / [Compatibility](docs/hardware-compatibility_en.md) | 硬件兼容性表 |
-| [FAQ](docs/faq.md) / [FAQ](docs/faq_en.md) | 常见问题与故障排除 |
-| [变更日志](docs/CHANGELOG.md) / [Changelog](docs/CHANGELOG_EN.md) | 变更日志 |
-
-</div>
-
 ## 组件
 
 <div align="center">
@@ -150,6 +132,24 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | 屏幕录制 | — |
 | 字体 | Noto Sans / Serif CJK · JetBrains Mono |
 | 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 |
+
+</div>
+
+**桌面壁纸**：<https://gitee.com/hl4w/wallpaper>
+
+## 文档导航
+
+<div align="center">
+
+| 文档 | 说明 |
+|:---:|:---:|
+| [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
+| [迁移指南](docs/migration.md) / [Migration](docs/migration_en.md) | 迁移与安装指南 |
+| [Demo](docs/demo.md) / [Demo](docs/demo_en.md) | Demo 精简版主机测试指南 |
+| [快捷键参考](docs/shortcuts.md) / [Shortcuts](docs/shortcuts_en.md) | 快捷键速查（Hyprland / Niri） |
+| [硬件兼容性](docs/hardware-compatibility.md) / [Compatibility](docs/hardware-compatibility_en.md) | 硬件兼容性表 |
+| [FAQ](docs/faq.md) / [FAQ](docs/faq_en.md) | 常见问题与故障排除 |
+| [变更日志](docs/CHANGELOG.md) / [Changelog](docs/CHANGELOG_EN.md) | 变更日志 |
 
 </div>
 
