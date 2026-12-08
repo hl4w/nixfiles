@@ -106,7 +106,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## Documentation
 
-Desktop wallpapers: `https://gitee.com/hl4w/wallpaper`
+Desktop background: `https://gitee.com/hl4w/wallpaper`
 
 | <div align="center">Doc</div> | <div align="center">Description</div> |
 |-----|-------------|

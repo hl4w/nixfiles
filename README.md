@@ -106,7 +106,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## 文档导航
 
-桌面壁纸：`https://gitee.com/hl4w/wallpaper`
+桌面背景：`https://gitee.com/hl4w/wallpaper`
 
 | <div align="center">文档</div> | <div align="center">说明</div> |
 |------|------|
