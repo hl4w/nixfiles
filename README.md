@@ -33,9 +33,8 @@
 一套基于 **NixOS 26.05** 的现代化配置仓库。核心点：
 
 - **双窗口管理器** — Hyprland / Niri 可任意选择，双窗口管理器物理快捷键完全一致
-- **双桌面 Shell** — DMS Shell / Noctalia Shell，与 WM 自由组合（XDG autostart 自动加载）
-- **Hypervisor 自动探测** — `disk-auto.nix` 求值期读 DMI + `/dev`：`DMI.product_name = "VMware, Inc."` + `/dev/sda*` → 自动选 `disk-sata.nix`；`DMI.product_name = "QEMU"` + `/dev/vda*` → 自动选 `disk-qemu.nix`
-- **一键装机** — `setup-disk.sh` parted 分区、LUKS2 加密（`-e` flag）、格式化挂载、调用 install.sh 生成配置；install.sh 零 sed、只写新文件
+- **双桌面 Shell** — Noctalia / DMS Shell，与 WM 自由组合
+- **一键装机** — `setup-disk.sh` 进行分区、格式化挂载。调用 install.sh 生成配置。
 - **零 flake.nix 改动新增主机** — `builtins.readDir` 扫描 `hosts/*`，新建 `hosts/<host>/configuration.nix` 自动进入 `nixosConfigurations`
 - **主题统一（可覆盖）** — Adwaita-dark：GTK（Adwaita-dark）、Qt（qt.style = "adwaita-dark"）、Hyprland/Niri 边框 `#3584e4`（可在 `desktop.unified-theme.colors` 一处覆盖）、SDDM sddm-astronaut
 - **中文开箱即用** — Fcitx5 + WowType（整句拼音、容错纠错）、Noto CJK / 思源字体、WPS Office CN

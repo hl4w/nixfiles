@@ -33,9 +33,8 @@
 A modern configuration repository built on **NixOS 26.05**. Highlights:
 
 - **Two window managers** — Hyprland / Niri are freely swappable; both share identical physical keybinds
-- **Two desktop shells** — DMS Shell / Noctalia Shell, freely combinable with either WM (auto-loaded via XDG autostart)
-- **Auto Hypervisor detection** — `disk-auto.nix` reads DMI + `/dev` paths at eval time: `DMI.product_name = "VMware, Inc."` + `/dev/sda*` → auto-selects `disk-sata.nix`; `DMI.product_name = "QEMU"` + `/dev/vda*` → auto-selects `disk-qemu.nix`
-- **One-shot installer** — `setup-disk.sh` handles parted partitioning, LUKS2 encryption (`-e` flag), formatting and mounting, then invokes install.sh for host configs. install.sh never sed-touches tracked files
+- **Two desktop shells** — Noctalia / DMS Shell, freely combinable with either WM
+- **One-shot installer** — `setup-disk.sh` handles partitioning, formatting and mounting, then invokes install.sh for host configs.
 - **Zero flake.nix edits for new hosts** — `builtins.readDir` scans `hosts/*`, a new `hosts/<host>/configuration.nix` automatically appears in `nixosConfigurations`
 - **Unified theming (overridable)** — Adwaita-dark: GTK (Adwaita-dark), Qt (`qt.style = "adwaita-dark"`), Hyprland/Niri borders `#3584e4` (overridable in `desktop.unified-theme.colors`), SDDM sddm-astronaut
 - **CN-friendly out of the box** — Fcitx5 + WowType IME (sentence-level pinyin, typo tolerance), Noto CJK / Source Han fonts, WPS Office CN
