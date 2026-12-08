@@ -2,7 +2,7 @@
   <img src="./.github/assets/logo.svg" width="128px" />
   <h1>HL4W - Hack Linux for Work</h1>
   <p><b>一套现代化 NixOS 26.05 配置 — Hyprland + Niri 双窗口管理器，并原生兼容 Noctalia 与 DMS Shell。</b></p>
-  <div align="center" style="margin-top: 10px">
+  <div align="center" style="margin-top:8px">
     <a href="https://github.com/hl4w/nixfiles/stargazers">
       <img src="https://img.shields.io/github/stars/hl4w/nixfiles?style=for-the-badge&color=3584e4&labelColor=1e1e1e&logoColor=3584e4&logo=starship" />
     </a>
