@@ -47,20 +47,20 @@
     // ===== 快捷键 =====
     // 与 Hyprland (home/common/hyprland.nix) 相同物理键位映射
     //
-    // Niri dispatcher 名称（与 Hyprland dsp.xxx 不同）：
+    // Niri dispatcher 名来自 niri_ipc Action enum (Rust PascalCase → kebab-case):
     //   close-window, quit, spawn, spawn-sh,
     //   focus-column-left/right, focus-window-up/down,
     //   move-column-left/right, move-window-up/down,
-    //   toggle-floating, toggle-fullscreen, toggle-overview,
-    //   focus-workspace-by-index, move-column-to-workspace-by-index,
-    //   focus-workspace-up/down, show-hotkey-overlay
+    //   toggle-window-floating, fullscreen-window, toggle-overview,
+    //   focus-workspace, move-column-to-workspace,
+    //   focus-workspace-up/down, show-hotkey-overlay,
+    //   set-column-width, set-window-height, reset-window-height
     //
-    // spawn vs spawn-sh:
-    //   spawn  "binary" "arg1" "arg2"  — 直接 exec，每个参数单独字符串
-    //   spawn-sh "shell command"        — 走 sh -c，适合管道/引号/变量
-    //
-    // resize / swap 等动作 Hyprland 用鼠标或方向键，Niri 有自己的处理方式，
-    // 见下方 [Niri-only] 注释段。
+    // KDL 参数写法（来自 default-config.kdl + 官方 wiki）:
+    //   spawn  "binary" "arg1" "arg2"  — 多字符串，直接 exec
+    //   spawn-sh "shell command"        — 一个字符串，走 sh -c
+    //   focus-workspace 2               — 裸数字，WorkspaceReferenceArg::Index
+    //   set-column-width "-10%"         — 带引号字符串，SizeChange
 
     binds {
       // ── 启动应用（与 Hyprland SUPER 同物理键）────────────────────────
