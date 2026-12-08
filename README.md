@@ -74,6 +74,8 @@
 **Niri + DMS Shell**
 <!-- TODO: 截图补充 -->
 
+**桌面壁纸**：<https://gitee.com/hl4w/wallpaper>
+
 ## 快速安装
 
 > [!IMPORTANT]
@@ -107,8 +109,6 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 # 3. 部署
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
-
-**桌面壁纸**：<https://gitee.com/hl4w/wallpaper>
 
 ## 组件
 

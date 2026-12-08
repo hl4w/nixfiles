@@ -74,6 +74,8 @@ A modern configuration repository built on **NixOS 26.05**, structured around tw
 **Niri + DMS Shell**
 <!-- TODO: screenshot -->
 
+**Desktop wallpapers**: <https://gitee.com/hl4w/wallpaper>
+
 ## Installation
 
 > [!IMPORTANT]
@@ -107,8 +109,6 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 # 3. Deploy
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
-
-**Desktop wallpapers**: <https://gitee.com/hl4w/wallpaper>
 
 ## Components
 
