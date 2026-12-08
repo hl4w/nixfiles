@@ -41,7 +41,7 @@ lsblk    # 确认: VirtualBox SATA → /dev/sda
 # 2. 一键装机
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 chmod +x setup-disk.sh
-sudo ./setup-disk.sh -c /dev/sda demo demo
+sudo ./setup-disk.sh /dev/sda demo demo
 
 # 3. 重启后验证 disk-auto.nix 选对了模块（→ /dev/sda1）
 nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
@@ -80,7 +80,7 @@ lsblk    # 确认: VMware 默认 SCSI → /dev/sda
 # 2. 一键装机
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 chmod +x setup-disk.sh
-sudo ./setup-disk.sh -c /dev/sda demo demo      # 或 /dev/nvme0n1
+sudo ./setup-disk.sh /dev/sda demo demo      # 或 /dev/nvme0n1
 
 # 3. 重启后验证 disk-auto.nix 选对了模块
 nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
@@ -134,7 +134,7 @@ lsblk    # 确认: QEMU/KVM virtio-blk → /dev/vda
 # 2. 一键装机
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 chmod +x setup-disk.sh
-sudo ./setup-disk.sh -c /dev/vda demo demo
+sudo ./setup-disk.sh /dev/vda demo demo
 
 # 3. 重启后验证 disk-auto.nix 选对了模块（→ /dev/vda1）
 nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
