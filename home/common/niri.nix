@@ -83,7 +83,7 @@
       Mod+Q           { close-window; }
       Mod+E           { spawn "nemo"; }
       // rofi 带空格参数 → spawn-sh 走 sh -c
-      Mod+R           { spawn-sh "rofi -show drun -replace -i"; }
+      Mod+Space       { spawn-sh "rofi -show drun -replace -i"; }
       Mod+Return      { spawn "foot"; }
       Mod+C           { spawn "codium"; }
       Mod+B           { spawn "firefox"; }
@@ -142,8 +142,7 @@
       Mod+Ctrl+Page_Up    { move-column-to-workspace-up; }
 
       // ── 列宽预设切换（1/3 ↔ 1/2 ↔ 2/3 循环）──────────────────────────────
-      // Niri 默认 Mod+R，但我们 Mod+R 留给 rofi
-      Mod+Shift+R     { switch-preset-column-width; }
+      Mod+R           { switch-preset-column-width; }
 
       // ── 列最大化（占满剩余空间）────────────────────────────────────────
       // Niri 默认 Mod+F，但我们 Mod+F 留给 toggle-window-floating

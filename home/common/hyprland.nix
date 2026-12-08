@@ -134,7 +134,7 @@ in
         # 窗口 / 程序
         (kb "SUPER + Q" "hl.dsp.window.close()" null)
         (kb "SUPER + E" "hl.dsp.exec_cmd(\"nemo\")" null)
-        (kb "SUPER + R" "hl.dsp.exec_cmd(\"rofi -show drun -replace -i\")" null)
+        (kb "SUPER + SPACE" "hl.dsp.exec_cmd(\"rofi -show drun -replace -i\")" null)
         (kb "SUPER + RETURN" "hl.dsp.exec_cmd(\"foot\")" null)
         (kb "SUPER + C" "hl.dsp.exec_cmd(\"codium\")" null)
         (kb "SUPER + B" "hl.dsp.exec_cmd(\"firefox\")" null)
