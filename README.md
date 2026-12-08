@@ -20,7 +20,7 @@
 </div>
 
 > [!TIP]
-> **最快上手**：从 NixOS ISO 启动，一键完成分区 + 配置部署。VMware / VirtualBox / QEMU 都能跑，详见 [Demo 完整步骤](docs/demo.md)。
+> **最快上手**：从 NixOS ISO 启动，一键完成分区 + 配置部署。常用虚拟环境都能跑，详见 [Demo 完整步骤](docs/demo.md)。
 > ```bash
 > curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
 > chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo

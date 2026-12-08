@@ -20,7 +20,7 @@
 </div>
 
 > [!TIP]
-> **Fastest start**: boot from NixOS ISO, one-shot partition + deploy. Works on VMware / VirtualBox / QEMU — see [Demo step-by-step](docs/demo_en.md).
+> **Fastest start**: boot from NixOS ISO, one-shot partition + deploy. Works in any common virtualization environment — see [Demo step-by-step](docs/demo_en.md).
 > ```bash
 > curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
 > chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
