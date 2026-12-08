@@ -107,6 +107,10 @@
           # 允许 unfree 包 —— HM 有独立的 nixpkgs 实例
           home-manager.sharedModules = [
             { nixpkgs.config.allowUnfree = true; }
+            # 让 unified-theme.nix 的 desktop.unified-theme options 同时在 Home Manager 层可见
+            # （niri.nix / theme-hyprland.nix 是 HM 模块，{ config, ... } 里的 config 是 HM 的，
+            #  不是 NixOS 的 —— 需要 sharedModules 让两层都注册同一份 option set）
+            ./modules/desktops/unified-theme.nix
           ];
 
           # 把所有 flake inputs 注入给 HM 模块（home/common/*.nix 才能解构 { inputs }）
