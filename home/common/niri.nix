@@ -154,11 +154,6 @@
       Mod+BracketLeft   { consume-or-expel-window-left; }
       Mod+BracketRight  { consume-or-expel-window-right; }
 
-      // ── 窗口在 Floating ↔ Tiling 间切换焦点 ─────────────────────────────
-      // Hotkey Overlay 显示: "Switch Focus Between Floating and Tiling"
-      // dispatcher 名来自 niri msg action 实测
-      Mod+Shift+V   { focus-next-floating-window; }
-
       // [Niri-only] resize（Hyprland 没有直接等价物）
       // set-column-width / set-window-height 接收 KDL 位置参数："-10%" / "+10%"
       Mod+Minus       { set-column-width "-10%"; }
