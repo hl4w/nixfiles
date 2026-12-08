@@ -37,7 +37,7 @@ A modern configuration repository built on **NixOS 26.05**. Highlights:
 - **One-shot installer** — `setup-disk.sh` handles partitioning, formatting and mounting and invokes install.sh for host configs.
 - **New hosts** — zero flake.nix edits; `builtins.readDir` scans host configs, automatically entering `nixosConfigurations`
 - **Unified theming** — overridable.
-- **CN-friendly out of the box** — Fcitx5 + WowType IME (sentence-level pinyin, typo tolerance), Noto CJK / Source Han fonts, WPS Office CN
+- **CN-friendly out of the box** — Fcitx5 + WowType, Noto CJK / Source Han fonts, etc.
 
 [(Full feature list)](docs/architecture_en.md)
 

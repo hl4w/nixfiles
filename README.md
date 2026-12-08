@@ -37,7 +37,7 @@
 - **一键装机** — `setup-disk.sh` 进行分区、格式化挂载，调用 install.sh 生成配置。
 - **新增主机** — 零 flake.nix 改动，`builtins.readDir` 扫描主机配置，自动进入 `nixosConfigurations`
 - **主题统一** — 可覆盖。
-- **中文开箱即用** — Fcitx5 + WowType（整句拼音、容错纠错）、Noto CJK / 思源字体、WPS Office CN
+- **中文开箱即用** — Fcitx5 + WowType、Noto CJK / 思源字体等。
 
 [(完整特性列表)](docs/architecture.md)
 
