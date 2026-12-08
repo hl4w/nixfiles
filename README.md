@@ -104,9 +104,9 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-## 文档导航
-
 桌面背景：`https://gitee.com/hl4w/wallpaper`
+
+## 文档导航
 
 | <div align="center">文档</div> | <div align="center">说明</div> |
 |------|------|
