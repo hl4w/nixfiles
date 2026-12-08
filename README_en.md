@@ -46,13 +46,13 @@ A modern configuration repository built on **NixOS 26.05**, structured around tw
 | <div align="center">Category</div> | Component |
 |------|------|
 | <div align="center">Display manager</div> | SDDM + sddm-astronaut |
-| <div align="center">Window manager</div> | Hyprland · Niri (freely swappable) |
+| <div align="center">Window manager</div> | Hyprland · Niri |
 | <div align="center">Desktop shell</div> | Noctalia · DMS Shell |
 | <div align="center">Terminal emulator</div> | foot · kitty · alacritty |
 | <div align="center">Terminal multiplexer</div> | tmux |
 | <div align="center">Shell</div> | zsh (oh-my-zsh) · bash |
-| <div align="center">Editors / IDE</div> | vscodium · helix (dev tools) |
-| <div align="center">Color scheme</div> | Adwaita-dark (accent overridable) |
+| <div align="center">Editors / IDE</div> | vscodium |
+| <div align="center">Color scheme</div> | Adwaita-dark (overridable) |
 | <div align="center">Networking</div> | NetworkManager · systemd-resolved |
 | <div align="center">Input method</div> | Fcitx5 + WowType |
 | <div align="center">System monitor</div> | btop · fastfetch |
@@ -63,7 +63,6 @@ A modern configuration repository built on **NixOS 26.05**, structured around tw
 | <div align="center">Screen recording</div> | — |
 | <div align="center">Fonts</div> | Noto Sans / Serif CJK · JetBrains Mono |
 | <div align="center">Filesystem & Encryption</div> | GPT + systemd-boot EFI · encryption via `-e` flag |
-| <div align="center">Secure Boot</div> | — |
 
 ## Systems
 
