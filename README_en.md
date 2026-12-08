@@ -87,7 +87,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-For migration details, see the [migration guide](docs/migration_en.md).
+For migration details, see the [migration guide](docs/migration_en.md). Shortcuts are in the [shortcut reference](docs/shortcuts_en.md).
 
 ## Documentation
 
@@ -124,27 +124,6 @@ For migration details, see the [migration guide](docs/migration_en.md).
 **Config layers**: `hosts/` and `modules/` only use NixOS native options; `home/` only uses Home Manager options. Strictly separated.
 
 [(Full tree + module descriptions)](docs/architecture_en.md)
-
-## Roadmap
-
-### Done
-
-- [x] flake auto-discovers `hosts/*` subdirectories
-- [x] Home Manager fully integrated, no manual HM setup per host
-- [x] install.sh never sed-touches tracked files
-- [x] Demo slim preset (IME/Docker stripped, ~400MB lighter)
-- [x] Hypervisor-aware disk-auto.nix (QEMU / VMware SATA / VMware NVMe)
-- [x] setup-disk.sh encryption is opt-in (`-e` flag)
-- [x] Theme colors abstracted into `unified-theme.colors` (Hyprland + Niri follow)
-- [x] SDDM switched to sddm-astronaut (breeze is not an SDDM theme)
-- [x] Niri keybinds aligned with Hyprland physical keys
-
-### Todo
-
-- [ ] Hyper-V / Xen / bhyve disk-auto support
-- [ ] waybar / ags configs (Niri has no built-in workspace bar)
-- [ ] Light-mode auto-switch (`unified-theme.themeMode` option exists but no config branching yet)
-- [ ] Shellcheck CI (bash syntax validation)
 
 ## Contributing
 

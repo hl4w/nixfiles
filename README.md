@@ -87,7 +87,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-迁移详见 [迁移指南](docs/migration.md)。
+迁移详见 [迁移指南](docs/migration.md)。快捷键详见 [快捷键参考](docs/shortcuts.md)。
 
 ## 文档导航
 
@@ -124,27 +124,6 @@ sudo nixos-rebuild switch --flake .#<hostname>
 **配置层级**：`hosts/` 和 `modules/` 只使用 NixOS 原生选项；`home/` 只使用 Home Manager 选项，严格分离。
 
 [(完整目录树 + 模块说明)](docs/architecture.md)
-
-## Roadmap
-
-### 已完成
-
-- [x] flake 自动发现 `hosts/*` 子目录
-- [x] Home Manager 完全集成，主机无需手动配置 HM
-- [x] install.sh 不再 sed 修改已跟踪文件
-- [x] Demo 精简版预设（砍输入法/Docker ~400MB）
-- [x] Hypervisor-aware disk-auto.nix（QEMU / VMware SATA / VMware NVMe）
-- [x] setup-disk.sh 加密改为 opt-in（`-e` flag）
-- [x] 主题配色抽象为 `unified-theme.colors`（Hyprland + Niri 跟随）
-- [x] SDDM 改为 sddm-astronaut（breeze 根本不是 SDDM 主题）
-- [x] Niri 快捷键与 Hyprland 物理键位对齐
-
-### 待实现
-
-- [ ] Hyper-V / Xen / bhyve disk-auto 支持
-- [ ] waybar / ags 配置（Niri 当前无 workspace bar）
-- [ ] Light-mode 自动切换（`unified-theme.themeMode` 已有 option 但未分支）
-- [ ] Shellcheck CI（bash 语法自动验证）
 
 ## 参与贡献
 
