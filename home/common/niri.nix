@@ -13,10 +13,13 @@
 #
 # 配色（border-color 等）也合并在此文件，因为 KDL 配置是单一文件，
 # 不能像 attrset 那样由多个模块自动 merge。
-{ pkgs, config, ... }:
+#
+# 注意: desktop.unified-theme.colors 是 NixOS 层定义的 option（在 theme-options.nix），
+#   不在 HM 的 config 树里。通过 HM 的 specialArgs.osConfig 跨层读取。
+{ pkgs, osConfig, ... }:
 
 let
-  colors = config.desktop.unified-theme.colors;
+  colors = osConfig.desktop.unified-theme.colors;
 in
 {
   xdg.configFile."niri/config.kdl".text = ''

@@ -12,10 +12,14 @@
 # 嵌套表，最终渲染为单次 hl.config({ ... }) 调用。
 #
 # 必须由已导入 hyprland.nix 的主机显式导入（wayland.windowManager.hyprland HM 模块必须已加载）
-{ config, ... }:
+#
+# 注意: desktop.unified-theme.colors 是 NixOS 层定义的 option（在 theme-options.nix），
+#   不在 HM 的 config 树里（sharedModules 不再注册它以避免类型冲突）。
+#   通过 HM 的 specialArgs.osConfig 跨层读取——HM 源码硬编码注入 osConfig = NixOS config。
+{ osConfig, ... }:
 
 let
-  colors = config.desktop.unified-theme.colors;
+  colors = osConfig.desktop.unified-theme.colors;
 
   # Hyprland 颜色格式：不带 # 的 hex（rgb(rrggbb) 或 rgba(rrggbbaa)）
   # unified-theme.nix 导出的 accent-hex 是 "#3584e4"，需要去掉前导 #

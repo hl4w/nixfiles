@@ -107,11 +107,6 @@
           # 允许 unfree 包 —— HM 有独立的 nixpkgs 实例
           home-manager.sharedModules = [
             { nixpkgs.config.allowUnfree = true; }
-            # 纯 option 定义层 —— 让 HM 模块（niri.nix / theme-hyprland.nix）能访问
-            # config.desktop.unified-theme.colors 等。
-            # unified-theme.nix 包含 NixOS-only config（qt.style 是 string 类型），
-            # 不能放进 sharedModules（HM 层 qt.style 要 attrset 类型，会冲突）
-            ./modules/desktops/theme-options.nix
           ];
 
           # 把所有 flake inputs 注入给 HM 模块（home/common/*.nix 才能解构 { inputs }）
