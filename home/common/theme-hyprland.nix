@@ -18,9 +18,12 @@ let
   accentHex   = "#3584e4";
   inactiveHex = "#3d3d3d";
 
-  # Hyprland 颜色格式：不带 # 的 hex
-  hyprActive   = builtins.tail accentHex;
-  hyprInactive = builtins.tail inactiveHex;
+  # Hyprland 颜色格式：不带 # 的 hex（rgb(rrggbb)）
+  # Nix 字符串不是字符列表，不能用 builtins.tail（它给 list 用的）。
+  # 用 builtins.substring start length str —— 三个参数：
+  #   substring 1 6 "#3584e4"  →  "3584e4"
+  hyprActive   = builtins.substring 1 6 accentHex;
+  hyprInactive = builtins.substring 1 6 inactiveHex;
 in
 
 {
