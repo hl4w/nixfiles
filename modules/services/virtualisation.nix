@@ -5,7 +5,7 @@
 
 {
   virtualisation = {
-    docker.enable = lib.mkDefault true;  # mkDefault: demo/特殊主机可以显式 false 砍包
+    docker.enable = lib.mkDefault false;  # 按需启用：container 场景才需要 Docker daemon + ~200MB
     libvirtd.enable = lib.mkDefault false;
 
     # VMware Workstation 虚拟机支持（open-vm-tools）

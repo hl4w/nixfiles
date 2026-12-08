@@ -611,7 +611,9 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
   # 用户声明（install.sh 直接写入目标配置，不再 sed flake.nix）
   users.users.$USERNAME_ESC = {
     isNormalUser = true;
-    extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
+    extraGroups = [ "wheel" "networkmanager" "video" "audio" ];
+    # Docker 用户组按需加（启用 Docker daemon 时需要）:
+    #   extraGroups = [ ... "docker" ];
     shell = pkgs.zsh;
 EOF
 

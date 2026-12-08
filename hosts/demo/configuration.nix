@@ -5,11 +5,11 @@
 # ============== Demo 精简模式 ==============
 # Demo 目标是让体验者最快看到 Hyprland 桌面，砍掉了非必要包以加速部署:
 #   - desktop.enableInputMethod = false  → 跳过 WowType + fcitx5 + catppuccin-fcitx5 (~200MB)
-#   - Docker 从 extraGroups 移除         → 跳过 Docker daemon + 依赖 (~200MB)
+#   - virtualisation.docker.enable = false → 默认关闭，Demo 保持精简不启 Docker
 #   - apps.nix 未被 import               → 跳过 vscodium/vlc/firefox/keepassxc 等重型包
 #   - demo.nix home.packages 精简        → 只留 foot + rofi + nemo
 #
-# 体验者升级到正式主机时：install.sh 生成的配置默认 enableInputMethod=true、加 docker 组
+# 体验者升级到正式主机时：install.sh 生成的配置默认 enableInputMethod=true，Docker 按需显式 true
 # ==============================================
 #
 # 磁盘布局（fileSystems / swapDevices）:
@@ -68,12 +68,12 @@
   # 正式主机默认 enableInputMethod = true（见 modules/desktops/desktop.nix）
   desktop.enableInputMethod = false;
 
-  # Demo 精简：不启 Docker（container 场景才需要）
+  # Demo 精简：不启 Docker（container 场景才需要；virtualisation.nix 默认已是 false）
   virtualisation.docker.enable = false;
 
   # Home Manager 用户绑定（下沉到主机配置）
   home-manager.users.demo = import ../../home/hosts/demo.nix;
 
-  # Demo 不需要 libvirt（Docker 已在 virtualisation.nix 默认开启）
+  # libvirtd 默认 false，Demo 也不需要
   virtualisation.libvirtd.enable = false;
 }

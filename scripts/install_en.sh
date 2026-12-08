@@ -553,7 +553,9 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
   # User declaration (written directly by install.sh, no sed on flake.nix)
   users.users.$USERNAME_ESC = {
     isNormalUser = true;
-    extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
+    extraGroups = [ "wheel" "networkmanager" "video" "audio" ];
+    # Add "docker" group when Docker daemon is enabled:
+    #   extraGroups = [ ... "docker" ];
     shell = pkgs.zsh;
   };
 

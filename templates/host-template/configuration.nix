@@ -61,7 +61,9 @@
   # 改为你的真实用户名。这里的 key 必须和下面 home-manager.users.<key> 一致。
   users.users.youruser = {
     isNormalUser = true;
-    extraGroups = [ "wheel" "networkmanager" "docker" "video" "audio" ];
+    extraGroups = [ "wheel" "networkmanager" "video" "audio" ];
+    # Docker 用户组按需加（启用 Docker daemon 时需要）:
+    #   extraGroups = [ ... "docker" ];
     shell = pkgs.zsh;
   };
 
