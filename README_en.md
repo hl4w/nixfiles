@@ -50,6 +50,7 @@ A modern configuration repository built on **NixOS 26.05**. Key selling points:
 
 > [!NOTE]
 > `demo` ships as a slim preset and is deployable from a fresh clone. `laptop` / `desktop` placeholders await creation.
+> Full test procedures for all three hypervisors (VirtualBox / VMware / QEMU-KVM) are in the [Demo Test Guide](docs/demo_en.md).
 
 | System | Arch | Type | Description |
 |--------|------|------|-------------|
@@ -110,6 +111,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 |-----|-------------|
 | `docs/architecture_en.md` | Architecture, module structure, config layers |
 | `docs/migration_en.md` | Migration & installation guide |
+| `docs/demo_en.md` | Demo slim host test guide (full steps for all three hypervisors) |
 | `docs/shortcuts_en.md` | Shortcut reference (Hyprland / Niri) |
 | `docs/hardware-compatibility_en.md` | Hardware compatibility table |
 | `docs/faq_en.md` | FAQ & troubleshooting |

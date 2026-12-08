@@ -50,6 +50,7 @@
 
 > [!NOTE]
 > `demo` 是仓库预置的精简版主机，全新 clone 可直接部署。`laptop` / `desktop` 占位待创建。
+> 三种 hypervisor（VirtualBox / VMware / QEMU-KVM）的完整测试步骤见 [Demo 测试指南](docs/demo.md)。
 
 | 主机 | 架构 | 类型 | 说明 |
 |------|------|------|------|
@@ -110,6 +111,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 |------|------|
 | `docs/architecture.md` / `docs/architecture_en.md` | 架构、模块结构、配置层级 |
 | `docs/migration.md` / `docs/migration_en.md` | 迁移与安装指南 |
+| `docs/demo.md` / `docs/demo_en.md` | Demo 精简版主机测试指南（三种 hypervisor 完整步骤） |
 | `docs/shortcuts.md` / `docs/shortcuts_en.md` | 快捷键速查（Hyprland / Niri） |
 | `docs/hardware-compatibility.md` / `docs/hardware-compatibility_en.md` | 硬件兼容性表 |
 | `docs/faq.md` / `docs/faq_en.md` | 常见问题与故障排除 |
