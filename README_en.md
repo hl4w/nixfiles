@@ -87,19 +87,17 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-For migration details, see the [migration guide](docs/migration_en.md). Shortcuts are in the [shortcut reference](docs/shortcuts_en.md).
-
 ## Documentation
 
 | Doc | Description |
 |-----|-------------|
-| `docs/architecture_en.md` | Architecture, module structure, config layers |
-| `docs/migration_en.md` | Migration & installation guide |
-| `docs/demo_en.md` | Demo slim host test guide (full steps for all three hypervisors) |
-| `docs/shortcuts_en.md` | Shortcut reference (Hyprland / Niri) |
-| `docs/hardware-compatibility_en.md` | Hardware compatibility table |
-| `docs/faq_en.md` | FAQ & troubleshooting |
-| `docs/CHANGELOG_EN.md` | Changelog |
+| [Architecture](docs/architecture_en.md) | Architecture, module structure, config layers |
+| [Migration](docs/migration_en.md) | Migration & installation guide |
+| [Demo](docs/demo_en.md) | Demo slim host test guide |
+| [Shortcuts](docs/shortcuts_en.md) | Shortcut reference (Hyprland / Niri) |
+| [Compatibility](docs/hardware-compatibility_en.md) | Hardware compatibility table |
+| [FAQ](docs/faq_en.md) | FAQ & troubleshooting |
+| [Changelog](docs/CHANGELOG_EN.md) | Changelog |
 
 ## Project Structure
 

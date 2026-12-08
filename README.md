@@ -87,19 +87,17 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-迁移详见 [迁移指南](docs/migration.md)。快捷键详见 [快捷键参考](docs/shortcuts.md)。
-
 ## 文档导航
 
 | 文档 | 说明 |
 |------|------|
-| `docs/architecture.md` / `docs/architecture_en.md` | 架构、模块结构、配置层级 |
-| `docs/migration.md` / `docs/migration_en.md` | 迁移与安装指南 |
-| `docs/demo.md` / `docs/demo_en.md` | Demo 精简版主机测试指南（三种 hypervisor 完整步骤） |
-| `docs/shortcuts.md` / `docs/shortcuts_en.md` | 快捷键速查（Hyprland / Niri） |
-| `docs/hardware-compatibility.md` / `docs/hardware-compatibility_en.md` | 硬件兼容性表 |
-| `docs/faq.md` / `docs/faq_en.md` | 常见问题与故障排除 |
-| `docs/CHANGELOG.md` / `docs/CHANGELOG_EN.md` | 变更日志 |
+| [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
+| [迁移指南](docs/migration.md) / [Migration](docs/migration_en.md) | 迁移与安装指南 |
+| [Demo](docs/demo.md) / [Demo](docs/demo_en.md) | Demo 精简版主机测试指南 |
+| [快捷键参考](docs/shortcuts.md) / [Shortcuts](docs/shortcuts_en.md) | 快捷键速查（Hyprland / Niri） |
+| [硬件兼容性](docs/hardware-compatibility.md) / [Compatibility](docs/hardware-compatibility_en.md) | 硬件兼容性表 |
+| [FAQ](docs/faq.md) / [FAQ](docs/faq_en.md) | 常见问题与故障排除 |
+| [变更日志](docs/CHANGELOG.md) / [Changelog](docs/CHANGELOG_EN.md) | 变更日志 |
 
 ## 项目结构
 
