@@ -108,6 +108,8 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
+**Desktop wallpapers**: <https://gitee.com/hl4w/wallpaper>
+
 ## Components
 
 <div align="center">
@@ -134,8 +136,6 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | Filesystem & Encryption | GPT + systemd-boot EFI · encryption via `-e` flag |
 
 </div>
-
-**Desktop wallpapers**: <https://gitee.com/hl4w/wallpaper>
 
 ## Documentation
 

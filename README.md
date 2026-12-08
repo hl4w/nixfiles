@@ -108,6 +108,8 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
+**桌面壁纸**：<https://gitee.com/hl4w/wallpaper>
+
 ## 组件
 
 <div align="center">
@@ -134,8 +136,6 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 |
 
 </div>
-
-**桌面壁纸**：<https://gitee.com/hl4w/wallpaper>
 
 ## 文档导航
 
