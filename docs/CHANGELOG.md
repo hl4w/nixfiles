@@ -6,8 +6,23 @@
 
 > 约定：版本号不变时，每次提交均以**当日日期**开一个新的小节，当日所有改动聚合在该节下，便于按日期追踪未发布版本的变更。
 
-## [v0.1.0] - 2026-12-01
-> 社区版首次发布。Phase 1 重构完成：flake 自动发现主机、install.sh 不再修改已跟踪文件、预置 demo 主机、模块体系简化。
+### 2026-12-08
+
+#### Bug 修复
+- **SDDM 主题无法加载**（`modules/desktops/sddm.nix`）：原 `theme = "breeze"` 错误 —— `pkgs.kdePackages.breeze` 是 Plasma 视觉风格包（装到 `share/plasma/plasmastyles/`），不是 SDDM 主题。SDDM 主题必须位于 `share/sddm/themes/<name>/`。修复：切换到 `pkgs.sddm-astronaut`（现代极简风格，路径 `themes/sddm-astronaut-theme/`，theme 选项同步改为 `"sddm-astronaut-theme"`），并通过 `extraPackages` 注入 `qtmultimedia` / `qtsvg` / `qtvirtualkeyboard` 解决 greeter QML 模块缺失
+- **Niri KDL 整体解析失败**（`home/common/niri.nix`）：连续三次 parse error 逐层定位：① `workspace-strip {}` —— Niri 根本没有内置 workspace strip（那是 waybar/ags 的事）；② `border {}` / `font {}` 作为顶层节点 —— Niri 里 `border` 和 `focus-ring` 都是 `layout {}` 的子块，`font {}` 整个不存在（字体靠 GTK/Qt 环境变量）；③ `switch-preset-column-width` 参数 `"10%"` 应为 `"+10%"` / `"-10%"`，以及 `focus-workspace-by-index` / `move-column-to-workspace-by-index` 名错（Niri 用裸 `focus-workspace` / `move-column-to-workspace`，参数是位置裸数字不是带引号属性）
+
+#### 功能改进
+- **Niri 快捷键重写并与 Hyprland 物理键对齐**：从 9 条增至 22 条，补齐 workspace scroll、preset column widths、maximize column、consume/expel、column-to-workspace-up/down；dispatcher 名全部对照 Niri 官方 default-config.kdl 和 Rust Action enum
+- **Hyprland + Niri 同时支持 Noctalia shell**：新增 `home/common/shell-noctalia-autostart.nix`（XDG autostart `.desktop`），Niri/Hyprland 原生支持，一个模块覆盖两个 WM
+- **Rofi 快捷键从 Super+R 改为 Super+Space**（Hyprland 和 Niri 同步），Mod+R 在 Niri 空出来后归位 `switch-preset-column-width`
+
+#### 默认值变更（opt-in）
+- **Docker 默认关闭**：`modules/services/virtualisation.nix` 的 `docker.enable` 从 `mkDefault true` 改为 `mkDefault false`；`install.sh` / `install_en.sh` / `host-template` 的 `extraGroups` 移除 `"docker"`；需要时显式 `virtualisation.docker.enable = true` + 用户组加回 `"docker"`
+- **setup-disk.sh 加密改为 opt-in**：原默认开启 LUKS2，改为默认关闭，交互提示 "是否启用磁盘加密?"（y/N），新 flag `-e / --crypto`
+
+#### 代码质量
+- **统一确认提示格式**：全部 8 个脚本（install/setup-disk/setup-direnv/clean 的中英文版）`confirm()` 函数提示从 `(y/N)` 统一改为全小写 `(y/n)`
 
 ### 2026-12-03
 - **demo 主机 hypervisor 自动探测磁盘布局**（`modules/hardware/disk-auto.nix` + `hosts/demo/configuration.nix`）：fileSystems 从 hardware-configuration.nix 抽离，拆成 `disk-qemu.nix`（/dev/vda*）/ `disk-sata.nix`（/dev/sda*，VirtualBox 也复用）/ `disk-vmware-nvme.nix`（/dev/nvme0n1p*）三个独立模块；disk-auto.nix 在 **Nix 求值期** 用 `builtins.readFile` 读 DMI (`/sys/class/dmi/id/*`) + `builtins.pathExists` 查 `/dev/{vda,sda,nvme0n1}` 自动选对模块，优先级 DMI > 设备路径 > fallback disk-qemu.nix。真实机器用 nixos-generate-config 生成 hardware-configuration.nix 后自动覆盖（后声明的模块覆盖前面的）

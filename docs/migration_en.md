@@ -231,7 +231,8 @@ This configuration now only supports Wayland/Xwayland:
 services.displayManager.sddm = {
   enable = true;
   wayland.enable = true;  # run the greeter on Wayland (no displayServer option in 26.05)
-  theme = "breeze";
+  theme = "sddm-astronaut-theme";  # Note: package pkgs.sddm-astronaut installs to themes/sddm-astronaut-theme/
+  extraPackages = with pkgs.kdePackages; [ qtmultimedia qtsvg qtvirtualkeyboard ];  # greeter QML deps
 };
 ```
 

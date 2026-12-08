@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > Convention: when the version number stays the same, each commit opens a new section with the current date. All changes made on the same day are grouped under that section, so commits can be traced back to their day even before the next release is cut.
 
+### 2026-12-08
+
+#### Bug Fixes
+- **SDDM theme fails to load** (`modules/desktops/sddm.nix`): original `theme = "breeze"` was wrong — `pkgs.kdePackages.breeze` is a Plasma style package (installs to `share/plasma/plasmastyles/`), not an SDDM theme. SDDM themes must live under `share/sddm/themes/<name>/`. Fix: switch to `pkgs.sddm-astronaut` (modern minimal style, path `themes/sddm-astronaut-theme/`, theme option set to `"sddm-astronaut-theme"`), and inject `qtmultimedia` / `qtsvg` / `qtvirtualkeyboard` via `extraPackages` to satisfy greeter QML module dependencies
+- **Niri KDL parse failure — entire config rejected** (`home/common/niri.nix`): three consecutive parse errors narrowed down the root cause: ① `workspace-strip {}` — Niri has no built-in workspace strip (that is waybar/ags territory); ② `border {}` / `font {}` as top-level nodes — in Niri both `border` and `focus-ring` are sub-blocks of `layout {}`, and `font {}` does not exist at all (font is controlled via GTK/Qt env vars); ③ `focus-workspace-by-index` / `move-column-to-workspace-by-index` dispatcher names wrong, plus parameter format (`"10%"` should be `"+10%"` / `"-10%"`)
+
+#### Features
+- **Niri keybind rewrite — Hyprland physical key parity**: from 9 to 22 binds, covering workspace scroll, preset column widths, maximize column, consume/expel, column-to-workspace-up/down; dispatcher names verified against Niri upstream default-config.kdl and Rust Action enum
+- **Noctalia shell autostart for both Hyprland and Niri**: new `home/common/shell-noctalia-autostart.nix` (XDG autostart `.desktop`), one module covers both WMs since both natively support XDG autostart
+- **Rofi launcher key moved from Super+R to Super+Space** (Hyprland and Niri synchronized); in Niri the now-free Mod+R goes to `switch-preset-column-width`
+
+#### Defaults Changed (opt-in)
+- **Docker disabled by default**: `modules/services/virtualisation.nix` `docker.enable` flipped from `mkDefault true` to `mkDefault false`; `"docker"` group removed from `install.sh` / `install_en.sh` / host-template `extraGroups`; enable with `virtualisation.docker.enable = true` + add `"docker"` back to user groups
+- **setup-disk.sh encryption is opt-in**: LUKS2 was on by default; now off by default with interactive prompt ("Enable disk encryption?", y/n) and new flag `-e / --crypto`
+
+#### Code Quality
+- **Uniform confirm prompt format**: all 8 scripts (install/setup-disk/setup-direnv/clean, CN+EN) `confirm()` function prompts unified to lowercase `(y/n)`
+
 ## [v0.1.0] - 2026-12-01
 > First community release. Phase 1 refactoring complete: auto-discover hosts, install.sh no longer modifies tracked files, preset demo host, simplified module hierarchy.
 

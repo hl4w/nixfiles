@@ -49,7 +49,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 │   │   ├── default.nix   # 服务模块入口
 │   │   ├── network.nix   # NetworkManager、网络栈
 │   │   ├── security.nix  # 防火墙、安全设置
-│   │   └── virtualisation.nix # Docker（mkDefault true，demo 精简版关闭）、Libvirt
+│   │   └── virtualisation.nix # Docker（mkDefault false，按需显式 true）、Libvirt、VMware/VirtualBox guest
 │   └── input-method/     # 输入法配置
 │       └── default.nix   # Fcitx5 + WowType 输入法（仅 Wayland）
 ├── home/                 # Home Manager 配置
@@ -126,7 +126,7 @@ HL4W NixOS 配置采用模块化、主机特定的结构，允许从单个仓库
 | `services/default.nix` | 服务模块入口（导入网络、安全、虚拟化） |
 | `services/network.nix` | 网络配置（NetworkManager、DNS） |
 | `services/security.nix` | 安全设置（防火墙、sudo） |
-| `services/virtualisation.nix` | Docker 和 Libvirt 配置（可选） |
+| `services/virtualisation.nix` | Docker（默认 false）+ Libvirt（默认 false）+ VMware/VirtualBox/QEMU guest agent（mkDefault true，自动探测） |
 | `boot/default.nix` | UEFI 启动，使用 systemd-boot，保留 3 个启动项，静默启动参数 |
 | `boot/plymouth.nix` | Plymouth 启动动画配置（配合 systemd initrd） |
 | `input-method/default.nix` | Fcitx5 + WowType 输入法（仅 Wayland），含 Catppuccin 主题；WowType 整句拼音引擎（`inputs.wowtype`，装为 fcitx5 addon，首次需执行 `wowtype-config --add-to-group` 加入输入法列表） |

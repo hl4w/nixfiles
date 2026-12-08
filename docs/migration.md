@@ -231,7 +231,8 @@ nix --version
 services.displayManager.sddm = {
   enable = true;
   wayland.enable = true;  # 以 Wayland 方式运行 greeter（26.05 无 displayServer 选项）
-  theme = "breeze";
+  theme = "sddm-astronaut-theme";  # 注意: 包名 pkgs.sddm-astronaut → 安装目录 themes/sddm-astronaut-theme/
+  extraPackages = with pkgs.kdePackages; [ qtmultimedia qtsvg qtvirtualkeyboard ];  # greeter QML 依赖
 };
 ```
 

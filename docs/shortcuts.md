@@ -18,7 +18,7 @@
 |--------|------|----------------|
 | `Super + Q` | 关闭活动窗口 | `hl.dsp.window.close()` |
 | `Super + E` | 打开文件管理器 | `hl.dsp.exec_cmd("nemo")` |
-| `Super + R` | 打开应用启动器 | `hl.dsp.exec_cmd("rofi -show drun -replace -i")` |
+| `Super + Space` | 打开应用启动器 | `hl.dsp.exec_cmd("rofi -show drun -replace -i")` |
 | `Super + Return` | 打开终端 | `hl.dsp.exec_cmd("foot")` |
 | `Super + C` | 打开编辑器 | `hl.dsp.exec_cmd("codium")` |
 | `Super + B` | 打开浏览器 | `hl.dsp.exec_cmd("firefox")` |
@@ -71,21 +71,66 @@
 
 ## Niri 快捷键
 
-**配置摘要**：gaps 8px，边框 2px，工作区条在顶部（显示工作区编号与窗口标题），字体 JetBrainsMono Nerd Font 14。Niri 为可滚动平铺窗口管理器，窗口焦点/大小通过鼠标滚轮和手势处理，不额外绑定方向键。
+**配置摘要**：gaps 8px，focus-ring + border 各 2px（绿色活动 / 灰色非活动）。Niri 是可滚动平铺窗口管理器，不内置 workspace bar（用外部 waybar/ags）。
+
+> 注意：Niri 没有 reload keybind，修改配置后需要 **登出 SDDM → 重新登录**。
 
 ### 基础操作
 
-| 快捷键 | 功能 | 执行动作 |
-|--------|------|----------|
-| `Super + Shift + Return` | 打开终端 | `spawn "foot"` |
-| `Super + D` | 打开应用启动器 | `spawn "rofi -show drun -replace -i"` |
-| `Super + E` | 打开文件管理器 | `spawn "nemo"` |
-| `Super + B` | 打开浏览器 | `spawn "firefox"` |
-| `Super + Q` | 关闭窗口 | `close-window` |
-| `Super + C` | 打开编辑器 | `spawn "codium"` |
-| `Super + P` | 打开电源菜单 | `spawn "powermenu"` |
-| `Super + Shift + E` | 电源菜单（Niri 内置动作） | `power-menu` |
-| `Super + Shift + Q` | 退出 Niri | `quit` |
+| 快捷键 | 功能 | KDL dispatcher |
+|--------|------|----------------|
+| `Mod + Return` | 打开终端 | `spawn "foot"` |
+| `Mod + Space` | 打开应用启动器 | `spawn-sh "rofi -show drun -replace -i"` |
+| `Mod + E` | 打开文件管理器 | `spawn "nemo"` |
+| `Mod + C` | 打开编辑器 | `spawn "codium"` |
+| `Mod + B` | 打开浏览器 | `spawn "firefox"` |
+| `Mod + P` | 打开电源菜单 | `spawn-sh "powermenu"` |
+| `Mod + Q` | 关闭窗口 | `close-window` |
+| `Mod + Shift + Q` | 退出 Niri | `quit` |
+
+### 聚焦与移动（Niri 把聚焦与物理移动拆成独立 dispatcher）
+
+| 快捷键 | 功能 | KDL dispatcher |
+|--------|------|----------------|
+| `Mod + H` / `Mod + L` | 聚焦左 / 右列 | `focus-column-left` / `focus-column-right` |
+| `Mod + J` / `Mod + K` | 聚焦下 / 上窗口 | `focus-window-down` / `focus-window-up` |
+| `Mod + Ctrl + H` / `Mod + Ctrl + L` | 整列左 / 右移 | `move-column-left` / `move-column-right` |
+| `Mod + Ctrl + J` / `Mod + Ctrl + K` | 窗口下 / 上移 | `move-window-down` / `move-window-up` |
+
+### 窗口状态
+
+| 快捷键 | 功能 | KDL dispatcher |
+|--------|------|----------------|
+| `Mod + F` | 切换浮动 / 平铺 | `toggle-window-floating` |
+| `Mod + Shift + F` | 全屏切换 | `fullscreen-window` |
+| `Mod + Ctrl + F` | 列最大化（占满剩余空间） | `maximize-column` |
+| `Mod + BracketLeft` | 向左合并 / 拆出窗口（Consume / Expel） | `consume-or-expel-window-left` |
+| `Mod + BracketRight` | 向右合并 / 拆出窗口（Consume / Expel） | `consume-or-expel-window-right` |
+
+### 工作区操作
+
+| 快捷键 | 功能 | KDL dispatcher |
+|--------|------|----------------|
+| `Mod + 1` – `Mod + 5` | 切换到对应工作区 | `focus-workspace N` |
+| `Mod + Shift + 1` – `Mod + Shift + 5` | 将当前列移到对应工作区 | `move-column-to-workspace N` |
+| `Mod + WheelScrollUp` / `Mod + WheelScrollDown` | 上 / 下一个工作区 | `focus-workspace-up` / `focus-workspace-down` |
+| `Mod + Ctrl + Page_Up` / `Mod + Ctrl + Page_Down` | 当前列移到上 / 下一个工作区 | `move-column-to-workspace-up` / `move-column-to-workspace-down` |
+
+### 列宽 / 窗口高度调整
+
+| 快捷键 | 功能 | KDL dispatcher |
+|--------|------|----------------|
+| `Mod + Minus` / `Mod + Equal` | 列宽 -10% / +10% | `set-column-width "-10%"` / `set-column-width "+10%"` |
+| `Mod + Shift + Minus` / `Mod + Shift + Equal` | 窗口高 -10% / +10% | `set-window-height "-10%"` / `set-window-height "+10%"` |
+| `Mod + Ctrl + R` | 重置窗口高度 | `reset-window-height` |
+| `Mod + R` | 列宽预设循环（1/3 ↔ 1/2 ↔ 2/3） | `switch-preset-column-width` |
+
+### 其他
+
+| 快捷键 | 功能 | KDL dispatcher |
+|--------|------|----------------|
+| `Mod + D` | 平铺总览（所有工作区缩略图） | `toggle-overview` |
+| `Mod + Shift + Slash` | 弹出官方 Hotkey Overlay | `show-hotkey-overlay` |
 
 ---
 

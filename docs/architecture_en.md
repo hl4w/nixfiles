@@ -49,7 +49,7 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 │   │   ├── default.nix   # Service module entry
 │   │   ├── network.nix   # NetworkManager, network stack
 │   │   ├── security.nix  # Firewall, security settings
-│   │   └── virtualisation.nix # Docker (mkDefault true, disabled on slim demo), Libvirt
+│   │   └── virtualisation.nix # Docker (mkDefault false, opt-in), Libvirt, VMware/VirtualBox guest
 │   └── input-method/     # Input method configuration
 │       └── default.nix   # Fcitx5 + WowType input method (Wayland only)
 ├── home/                 # Home Manager configurations
@@ -127,7 +127,7 @@ HL4W NixOS configuration follows a modular, host-specific structure that allows 
 | `services/default.nix` | Service module entry (imports network, security, virtualisation) |
 | `services/network.nix` | Network configuration (NetworkManager, DNS) |
 | `services/security.nix` | Security settings (firewall, sudo) |
-| `services/virtualisation.nix` | Docker and Libvirt configuration (optional) |
+| `services/virtualisation.nix` | Docker (default false) + Libvirt (default false) + VMware/VirtualBox/QEMU guest agent (mkDefault true, auto-detected) |
 | `boot/default.nix` | UEFI boot with systemd-boot, keep 3 boot entries, quiet boot parameters |
 | `boot/plymouth.nix` | Plymouth boot animation configuration (with systemd initrd) |
 | `input-method/default.nix` | Fcitx5 + WowType input method (Wayland only) with Catppuccin theme; WowType sentence-based pinyin engine (`inputs.wowtype`, installed as a fcitx5 addon — run `wowtype-config --add-to-group` once to add it to the input method list) |

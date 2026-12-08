@@ -18,7 +18,7 @@ This document details the keyboard shortcuts for Hyprland and Niri window manage
 |----------|----------|----------------|
 | `Super + Q` | Close active window | `hl.dsp.window.close()` |
 | `Super + E` | Open file manager | `hl.dsp.exec_cmd("nemo")` |
-| `Super + R` | Open application launcher | `hl.dsp.exec_cmd("rofi -show drun -replace -i")` |
+| `Super + Space` | Open application launcher | `hl.dsp.exec_cmd("rofi -show drun -replace -i")` |
 | `Super + Return` | Open terminal | `hl.dsp.exec_cmd("foot")` |
 | `Super + C` | Open editor | `hl.dsp.exec_cmd("codium")` |
 | `Super + B` | Open browser | `hl.dsp.exec_cmd("firefox")` |
@@ -71,21 +71,66 @@ Mouse bindings are registered via `hl.bind(..., { mouse = true; })`.
 
 ## Niri Shortcuts
 
-**Config summary**: gaps 8px, 2px border, workspace strip at top (showing workspace numbers and window titles), JetBrainsMono Nerd Font 14. Niri is a scrollable-tiling window manager; window focus/size are handled via scroll and gestures rather than extra directional keybinds.
+**Config summary**: gaps 8px, focus-ring + border (2px each, green active / gray inactive). Niri is a scrollable-tiling window manager with no built-in workspace strip — use an external bar (waybar/ags).
+
+> Note: Niri has no reload keybind. After editing config, **log out of SDDM and log back in**.
 
 ### Basic Operations
 
-| Shortcut | Function | Action |
-|----------|----------|--------|
-| `Super + Shift + Return` | Open terminal | `spawn "foot"` |
-| `Super + D` | Open application launcher | `spawn "rofi -show drun -replace -i"` |
-| `Super + E` | Open file manager | `spawn "nemo"` |
-| `Super + B` | Open browser | `spawn "firefox"` |
-| `Super + Q` | Close window | `close-window` |
-| `Super + C` | Open editor | `spawn "codium"` |
-| `Super + P` | Open power menu | `spawn "powermenu"` |
-| `Super + Shift + E` | Power menu (Niri built-in action) | `power-menu` |
-| `Super + Shift + Q` | Quit Niri | `quit` |
+| Shortcut | Function | KDL dispatcher |
+|----------|----------|----------------|
+| `Mod + Return` | Open terminal | `spawn "foot"` |
+| `Mod + Space` | Open application launcher | `spawn-sh "rofi -show drun -replace -i"` |
+| `Mod + E` | Open file manager | `spawn "nemo"` |
+| `Mod + C` | Open editor | `spawn "codium"` |
+| `Mod + B` | Open browser | `spawn "firefox"` |
+| `Mod + P` | Open power menu | `spawn-sh "powermenu"` |
+| `Mod + Q` | Close window | `close-window` |
+| `Mod + Shift + Q` | Quit Niri | `quit` |
+
+### Focus & Movement (Niri splits focus and physical move into separate dispatchers)
+
+| Shortcut | Function | KDL dispatcher |
+|----------|----------|----------------|
+| `Mod + H` / `Mod + L` | Focus previous / next column | `focus-column-left` / `focus-column-right` |
+| `Mod + J` / `Mod + K` | Focus window down / up | `focus-window-down` / `focus-window-up` |
+| `Mod + Ctrl + H` / `Mod + Ctrl + L` | Move column left / right | `move-column-left` / `move-column-right` |
+| `Mod + Ctrl + J` / `Mod + Ctrl + K` | Move window down / up | `move-window-down` / `move-window-up` |
+
+### Window State
+
+| Shortcut | Function | KDL dispatcher |
+|----------|----------|----------------|
+| `Mod + F` | Toggle floating / tiling | `toggle-window-floating` |
+| `Mod + Shift + F` | Toggle fullscreen | `fullscreen-window` |
+| `Mod + Ctrl + F` | Maximize column (fill available width) | `maximize-column` |
+| `Mod + BracketLeft` | Consume or expel window left | `consume-or-expel-window-left` |
+| `Mod + BracketRight` | Consume or expel window right | `consume-or-expel-window-right` |
+
+### Workspace Operations
+
+| Shortcut | Function | KDL dispatcher |
+|----------|----------|----------------|
+| `Mod + 1` – `Mod + 5` | Switch to corresponding workspace | `focus-workspace N` |
+| `Mod + Shift + 1` – `Mod + Shift + 5` | Move current column to corresponding workspace | `move-column-to-workspace N` |
+| `Mod + WheelScrollUp` / `Mod + WheelScrollDown` | Previous / next workspace | `focus-workspace-up` / `focus-workspace-down` |
+| `Mod + Ctrl + Page_Up` / `Mod + Ctrl + Page_Down` | Move column to previous / next workspace | `move-column-to-workspace-up` / `move-column-to-workspace-down` |
+
+### Column Width / Window Height Resize
+
+| Shortcut | Function | KDL dispatcher |
+|----------|----------|----------------|
+| `Mod + Minus` / `Mod + Equal` | Column width -10% / +10% | `set-column-width "-10%"` / `set-column-width "+10%"` |
+| `Mod + Shift + Minus` / `Mod + Shift + Equal` | Window height -10% / +10% | `set-window-height "-10%"` / `set-window-height "+10%"` |
+| `Mod + Ctrl + R` | Reset window height | `reset-window-height` |
+| `Mod + R` | Cycle preset column widths (1/3 ↔ 1/2 ↔ 2/3) | `switch-preset-column-width` |
+
+### Misc
+
+| Shortcut | Function | KDL dispatcher |
+|----------|----------|----------------|
+| `Mod + D` | Toggle overview (all workspace thumbnails) | `toggle-overview` |
+| `Mod + Shift + Slash` | Show official hotkey overlay | `show-hotkey-overlay` |
 
 ---
 
