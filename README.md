@@ -53,6 +53,23 @@
 | 💾 Laptop | <div align="center">`x86_64-linux`</div> | <div align="center">笔记本</div> | install.sh 生成，默认完整环境 |
 | 🗄️ Server | <div align="center">`x86_64-linux`</div> | <div align="center">服务器</div> | install.sh 生成，默认无头环境 |
 
+## 桌面环境
+
+> [!NOTE]
+> 欢迎贡献你的 Hyprland / Niri 桌面截图！请放在 `.github/assets/screenshots/` 下（如 `hyprland-demo.png`、`niri-demo.png`）。
+
+**Hyprland + Noctalia**
+<!-- TODO: 截图补充 -->
+
+**Hyprland + DMS Shell**
+<!-- TODO: 截图补充 -->
+
+**Niri + Noctalia**
+<!-- TODO: 截图补充 -->
+
+**Niri + DMS Shell**
+<!-- TODO: 截图补充 -->
+
 ## 快速安装
 
 > [!IMPORTANT]
