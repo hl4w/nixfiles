@@ -1,9 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 80" width="600" height="80">
-  <!-- Adwaita-dark palette -->
-  <rect x="0"   y="0" width="100" height="80" fill="#3584e4"/>  <!-- accent blue -->
-  <rect x="100" y="0" width="100" height="80" fill="#1e1e1e"/>  <!-- view_bg -->
-  <rect x="200" y="0" width="100" height="80" fill="#242424"/>  <!-- window_bg -->
-  <rect x="300" y="0" width="100" height="80" fill="#3d3d3d"/>  <!-- inactive border -->
-  <rect x="400" y="0" width="100" height="80" fill="#ffffff" opacity="0.9"/>  <!-- fg white -->
-  <rect x="500" y="0" width="100" height="80" fill="#ff7800"/>  <!-- accent orange (optional) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 4" width="600" height="4">
+  <rect x="0"   y="0" width="100" height="4" fill="#3584e4"/>
+  <rect x="100" y="0" width="100" height="4" fill="#1e1e1e"/>
+  <rect x="200" y="0" width="100" height="4" fill="#242424"/>
+  <rect x="300" y="0" width="100" height="4" fill="#3d3d3d"/>
+  <rect x="400" y="0" width="100" height="4" fill="#ffffff"/>
+  <rect x="500" y="0" width="100" height="4" fill="#ff7800"/>
 </svg>
