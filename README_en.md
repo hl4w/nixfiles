@@ -20,12 +20,11 @@
 </div>
 
 > [!TIP]
-> **Fastest start**: run setup-disk.sh on an empty disk, reboot into Hyprland. Works on VMware / VirtualBox / QEMU.
+> **Fastest start**: boot from NixOS ISO, one-shot partition + deploy, reboot into Hyprland. Works on VMware / VirtualBox / QEMU — see [Demo step-by-step](docs/demo_en.md).
 > ```bash
 > curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
 > chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
 > ```
-> [(Full steps for all three hypervisors)](docs/demo_en.md) · [(Fresh install + existing NixOS)](docs/migration_en.md)
 
 ---
 
