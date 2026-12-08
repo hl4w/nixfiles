@@ -20,7 +20,7 @@
 </div>
 
 > [!TIP]
-> **最快上手**：从 NixOS ISO 启动，一键完成分区 + 配置部署，重启后进 Hyprland。VMware / VirtualBox / QEMU 都能跑，详见 [Demo 完整步骤](docs/demo.md)。
+> **最快上手**：从 NixOS ISO 启动，一键完成分区 + 配置部署。VMware / VirtualBox / QEMU 都能跑，详见 [Demo 完整步骤](docs/demo.md)。
 > ```bash
 > curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
 > chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
@@ -30,9 +30,9 @@
 
 ## 仓库定位
 
-一套基于 **NixOS 26.05** 的现代化配置仓库。核心卖点：
+一套基于 **NixOS 26.05** 的现代化配置仓库。核心点：
 
-- **双窗口管理器** — Hyprland（Lua 配置）/ Niri（KDL 配置），Super+H/J/K/L 聚焦方向、Super+1-5 切换工作区、Super+Space 启动器 — 物理键位完全对齐
+- **双窗口管理器** — Hyprland / Niri 可任意选择，双窗口管理器物理快捷键完全一致
 - **双桌面 Shell** — DMS Shell / Noctalia Shell，与 WM 自由组合（XDG autostart 自动加载）
 - **Hypervisor 自动探测** — `disk-auto.nix` 求值期读 DMI + `/dev`：`DMI.product_name = "VMware, Inc."` + `/dev/sda*` → 自动选 `disk-sata.nix`；`DMI.product_name = "QEMU"` + `/dev/vda*` → 自动选 `disk-qemu.nix`
 - **一键装机** — `setup-disk.sh` parted 分区、LUKS2 加密（`-e` flag）、格式化挂载、调用 install.sh 生成配置；install.sh 零 sed、只写新文件

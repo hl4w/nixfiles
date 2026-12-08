@@ -20,7 +20,7 @@
 </div>
 
 > [!TIP]
-> **Fastest start**: boot from NixOS ISO, one-shot partition + deploy, reboot into Hyprland. Works on VMware / VirtualBox / QEMU — see [Demo step-by-step](docs/demo_en.md).
+> **Fastest start**: boot from NixOS ISO, one-shot partition + deploy. Works on VMware / VirtualBox / QEMU — see [Demo step-by-step](docs/demo_en.md).
 > ```bash
 > curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
 > chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
@@ -30,9 +30,9 @@
 
 ## Overview
 
-A modern configuration repository built on **NixOS 26.05**. Key selling points:
+A modern configuration repository built on **NixOS 26.05**. Highlights:
 
-- **Two window managers** — Hyprland (Lua config) / Niri (KDL config). Super+H/J/K/L for directional focus, Super+1–5 for workspaces, Super+Space for launcher — identical physical keybinds
+- **Two window managers** — Hyprland / Niri are freely swappable; both share identical physical keybinds
 - **Two desktop shells** — DMS Shell / Noctalia Shell, freely combinable with either WM (auto-loaded via XDG autostart)
 - **Auto Hypervisor detection** — `disk-auto.nix` reads DMI + `/dev` paths at eval time: `DMI.product_name = "VMware, Inc."` + `/dev/sda*` → auto-selects `disk-sata.nix`; `DMI.product_name = "QEMU"` + `/dev/vda*` → auto-selects `disk-qemu.nix`
 - **One-shot installer** — `setup-disk.sh` handles parted partitioning, LUKS2 encryption (`-e` flag), formatting and mounting, then invokes install.sh for host configs. install.sh never sed-touches tracked files
