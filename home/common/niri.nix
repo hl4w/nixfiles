@@ -13,8 +13,11 @@
 #
 # 配色（border-color 等）也合并在此文件，因为 KDL 配置是单一文件，
 # 不能像 attrset 那样由多个模块自动 merge。
-{ pkgs, ... }:
+{ pkgs, config, ... }:
 
+let
+  colors = config.desktop.unified-theme.colors;
+in
 {
   xdg.configFile."niri/config.kdl".text = ''
     // Niri 配置（KDL 格式）
@@ -37,19 +40,19 @@
     layout {
       gaps 8
 
-      // Focus ring（聚焦环，默认 on，active-color / inactive-color 控制颜色）
+      // Focus ring（聚焦环，默认 on，跟随 unified-theme Adwaita-dark 配色）
       focus-ring {
         width 2
-        active-color "#22c55e"
-        inactive-color "#475569"
+        active-color "${colors.accent-hex}"
+        inactive-color "${colors.inactive-hex}"
       }
 
-      // Border（始终可见的边框，默认 off —— 必须显式 on）
+      // Border（始终可见的边框，默认 off —— 必须显式 on；颜色同 focus-ring）
       border {
         on
         width 2
-        active-color "#22c55e"
-        inactive-color "#475569"
+        active-color "${colors.accent-hex}"
+        inactive-color "${colors.inactive-hex}"
       }
     }
 

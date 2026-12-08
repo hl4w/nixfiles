@@ -26,6 +26,22 @@
       default = 18;
       description = "夜晚开始时间（小时），用于自动模式判断";
     };
+
+    # 导出窗口管理器边框配色，供 Hyprland / Niri 读取
+    # 默认跟随 Adwaita-dark（与 qt.style = "adwaita-dark" 和 GTK 设置一致）
+    colors = lib.mkOption {
+      type = lib.types.attrs;
+      default = {
+        # Adwaita-dark accent blue —— GNOME 默认强调色
+        accent-hex   = "#3584e4";
+        accent-rgba  = "rgba(53, 132, 228)";
+
+        # 非活动边框：深灰，与 Adwaita-dark window_bg_color 一致
+        inactive-hex  = "#3d3d3d";
+        inactive-rgba = "rgba(61, 61, 61)";
+      };
+      description = "窗口管理器边框配色（Adwaita-dark 主题），供 Hyprland/Niri 读取";
+    };
   };
 
   config = let
