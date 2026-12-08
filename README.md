@@ -2,7 +2,8 @@
   <img src="./.github/assets/logo.svg" width="100px" />
   <h1>HL4W Flakes</h1>
   <img src="./.github/assets/palette.svg" width="600px" />
-  <div align="center" style="margin-top: 15px">
+  <p><b>一套现代化 NixOS 26.05 配置 — Hyprland + Niri 双窗口管理器，Adwaita-dark 贯穿全栈</b></p>
+  <div align="center" style="margin-top: 10px">
     <a href="https://github.com/hl4w/nixfiles/stargazers">
       <img src="https://img.shields.io/github/stars/hl4w/nixfiles?style=for-the-badge&color=3584e4&labelColor=1e1e1e&logoColor=3584e4&logo=starship" />
     </a>
@@ -12,37 +13,44 @@
     <a href="https://nixos.org">
       <img src="https://img.shields.io/badge/NixOS-26.05-blue.svg?style=for-the-badge&labelColor=1e1e1e&logo=NixOS&logoColor=7eb8c9&color=7eb8c9" />
     </a>
+    <a href="https://github.com/hl4w/nixfiles/releases">
+      <img src="https://img.shields.io/github/v/release/hl4w/nixfiles?include_prereleases&label=release&style=for-the-badge&color=3584e4&labelColor=1e1e1e" />
+    </a>
     <a href="./LICENSE">
       <img src="https://img.shields.io/badge/License-GPLv3-1e1e1e?style=for-the-badge&color=3d3d3d&labelColor=1e1e1e&logo=gnu&logoColor=ff7800" />
     </a>
   </div>
+  <p style="margin-top: 12px">
+    <a href="#快速安装">快速安装</a> ·
+    <a href="#主机列表">主机列表</a> ·
+    <a href="#项目结构">项目结构</a> ·
+    <a href="#文档导航">文档导航</a> ·
+    <a href="#roadmap">Roadmap</a> ·
+    <a href="#参与贡献">参与贡献</a>
+  </p>
 </div>
 
+> [!TIP]
+> **最快上手**：对一台空磁盘执行 setup-disk.sh，重启后进 Hyprland。VMware / VirtualBox / QEMU 都能跑。
+> ```bash
+> curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
+> chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
+> ```
+> [(三种 hypervisor 完整步骤)](docs/demo.md) · [(全新安装 + 已有 NixOS)](docs/migration.md)
+
 ---
-
-## 目录
-
-1. [仓库定位](#仓库定位)
-2. [主机列表](#主机列表)
-3. [桌面环境](#桌面环境)
-4. [快速安装](#快速安装)
-5. [文档导航](#文档导航)
-6. [项目结构](#项目结构)
-7. [Roadmap](#roadmap)
-8. [参与贡献](#参与贡献)
-9. [许可证](#许可证)
 
 ## 仓库定位
 
 一套基于 **NixOS 26.05** 的现代化配置仓库。核心卖点：
 
-- **双窗口管理器** — Hyprland（Lua 配置）/ Niri（KDL 配置），物理键位完全对齐
-- **双桌面 Shell** — DMS Shell / Noctalia Shell，与 WM 自由组合
-- **自动 Hypervisor 探测** — disk-auto.nix 求值期读 DMI + `/dev` 设备路径，VMware/QEMU/VirtualBox 零配置跑 Demo
-- **一键装机** — `setup-disk.sh` 完成分区、加密（opt-in）、格式化、挂载；`install.sh` 生成主机配置
-- **零 flake.nix 改动新增主机** — `builtins.readDir` 自动发现 `hosts/*`
-- **主题统一** — Adwaita-dark 贯穿 GTK / Qt / Hyprland / Niri / SDDM（边框配色可在 `unified-theme.colors` 一处覆盖）
-- **中文开箱即用** — Fcitx5 + WowType、Noto CJK / 思源字体、WPS Office CN
+- **双窗口管理器** — Hyprland（Lua 配置）/ Niri（KDL 配置），Super+H/J/K/L 聚焦方向、Super+1-5 切换工作区、Super+Space 启动器 — 物理键位完全对齐
+- **双桌面 Shell** — DMS Shell / Noctalia Shell，与 WM 自由组合（XDG autostart 自动加载）
+- **Hypervisor 自动探测** — `disk-auto.nix` 求值期读 DMI + `/dev`：`DMI.product_name = "VMware, Inc."` + `/dev/sda*` → 自动选 `disk-sata.nix`；`DMI.product_name = "QEMU"` + `/dev/vda*` → 自动选 `disk-qemu.nix`
+- **一键装机** — `setup-disk.sh` parted 分区、LUKS2 加密（`-e` flag）、格式化挂载、调用 install.sh 生成配置；install.sh 零 sed、只写新文件
+- **零 flake.nix 改动新增主机** — `builtins.readDir` 扫描 `hosts/*`，新建 `hosts/<host>/configuration.nix` 自动进入 `nixosConfigurations`
+- **主题统一（可覆盖）** — Adwaita-dark：GTK（Adwaita-dark）、Qt（qt.style = "adwaita-dark"）、Hyprland/Niri 边框 `#3584e4`（可在 `desktop.unified-theme.colors` 一处覆盖）、SDDM sddm-astronaut
+- **中文开箱即用** — Fcitx5 + WowType（整句拼音、容错纠错）、Noto CJK / 思源字体、WPS Office CN
 
 [(完整特性列表)](docs/architecture.md)
 

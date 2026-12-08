@@ -2,7 +2,8 @@
   <img src="./.github/assets/logo.svg" width="100px" />
   <h1>HL4W Flakes</h1>
   <img src="./.github/assets/palette.svg" width="600px" />
-  <div align="center" style="margin-top: 15px">
+  <p><b>A modern NixOS 26.05 config — Hyprland + Niri dual window managers, Adwaita-dark end-to-end</b></p>
+  <div align="center" style="margin-top: 10px">
     <a href="https://github.com/hl4w/nixfiles/stargazers">
       <img src="https://img.shields.io/github/stars/hl4w/nixfiles?style=for-the-badge&color=3584e4&labelColor=1e1e1e&logoColor=3584e4&logo=starship" />
     </a>
@@ -12,37 +13,44 @@
     <a href="https://nixos.org">
       <img src="https://img.shields.io/badge/NixOS-26.05-blue.svg?style=for-the-badge&labelColor=1e1e1e&logo=NixOS&logoColor=7eb8c9&color=7eb8c9" />
     </a>
+    <a href="https://github.com/hl4w/nixfiles/releases">
+      <img src="https://img.shields.io/github/v/release/hl4w/nixfiles?include_prereleases&label=release&style=for-the-badge&color=3584e4&labelColor=1e1e1e" />
+    </a>
     <a href="./LICENSE">
       <img src="https://img.shields.io/badge/License-GPLv3-1e1e1e?style=for-the-badge&color=3d3d3d&labelColor=1e1e1e&logo=gnu&logoColor=ff7800" />
     </a>
   </div>
+  <p style="margin-top: 12px">
+    <a href="#installation">Installation</a> ·
+    <a href="#systems">Systems</a> ·
+    <a href="#project-structure">Structure</a> ·
+    <a href="#documentation">Docs</a> ·
+    <a href="#roadmap">Roadmap</a> ·
+    <a href="#contributing">Contributing</a>
+  </p>
 </div>
 
+> [!TIP]
+> **Fastest start**: run setup-disk.sh on an empty disk, reboot into Hyprland. Works on VMware / VirtualBox / QEMU.
+> ```bash
+> curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
+> chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
+> ```
+> [(Full steps for all three hypervisors)](docs/demo_en.md) · [(Fresh install + existing NixOS)](docs/migration_en.md)
+
 ---
-
-## Table of Contents
-
-1. [Overview](#overview)
-2. [Systems](#systems)
-3. [Desktop Environment](#desktop-environment)
-4. [Installation](#installation)
-5. [Documentation](#documentation)
-6. [Project Structure](#project-structure)
-7. [Roadmap](#roadmap)
-8. [Contributing](#contributing)
-9. [License](#license)
 
 ## Overview
 
 A modern configuration repository built on **NixOS 26.05**. Key selling points:
 
-- **Two window managers** — Hyprland (Lua config) / Niri (KDL config), identical physical keybinds
-- **Two desktop shells** — DMS Shell / Noctalia Shell, freely combinable with either WM
-- **Auto Hypervisor detection** — disk-auto.nix reads DMI + `/dev` paths at eval time; VMware / QEMU / VirtualBox require zero extra config for the demo host
-- **One-shot installer** — `setup-disk.sh` handles partitioning, encryption (opt-in), formatting and mounting; `install.sh` generates host configs
-- **Zero flake.nix edits for new hosts** — `builtins.readDir` auto-discovers `hosts/*`
-- **Unified theming** — Adwaita-dark across GTK / Qt / Hyprland / Niri / SDDM (border colors overridable via `unified-theme.colors` in one place)
-- **CN-friendly out of the box** — Fcitx5 + WowType IME, Noto CJK / Source Han fonts, WPS Office CN
+- **Two window managers** — Hyprland (Lua config) / Niri (KDL config). Super+H/J/K/L for directional focus, Super+1–5 for workspaces, Super+Space for launcher — identical physical keybinds
+- **Two desktop shells** — DMS Shell / Noctalia Shell, freely combinable with either WM (auto-loaded via XDG autostart)
+- **Auto Hypervisor detection** — `disk-auto.nix` reads DMI + `/dev` paths at eval time: `DMI.product_name = "VMware, Inc."` + `/dev/sda*` → auto-selects `disk-sata.nix`; `DMI.product_name = "QEMU"` + `/dev/vda*` → auto-selects `disk-qemu.nix`
+- **One-shot installer** — `setup-disk.sh` handles parted partitioning, LUKS2 encryption (`-e` flag), formatting and mounting, then invokes install.sh for host configs. install.sh never sed-touches tracked files
+- **Zero flake.nix edits for new hosts** — `builtins.readDir` scans `hosts/*`, a new `hosts/<host>/configuration.nix` automatically appears in `nixosConfigurations`
+- **Unified theming (overridable)** — Adwaita-dark: GTK (Adwaita-dark), Qt (`qt.style = "adwaita-dark"`), Hyprland/Niri borders `#3584e4` (overridable in `desktop.unified-theme.colors`), SDDM sddm-astronaut
+- **CN-friendly out of the box** — Fcitx5 + WowType IME (sentence-level pinyin, typo tolerance), Noto CJK / Source Han fonts, WPS Office CN
 
 [(Full feature list)](docs/architecture_en.md)
 
