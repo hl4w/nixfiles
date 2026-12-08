@@ -3,21 +3,11 @@
   <h1>HL4W - Hack Linux for Work</h1>
   <p><b>一套现代化 NixOS 26.05 配置 — Hyprland + Niri 双窗口管理器，并原生兼容 Noctalia 与 DMS Shell。</b></p>
   <div align="center" style="margin-top:8px">
-    <a href="https://github.com/hl4w/nixfiles/stargazers">
-      <img src="https://img.shields.io/github/stars/hl4w/nixfiles?style=for-the-badge&color=3584e4&labelColor=1e1e1e&logoColor=3584e4&logo=starship" />
-    </a>
-    <a href="https://github.com/hl4w/nixfiles/">
-      <img src="https://img.shields.io/github/repo-size/hl4w/nixfiles?style=for-the-badge&color=ff7800&labelColor=1e1e1e&logoColor=ff7800&logo=github" />
-    </a>
-    <a href="https://nixos.org">
-      <img src="https://img.shields.io/badge/NixOS-26.05-blue.svg?style=for-the-badge&labelColor=1e1e1e&logo=NixOS&logoColor=7eb8c9&color=7eb8c9" />
-    </a>
-    <a href="https://github.com/hl4w/nixfiles/releases">
-      <img src="https://img.shields.io/github/v/release/hl4w/nixfiles?include_prereleases&label=release&style=for-the-badge&color=3584e4&labelColor=1e1e1e" />
-    </a>
-    <a href="./LICENSE">
-      <img src="https://img.shields.io/badge/License-GPLv3-1e1e1e?style=for-the-badge&color=3d3d3d&labelColor=1e1e1e&logo=gnu&logoColor=ff7800" />
-    </a>
+    <a href="https://github.com/hl4w/nixfiles/stargazers"><img src="https://img.shields.io/github/stars/hl4w/nixfiles?style=flat-square&color=3584e4&labelColor=1e1e1e&logoColor=3584e4&logo=starship" /></a>
+    <a href="https://github.com/hl4w/nixfiles/"><img src="https://img.shields.io/github/repo-size/hl4w/nixfiles?style=flat-square&color=ff7800&labelColor=1e1e1e&logoColor=ff7800&logo=github" /></a>
+    <a href="https://nixos.org"><img src="https://img.shields.io/badge/NixOS-26.05-blue.svg?style=flat-square&labelColor=1e1e1e&logo=NixOS&logoColor=7eb8c9&color=7eb8c9" /></a>
+    <a href="https://github.com/hl4w/nixfiles/releases"><img src="https://img.shields.io/github/v/release/hl4w/nixfiles?include_prereleases&label=release&style=flat-square&color=3584e4&labelColor=1e1e1e" /></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-1e1e1e?style=flat-square&color=3d3d3d&labelColor=1e1e1e&logo=gnu&logoColor=ff7800" /></a>
   </div>
   <p style="margin-top: 12px">
     <a href="#快速安装">快速安装</a> ·
