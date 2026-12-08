@@ -120,9 +120,9 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | Window manager | Hyprland · Niri |
 | Desktop shell | Noctalia · DMS Shell |
 | Terminal emulator | foot · kitty · alacritty |
-| Terminal multiplexer | tmux |
-| Shell | zsh (oh-my-zsh) · bash |
+| Shell | zsh · bash |
 | Editors / IDE | vscodium · Neovim |
+| Languages | Nix · C/C++ · Go · Python · Rust · JS/TS |
 | Color scheme | Adwaita-dark (overridable) |
 | Networking | NetworkManager · systemd-resolved |
 | Input method | Fcitx5 + WowType |

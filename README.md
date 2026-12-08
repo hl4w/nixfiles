@@ -120,9 +120,9 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | 窗口管理器 | Hyprland · Niri（可任选） |
 | 桌面 Shell | Noctalia · DMS Shell（可任选） |
 | 终端模拟器 | foot · kitty · alacritty |
-| 终端复用 | tmux |
-| Shell | zsh（oh-my-zsh）· bash |
+| Shell | zsh · bash |
 | 编辑器 / IDE | vscodium · Neovim |
+| 开发语言 | Nix · C/C++ · Go · Python · Rust · JS/TS |
 | 配色方案 | Adwaita-dark（可覆盖） |
 | 网络管理 | NetworkManager · systemd-resolved |
 | 输入法 | Fcitx5 + WowType |
