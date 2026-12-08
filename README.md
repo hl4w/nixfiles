@@ -28,9 +28,9 @@
 
 ---
 
-## 仓库定位
+## 核心特性
 
-一套基于 **NixOS 26.05** 的现代化配置仓库。核心点：
+一套基于 **NixOS 26.05** 的现代化配置仓库，由窗口管理器与桌面 Shell 两个维度构成，二者正交解耦、各自独立取值：窗口管理器可选 Hyprland 或 Niri，桌面 Shell 可选 DMS Shell 或 Noctalia Shell。任一窗口管理器均可与任一桌面 Shell 搭配，四种组合均支持。
 
 - **双窗口管理器** — Hyprland / Niri 任意选择，窗口管理快捷键完全一致。
 - **双桌面 Shell** — Noctalia / DMS Shell，与 WM 自由组合。
@@ -52,17 +52,6 @@
 | 🖥️ Desktop | <div align="center">`x86_64-linux`</div> | <div align="center">台式机</div> | install.sh 生成，默认完整环境 |
 | 💾 Laptop | <div align="center">`x86_64-linux`</div> | <div align="center">笔记本</div> | install.sh 生成，默认完整环境 |
 | 🗄️ Server | <div align="center">`x86_64-linux`</div> | <div align="center">服务器</div> | install.sh 生成，默认无头环境 |
-
-## 桌面环境
-
-支持 **Hyprland**（主流动态平铺 Wayland compositor）和 **Niri**（可滚动平铺）两种窗口管理器，物理键位完全对齐（Super+H/J/K/L 聚焦方向、Super+1-5 切换工作区等）。
-
-主题统一为 Adwaita-dark：GTK（Adwaita-dark）、Qt（qt.style = "adwaita-dark"）、Hyprland/Niri 边框跟随 `desktop.unified-theme.colors`（默认 accent `#3584e4`、inactive `#3d3d3d`），SDDM 使用 sddm-astronaut。
-
-> [!NOTE]
-> 仓库暂无桌面截图。欢迎贡献你的 Hyprland / Niri 桌面截图！
-
-[(Hyprland 快捷键)](docs/shortcuts.md) · [(Niri 快捷键)](docs/shortcuts.md)
 
 ## 快速安装
 
