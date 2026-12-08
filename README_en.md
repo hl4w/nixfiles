@@ -113,8 +113,8 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 <div align="center">
 
-| NixOS (Wayland) | |
-|:---|:---:|
+| Category | NixOS (Wayland) |
+|:---:|:---:|
 | Display manager | SDDM + sddm-astronaut |
 | Window manager | Hyprland · Niri |
 | Desktop shell | Noctalia · DMS Shell |

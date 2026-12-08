@@ -113,8 +113,8 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 <div align="center">
 
-| NixOS（Wayland） | |
-|:---|:---:|
+| 分类 | NixOS（Wayland） |
+|:---:|:---:|
 | 显示管理器 | SDDM + sddm-astronaut |
 | 窗口管理器 | Hyprland · Niri（可任选） |
 | 桌面 Shell | Noctalia · DMS Shell（可任选） |
