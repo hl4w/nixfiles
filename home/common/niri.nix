@@ -70,7 +70,7 @@
     //   set-column-width, set-window-height, reset-window-height,
     //   move-column-to-workspace-down/up, switch-preset-column-width,
     //   maximize-column, consume-or-expel-window-left/right,
-    //   focus-next-floating-window, focus-next-tiling-window  (TODO: 待确认)
+    //   focus-next-floating-window
     //
     // KDL 参数写法（来自 default-config.kdl + 官方 wiki）:
     //   spawn  "binary" "arg1" "arg2"  — 多字符串，直接 exec
@@ -155,11 +155,9 @@
       Mod+BracketRight  { consume-or-expel-window-right; }
 
       // ── 窗口在 Floating ↔ Tiling 间切换焦点 ─────────────────────────────
-      // 默认 Mod+Shift+V；dispatcher 名待确认（见下方注释）
-      // TODO: 首次部署后在 VM 上跑 `niri msg action | head -80` 确认名
-      // 当前猜测: focus-next-floating-window / focus-next-tiling-window
-      // 临时占位，注释掉以免 parse error
-      // Mod+Shift+V   { <dispatcher-name>; }
+      // Hotkey Overlay 显示: "Switch Focus Between Floating and Tiling"
+      // dispatcher 名来自 niri msg action 实测
+      Mod+Shift+V   { focus-next-floating-window; }
 
       // [Niri-only] resize（Hyprland 没有直接等价物）
       // set-column-width / set-window-height 接收 KDL 位置参数："-10%" / "+10%"
