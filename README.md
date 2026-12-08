@@ -138,7 +138,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | 终端模拟器 | foot · kitty · alacritty |
 | 终端复用 | tmux |
 | Shell | zsh（oh-my-zsh）· bash |
-| 编辑器 / IDE | vscodium |
+| 编辑器 / IDE | vscodium · Neovim |
 | 配色方案 | Adwaita-dark（可覆盖） |
 | 网络管理 | NetworkManager · systemd-resolved |
 | 输入法 | Fcitx5 + WowType |

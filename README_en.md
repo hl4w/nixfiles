@@ -138,7 +138,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | Terminal emulator | foot · kitty · alacritty |
 | Terminal multiplexer | tmux |
 | Shell | zsh (oh-my-zsh) · bash |
-| Editors / IDE | vscodium |
+| Editors / IDE | vscodium · Neovim |
 | Color scheme | Adwaita-dark (overridable) |
 | Networking | NetworkManager · systemd-resolved |
 | Input method | Fcitx5 + WowType |
