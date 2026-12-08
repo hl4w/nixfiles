@@ -1,7 +1,7 @@
 <div align="center">
   <img src="./.github/assets/logo.svg" width="128px" />
   <h1>HL4W - Hack Linux for Work</h1>
-  <p><b>一套现代化 NixOS 26.05 配置 — Hyprland + Niri 双窗口管理器，并原生兼容 Noctalia 与 DMS Shell。</b></p>
+  <p><b>一套现代化 NixOS 26.05 配置 — Hyprland / Niri 双窗口管理器，原生兼容 Noctalia 与 DMS Shell。</b></p>
   <div align="center" style="margin-top:8px">
     <a href="https://github.com/hl4w/nixfiles/stargazers"><img src="https://img.shields.io/github/stars/hl4w/nixfiles?style=flat-square&color=3584e4&labelColor=1e1e1e&logoColor=3584e4&logo=starship" /></a>
     <a href="https://github.com/hl4w/nixfiles/"><img src="https://img.shields.io/github/repo-size/hl4w/nixfiles?style=flat-square&color=ff7800&labelColor=1e1e1e&logoColor=ff7800&logo=github" /></a>
@@ -49,10 +49,10 @@
 
 | <div align="center">主机</div> | <div align="center">架构</div> | <div align="center">类型</div> | <div align="center">说明</div> |
 |------|------|------|------|
-| 💻 Demo | `x86_64-linux` | VM 精简版 | NixOS + Hyprland + SDDM + Noctalia |
-| 🖥️ Desktop | `x86_64-linux` | 台式机 | install.sh 生成，默认完整环境 |
-| 💾 Laptop | `x86_64-linux` | 笔记本 | install.sh 生成，默认完整环境 |
-| 🗄️ Server | `x86_64-linux` | 服务器 | install.sh 生成，默认无头环境 |
+| 💻 Demo | <div align="center">`x86_64-linux`</div> | <div align="center">VM 精简版</div> | NixOS + Hyprland + SDDM + Noctalia |
+| 🖥️ Desktop | <div align="center">`x86_64-linux`</div> | <div align="center">台式机</div> | install.sh 生成，默认完整环境 |
+| 💾 Laptop | <div align="center">`x86_64-linux`</div> | <div align="center">笔记本</div> | install.sh 生成，默认完整环境 |
+| 🗄️ Server | <div align="center">`x86_64-linux`</div> | <div align="center">服务器</div> | install.sh 生成，默认无头环境 |
 
 ## 桌面环境
 
