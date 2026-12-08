@@ -32,12 +32,12 @@
 
 一套基于 **NixOS 26.05** 的现代化配置仓库。核心点：
 
-- **双窗口管理器** — Hyprland / Niri 可任意选择，双窗口管理器物理快捷键完全一致
-- **双桌面 Shell** — Noctalia / DMS Shell，与 WM 自由组合
+- **双窗口管理器** — Hyprland / Niri 可任意选择，双窗口管理器物理快捷键完全一致。
+- **双桌面 Shell** — Noctalia / DMS Shell，与 WM 自由组合。
 - **一键装机** — `setup-disk.sh` 进行分区、格式化挂载，调用 install.sh 生成配置。
-- **新增主机** — 零 flake.nix 改动，`builtins.readDir` 扫描主机配置，自动进入 `nixosConfigurations`
-- **主题统一** — 可覆盖。
+- **新增主机** — 零 flake.nix 改动，`builtins.readDir` 扫描主机配置，自动进入 `nixosConfigurations`。
 - **中文开箱即用** — Fcitx5 + WowType、Noto CJK / 思源字体等。
+- **主题统一** — 可覆盖。
 
 [(完整特性列表)](docs/architecture.md)
 
