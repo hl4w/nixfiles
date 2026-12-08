@@ -89,7 +89,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## 文档导航
 
-| 文档 | 说明 |
+| <div align="center">文档</div> | <div align="center">说明</div> |
 |------|------|
 | [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
 | [迁移指南](docs/migration.md) / [Migration](docs/migration_en.md) | 迁移与安装指南 |

@@ -89,7 +89,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## Documentation
 
-| Doc | Description |
+| <div align="center">Doc</div> | <div align="center">Description</div> |
 |-----|-------------|
 | [Architecture](docs/architecture_en.md) | Architecture, module structure, config layers |
 | [Migration](docs/migration_en.md) | Migration & installation guide |
