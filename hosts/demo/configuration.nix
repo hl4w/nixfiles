@@ -68,6 +68,10 @@
   # 正式主机默认 enableInputMethod = true（见 modules/desktops/desktop.nix）
   desktop.enableInputMethod = false;
 
+  # Demo 组合: Niri + Noctalia Shell
+  desktop.windowManager = "niri";
+  desktop.shell = "noctalia";
+
   # Demo 精简：不启 Docker（container 场景才需要；virtualisation.nix 默认已是 false）
   virtualisation.docker.enable = false;
 

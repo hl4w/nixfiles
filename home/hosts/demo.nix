@@ -13,8 +13,7 @@
   imports = [
     ../common/lite.nix
     ../common/theme-gtk.nix
-    ../common/hyprland.nix
-    ../common/theme-hyprland.nix
+    ../common/niri.nix
   ];
 
   # Git 覆盖默认值（home/common/git.nix 用了 mkDefault）
@@ -24,7 +23,7 @@
   # Demo 最小应用集：终端 + 启动器 + 文件管理器
   # 砍掉 firefox / evince / loupe / vscodium / vlc — 完整 ~1.5GB+ closure
   home.packages = with pkgs; [
-    foot   # 默认终端（hyprland 快捷键绑定需要）
+    foot   # 默认终端（Niri 快捷键绑定需要）
     rofi   # 启动器 / 窗口切换
     nemo   # 文件管理器
   ];

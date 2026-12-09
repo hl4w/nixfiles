@@ -1,0 +1,10 @@
+chore(demo): switch default combo from Hyprland+DMS to Niri+Noctalia
+
+configuration.nix:
+  desktop.windowManager = "niri"   (was default "hyprland")
+  desktop.shell = "noctalia"       (was default "dms")
+
+home/hosts/demo.nix:
+  - ../common/hyprland.nix
+  - ../common/theme-hyprland.nix
+  + ../common/niri.nix
