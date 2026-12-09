@@ -711,6 +711,14 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
             echo "    ../common/theme-niri.nix" >> "home/hosts/$HOSTNAME.nix"
             ;;
     esac
+    # 根据桌面 Shell 追加自动启动模块
+    # DMS: 自动启动由 programs.dms-shell.enable 提供的 systemd user service 负责，
+    #      不需要额外模块；Noctalia: 只有 XDG autostart，显式导入
+    case $DESKTOP_SHELL in
+        noctalia)
+            echo "    ../common/shell-noctalia-autostart.nix" >> "home/hosts/$HOSTNAME.nix"
+            ;;
+    esac
 fi
 
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"
