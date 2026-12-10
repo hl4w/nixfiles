@@ -24,10 +24,12 @@ let
   inactiveHex = "#3d3d3d";
 
   # 桌面 Shell 二进制路径（用于 spawn-at-startup 自动启动）
-  shellBin = case config.desktop.shell of
-    "noctalia" -> "${pkgs.noctalia-shell}/bin/noctalia-shell"
-    "dms"      -> "${pkgs.dms-shell}/bin/dms-shell"
-    _          -> null;
+  # 不用 case-of：某些 HM 模块系统上下文里 case 关键字解析有问题
+  shellBin = if config.desktop.shell == "noctalia"
+             then "${pkgs.noctalia-shell}/bin/noctalia-shell"
+             else if config.desktop.shell == "dms"
+             then "${pkgs.dms-shell}/bin/dms-shell"
+             else null;
 in
 {
   xdg.configFile."niri/config.kdl".text = ''
