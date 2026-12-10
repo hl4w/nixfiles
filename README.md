@@ -1,7 +1,7 @@
 <div align="center">
   <img src="./.github/assets/logo.svg" width="128px" />
   <h1>HL4W - Hack Linux for Work</h1>
-  <p><b>一套现代化 NixOS 26.05 配置 — Hyprland / Niri 双窗口管理器，原生兼容 Noctalia 与 DMS Shell。</b></p>
+  <p><b>面向 NixOS 的现代化桌面配置，支持 Hyprland / Niri 与 Noctalia / DMS Shell，模块化、可复现、可定制。</b></p>
   <div align="center" style="margin-top:8px">
     <a href="https://github.com/hl4w/nixfiles/stargazers"><img src="https://img.shields.io/github/stars/hl4w/nixfiles?style=flat-square&color=3584e4&labelColor=1e1e1e&logoColor=3584e4&logo=starship" /></a>
     <a href="https://github.com/hl4w/nixfiles/"><img src="https://img.shields.io/github/repo-size/hl4w/nixfiles?style=flat-square&color=ff7800&labelColor=1e1e1e&logoColor=ff7800&logo=github" /></a>
@@ -11,12 +11,12 @@
   </div>
   <p style="margin-top: 16px">
     <a href="#核心特性">核心特性</a> ·
-    <a href="#主机列表">主机列表</a> ·
+    <a href="#项目结构">项目结构</a> ·
     <a href="#桌面环境">桌面环境</a> ·
+    <a href="#主机列表">主机列表</a> ·
     <a href="#快速安装">快速安装</a> ·
     <a href="#组件">组件</a> ·
     <a href="#文档导航">文档导航</a> ·
-    <a href="#项目结构">项目结构</a> ·
     <a href="#参与贡献">参与贡献</a>
   </p>
 </div>
@@ -33,47 +33,63 @@ chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
 
 ## 核心特性
 
-基于 **NixOS 26.05** 的现代化配置仓库，窗口管理器（Hyprland / Niri）与桌面 Shell（Noctalia / DMS Shell）两个维度正交解耦，四种组合自由搭配。
+基于 NixOS 的模块化配置仓库，Hyprland / Niri 与 Noctalia / DMS Shell 正交解耦，支持四种组合自由搭配。
 
-- **双窗口管理器** — Hyprland / Niri 任意选择，窗口管理快捷键完全一致。
-- **双桌面 Shell** — Noctalia / DMS Shell，与 WM 自由组合。
+- **双窗口管理器** — Hyprland / Niri，窗口管理快捷键完全一致。
+- **双桌面 Shell** — Noctalia / DMS Shell，与窗口管理器自由组合。
 - **一键装机** — `setup-disk.sh` 进行分区、格式化挂载，调用 install.sh 生成配置。
-- **新增主机** — 零 flake.nix 改动，`builtins.readDir` 扫描主机配置，自动进入 `nixosConfigurations`。
-- **中文开箱即用** — Fcitx5 + WowType、Noto CJK / 思源字体等。
+- **新增主机** — 零 `flake.nix` 改动，使用 `builtins.readDir` 自动发现主机配置，生成 `nixosConfigurations`。
+- **中文开箱即用** — 内置 Fcitx5 + WowType 输入法，并配置 Noto CJK / 思源等字体。
 - **主题统一** — 可覆盖。
 
 [(完整特性列表)](docs/architecture.md)
 
-## 主机列表
+## 项目结构
 
-<div align="center">
+```text
+.
+├── hosts/               # 主机配置（系统级，NixOS 原生选项）
+│   ├── demo/            # 预置精简版（Hyprland + SDDM，砍输入法/Docker）
+│   └── <host>/          # 新主机（install.sh 生成）
+├── modules/             # 可复用系统模块
+│   ├── desktops/        # hyprland / niri / sddm / unified-theme / theme-options
+│   ├── hardware/        # nvidia / sound / disk-auto / qemu-guest-agent
+│   ├── services/        # virtualisation / network / security
+│   └── system/          # fonts / Lix
+├── home/                # Home Manager 用户配置（用户级，HM 专属选项）
+│   ├── common/          # hyprland / niri / theme-hyprland / gtk / rofi / shell ...
+│   └── hosts/           # 主机特定用户配置（install.sh 生成）
+├── scripts/             # 安装与维护脚本（中英文各一套）
+├── flake.nix            # 入口：builtins.readDir 自动发现 hosts/*
+└── flake.lock           # 已入库的依赖锁定
+```
 
-| 主机 | 架构 | 类型 | 说明 |
-|:---:|:---:|:---:|:---:|
-| 💻 Demo | `x86_64-linux` | VM 精简版 | NixOS + Hyprland + SDDM + Noctalia |
-| 🖥️ Desktop | `x86_64-linux` | 台式机 | 占位，install.sh 生成 |
-| 💾 Laptop | `x86_64-linux` | 笔记本 | 占位，install.sh 生成 |
-| 🗄️ Server | `x86_64-linux` | 服务器 | 占位，install.sh 生成 |
+**配置层级**：`hosts/` 和 `modules/` 只使用 NixOS 原生选项；`home/` 只使用 Home Manager 选项，严格分离。
 
-</div>
+[(完整目录树 + 模块说明)](docs/architecture.md)
 
 ## 桌面环境
 
 > [!NOTE]
 > 欢迎贡献你的 Hyprland / Niri 桌面截图，请放在 `.github/assets/screenshots/` 下。
 
-<div align="center">
-
-| WM × Shell | 截图 |
-|:---|:---:|
+| 窗口管理器 × Shell | 截图 |
+|:---|:---|
 | Hyprland + Noctalia | <!-- TODO --> |
 | Hyprland + DMS Shell | <!-- TODO --> |
 | Niri + Noctalia | <!-- TODO --> |
 | Niri + DMS Shell | <!-- TODO --> |
 
-</div>
-
 **桌面壁纸**：<https://gitee.com/hl4w/wallpaper>
+
+## 主机列表
+
+| 主机 | 架构 | 类型 | 说明 |
+|:---|:---|:---|:---|
+| 💻 Demo | `x86_64-linux` | VM 精简版 | NixOS + Hyprland + SDDM + Noctalia |
+| 🖥️ Desktop | `x86_64-linux` | 台式机 | 占位，install.sh 生成 |
+| 💾 Laptop | `x86_64-linux` | 笔记本 | 占位，install.sh 生成 |
+| 🗄️ Server | `x86_64-linux` | 服务器 | 占位，install.sh 生成 |
 
 ## 快速安装
 
@@ -111,10 +127,8 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## 组件
 
-<div align="center">
-
 | 分类 | NixOS（Wayland） |
-|:---:|:---:|
+|:---|:---|
 | 显示管理器 | SDDM + sddm-astronaut |
 | 窗口管理器 | Hyprland · Niri（可任选） |
 | 桌面 Shell | Noctalia · DMS Shell（可任选） |
@@ -132,14 +146,10 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | 字体 | Noto Sans / Serif CJK · JetBrains Mono |
 | 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 |
 
-</div>
-
 ## 文档导航
 
-<div align="center">
-
 | 文档 | 说明 |
-|:---:|:---:|
+|:---|:---|
 | [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
 | [迁移指南](docs/migration.md) / [Migration](docs/migration_en.md) | 迁移与安装指南 |
 | [Demo](docs/demo.md) / [Demo](docs/demo_en.md) | Demo 精简版主机测试指南 |
@@ -147,32 +157,6 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | [硬件兼容性](docs/hardware-compatibility.md) / [Compatibility](docs/hardware-compatibility_en.md) | 硬件兼容性表 |
 | [FAQ](docs/faq.md) / [FAQ](docs/faq_en.md) | 常见问题与故障排除 |
 | [变更日志](docs/CHANGELOG.md) / [Changelog](docs/CHANGELOG_EN.md) | 变更日志 |
-
-</div>
-
-## 项目结构
-
-```text
-.
-├── hosts/               # 主机配置（系统级，NixOS 原生选项）
-│   ├── demo/            # 预置精简版（Hyprland + SDDM，砍输入法/Docker）
-│   └── <host>/          # 新主机（install.sh 生成）
-├── modules/             # 可复用系统模块
-│   ├── desktops/        # hyprland / niri / sddm / unified-theme / theme-options
-│   ├── hardware/        # nvidia / sound / disk-auto / qemu-guest-agent
-│   ├── services/        # virtualisation / network / security
-│   └── system/          # fonts / Lix
-├── home/                # Home Manager 用户配置（用户级，HM 专属选项）
-│   ├── common/          # hyprland / niri / theme-hyprland / gtk / rofi / shell ...
-│   └── hosts/           # 主机特定用户配置（install.sh 生成）
-├── scripts/             # 安装与维护脚本（中英文各一套）
-├── flake.nix            # 入口：builtins.readDir 自动发现 hosts/*
-└── flake.lock           # 已入库的依赖锁定
-```
-
-**配置层级**：`hosts/` 和 `modules/` 只使用 NixOS 原生选项；`home/` 只使用 Home Manager 选项，严格分离。
-
-[(完整目录树 + 模块说明)](docs/architecture.md)
 
 ## 参与贡献
 
