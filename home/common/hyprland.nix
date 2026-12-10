@@ -18,7 +18,7 @@
 #
 # 系统级配置（安装包、桌面会话）在 modules/desktops/hyprland.nix
 # 通过 programs.hyprland.enable = true 管理
-{ pkgs, lib, config, ... }:
+{ pkgs, lib, osConfig, ... }:
 
 let
   inherit (lib.generators) mkLuaInline;
@@ -38,10 +38,13 @@ let
   workspaceIds = [ 1 2 3 4 5 ];
 
   # 桌面 Shell 二进制路径（用于 hyprland.start callback 自动启动）
-  # 不用 case-of：某些 HM 模块系统上下文里 case 关键字解析有问题
-  shellBin = if config.desktop.shell == "noctalia"
+  # 读 osConfig.desktop.shell（NixOS config 树），不是 config.desktop.shell（HM config 树）。
+  # 原因：HM 有独立模块系统，host configuration.nix 里的 desktop.shell = "noctalia"
+  #       只覆盖 NixOS config，HM 的 config.desktop.shell 还是默认值 "dms"。
+  #       osConfig 是 HM 硬编码注入的 NixOS config 引用，两边同步 ✅
+  shellBin = if osConfig.desktop.shell == "noctalia"
              then "${pkgs.noctalia-shell}/bin/noctalia-shell"
-             else if config.desktop.shell == "dms"
+             else if osConfig.desktop.shell == "dms"
              then "${pkgs.dms-shell}/bin/dms-shell"
              else null;
 in

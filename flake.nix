@@ -105,14 +105,12 @@
         # ③ Home Manager 共享配置
         {
           # 允许 unfree 包 —— HM 有独立的 nixpkgs 实例
-          # 注册 desktop.windowManager / desktop.shell 到 HM 模块系统，
-          # 这样 HM 模块（home/common/hyprland.nix / niri.nix）可读 config.desktop.*
-          # 注意: NixOS 模块链里 desktop.nix 也内联注册了同名 options.desktop，
-          # 但两个系统是独立的模块系统，不会跨系统 merge。
-          # enum 类型 simpleMerge 只做 if conf == null then def else conf，不崩溃。
+          # 不再需要注册 desktop.windowManager / desktop.shell 到 HM 模块系统：
+          # HM 模块（hyprland.nix / niri.nix）现在直接读 osConfig.desktop.shell（NixOS config 树），
+          # host configuration.nix 里的 desktop.shell = "noctalia" override 两边同步。
+          # 两个独立模块系统的同名 option 不会 cross-system merge，不需要 sharedModules 注入。
           home-manager.sharedModules = [
             { nixpkgs.config.allowUnfree = true; }
-            ./modules/desktops/desktop-options.nix
           ];
 
           # 把所有 flake inputs 注入给 HM 模块（home/common/*.nix 才能解构 { inputs }）
