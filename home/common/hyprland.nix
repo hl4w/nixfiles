@@ -18,7 +18,7 @@
 #
 # 系统级配置（安装包、桌面会话）在 modules/desktops/hyprland.nix
 # 通过 programs.hyprland.enable = true 管理
-{ pkgs, lib, ... }:
+{ pkgs, lib, config, ... }:
 
 let
   inherit (lib.generators) mkLuaInline;
@@ -36,6 +36,12 @@ let
 
   # 工作区编号（1-5），用于批量生成切换 / 移动绑定
   workspaceIds = [ 1 2 3 4 5 ];
+
+  # 桌面 Shell 二进制路径（用于 hyprland.start callback 自动启动）
+  shellBin = case config.desktop.shell of
+    "noctalia" -> "${pkgs.noctalia-shell}/bin/noctalia-shell"
+    "dms"      -> "${pkgs.dms-shell}/bin/dms-shell"
+    _          -> null;
 in
 {
   wayland.windowManager.hyprland = {
@@ -44,6 +50,15 @@ in
 
     # Hyprland 0.55+ 官方配置格式
     configType = "lua";
+
+    # hyprland.start 事件触发时启动桌面 Shell
+    # 官方推荐 Lua callback 而非 exec-once（后者有已知 bug：进程杀不死）
+    extraConfig = lib.optionalString (shellBin != null) ''
+      -- 自动启动桌面 shell（noctalia / dms）
+      hl.on("hyprland.start", function()
+        hl.exec_cmd("${shellBin}")
+      end)
+    '';
 
     settings = {
       # ── 全局配置（一次 hl.config({...}) 调用）──────────────────────────────

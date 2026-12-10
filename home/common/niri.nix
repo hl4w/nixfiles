@@ -17,11 +17,17 @@
 # 边框配色硬编码 Adwaita-dark accent blue #3584e4。
 # 为什么不读 NixOS option？见 theme-hyprland.nix 注释——
 #   lib.types.attrs merge 会对子 key 递归 filterAttrsByKey，字符串传 head() 崩溃。
-{ pkgs, ... }:
+{ pkgs, lib, config, ... }:
 
 let
   accentHex   = "#3584e4";
   inactiveHex = "#3d3d3d";
+
+  # 桌面 Shell 二进制路径（用于 spawn-at-startup 自动启动）
+  shellBin = case config.desktop.shell of
+    "noctalia" -> "${pkgs.noctalia-shell}/bin/noctalia-shell"
+    "dms"      -> "${pkgs.dms-shell}/bin/dms-shell"
+    _          -> null;
 in
 {
   xdg.configFile."niri/config.kdl".text = ''
@@ -62,8 +68,11 @@ in
     }
 
     // ===== 启动进程 =====
-    // spawn-at-startup "waybar"  // 需要的话启用外部 bar
-    // Niri 原生支持 xdg-desktop-autostart（Noctalia 就是靠这个启动的）
+    // waybar 等外部 bar 需要的话取消注释
+    // spawn-at-startup "waybar"
+
+    // 自动启动桌面 Shell（noctalia / dms）
+    ${lib.optionalString (shellBin != null) ''spawn-at-startup "${shellBin}"''}
 
     // ===== 快捷键 =====
     // 与 Hyprland (home/common/hyprland.nix) 相同物理键位映射

@@ -635,14 +635,6 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
             echo "    ../common/theme-niri.nix" >> "home/hosts/$HOSTNAME.nix"
             ;;
     esac
-    # Shell-specific autostart module
-    # DMS: auto-started by systemd user service from programs.dms-shell.enable,
-    #      no extra module needed; Noctalia: XDG autostart only, import explicitly
-    case $DESKTOP_SHELL in
-        noctalia)
-            echo "    ../common/shell-noctalia-autostart.nix" >> "home/hosts/$HOSTNAME.nix"
-            ;;
-    esac
 fi
 
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"

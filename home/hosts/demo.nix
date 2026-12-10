@@ -14,7 +14,6 @@
     ../common/lite.nix
     ../common/theme-gtk.nix
     ../common/niri.nix
-    ../common/shell-noctalia-autostart.nix
   ];
 
   # Git 覆盖默认值（home/common/git.nix 用了 mkDefault）
