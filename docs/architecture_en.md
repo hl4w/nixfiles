@@ -229,7 +229,9 @@ mkHost = name: nixpkgs.lib.nixosSystem {
     { home-manager.extraSpecialArgs = { inherit inputs; };
       home-manager.sharedModules = [
         { nixpkgs.config.allowUnfree = true; }
-        ./modules/desktops/desktop-options.nix  # windowManager/shell options → HM modules can read config.desktop.*
+        # desktop.windowManager / desktop.shell do NOT need HM-side registration:
+        # HM modules (hyprland.nix / niri.nix) read osConfig.desktop.shell (NixOS config tree),
+        # host configuration.nix overrides sync to both sides.
       ]; }
   ];
   specialArgs = { inherit inputs; nixSubstituters = substituters; nixTrustedPublicKeys = trusted-public-keys; };

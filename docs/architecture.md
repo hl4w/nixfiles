@@ -38,7 +38,6 @@ HL4W 是一个基于 NixOS 26.05 的现代化配置仓库，采用模块化、�
 │   │   └── sound.nix       # 音频配置
 │   ├── desktops/         # 桌面环境配置（NixOS 系统级）
 │   │   ├── desktop.nix    # 桌面配置模块（动态选择窗口管理器和 shell，内联 windowManager/shell option 定义）
-│   │   ├── desktop-options.nix # 纯 option 定义（windowManager/shell enum），用于 flake.nix sharedModules → HM 模块可读 config.desktop.*
 │   │   ├── hyprland.nix   # Hyprland（programs.hyprland，系统级安装）
 │   │   ├── niri.nix       # Niri（programs.niri，系统级安装）
 │   │   ├── sddm.nix       # SDDM（仅 Wayland）
@@ -229,7 +228,9 @@ mkHost = name: nixpkgs.lib.nixosSystem {
     { home-manager.extraSpecialArgs = { inherit inputs; };
       home-manager.sharedModules = [
         { nixpkgs.config.allowUnfree = true; }
-        ./modules/desktops/desktop-options.nix  # windowManager/shell option → HM 模块可读 config.desktop.*
+        # 不再需要注册 desktop.windowManager / desktop.shell 到 HM 模块系统：
+        # HM 模块（hyprland.nix / niri.nix）直接读 osConfig.desktop.shell（NixOS config 树），
+        # host configuration.nix 里的 desktop.shell override 两边同步。
       ]; }
   ];
   specialArgs = { inherit inputs; nixSubstituters = substituters; nixTrustedPublicKeys = trusted-public-keys; };
