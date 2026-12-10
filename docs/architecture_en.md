@@ -1,6 +1,6 @@
 ﻿# HL4W Architecture
 
-**Version: v0.1.0**
+**Version: v0.1.1**
 
 ## Overview
 
@@ -64,8 +64,8 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   │   ├── apps.nix      # GUI applications
 │   │   ├── dev-lsp.nix   # LSP servers (Nix / C/C++ / Go / Python / Rust)
 │   │   ├── git.nix       # Git configuration
-│   │   ├── hyprland.nix  # Hyprland detailed config (Lua format, configType = "lua")
-│   │   ├── niri.nix      # Niri config (KDL format with colors; HM 26.05 has no niri module, uses xdg.configFile)
+│   │   ├── hyprland.nix  # Hyprland detailed config (Lua format, configType = "lua"; extraConfig injects hl.on("hyprland.start") → hl.exec_cmd(shellBin) for shell autostart)
+│   │   ├── niri.nix      # Niri config (KDL format with colors; HM 26.05 has no niri module, uses xdg.configFile; conditionally injects spawn-at-startup for shell autostart)
 │   │   ├── fastfetch.nix # fastfetch config (JSONC, shown in the first terminal after login)
 │   │   ├── rofi.nix      # Rofi launcher (declarative config.rasi + powermenu script)
 │   │   ├── theme-gtk.nix   # User-level theme (GTK/icons, unconditionally imported)
@@ -162,8 +162,8 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `apps.nix` | GUI applications (browser, office, media) |
 | `dev-lsp.nix` | Development tools and LSP servers (Nix: nil/nixpkgs-fmt; C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb; Go: go/gopls; Python: python3/pyright; Rust: rustc/rust-analyzer/rustfmt/cargo) |
 | `git.nix` | Git global configuration |
-| `hyprland.nix` | Hyprland detailed config (`configType = "lua"`: `settings.config` → `hl.config`, `settings.bind` → `hl.bind` + `hl.dsp.*`, `settings.window_rule` → `hl.window_rule`; HM writes `~/.config/hypr/hyprland.lua`) |
-| `niri.nix` | Niri config (KDL format with colors; HM 26.05 has no wayland.windowManager.niri module, generated via xdg.configFile; laptop host) |
+| `hyprland.nix` | Hyprland detailed config (`configType = "lua"`: `settings.config` → `hl.config`, `settings.bind` → `hl.bind` + `hl.dsp.*`, `settings.window_rule` → `hl.window_rule`; `extraConfig` injects `hl.on("hyprland.start")` → `hl.exec_cmd(shellBin)` for desktop shell autostart; HM writes `~/.config/hypr/hyprland.lua`) |
+| `niri.nix` | Niri config (KDL format with colors; HM 26.05 has no wayland.windowManager.niri module, generated via xdg.configFile; conditionally injects `spawn-at-startup` for desktop shell autostart via `config.desktop.shell`; laptop host) |
 | `theme-gtk.nix` | User-level theme (GTK/icons, unconditionally imported) |
 | `theme-hyprland.nix` | Hyprland window colors (nested tables under `settings.config`'s `general.col` / `decoration`, deep-merged with `hyprland.nix`; desktop host) |
 | `pywal.nix` | pywal color service (oneshot + `RemainAfterExit`; `wal -R` first, falling back to `wal -i`; after extraction it generates the blurred background `~/.cache/blurred_wallpaper.png` (75% + blur 50x30) and writes the rofi background variable file `~/.cache/current_wallpaper.rasi`) |
@@ -227,7 +227,10 @@ mkHost = name: nixpkgs.lib.nixosSystem {
     ./hosts/${name}/configuration.nix   # Host config (contains users.users + home-manager.users declarations)
     home-manager.nixosModules.home-manager
     { home-manager.extraSpecialArgs = { inherit inputs; };
-      home-manager.sharedModules = [ { nixpkgs.config.allowUnfree = true; } ]; }
+      home-manager.sharedModules = [
+        { nixpkgs.config.allowUnfree = true; }
+        ./modules/desktops/desktop-options.nix  # windowManager/shell options → HM modules can read config.desktop.*
+      ]; }
   ];
   specialArgs = { inherit inputs; nixSubstituters = substituters; nixTrustedPublicKeys = trusted-public-keys; };
 };

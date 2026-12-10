@@ -1,6 +1,6 @@
 ﻿# HL4W 架构说明
 
-**Version: v0.1.0**
+**Version: v0.1.1**
 
 ## 概述
 
@@ -17,7 +17,7 @@ HL4W 是一个基于 NixOS 26.05 的现代化配置仓库，采用模块化、�
 │   │   ├── default.nix        # 默认导入配置
 │   │   ├── desktop-common.nix # 桌面通用配置（用户组等）
 │   │   └── hardware-common.nix # 硬件通用配置（GPU、音频基础）
-│   ├── demo/             # 预置 demo 精简版主机（全新 clone 可直接构建，Hyprland + SDDM，砍 Fcitx5/WowType/Docker）
+│   ├── demo/             # 预置 demo 精简版主机（全新 clone 可直接构建，Niri + SDDM + Noctalia Shell，砍 Fcitx5/WowType/Docker）
 │   │   └── configuration.nix  # import disk-auto.nix — 自动探测 VMware/QEMU/KVM 磁盘布局
 │   └── <host>/           # 新主机目录（install.sh 生成或手动创建）
 │       └── configuration.nix
@@ -37,7 +37,8 @@ HL4W 是一个基于 NixOS 26.05 的现代化配置仓库，采用模块化、�
 │   │   ├── disk-vmware-nvme.nix # VMware NVMe (vmware-nvme) → /dev/nvme0n1p1/p2/p3
 │   │   └── sound.nix       # 音频配置
 │   ├── desktops/         # 桌面环境配置（NixOS 系统级）
-│   │   ├── desktop.nix    # 桌面配置模块（动态选择窗口管理器和 shell）
+│   │   ├── desktop.nix    # 桌面配置模块（动态选择窗口管理器和 shell，内联 windowManager/shell option 定义）
+│   │   ├── desktop-options.nix # 纯 option 定义（windowManager/shell enum），用于 flake.nix sharedModules → HM 模块可读 config.desktop.*
 │   │   ├── hyprland.nix   # Hyprland（programs.hyprland，系统级安装）
 │   │   ├── niri.nix       # Niri（programs.niri，系统级安装）
 │   │   ├── sddm.nix       # SDDM（仅 Wayland）
@@ -161,8 +162,8 @@ HL4W 是一个基于 NixOS 26.05 的现代化配置仓库，采用模块化、�
 | `apps.nix` | GUI 应用（浏览器、办公、媒体） |
 | `dev-lsp.nix` | 开发工具和 LSP 服务器（Nix: nil/nixpkgs-fmt；C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb；Go: go/gopls；Python: python3/pyright；Rust: rustc/rust-analyzer/rustfmt/cargo） |
 | `git.nix` | Git 全局配置 |
-| `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；HM 生成 `~/.config/hypr/hyprland.lua`） |
-| `niri.nix` | Niri 配置（KDL 格式，含配色；HM 26.05 无 wayland.windowManager.niri 模块，用 xdg.configFile 生成；laptop 主机导入） |
+| `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；`extraConfig` 注入 `hl.on("hyprland.start")` → `hl.exec_cmd(shellBin)` 自动启动桌面 Shell；HM 生成 `~/.config/hypr/hyprland.lua`） |
+| `niri.nix` | Niri 配置（KDL 格式，含配色；HM 26.05 无 wayland.windowManager.niri 模块，用 xdg.configFile 生成；按 `config.desktop.shell` 条件注入 `spawn-at-startup` 自动启动桌面 Shell；laptop 主机导入） |
 | `theme-gtk.nix` | 用户级主题（GTK/图标，无条件导入） |
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
 | `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成模糊背景 `~/.cache/blurred_wallpaper.png`（75% + blur 50x30）并写入 rofi 背景变量文件 `~/.cache/current_wallpaper.rasi`） |
@@ -226,7 +227,10 @@ mkHost = name: nixpkgs.lib.nixosSystem {
     ./hosts/${name}/configuration.nix   # 主机配置（包含 users.users + home-manager.users 声明）
     home-manager.nixosModules.home-manager
     { home-manager.extraSpecialArgs = { inherit inputs; };
-      home-manager.sharedModules = [ { nixpkgs.config.allowUnfree = true; } ]; }
+      home-manager.sharedModules = [
+        { nixpkgs.config.allowUnfree = true; }
+        ./modules/desktops/desktop-options.nix  # windowManager/shell option → HM 模块可读 config.desktop.*
+      ]; }
   ];
   specialArgs = { inherit inputs; nixSubstituters = substituters; nixTrustedPublicKeys = trusted-public-keys; };
 };
