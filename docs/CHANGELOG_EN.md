@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > Convention: when the version number stays the same, each commit opens a new section with the current date. All changes made on the same day are grouped under that section, so commits can be traced back to their day even before the next release is cut.
 
+### 2026-12-10
+
+#### Features
+- **Unified 4-combo desktop shell autostart** (`home/common/hyprland.nix` / `home/common/niri.nix`): Hyprland uses Lua callback `hl.on("hyprland.start")` → `hl.exec_cmd(shellBin)` (official recommended path — `exec-once` has a known bug where spawned processes cannot be killed and require `killall name -9` or a backgrounding script). Niri uses native KDL top-level `spawn-at-startup "shellBin"`. No longer depends on `shell-noctalia-autostart.nix` XDG autostart — on Hyprland the `.desktop` files are dead entries because SDDM forks Hyprland without activating `xdg-desktop-autostart.target`; DMS has the same problem with `programs.dms-shell.enable`'s `wantedBy=graphical-session.target`
+- **New `desktop-options.nix` pure option definition** (`modules/desktops/desktop-options.nix`): Two enum options `windowManager` / `shell` registered only via `flake.nix` → `home-manager.sharedModules`, so HM modules (hyprland.nix / niri.nix) can read `config.desktop.*`. NixOS modules keep their own inline registration inside `desktop.nix`. Two independent module systems = no cross-system merge; enum's simpleMerge (`if conf == null then def else conf`) is safe — no recursion, no `head()` call
+- **Demo default combo changed to Niri + Noctalia** (`hosts/demo/configuration.nix` / `home/hosts/demo.nix`): originally inherited `windowManager="hyprland"`, `shell="dms"` from desktop.nix defaults; now explicitly overridden to `niri` + `noctalia`. HM imports switched from hyprland.nix + theme-hyprland.nix to niri.nix
+- **`shell-noctalia-autostart.nix` no longer imported by any host** (file still in repo pending VM validation, will be cleaned in a separate commit); `install.sh` / `install_en.sh` Noctalia case block removed
+
+#### Code Quality
+- **COMMIT_MSG.txt workflow switched to git reset + rm**: accidentally committed COMMIT_MSG.txt twice; first amend+force push was blocked by safety policy. Now use `git reset HEAD COMMIT_MSG.txt` before `git commit` to unstage, then `Remove-Item` to delete after
+
+#### Documentation
+- **architecture.md / architecture_en.md bumped to v0.1.1**: tree view gained desktop-options.nix entry, demo description updated to Niri + Noctalia, hyprland.nix/niri.nix module descriptions document the shell autostart mechanism, flake.nix code block shows desktop-options.nix in sharedModules
+- **shortcuts.md / shortcuts_en.md bumped to v0.1.1**
+
+#### Bug Fixes
+- **Hyprland/Niri HM modules cannot read `config.desktop.shell`**: HM's `config` is HM's own options tree (`config.wayland.windowManager.hyprland.*`); NixOS-layer `desktop.shell` is not in there. Fix: register desktop-options.nix into HM sharedModules so the HM module system gains its own `config.desktop.shell` enum option (default "dms"). Host-level overrides flow through the HM config tree. Two independent enum simpleMerge = zero crash risk
+
+#### Lessons Learned (resolved footguns)
+| Error | Root Cause | Fix |
+|---|---|---|
+| `expected a list but found a string: "#3584e4"` | `lib.types.attrs` merge recurses into subkeys calling `filterAttrsByKey` → `head()` on a string | Drop `lib.types.attrs` option entirely — don't define attrset types |
+| `cannot coerce partially applied primop substring to a string` | `builtins.substring` is 3-arg primop; only 2 args given → Nix returns a partially applied function | Use `builtins.substring 1 6 hex` (all 3 args) |
+| `expected a list but found a string: "#3584e4"` (2nd time) | `builtins.tail` is for lists, not strings | Reverted to `builtins.substring 1 6 hex` |
+| `attribute 'windowManager' missing` | After removing sharedModules, HM module system has no `config.desktop.*` | Register desktop-options.nix into sharedModules (enum type — safe) |
+
 ### 2026-12-08
 
 #### Bug Fixes

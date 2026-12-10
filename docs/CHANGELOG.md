@@ -6,6 +6,32 @@
 
 > 约定：版本号不变时，每次提交均以**当日日期**开一个新的小节，当日所有改动聚合在该节下，便于按日期追踪未发布版本的变更。
 
+### 2026-12-10
+
+#### 功能改进
+- **4 种组合桌面 Shell 自动启动统一方案**（`home/common/hyprland.nix` / `home/common/niri.nix`）：Hyprland 用 Lua callback `hl.on("hyprland.start")` → `hl.exec_cmd(shellBin)`，Niri 用 KDL 顶层节点 `spawn-at-startup "shellBin"`。各自用官方推荐且无已知 bug 的路径（Hyprland `exec-once` 有进程杀不死的 known issue），不再依赖 `shell-noctalia-autostart.nix` XDG autostart（Hyprland 从 SDDM fork 时 `xdg-desktop-autostart.target` 永远不激活，`.desktop` 文件是死条目；DMS 同理，`wantedBy=graphical-session.target` 永远不触发）
+- **新增 `desktop-options.nix` 纯 option 定义**（`modules/desktops/desktop-options.nix`）：`windowManager` / `shell` 两个 enum option，只用于 `flake.nix` → `home-manager.sharedModules` 注入 HM 模块系统，这样 HM 模块（hyprland.nix / niri.nix）可读 `config.desktop.*`。NixOS 模块链里 `desktop.nix` 内联注册同名 options.desktop（两个独立模块系统，不会跨系统 merge；enum 的 simpleMerge = `if conf == null then def else conf`，不递归不传 head()，零崩溃风险）
+- **demo 默认组合改为 Niri + Noctalia**（`hosts/demo/configuration.nix` / `home/hosts/demo.nix`）：原来继承 desktop.nix 默认 `windowManager="hyprland"`, `shell="dms"`；现在显式覆盖为 `niri` + `noctalia`，HM imports 从 hyprland.nix + theme-hyprland.nix 换成 niri.nix
+- **`shell-noctalia-autostart.nix` 不再被任何 host import**（`home/common/shell-noctalia-autostart.nix` 文件仍保留在仓库等 VM 验证，下次 commit 清理），`install.sh` / `install_en.sh` 也移除了 Noctalia case block
+
+#### 代码质量
+- **临时 COMMIT_MSG.txt 写入流程改用 git reset + rm**：之前两次不小心把 COMMIT_MSG.txt commit 进仓库（第一次 amend force push 被策略拦了），现在先 `git reset HEAD COMMIT_MSG.txt` 取消暂存、commit 真正的改动、最后删 COMMIT_MSG.txt
+
+#### 文档
+- **architecture.md / architecture_en.md 升至 v0.1.1**：目录树补 desktop-options.nix，demo 描述更新为 Niri + Noctalia，hyprland.nix/niri.nix 模块说明加 shell 启动机制，flake.nix 代码块 sharedModules 加 desktop-options.nix 注释
+- **shortcuts.md / shortcuts_en.md 升至 v0.1.1**
+
+#### Bug 修复
+- **Hyprland/Niri HM 模块读不到 `config.desktop.shell`**：HM 的 `config` 是 HM 自己的 options 树（`config.wayland.windowManager.hyprland.*`），NixOS 层的 `desktop.shell` 不在里面。修法：desktop-options.nix 注册到 HM sharedModules，HM 模块系统有了自己的 `config.desktop.shell` enum option（默认 "dms"）；真正的 NixOS 层值（host 里 override 为 "noctalia"）通过 HM 模块系统的 config 树传递。两层各自独立的 enum simpleMerge，零崩溃
+
+#### 探索总结（已解决的踩坑）
+| 错误 | 根因 | 解决 |
+|---|---|---|
+| `expected a list but found a string: "#3584e4"` | `lib.types.attrs` merge 对子 key 递归调 `filterAttrsByKey` → 字符串传 `head()` | 删除 `lib.types.attrs` option — 不定义 attrset option |
+| `cannot coerce partially applied primop substring to a string` | `builtins.substring` 是 3 参数 primop，只传 2 个时 Nix 返回部分应用函数 | 用 `builtins.substring 1 6 hex`（完整 3 参数）|
+| `expected a list but found a string: "#3584e4"`（第二次）| `builtins.tail` 给 list 用，string 不是 list | 改回 `builtins.substring 1 6 hex` |
+| `attribute 'windowManager' missing` | 删除 sharedModules 后 HM 模块系统里没有 `config.desktop.*` | desktop-options.nix 注册到 sharedModules（enum 类型，不会崩）|
+
 ### 2026-12-08
 
 #### Bug 修复
