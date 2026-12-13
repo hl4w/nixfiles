@@ -52,11 +52,11 @@ usage() {
     echo
     echo "说明:"
     echo "  未指定 -T/-W/-S 时，在交互终端中会提示选择（直接回车使用默认值）；"
-    echo "  使用 -y 或 stdin 非终端时按默认值 desktop/hyprland/dms 处理。"
+    echo "  使用 -y 或 stdin 非终端时按默认值 desktop/niri/noctalia 处理。"
     echo
     echo "示例:"
     echo "  $0 -y /dev/nvme0n1 my-desktop john"
-    echo "  $0 -y -T desktop -W hyprland -S dms /dev/nvme0n1 my-desktop john"
+    echo "  $0 -y -T desktop -W niri -S noctalia /dev/nvme0n1 my-desktop john"
     exit 0
 }
 
@@ -498,10 +498,10 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
     fi
     if [ "$HOST_TYPE" != "server" ]; then
         if [ -z "$WINDOW_MANAGER" ]; then
-            WINDOW_MANAGER="$(prompt_choice "选择窗口管理器" hyprland hyprland niri)"
+            WINDOW_MANAGER="$(prompt_choice "选择窗口管理器" niri hyprland niri)"
         fi
         if [ -z "$DESKTOP_SHELL" ]; then
-            DESKTOP_SHELL="$(prompt_choice "选择桌面 Shell" dms dms noctalia)"
+            DESKTOP_SHELL="$(prompt_choice "选择桌面 Shell" noctalia dms noctalia)"
         fi
     fi
 fi

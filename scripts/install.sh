@@ -396,8 +396,8 @@ if [ "$PREBUILT_HOST" = "true" ]; then
         info "预置主机，跳过主机类型提示（默认 desktop）"
     fi
     if [ "$HOST_TYPE_NAME" != "server" ]; then
-        [ -n "$WINDOW_MANAGER" ] || WINDOW_MANAGER="hyprland"
-        [ -n "$DESKTOP_SHELL" ] || DESKTOP_SHELL="dms"
+        [ -n "$WINDOW_MANAGER" ] || WINDOW_MANAGER="niri"
+        [ -n "$DESKTOP_SHELL" ] || DESKTOP_SHELL="noctalia"
         [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
         info "预置主机，跳过窗口管理器 / Shell / polkit 提示（沿用仓库配置）"
     fi

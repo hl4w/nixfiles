@@ -52,11 +52,11 @@ usage() {
     echo ""
     echo "Notes:"
     echo "  If -T/-W/-S are omitted, an interactive terminal will prompt for them (Enter = default)."
-    echo "  With -y or non-TTY stdin, the defaults desktop/hyprland/dms are used."
+    echo "  With -y or non-TTY stdin, the defaults desktop/niri/noctalia are used."
     echo ""
     echo "Examples:"
     echo "  $0 -y /dev/nvme0n1 my-desktop john"
-    echo "  $0 -y -T desktop -W hyprland -S dms /dev/nvme0n1 my-desktop john"
+    echo "  $0 -y -T desktop -W niri -S noctalia /dev/nvme0n1 my-desktop john"
     exit 0
 }
 
@@ -500,10 +500,10 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
     fi
     if [ "$HOST_TYPE" != "server" ]; then
         if [ -z "$WINDOW_MANAGER" ]; then
-            WINDOW_MANAGER="$(prompt_choice "Select window manager" hyprland hyprland niri)"
+            WINDOW_MANAGER="$(prompt_choice "Select window manager" niri hyprland niri)"
         fi
         if [ -z "$DESKTOP_SHELL" ]; then
-            DESKTOP_SHELL="$(prompt_choice "Select desktop shell" dms dms noctalia)"
+            DESKTOP_SHELL="$(prompt_choice "Select desktop shell" noctalia dms noctalia)"
         fi
     fi
 fi
