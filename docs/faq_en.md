@@ -41,7 +41,7 @@ cd /mnt/etc/nixos
 sudo nixos-install --flake .#<hostname>
 ```
 
-If `-T/-W/-S` are omitted, the script prompts in an interactive terminal for host type, window manager and desktop shell (Enter keeps the defaults `desktop`/`hyprland`/`dms`); with `-y` or non-TTY stdin it uses the defaults without blocking.
+If `-T/-W/-S` are omitted, the script prompts in an interactive terminal for host type, window manager and desktop shell (Enter keeps the defaults `desktop`/`niri`/`noctalia`); with `-y` or non-TTY stdin it uses the defaults without blocking.
 
 On an existing NixOS system, use `install.sh` to generate the host configuration:
 
@@ -70,7 +70,7 @@ The script will guide you through:
 5. Select polkit agent (KDE/Hyprland)
 6. Generate hardware config and deploy
 
-For non-interactive mode pass flags directly, e.g. `./scripts/install.sh -y -U john -H my-desktop -T desktop -W hyprland -S dms -P kde` (`-y` auto-confirms prompts and `-N` sets the flake configuration name; run `./scripts/install.sh -h` for all options).
+For non-interactive mode pass flags directly, e.g. `./scripts/install.sh -y -U john -H my-desktop -T desktop -W niri -S noctalia -P kde` (`-y` auto-confirms prompts and `-N` sets the flake configuration name; run `./scripts/install.sh -h` for all options).
 
 **Method 2: Manual Installation**
 

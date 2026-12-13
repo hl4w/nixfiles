@@ -41,7 +41,7 @@ cd /mnt/etc/nixos
 sudo nixos-install --flake .#<hostname>
 ```
 
-省略 `-T/-W/-S` 时，脚本会在交互终端中提示选择主机类型、窗口管理器与桌面 Shell（直接回车使用默认值 `desktop`/`hyprland`/`dms`）；使用 `-y` 或 stdin 非终端时直接采用默认值，不会阻塞。
+省略 `-T/-W/-S` 时，脚本会在交互终端中提示选择主机类型、窗口管理器与桌面 Shell（直接回车使用默认值 `desktop`/`niri`/`noctalia`）；使用 `-y` 或 stdin 非终端时直接采用默认值，不会阻塞。
 
 已有 NixOS 系统时使用 `install.sh` 生成主机配置：
 
@@ -70,7 +70,7 @@ chmod +x scripts/install.sh
 5. 选择 polkit 代理（KDE/Hyprland）
 6. 生成硬件配置并部署
 
-非交互模式可传入参数，例如 `./scripts/install.sh -y -U john -H my-desktop -T desktop -W hyprland -S dms -P kde`（`-y` 为自动确认开关，`-N` 可单独指定 flake 配置名称；完整选项见 `./scripts/install.sh -h`）。
+非交互模式可传入参数，例如 `./scripts/install.sh -y -U john -H my-desktop -T desktop -W niri -S noctalia -P kde`（`-y` 为自动确认开关，`-N` 可单独指定 flake 配置名称；完整选项见 `./scripts/install.sh -h`）。
 
 **方法 2：手动安装**
 

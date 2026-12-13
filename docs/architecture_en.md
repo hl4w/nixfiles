@@ -563,7 +563,7 @@ cd /mnt/etc/nixos
 sudo nixos-install --flake .#<hostname>
 ```
 
-`-T/-W/-S` select the host type (`desktop`/`laptop`/`server`), window manager (`hyprland`/`niri`) and desktop shell (`dms`/`noctalia`). When omitted, an interactive terminal prompts for them (Enter keeps the default); with `-y` or non-TTY stdin the defaults `desktop`/`hyprland`/`dms` are used, and invalid values fail fast.
+`-T/-W/-S` select the host type (`desktop`/`laptop`/`server`), window manager (`hyprland`/`niri`) and desktop shell (`dms`/`noctalia`). When omitted, an interactive terminal prompts for them (Enter keeps the default); with `-y` or non-TTY stdin the defaults `desktop`/`niri`/`noctalia` are used, and invalid values fail fast.
 
 Existing system, host configuration only:
 
