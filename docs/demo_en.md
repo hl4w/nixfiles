@@ -23,6 +23,47 @@ Do **not** use the demo preset directly for these — run `sudo nixos-generate-c
 
 ---
 
+## Install Script Behavior Matrix
+
+demo is a repo-prebuilt host — `hosts/demo/configuration.nix` already sets `desktop.windowManager = "niri"`, `desktop.shell = "noctalia"`, and `password = "demo"`. Both `setup-disk.sh` and `install.sh` have special handling for prebuilt hosts; behavior varies by CLI flags:
+
+| Command example | Interactive prompts | Final desktop combo | Other demo slimming (enableInputMethod=false / docker=false, etc.) |
+|----------------|--------------------|---------------------|---|
+| `setup-disk.sh ... demo demo` (no extra flags) | Disk encryption only | Repo preset: niri + noctalia | ✅ Preserved |
+| `setup-disk.sh ... demo demo -W hyprland -S dms` | Disk encryption only | User-specified: hyprland + dms | ✅ Preserved (patches desktop fields only) |
+| `setup-disk.sh ... demo demo -W hyprland` | Disk encryption only | hyprland + repo shell (noctalia) | ✅ Preserved |
+| `setup-disk.sh ... demo demo -f -W hyprland -S dms` | Full interaction (desktop + password) | User-specified: hyprland + dms | ❌ Lost (full rewrite, becomes regular host defaults) |
+| `install.sh -y -H demo -U demo` (non-interactive, no desktop flags) | None | Repo preset: niri + noctalia | ✅ Preserved |
+| `install.sh -y -H demo -U demo -W hyprland -S dms` | None | Patched: hyprland + dms | ✅ Preserved |
+| `install.sh -H demo -U demo` (interactive mode) | Skips host type / WM / Shell / polkit prompts; password only (or inherits repo preset) | Repo preset: niri + noctalia | ✅ Preserved |
+| `setup-disk.sh ... alice alice -W hyprland -S dms` (new host) | Full interaction | User-specified: hyprland + dms | — (new host, no preset slimming) |
+
+### Core Logic
+
+1. **setup-disk.sh**: after cloning the repo, checks whether `hosts/$TARGET_HOSTNAME/configuration.nix` exists → exists AND user did not pass `-T/-W/-S` → skip desktop prompts
+2. **install.sh**: detects prebuilt host + user passed `-W/-S/-P` → calls `patch_desktop_options()` which sed-patches desktop fields in-place instead of doing a full rewrite
+3. **Safety escape hatch**: `-f / --force` → full rewrite path, demo slimming lost (intentional: force = you know what you're doing)
+
+### Both Nix styles supported
+
+The patch function handles both the dot-style demo uses and the block-style install.sh generates:
+
+```nix
+# Style A (demo uses this)
+desktop.windowManager = "niri";
+desktop.shell = "noctalia";
+
+# Style B (install.sh generates this)
+desktop = {
+  windowManager = "niri";
+  shell = "noctalia";
+  enableInputMethod = true;
+  polkitAgent = "kde";
+};
+```
+
+---
+
 ## VirtualBox — Fastest path, works on Windows/macOS/Linux
 
 Create VM (VirtualBox 7.x):

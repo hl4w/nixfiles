@@ -23,6 +23,47 @@
 
 ---
 
+## 安装脚本行为矩阵
+
+demo 是仓库预置主机，`hosts/demo/configuration.nix` 里已写好 `desktop.windowManager = "niri"`、`desktop.shell = "noctalia"` 和 `password = "demo"`。`setup-disk.sh` 和 `install.sh` 对预置主机有特殊处理，行为随传入参数不同而变化：
+
+| 命令示例 | 交互提示 | 最终桌面组合 | 其他 demo 精简配置（enableInputMethod=false / docker=false 等） |
+|---------|---------|-------------|---|
+| `setup-disk.sh ... demo demo`（无额外参数） | 仅磁盘加密密码 | 仓库预置：niri + noctalia | ✅ 保留 |
+| `setup-disk.sh ... demo demo -W hyprland -S dms` | 仅磁盘加密密码 | 用户指定：hyprland + dms | ✅ 保留（仅 patch desktop 字段） |
+| `setup-disk.sh ... demo demo -W hyprland` | 仅磁盘加密密码 | hyprland + 仓库 shell (noctalia) | ✅ 保留 |
+| `setup-disk.sh ... demo demo -f -W hyprland -S dms` | 完整交互（桌面 + 密码） | 用户指定：hyprland + dms | ❌ 丢失（全量重写，变成正式主机默认值） |
+| `install.sh -y -H demo -U demo`（非交互，无桌面参数） | 无 | 仓库预置：niri + noctalia | ✅ 保留 |
+| `install.sh -y -H demo -U demo -W hyprland -S dms` | 无 | patch 后：hyprland + dms | ✅ 保留 |
+| `install.sh -H demo -U demo`（交互模式） | 跳过主机类型/WM/Shell/polkit 提示，仅需密码（或沿用仓库预置密码） | 仓库预置：niri + noctalia | ✅ 保留 |
+| `setup-disk.sh ... alice alice -W hyprland -S dms`（新主机） | 完整交互 | 用户指定：hyprland + dms | — （新主机，无预置精简配置） |
+
+### 核心逻辑说明
+
+1. **setup-disk.sh**：克隆仓库后检测 `hosts/$TARGET_HOSTNAME/configuration.nix` 是否存在 → 存在且用户没显式传 `-T/-W/-S` → 跳过桌面提示
+2. **install.sh**：检测到预置主机 + 用户显式传了 `-W/-S/-P` → 调用 `patch_desktop_options()` 用 sed 精确修改 `configuration.nix` 中的 desktop 字段，而非全量重写
+3. **安全兜底**：`-f / --force` 强制覆盖 → 走完整生成路径，丢失 demo 精简配置（有意设计：force = 你确定要重写）
+
+### 两种 Nix 写法都支持
+
+patch 函数同时兼容 demo 的行级写法和 install.sh 生成的块级写法：
+
+```nix
+# 格式 A（demo 用）
+desktop.windowManager = "niri";
+desktop.shell = "noctalia";
+
+# 格式 B（install.sh 生成）
+desktop = {
+  windowManager = "niri";
+  shell = "noctalia";
+  enableInputMethod = true;
+  polkitAgent = "kde";
+};
+```
+
+---
+
 ## VirtualBox — Windows/macOS/Linux 都能跑，最快体验路径
 
 宿主机创建 VM（VirtualBox 7.x）：
