@@ -211,20 +211,9 @@ if [ -n "$DESKTOP_SHELL" ]; then
     validate_choice "Desktop shell" "$DESKTOP_SHELL" dms noctalia
 fi
 
-# When not explicitly specified: let the user choose on an interactive terminal;
-# with -y or non-TTY stdin fall back to the recommended defaults so the flow never stalls
-# (install.sh runs non-interactively and will not prompt again)
-if [ -z "$HOST_TYPE" ]; then
-    HOST_TYPE="$(prompt_choice "Select host type" desktop desktop laptop server)"
-fi
-if [ "$HOST_TYPE" != "server" ]; then
-    if [ -z "$WINDOW_MANAGER" ]; then
-        WINDOW_MANAGER="$(prompt_choice "Select window manager" hyprland hyprland niri)"
-    fi
-    if [ -z "$DESKTOP_SHELL" ]; then
-        DESKTOP_SHELL="$(prompt_choice "Select desktop shell" dms dms noctalia)"
-    fi
-fi
+# Note: HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL interactive prompts are deferred until after repo clone
+# —— only after cloning can we check whether hosts/$TARGET_HOSTNAME exists as a prebuilt host (e.g. 'demo')
+# Prebuilt hosts skip these prompts entirely
 
 # Show configuration summary
 info "=========================================="
@@ -487,6 +476,36 @@ else
     # --depth 1: fetch only the latest commit; install needs no history and this
     # speeds up cloning noticeably on slow networks
     git clone --depth 1 "$REPO_URL" .
+fi
+
+# =============================================
+# Pre-built host detection — skip HOST_TYPE / WM / SHELL prompts
+# Only after cloning can we check whether hosts/$TARGET_HOSTNAME exists
+# Pre-built hosts (e.g. 'demo') already ship desktop.windowManager/shell in the repo,
+# so setup-disk.sh does not need to pass them — install.sh will also skip config generation
+# If the user explicitly provided -T/-W/-S on the CLI, those values are still forwarded
+# =============================================
+SKIP_PRESET_HOST_PROMPTS="false"
+if [ -f "hosts/${TARGET_HOSTNAME}/configuration.nix" ]; then
+    if [ -z "$HOST_TYPE" ] && [ -z "$WINDOW_MANAGER" ] && [ -z "$DESKTOP_SHELL" ]; then
+        SKIP_PRESET_HOST_PROMPTS="true"
+        info "Repository pre-built host detected at hosts/${TARGET_HOSTNAME} — skipping host type / window manager / shell prompts"
+    fi
+fi
+
+if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
+    # Not a pre-built host: need interactive prompts (or recommended defaults on -y / non-TTY)
+    if [ -z "$HOST_TYPE" ]; then
+        HOST_TYPE="$(prompt_choice "Select host type" desktop desktop laptop server)"
+    fi
+    if [ "$HOST_TYPE" != "server" ]; then
+        if [ -z "$WINDOW_MANAGER" ]; then
+            WINDOW_MANAGER="$(prompt_choice "Select window manager" hyprland hyprland niri)"
+        fi
+        if [ -z "$DESKTOP_SHELL" ]; then
+            DESKTOP_SHELL="$(prompt_choice "Select desktop shell" dms dms noctalia)"
+        fi
+    fi
 fi
 
 # =============================================

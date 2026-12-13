@@ -210,20 +210,8 @@ if [ -n "$DESKTOP_SHELL" ]; then
     validate_choice "桌面 Shell" "$DESKTOP_SHELL" dms noctalia
 fi
 
-# 未显式指定时：交互终端内让用户选择；
-# 使用 -y 或 stdin 非终端时回落到推荐默认值，避免安装流程中断
-# （install.sh 以非交互模式运行，不会再次提问）
-if [ -z "$HOST_TYPE" ]; then
-    HOST_TYPE="$(prompt_choice "选择主机类型" desktop desktop laptop server)"
-fi
-if [ "$HOST_TYPE" != "server" ]; then
-    if [ -z "$WINDOW_MANAGER" ]; then
-        WINDOW_MANAGER="$(prompt_choice "选择窗口管理器" hyprland hyprland niri)"
-    fi
-    if [ -z "$DESKTOP_SHELL" ]; then
-        DESKTOP_SHELL="$(prompt_choice "选择桌面 Shell" dms dms noctalia)"
-    fi
-fi
+# 注意：HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL 的交互提示延后到仓库克隆后
+# —— 克隆后才能判断目标主机是否为仓库预置（如 demo），预置主机跳过交互
 
 # 显示配置摘要
 info "=========================================="
@@ -487,6 +475,35 @@ if [ -d .git ]; then
 else
     # --depth 1：只取最新一次提交，安装阶段无需历史，可显著加快国内网络克隆
     git clone --depth 1 "$REPO_URL" .
+fi
+
+# =============================================
+# 仓库预置主机检测 —— 跳过 HOST_TYPE/WM/SHELL 交互
+# 克隆后才能检查 hosts/$TARGET_HOSTNAME 是否存在
+# 预置主机（如 demo）仓库已写好 desktop.windowManager/shell，无需 setup-disk.sh 传参
+# 若用户显式通过 -T/-W/-S 传入，则按用户指定值传递
+# =============================================
+SKIP_PRESET_HOST_PROMPTS="false"
+if [ -f "hosts/${TARGET_HOSTNAME}/configuration.nix" ]; then
+    if [ -z "$HOST_TYPE" ] && [ -z "$WINDOW_MANAGER" ] && [ -z "$DESKTOP_SHELL" ]; then
+        SKIP_PRESET_HOST_PROMPTS="true"
+        info "检测到仓库预置主机 hosts/${TARGET_HOSTNAME} —— 跳过主机类型 / 窗口管理器 / Shell 提示"
+    fi
+fi
+
+if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
+    # 非预置主机：需要交互（或 -y 模式下回落到推荐默认值）
+    if [ -z "$HOST_TYPE" ]; then
+        HOST_TYPE="$(prompt_choice "选择主机类型" desktop desktop laptop server)"
+    fi
+    if [ "$HOST_TYPE" != "server" ]; then
+        if [ -z "$WINDOW_MANAGER" ]; then
+            WINDOW_MANAGER="$(prompt_choice "选择窗口管理器" hyprland hyprland niri)"
+        fi
+        if [ -z "$DESKTOP_SHELL" ]; then
+            DESKTOP_SHELL="$(prompt_choice "选择桌面 Shell" dms dms noctalia)"
+        fi
+    fi
 fi
 
 # =============================================

@@ -222,13 +222,22 @@ fi
 if [ "$NON_INTERACTIVE" = "true" ]; then
     [ -n "$USERNAME" ] || error "非交互模式必须通过 -U/--username 指定用户名"
     [ -n "$HOSTNAME" ] || error "非交互模式必须通过 -H/--hostname 指定主机名"
-    [ -n "$HOST_TYPE_NAME" ] || error "非交互模式必须通过 -T/--host-type 指定主机类型"
     [ -n "$FLAKE_NAME" ] || FLAKE_NAME="$HOSTNAME"
     [ -n "$GIT_USERNAME" ] || GIT_USERNAME="$USERNAME"
     [ -n "$GIT_EMAIL" ] || GIT_EMAIL="$USERNAME@example.com"
-    if [ "$HOST_TYPE_NAME" != "server" ]; then
-        [ -n "$WINDOW_MANAGER" ] || error "非交互模式必须通过 -W/--wm 指定窗口管理器"
-        [ -n "$DESKTOP_SHELL" ] || error "非交互模式必须通过 -S/--shell 指定桌面 Shell"
+    # 预置主机（如 demo）仓库已写好 desktop.windowManager/shell，
+    # -y 模式下 SKIP_CONFIG_GEN=true，HOST_TYPE_NAME/WM/SHELL/POLKIT 不会被用到，
+    # 无需强制通过 CLI 传递；若用户显式传了 -T/-W/-S 则仍会被使用（-f 覆盖场景）
+    if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ]; then
+        [ -n "$HOST_TYPE_NAME" ] || HOST_TYPE_NAME="desktop"
+        [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
+    else
+        # 新建/强制覆盖主机：必须指定完整的桌面参数
+        [ -n "$HOST_TYPE_NAME" ] || error "非交互模式必须通过 -T/--host-type 指定主机类型"
+        if [ "$HOST_TYPE_NAME" != "server" ]; then
+            [ -n "$WINDOW_MANAGER" ] || error "非交互模式必须通过 -W/--wm 指定窗口管理器"
+            [ -n "$DESKTOP_SHELL" ] || error "非交互模式必须通过 -S/--shell 指定桌面 Shell"
+        fi
         [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
     fi
 else
@@ -274,6 +283,14 @@ if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
     info "检测到已有主机配置 —— 更新模式，用户密码字段可跳过"
 else
     info "新建主机配置"
+fi
+
+# 预置主机标记：仓库已有 hosts/$HOSTNAME 且未指定 -f 强制覆盖
+# 这类主机（如 demo）仓库里已写好 desktop.windowManager/shell/password，
+# 跳过 HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL/POLKIT 的交互提示
+PREBUILT_HOST="false"
+if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
+    PREBUILT_HOST="true"
 fi
 
 # 检测目标主机 configuration.nix 是否有预置密码（非 null、非空）
@@ -365,42 +382,43 @@ if ! [[ "$GIT_EMAIL" =~ ^.+@.+\..+$ ]]; then
     error "Git 邮箱 '$GIT_EMAIL' 格式不正确"
 fi
 
-if [ -z "$HOST_TYPE_NAME" ]; then
-    echo
-    info "选择主机类型:"
-    echo "  1) Desktop (台式机 - 高性能硬件)"
-    echo "  2) Laptop (笔记本 - 电池管理、触摸板)"
-    echo "  3) Server (服务器 - 无桌面环境)"
-    read -p "请输入选择 (1/2/3): " -e HOST_TYPE
-    case $HOST_TYPE in
-        1)
-            HOST_TYPE_NAME="desktop"
-            ;;
-        2)
-            HOST_TYPE_NAME="laptop"
-            ;;
-        3)
-            HOST_TYPE_NAME="server"
-            ;;
-        *)
-            error "无效选择"
-            ;;
-    esac
-fi
+# =============================================
+# 主机类型 / 窗口管理器 / 桌面 Shell / polkit 代理
+# 预置主机（PREBUILT_HOST=true）: 跳过全部交互提示，仓库 configuration.nix 已写好
+# 若用户显式通过 -T/-W/-S/-P 传入，仍按用户指定值使用
+# =============================================
 
-if [ "$HOST_TYPE_NAME" != "server" ]; then
-    if [ -z "$WINDOW_MANAGER" ]; then
+if [ "$PREBUILT_HOST" = "true" ]; then
+    # 预置主机跳过 HOST_TYPE/WM/SHELL/POLKIT 交互 —— 仓库已写好 desktop.windowManager/shell
+    # SKIP_CONFIG_GEN=true 时这些值不会被后续逻辑用到
+    if [ -z "$HOST_TYPE_NAME" ]; then
+        HOST_TYPE_NAME="desktop"
+        info "预置主机，跳过主机类型提示（默认 desktop）"
+    fi
+    if [ "$HOST_TYPE_NAME" != "server" ]; then
+        [ -n "$WINDOW_MANAGER" ] || WINDOW_MANAGER="hyprland"
+        [ -n "$DESKTOP_SHELL" ] || DESKTOP_SHELL="dms"
+        [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
+        info "预置主机，跳过窗口管理器 / Shell / polkit 提示（沿用仓库配置）"
+    fi
+else
+    # 非预置主机：完整交互提示
+    if [ -z "$HOST_TYPE_NAME" ]; then
         echo
-        info "选择窗口管理器:"
-        echo "  1) Hyprland (动态平铺，推荐)"
-        echo "  2) Niri (现代平铺，适合笔记本)"
-        read -p "请输入选择 (1/2): " -e WM_CHOICE
-        case $WM_CHOICE in
+        info "选择主机类型:"
+        echo "  1) Desktop (台式机 - 高性能硬件)"
+        echo "  2) Laptop (笔记本 - 电池管理、触摸板)"
+        echo "  3) Server (服务器 - 无桌面环境)"
+        read -p "请输入选择 (1/2/3): " -e HOST_TYPE
+        case $HOST_TYPE in
             1)
-                WINDOW_MANAGER="hyprland"
+                HOST_TYPE_NAME="desktop"
                 ;;
             2)
-                WINDOW_MANAGER="niri"
+                HOST_TYPE_NAME="laptop"
+                ;;
+            3)
+                HOST_TYPE_NAME="server"
                 ;;
             *)
                 error "无效选择"
@@ -408,39 +426,60 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
         esac
     fi
 
-    if [ -z "$DESKTOP_SHELL" ]; then
-        echo
-        info "选择桌面 Shell:"
-        echo "  1) DMS-Shell (轻量级显示管理器 Shell)"
-        echo "  2) Noctalia-Shell (现代化桌面集成 Shell)"
-        read -p "请输入选择 (1/2): " -e SHELL_CHOICE
-        case $SHELL_CHOICE in
-            1)
-                DESKTOP_SHELL="dms"
-                ;;
-            2)
-                DESKTOP_SHELL="noctalia"
-                ;;
-            *)
-                error "无效选择"
-                ;;
-        esac
-    fi
+    if [ "$HOST_TYPE_NAME" != "server" ]; then
+        if [ -z "$WINDOW_MANAGER" ]; then
+            echo
+            info "选择窗口管理器:"
+            echo "  1) Hyprland (动态平铺，推荐)"
+            echo "  2) Niri (现代平铺，适合笔记本)"
+            read -p "请输入选择 (1/2): " -e WM_CHOICE
+            case $WM_CHOICE in
+                1)
+                    WINDOW_MANAGER="hyprland"
+                    ;;
+                2)
+                    WINDOW_MANAGER="niri"
+                    ;;
+                *)
+                    error "无效选择"
+                    ;;
+            esac
+        fi
 
-    if [ -z "$POLKIT_AGENT" ]; then
-        echo
-        info "选择 polkit 代理:"
-        echo "  1) KDE (polkit-kde-agent-1，功能完整，推荐)"
-        echo "  2) Hyprland (hyprpolkitagent，更轻量)"
-        read -p "请输入选择 (1/2，默认 1): " -e POLKIT_CHOICE
-        case $POLKIT_CHOICE in
-            2)
-                POLKIT_AGENT="hyprland"
-                ;;
-            *)
-                POLKIT_AGENT="kde"
-                ;;
-        esac
+        if [ -z "$DESKTOP_SHELL" ]; then
+            echo
+            info "选择桌面 Shell:"
+            echo "  1) DMS-Shell (轻量级显示管理器 Shell)"
+            echo "  2) Noctalia-Shell (现代化桌面集成 Shell)"
+            read -p "请输入选择 (1/2): " -e SHELL_CHOICE
+            case $SHELL_CHOICE in
+                1)
+                    DESKTOP_SHELL="dms"
+                    ;;
+                2)
+                    DESKTOP_SHELL="noctalia"
+                    ;;
+                *)
+                    error "无效选择"
+                    ;;
+            esac
+        fi
+
+        if [ -z "$POLKIT_AGENT" ]; then
+            echo
+            info "选择 polkit 代理:"
+            echo "  1) KDE (polkit-kde-agent-1，功能完整，推荐)"
+            echo "  2) Hyprland (hyprpolkitagent，更轻量)"
+            read -p "请输入选择 (1/2，默认 1): " -e POLKIT_CHOICE
+            case $POLKIT_CHOICE in
+                2)
+                    POLKIT_AGENT="hyprland"
+                    ;;
+                *)
+                    POLKIT_AGENT="kde"
+                    ;;
+            esac
+        fi
     fi
 fi
 
