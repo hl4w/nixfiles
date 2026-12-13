@@ -490,11 +490,30 @@ else
 fi
 
 # =============================================
-# 用户登录密码 —— 与磁盘加密密码独立（setup-disk.sh 永远是全新装机，密码必填）
+# 用户登录密码 —— 与磁盘加密密码独立
+# 优先级：环境变量 INITIAL_PASSWORD > 预置密码（hosts/$HOSTNAME/configuration.nix）> 交互提示
+# Demo 等预置主机仓库里已写好 password = "demo"，无需交互输入
 # =============================================
-# 优先级：环境变量 INITIAL_PASSWORD > 交互提示（仅 TTY）
+
+# 检测目标主机 configuration.nix 是否有预置密码（非 null、非空）
+# 输出预置密码值；无预置密码或 password=null 则静默返回
+detect_preset_password() {
+    local cfg="hosts/${TARGET_HOSTNAME}/configuration.nix"
+    [ ! -f "$cfg" ] && return
+    local line
+    line=$(grep -E '^\s*password\s*=' "$cfg" | head -1)
+    [ -z "$line" ] && return
+    local pwd
+    pwd=$(echo "$line" | sed -n 's/.*password\s*=\s*"\([^"]*\)".*/\1/p')
+    [ -n "$pwd" ] && echo "$pwd"
+}
+
+PRESET_PASSWORD=""
 if [ -n "${INITIAL_PASSWORD:-}" ]; then
     info "使用环境变量 INITIAL_PASSWORD"
+elif PRESET_PASSWORD=$(detect_preset_password); then
+    info "检测到 hosts/${TARGET_HOSTNAME}/configuration.nix 有预置密码，跳过交互输入"
+    INITIAL_PASSWORD="$PRESET_PASSWORD"
 elif [ -t 0 ]; then
     echo
     info "设置用户登录密码（用于 SDDM/tty 登录，必填）"

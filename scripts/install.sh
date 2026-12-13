@@ -267,6 +267,7 @@ fi
 # - 新建: hosts/$HOSTNAME/configuration.nix 不存在 → 密码必须设置（空密码 = 无法登录）
 # - 更新: 文件已存在（用户在已有系统上跑 install.sh 做配置升级）→ 密码可选
 #         NixOS nixos-rebuild 不会覆盖 /etc/shadow 中已存在的密码字段
+# - 预置: 文件已存在且包含 password = "..." 非空 → 沿用预置密码，跳过交互
 HOST_EXISTS=0
 if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
     HOST_EXISTS=1
@@ -275,12 +276,30 @@ else
     info "新建主机配置"
 fi
 
+# 检测目标主机 configuration.nix 是否有预置密码（非 null、非空）
+# 输出预置密码值；无预置密码或 password=null 则静默返回
+detect_preset_password() {
+    local cfg="hosts/$HOSTNAME/configuration.nix"
+    [ ! -f "$cfg" ] && return
+    local line
+    line=$(grep -E '^\s*password\s*=' "$cfg" | head -1)
+    [ -z "$line" ] && return
+    local pwd
+    pwd=$(echo "$line" | sed -n 's/.*password\s*=\s*"\([^"]*\)".*/\1/p')
+    [ -n "$pwd" ] && echo "$pwd"
+}
+
 # 初始登录密码
+# 优先级：命令行 -Q > 预置密码（hosts/$HOSTNAME/configuration.nix）> 交互提示
 # - 新建主机: 密码为空 → error（install.sh 负责生成配置 + nixos-install 写入 shadow，
 #   空密码会导致 SDDM/tty 全部无法登录）
-# - 更新主机: 密码为空 → 配置里不写 password 字段（NixOS rebuild 不碰 shadow）
+# - 更新主机: 密码为空 → 配置里写 password = null（NixOS rebuild 不碰 shadow）
+# - 预置主机: 检测到 password = "xxx"（非 null 非空）→ 自动沿用，跳过交互
 if [ -z "$INITIAL_PASSWORD" ]; then
-    if [ "$NON_INTERACTIVE" = "true" ]; then
+    if PRESET_PASSWORD=$(detect_preset_password); then
+        info "检测到 hosts/$HOSTNAME/configuration.nix 有预置密码，跳过交互输入"
+        INITIAL_PASSWORD="$PRESET_PASSWORD"
+    elif [ "$NON_INTERACTIVE" = "true" ]; then
         # 非交互模式：-Q 缺失
         if [ "$HOST_EXISTS" -eq 0 ]; then
             error "非交互模式下必须通过 -Q/--password 指定初始密码（新建主机不允许空密码）"

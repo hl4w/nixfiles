@@ -490,11 +490,30 @@ else
 fi
 
 # =============================================
-# User login password —— independent from disk encryption (setup-disk.sh is always fresh install, password required)
+# User login password —— independent from disk encryption
+# Priority: env var INITIAL_PASSWORD > preset password (hosts/$HOSTNAME/configuration.nix) > interactive prompt
+# Pre-built hosts like 'demo' ship with password = "demo" in the repo, no interactive input needed
 # =============================================
-# Priority: env var INITIAL_PASSWORD > interactive prompt (TTY only)
+
+# Detect whether the target host configuration.nix has a preset password (non-null, non-empty)
+# Echoes the preset value if found; silently returns otherwise
+detect_preset_password() {
+    local cfg="hosts/${TARGET_HOSTNAME}/configuration.nix"
+    [ ! -f "$cfg" ] && return
+    local line
+    line=$(grep -E '^\s*password\s*=' "$cfg" | head -1)
+    [ -z "$line" ] && return
+    local pwd
+    pwd=$(echo "$line" | sed -n 's/.*password\s*=\s*"\([^"]*\)".*/\1/p')
+    [ -n "$pwd" ] && echo "$pwd"
+}
+
+PRESET_PASSWORD=""
 if [ -n "${INITIAL_PASSWORD:-}" ]; then
     info "Using INITIAL_PASSWORD from environment"
+elif PRESET_PASSWORD=$(detect_preset_password); then
+    info "Preset password found in hosts/${TARGET_HOSTNAME}/configuration.nix, skipping interactive prompt"
+    INITIAL_PASSWORD="$PRESET_PASSWORD"
 elif [ -t 0 ]; then
     echo
     info "Set the user login password (required, for SDDM/tty login)"
