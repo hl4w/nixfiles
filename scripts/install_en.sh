@@ -109,7 +109,7 @@ usage() {
     echo "  -N, --name          Specify flake configuration name (default: hostname)"
     echo
     echo "Examples:"
-    echo "  $0 -y -U john -H my-desktop -N my-desktop-config -T desktop -W hyprland -S dms -P kde"
+    echo "  $0 -y -U john -H my-desktop -N my-desktop-config -T desktop -W niri -S noctalia -P kde"
     exit 0
 }
 
@@ -325,15 +325,15 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
     if [ -z "$WINDOW_MANAGER" ]; then
         echo
         info "Select window manager:"
-        echo "  1) Hyprland (dynamic tiling, recommended)"
-        echo "  2) Niri (modern tiling, good for laptops)"
+        echo "  1) Niri (modern tiling, default)"
+        echo "  2) Hyprland (dynamic tiling)"
         read -p "Enter choice (1/2): " -e WM_CHOICE
         case $WM_CHOICE in
-            1)
-                WINDOW_MANAGER="hyprland"
+            1|"")
+                WINDOW_MANAGER="niri"
                 ;;
             2)
-                WINDOW_MANAGER="niri"
+                WINDOW_MANAGER="hyprland"
                 ;;
             *)
                 error "Invalid selection"
@@ -344,15 +344,15 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
     if [ -z "$DESKTOP_SHELL" ]; then
         echo
         info "Select desktop shell:"
-        echo "  1) DMS-Shell (lightweight display manager shell)"
-        echo "  2) Noctalia-Shell (modern desktop integration shell)"
+        echo "  1) Noctalia-Shell (modern desktop integration shell, default)"
+        echo "  2) DMS-Shell (lightweight)"
         read -p "Enter choice (1/2): " -e SHELL_CHOICE
         case $SHELL_CHOICE in
-            1)
-                DESKTOP_SHELL="dms"
+            1|"")
+                DESKTOP_SHELL="noctalia"
                 ;;
             2)
-                DESKTOP_SHELL="noctalia"
+                DESKTOP_SHELL="dms"
                 ;;
             *)
                 error "Invalid selection"

@@ -498,10 +498,10 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
     fi
     if [ "$HOST_TYPE" != "server" ]; then
         if [ -z "$WINDOW_MANAGER" ]; then
-            WINDOW_MANAGER="$(prompt_choice "选择窗口管理器" niri hyprland niri)"
+            WINDOW_MANAGER="$(prompt_choice "选择窗口管理器" niri niri hyprland)"
         fi
         if [ -z "$DESKTOP_SHELL" ]; then
-            DESKTOP_SHELL="$(prompt_choice "选择桌面 Shell" noctalia dms noctalia)"
+            DESKTOP_SHELL="$(prompt_choice "选择桌面 Shell" noctalia noctalia dms)"
         fi
     fi
 fi

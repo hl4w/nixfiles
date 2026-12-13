@@ -500,10 +500,10 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
     fi
     if [ "$HOST_TYPE" != "server" ]; then
         if [ -z "$WINDOW_MANAGER" ]; then
-            WINDOW_MANAGER="$(prompt_choice "Select window manager" niri hyprland niri)"
+            WINDOW_MANAGER="$(prompt_choice "Select window manager" niri niri hyprland)"
         fi
         if [ -z "$DESKTOP_SHELL" ]; then
-            DESKTOP_SHELL="$(prompt_choice "Select desktop shell" noctalia dms noctalia)"
+            DESKTOP_SHELL="$(prompt_choice "Select desktop shell" noctalia noctalia dms)"
         fi
     fi
 fi

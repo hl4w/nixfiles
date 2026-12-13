@@ -105,7 +105,7 @@ usage() {
     echo "  -N, --name          指定 flake 配置名称（默认使用主机名）"
     echo
     echo "示例:"
-    echo "  $0 -y -U john -H my-desktop -Q secret -T desktop -W hyprland -S dms"
+    echo "  $0 -y -U john -H my-desktop -Q secret -T desktop -W niri -S noctalia"
     exit 0
 }
 
@@ -430,15 +430,15 @@ else
         if [ -z "$WINDOW_MANAGER" ]; then
             echo
             info "选择窗口管理器:"
-            echo "  1) Hyprland (动态平铺，推荐)"
-            echo "  2) Niri (现代平铺，适合笔记本)"
+            echo "  1) Niri (现代平铺，默认)"
+            echo "  2) Hyprland (动态平铺)"
             read -p "请输入选择 (1/2): " -e WM_CHOICE
             case $WM_CHOICE in
-                1)
-                    WINDOW_MANAGER="hyprland"
+                1|"")
+                    WINDOW_MANAGER="niri"
                     ;;
                 2)
-                    WINDOW_MANAGER="niri"
+                    WINDOW_MANAGER="hyprland"
                     ;;
                 *)
                     error "无效选择"
@@ -449,15 +449,15 @@ else
         if [ -z "$DESKTOP_SHELL" ]; then
             echo
             info "选择桌面 Shell:"
-            echo "  1) DMS-Shell (轻量级显示管理器 Shell)"
-            echo "  2) Noctalia-Shell (现代化桌面集成 Shell)"
+            echo "  1) Noctalia-Shell (现代化桌面集成 Shell，默认)"
+            echo "  2) DMS-Shell (轻量级)"
             read -p "请输入选择 (1/2): " -e SHELL_CHOICE
             case $SHELL_CHOICE in
-                1)
-                    DESKTOP_SHELL="dms"
+                1|"")
+                    DESKTOP_SHELL="noctalia"
                     ;;
                 2)
-                    DESKTOP_SHELL="noctalia"
+                    DESKTOP_SHELL="dms"
                     ;;
                 *)
                     error "无效选择"
