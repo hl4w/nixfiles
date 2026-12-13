@@ -590,6 +590,62 @@ echo "  GPU 类型：     ${GPU_TYPE}"
 echo "------------------------------------------"
 
 # =============================================
+# Patch 预置主机的 desktop 配置
+# 场景：仓库已有 hosts/$HOSTNAME/configuration.nix（如 demo），
+# 但用户显式通过 CLI 传了 -W/-S/-P 想改桌面组合。
+# 不能全量重写（会丢失 demo 的 enableInputMethod=false / docker=false 等精简配置），
+# 只 patch windowManager / shell / polkitAgent 这几个字段。
+#
+# 兼容两种 Nix 写法:
+#   格式 A（demo 用）: desktop.windowManager = "niri";   ← 行级 . 访问
+#   格式 B（install.sh 生成）: desktop = { windowManager = "..."; shell = "..."; };  ← 块级
+#
+# 安全保障: windowManager 仅 hyprland/niri，shell 仅 dms/noctalia，polkitAgent 仅 kde/hyprland，
+# 这些值不含 sed 特殊字符（/ & 换行）。
+# =============================================
+patch_desktop_options() {
+    local cfg="hosts/$HOSTNAME/configuration.nix"
+    [ ! -f "$cfg" ] && return 0
+
+    local patched=""
+
+    # --- windowManager ---
+    if [ -n "$WINDOW_MANAGER" ]; then
+        # 格式 A: desktop.windowManager = "niri";  → 全局替换字面量
+        sed -i "s/desktop\.windowManager = \"[^\"]*\"/desktop.windowManager = \"$WINDOW_MANAGER\"/" "$cfg"
+        # 格式 B: desktop = { ... windowManager = "niri"; ... };  → 块内替换
+        sed -i "/desktop = {/,/};/s/windowManager = \"[^\"]*\"/windowManager = \"$WINDOW_MANAGER\"/" "$cfg"
+        patched="windowManager=$WINDOW_MANAGER"
+    fi
+
+    # --- shell ---
+    if [ -n "$DESKTOP_SHELL" ]; then
+        sed -i "s/desktop\.shell = \"[^\"]*\"/desktop.shell = \"$DESKTOP_SHELL\"/" "$cfg"
+        sed -i "/desktop = {/,/};/s/shell = \"[^\"]*\"/shell = \"$DESKTOP_SHELL\"/" "$cfg"
+        if [ -n "$patched" ]; then
+            patched="$patched, shell=$DESKTOP_SHELL"
+        else
+            patched="shell=$DESKTOP_SHELL"
+        fi
+    fi
+
+    # --- polkitAgent ---
+    if [ -n "$POLKIT_AGENT" ]; then
+        sed -i "s/desktop\.polkitAgent = \"[^\"]*\"/desktop.polkitAgent = \"$POLKIT_AGENT\"/" "$cfg"
+        sed -i "/desktop = {/,/};/s/polkitAgent = \"[^\"]*\"/polkitAgent = \"$POLKIT_AGENT\"/" "$cfg"
+        if [ -n "$patched" ]; then
+            patched="$patched, polkitAgent=$POLKIT_AGENT"
+        else
+            patched="polkitAgent=$POLKIT_AGENT"
+        fi
+    fi
+
+    if [ -n "$patched" ]; then
+        info "已 patch hosts/$HOSTNAME/configuration.nix 桌面配置: $patched"
+    fi
+}
+
+# =============================================
 # 创建主机配置目录
 # 关键语义:
 #   默认主机目录已存在 → 保留现有配置（比如仓库里预装的 demo 精简版）
@@ -624,6 +680,18 @@ if [ "$SKIP_CONFIG_GEN" != "true" ]; then
     mkdir -p "hosts/$HOSTNAME"
 else
     info "跳过配置生成（使用现有 hosts/$HOSTNAME/）"
+fi
+
+# 预置主机 + 用户显式传了桌面参数 → patch 现有 configuration.nix 中的 desktop 字段
+# 不能全量重写（会丢失 demo 的 enableInputMethod=false / docker=false 等精简配置）
+if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
+    NEED_PATCH="false"
+    [ -n "$WINDOW_MANAGER" ] && NEED_PATCH="true"
+    [ -n "$DESKTOP_SHELL" ] && NEED_PATCH="true"
+    [ -n "$POLKIT_AGENT" ] && NEED_PATCH="true"
+    if [ "$NEED_PATCH" = "true" ]; then
+        patch_desktop_options
+    fi
 fi
 
 # =============================================
