@@ -278,7 +278,7 @@ desktop.shell = "dms";       // or "noctalia"
 
 ### How do I configure input method (Chinese)?
 
-The input engine is WowType (sentence pinyin, fcitx5 addon), provided by the flake input `wowtype` and wired up in `modules/input-method/default.nix`. Run `wowtype-config --add-to-group` once to add it to the input method list, then `fcitx5 -r` or log in again. The Catppuccin theme is configured in the same file.
+The input engine is WowType (sentence pinyin, fcitx5 addon), provided by the flake input `wowtype`. System-level package wiring is in `modules/input-method/default.nix`. The default engine + input list are **declaratively written** to `~/.config/fcitx5/profile` by Home Manager (`home/common/input-method.nix`) — WowType is set as DefaultIM automatically after rebuild, no manual `wowtype-config --add-to-group` needed anymore. The Catppuccin classicui theme is also declared there via HM native `settings.addons.classicui.globalSection.Theme` (mocha-mauve dark).
 
 ### How do I use the wallpaper auto-color feature?
 

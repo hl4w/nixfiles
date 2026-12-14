@@ -137,7 +137,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `services/virtualisation.nix` | Docker（默认 false）+ Libvirt（默认 false）+ VMware/VirtualBox/QEMU guest agent（mkDefault true，自动探测） |
 | `boot/default.nix` | UEFI 启动，使用 systemd-boot，保留 3 个启动项，静默启动参数 |
 | `boot/plymouth.nix` | Plymouth 启动动画配置（配合 systemd initrd） |
-| `input-method/default.nix` | Fcitx5 + WowType 输入法（仅 Wayland），含 Catppuccin 主题；WowType 整句拼音引擎（`inputs.wowtype`，装为 fcitx5 addon，首次需执行 `wowtype-config --add-to-group` 加入输入法列表） |
+| `input-method/default.nix` | Fcitx5 + WowType 输入法（仅 Wayland），含 Catppuccin 主题；WowType 整句拼音引擎（`inputs.wowtype`，装为 fcitx5 addon）。默认引擎 + 输入法列表由 Home Manager 层 `home/common/input-method.nix` 声明式写入 ~/.config/fcitx5/profile，替代原先的手动 `wowtype-config --add-to-group` 步骤 |
 | `desktops/desktop.nix` | 桌面环境配置模块（动态选择窗口管理器和桌面 shell） |
 | `desktops/hyprland.nix` | Hyprland 系统级安装（programs.hyprland） |
 | `desktops/niri.nix` | Niri 系统级安装（programs.niri） |

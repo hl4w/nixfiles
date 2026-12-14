@@ -138,7 +138,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `services/virtualisation.nix` | Docker (default false) + Libvirt (default false) + VMware/VirtualBox/QEMU guest agent (mkDefault true, auto-detected) |
 | `boot/default.nix` | UEFI boot with systemd-boot, keep 3 boot entries, quiet boot parameters |
 | `boot/plymouth.nix` | Plymouth boot animation configuration (with systemd initrd) |
-| `input-method/default.nix` | Fcitx5 + WowType input method (Wayland only) with Catppuccin theme; WowType sentence-based pinyin engine (`inputs.wowtype`, installed as a fcitx5 addon — run `wowtype-config --add-to-group` once to add it to the input method list) |
+| `input-method/default.nix` | Fcitx5 + WowType input method (Wayland only) with Catppuccin theme; WowType sentence-based pinyin engine (`inputs.wowtype`, installed as a fcitx5 addon). Default engine + input list are declaratively written to ~/.config/fcitx5/profile via Home Manager (`home/common/input-method.nix`), replacing the old manual `wowtype-config --add-to-group` step |
 | `desktops/desktop.nix` | Desktop environment configuration module (dynamic window manager and shell selection) |
 | `desktops/hyprland.nix` | Hyprland system-level install (programs.hyprland) |
 | `desktops/niri.nix` | Niri system-level install (programs.niri) |

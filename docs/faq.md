@@ -274,7 +274,7 @@ desktop.shell = "dms";       // 或 "noctalia"
 
 ### 如何配置输入法（中文）？
 
-输入法引擎为 WowType（整句拼音，fcitx5 addon），由 flake input `wowtype` 提供，装在 `modules/input-method/default.nix`。首次启用需执行 `wowtype-config --add-to-group` 加入输入法列表，之后 `fcitx5 -r` 或重新登录生效。Catppuccin 主题切换在同文件内配置。
+输入法引擎为 WowType（整句拼音，fcitx5 addon），由 flake input `wowtype` 提供。系统级装在 `modules/input-method/default.nix`，默认引擎 + 输入法列表由 HM 层 `home/common/input-method.nix` **声明式写入** `~/.config/fcitx5/profile`（WowType 作为 DefaultIM），rebuild 后自动生效，无需再手动跑 `wowtype-config --add-to-group`。Catppuccin classicui 主题也由同文件 HM 原生 `settings.addons.classicui.globalSection.Theme` 声明（mocha-mauve 深色）。
 
 ### 如何使用壁纸自动取色功能？
 

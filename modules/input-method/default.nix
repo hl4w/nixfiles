@@ -26,7 +26,7 @@ in
             qt6Packages.fcitx5-chinese-addons # 中文扩展（云拼音、仓颉等，WowType 已提供核心拼音）
             fcitx5-gtk                       # GTK 应用支持
             qt6Packages.fcitx5-qt           # Qt6 应用支持（NixOS 26.05）
-            wowtype                         # WowType 整句拼音（需首次执行 wowtype-config --add-to-group）
+            wowtype                         # WowType 整句拼音（默认引擎，HM 层声明式 profile 配置）
           ];
         };
       };
@@ -46,8 +46,9 @@ in
       "/share/fcitx5/themes"
     ];
 
-    # 首次启用 WowType：部署后执行一次 `wowtype-config --add-to-group`
-    # 把 WowType 写入 fcitx5 的输入法列表（写入 ~/.config/fcitx5/profile，运行时状态，
-    # 不在本仓库声明式管理范围内），随后 `fcitx5 -r` 或重新登录生效。
+    # 默认引擎 WowType + 输入法列表由 Home Manager 层
+    # home/common/input-method.nix 声明式配置（HM settings.inputMethod），
+    # 生成 ~/.config/fcitx5/profile，替代原先的 wowtype-config --add-to-group 手动步骤。
+    # classicui 主题也由 HM settings.addons.classicui.globalSection 声明。
   };
 }

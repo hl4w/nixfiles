@@ -1,20 +1,36 @@
-# Home Manager 输入法配置 — Fcitx5 classicui 主题
+# Home Manager 输入法配置 — Fcitx5 声明式配置
 # 系统级 fcitx5 框架在 modules/input-method/default.nix（NixOS 层），
-# 用户态配置在本文件（HM 层）。
+# 用户态配置在本文件（HM 层）。HM release-26.05 提供完整的 i18n.inputMethod.fcitx5 模块。
 #
-# 注意: Wayland 下 fcitx5 默认用 waylandim（不是 classicui）。
-# classicui.conf 只在 classicui 被加载时生效，Wayland 默认不会加载它。
-# 如果以后需要 classicui 样式，在 fcitx5-configtool 里手动启用 classicui 即可。
+# WowType 默认引擎和 classicui 主题都用 HM 原生 settings 声明式管理，
+# 不再需要手动执行 `wowtype-config --add-to-group`（两者生成同一个文件 ~/.config/fcitx5/profile）。
+#
+# 注意: Wayland 下 fcitx5 默认用 waylandim（不是 classicui），classicui.conf 只在
+# 用户手动在 fcitx5-configtool 里启用 classicui 时生效。主题配置保留以便随时可用。
+#
+# catppuccin-fcitx5 主题格式: catppuccin-{flavor}-{accent}
+#   flavor: latte (浅) / frappe / macchiato / mocha (最深)
+#   accent: mauve / rosewater / pink / flamingo / red / maroon / peach /
+#           yellow / green / teal / sky / sapphire / blue / lavender
 { lib, ... }:
 
 {
-  # Catppuccin classicui 主题配置
-  # Theme 值格式: catppuccin-{flavor}-{accent}
-  #   flavor: latte / frappe / macchiato / mocha
-  #   accent: rosewater / flamingo / pink / mauve / red / maroon / peach / yellow / green / teal / sky / sapphire / blue / lavender
-  #   默认: catppuccin-mocha-mauve
-  xdg.configFile."fcitx5/conf/classicui.conf".text = ''
-    [ClassicUI]
-    Theme=catppuccin-mocha-mauve
-  '';
+  # ① 声明式配置输入法列表 + 默认引擎（替代手动 wowtype-config --add-to-group）
+  #    生成 ~/.config/fcitx5/profile — HM 完全覆盖，不是追加
+  i18n.inputMethod.fcitx5.settings.inputMethod = {
+    GroupOrder."0" = "Default";
+    "Groups/0" = {
+      Name = "Default";
+      "Default Layout" = "us";
+      DefaultIM = "wowtype";                 # ← WowType 设为默认引擎
+    };
+    "Groups/0/Items/0" = { Name = "keyboard-us"; Layout = ""; };
+    "Groups/0/Items/1" = { Name = "wowtype"; Layout = ""; };
+  };
+
+  # ② classicui 主题（HM 原生方式替代 xdg.configFile."fcitx5/conf/classicui.conf"）
+  #    生成 ~/.config/fcitx5/conf/classicui.conf，INI [ClassicUI] section
+  #    mocha 是 Catppuccin 最深色 flavor，mauve 为 accent
+  i18n.inputMethod.fcitx5.settings.addons.classicui.globalSection.Theme =
+    "catppuccin-mocha-mauve";
 }
