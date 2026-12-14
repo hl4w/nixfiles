@@ -113,13 +113,21 @@ ensure_nix_conf_cache() {
 
     # 和 flake.nix outputs 的 substituters / trusted-public-keys 完全一致
     mkdir -p /etc/nix
-    cat > "$cfg" << 'NIXCONF_EOF'
+    # 双重保险: { ... } 2>/dev/null 吞掉任何写入错误（bash 重定向在打开文件时就可能失败）
+    { cat > "$cfg" << 'NIXCONF_EOF'
 # HL4W 仓库自动写入 —— 首次 rebuild 专用，正式系统部署后会被
 # modules/system/default.nix 的 nix.settings 覆盖（声明式）
 substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
 trusted-public-keys = lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 NIXCONF_EOF
+    } 2>/dev/null || true
+
+    # 再确认一下写入是否真的成功
+    if ! [ -f "$cfg" ] || ! grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
+        warn "写入 $cfg 失败（Read-only file system？）— 跳过 LAN 缓存预配置"
+        return 0
+    fi
 
     # daemon 已在跑就重载
     if [ -S /nix/var/nix/daemon-socket/socket ] 2>/dev/null; then

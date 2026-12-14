@@ -53,10 +53,14 @@ ensure_nix_conf_cache() {
     fi
 
     # /etc/nix not writable (declarative NixOS system, read-only) → skip
-    # setup-disk.sh only runs on Live ISO where /etc/nix is writable;
-    # this guards against accidental invocation on deployed systems
     if ! [ -w /etc/nix ]; then
         warn "/etc/nix not writable — skipping LAN cache pre-config (declarative system)"
+        return 0
+    fi
+
+    # File exists but not writable (Live ISO /etc/nix/nix.conf may be read-only or bind mount)
+    if [ -f "$cfg" ] && ! [ -w "$cfg" ]; then
+        warn "$cfg exists but is not writable — skipping LAN cache pre-config (possible read-only mount)"
         return 0
     fi
 
@@ -64,13 +68,22 @@ ensure_nix_conf_cache() {
 
     # Must match flake.nix outputs substituters / trusted-public-keys exactly
     mkdir -p /etc/nix
-    cat > "$cfg" << 'NIXCONF_EOF'
+    # Belt-and-suspenders: { ... } 2>/dev/null swallows any write error
+    # (bash redirection fails at file-open time, before the command runs)
+    { cat > "$cfg" << 'NIXCONF_EOF'
 # Written by HL4W scripts — first-rebuild only; after deploy it will be
 # fully overridden by modules/system/default.nix nix.settings (declarative)
 substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
 trusted-public-keys = lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 NIXCONF_EOF
+    } 2>/dev/null || true
+
+    # Verify write actually succeeded
+    if ! [ -f "$cfg" ] || ! grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
+        warn "Write to $cfg failed (Read-only file system?) — skipping LAN cache pre-config"
+        return 0
+    fi
 
     # Reload daemon if running so it picks up new config immediately
     if [ -S /nix/var/nix/daemon-socket/socket ] 2>/dev/null; then
