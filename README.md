@@ -174,6 +174,9 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 欢迎提交 issue 或 PR。贡献前请先阅读项目架构文档，确保理解系统层 / 用户层的严格边界。
 
+- **提交 Issue**：仓库内 `.gitea/ISSUE_TEMPLATE/` 提供 Bug 报告、功能请求、使用问题三种模板，Gitea 会自动弹出选择器。安装 / 配置类问题请先查阅 [FAQ](docs/faq.md) 再提 Issue
+- **提交 PR**：commit 必须遵循 Conventional Commits 规范（`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`）
+
 ## 许可证
 
 本项目基于 **GNU General Public License v3.0**。详见 [LICENSE](./LICENSE)。

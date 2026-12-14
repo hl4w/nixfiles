@@ -1,0 +1,22 @@
+# Gitea Issue Templates
+# Gitea 1.21+ 自动识别 .gitea/ISSUE_TEMPLATE/ 目录
+# 文件命名规范：小写 + 下划线 + .md
+
+selected_labels:
+  - bug
+  - enhancement
+  - question
+
+# 当用户点 New Issue 时，先显示这个入口选择器，而不是直接空白表单
+blank_issues_enabled: false  # 不允许空白 Issue，强制用模板
+
+contact_links:
+  - name: 阅读 FAQ
+    url: https://git.hl4w.com/hl4w/nixfiles/src/branch/master/docs/faq.md
+    about: 高频问题的答案（包安装、Docker、NVIDIA、WM 切换等）先查这里
+  - name: 安装指南
+    url: https://git.hl4w.com/hl4w/nixfiles/src/branch/master/docs/migration.md
+    about: 全新安装 demo 主机或迁移现有 NixOS
+  - name: Demo 快速测试
+    url: https://git.hl4w.com/hl4w/nixfiles/src/branch/master/docs/demo.md
+    about: QEMU / VMware / VirtualBox 下 demo 主机的 Hypervisor 适配

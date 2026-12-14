@@ -174,6 +174,9 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 PRs and issues welcome. Before contributing, please read the architecture docs to understand the strict system-level vs user-level boundary.
 
+- **File an Issue**: `.gitea/ISSUE_TEMPLATE/` ships three templates — Bug Report, Feature Request, and Question. Gitea shows a selector when you click New Issue. For install/config questions please check the [FAQ](docs/faq_en.md) first
+- **Submit a PR**: Commit messages must follow Conventional Commits (`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`)
+
 ## License
 
 This project is licensed under the **GNU General Public License v3.0**. See [LICENSE](./LICENSE).
