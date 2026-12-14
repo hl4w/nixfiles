@@ -137,24 +137,26 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## Components
 
-| Category | NixOS (Wayland) |
-|:---|:---|
-| Display manager | SDDM + sddm-astronaut |
-| Window manager | Hyprland · Niri |
-| Desktop shell | Noctalia · DMS Shell |
-| Terminal emulator | foot · kitty · alacritty |
-| Shell | zsh · bash |
-| Editors / IDE | vscodium · Neovim |
-| Languages | Nix · C/C++ · Go · Python · Rust · JS/TS |
-| Color scheme | Adwaita-dark (overridable) |
-| Networking | NetworkManager · systemd-resolved |
-| Input method | Fcitx5 + WowType |
-| System monitor | btop · fastfetch |
-| File manager | Nemo · yazi |
-| Media player | VLC |
-| Image viewer | Loupe |
-| Fonts | Noto Sans / Serif CJK · JetBrains Mono |
-| Filesystem & Encryption | GPT + systemd-boot EFI · encryption via `-e` flag |
+| Category | Components | Layer | Config Location |
+|:---|:---|:---|:---|
+| Display manager | SDDM + sddm-astronaut | System | `modules/desktops/sddm.nix` |
+| Window manager | Hyprland · Niri | System (overridable per host) | `modules/desktops/hyprland.nix` / `niri.nix` · **Host** `desktop.windowManager = ...` |
+| Desktop shell | Noctalia · DMS Shell | System (overridable per host) | `modules/desktops/shell-noctalia.nix` · **Host** `desktop.shell = ...` |
+| Terminal emulator | foot · kitty · alacritty | User | `home/common/apps.nix` |
+| Shell | zsh · bash + Starship | User | `home/common/shell.nix` |
+| Editors / IDE | vscodium · Neovim | User | `home/common/editor.nix` |
+| Dev tools | clangd · gopls · rust-analyzer · pyright | User | `home/common/dev-lsp.nix` |
+| CLI tools | eza · bat · rg · fzf · yazi · btop · fastfetch | User | `home/common/cli.nix` |
+| GUI apps | VLC · Loupe · Nemo · Firefox · Keepassxc | User | `home/common/apps.nix` |
+| Color scheme | Adwaita-dark (overridable) | System (overridable) | `modules/desktops/theme-options.nix` · Host `desktop.accentHex` |
+| Networking | NetworkManager · systemd-resolved | System | `modules/services/network.nix` |
+| Input method | Fcitx5 + WowType | System + HM | **System** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
+| Docker | Off by default | Host override | `modules/services/virtualisation.nix` · **Host** `virtualisation.docker.enable = true` |
+| NVIDIA | Off by default (open-kernel-module for RTX 40+) | Host override | `modules/hardware/nvidia.nix` · **Host** `hardware.nvidia.enable = true` |
+| Fonts | Noto Sans / Serif CJK · JetBrains Mono | System | `modules/system/fonts.nix` |
+| Filesystem & Encryption | GPT + systemd-boot EFI · encryption via `-e` flag | Install-time | `setup-disk.sh -e` |
+
+> **Layer legend**: System-level packages go in `modules/**.nix` under `system.packages` — shared by all users. User-level packages go in `home/common/*.nix` under `home.packages` — tied to the current user's Home Manager config. Entries marked "Off by default" (Docker, NVIDIA) use `lib.mkDefault false` — don't edit the module; override in your host's `configuration.nix`.
 
 ## Documentation
 

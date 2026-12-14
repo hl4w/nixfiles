@@ -137,24 +137,26 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ## 组件
 
-| 分类 | NixOS（Wayland） |
-|:---|:---|
-| 显示管理器 | SDDM + sddm-astronaut |
-| 窗口管理器 | Hyprland · Niri（可任选） |
-| 桌面 Shell | Noctalia · DMS Shell（可任选） |
-| 终端模拟器 | foot · kitty · alacritty |
-| Shell | zsh · bash |
-| 编辑器 / IDE | vscodium · Neovim |
-| 开发语言 | Nix · C/C++ · Go · Python · Rust · JS/TS |
-| 配色方案 | Adwaita-dark（可覆盖） |
-| 网络管理 | NetworkManager · systemd-resolved |
-| 输入法 | Fcitx5 + WowType |
-| 系统监控 | btop · fastfetch |
-| 文件管理器 | Nemo · yazi |
-| 媒体播放器 | VLC |
-| 图片查看器 | Loupe |
-| 字体 | Noto Sans / Serif CJK · JetBrains Mono |
-| 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 |
+| 分类 | 组件 | 层级 | 配置位置 |
+|:---|:---|:---|:---|
+| 显示管理器 | SDDM + sddm-astronaut | 系统级 | `modules/desktops/sddm.nix` |
+| 窗口管理器 | Hyprland · Niri（可任选） | 系统级（主机覆盖） | `modules/desktops/hyprland.nix` / `niri.nix` · **主机** `desktop.windowManager = ...` |
+| 桌面 Shell | Noctalia · DMS Shell（可任选） | 系统级（主机覆盖） | `modules/desktops/shell-noctalia.nix` · **主机** `desktop.shell = ...` |
+| 终端模拟器 | foot · kitty · alacritty | 用户级 | `home/common/apps.nix` |
+| Shell | zsh · bash + Starship | 用户级 | `home/common/shell.nix` |
+| 编辑器 / IDE | vscodium · Neovim | 用户级 | `home/common/editor.nix` |
+| 开发工具 | clangd · gopls · rust-analyzer · pyright | 用户级 | `home/common/dev-lsp.nix` |
+| CLI 工具 | eza · bat · rg · fzf · yazi · btop · fastfetch | 用户级 | `home/common/cli.nix` |
+| GUI 应用 | VLC · Loupe · Nemo · Firefox · Keepassxc | 用户级 | `home/common/apps.nix` |
+| 配色方案 | Adwaita-dark（可覆盖） | 系统级（可覆盖） | `modules/desktops/theme-options.nix` · 主机 `desktop.accentHex` |
+| 网络管理 | NetworkManager · systemd-resolved | 系统级 | `modules/services/network.nix` |
+| 输入法 | Fcitx5 + WowType | 系统级 + HM | **系统** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
+| Docker | 默认关闭 | 主机覆盖 | `modules/services/virtualisation.nix` · **主机** `virtualisation.docker.enable = true` |
+| NVIDIA | 默认关闭（open-kernel-module RTX 40+ 支持） | 主机覆盖 | `modules/hardware/nvidia.nix` · **主机** `hardware.nvidia.enable = true` |
+| 字体 | Noto Sans / Serif CJK · JetBrains Mono | 系统级 | `modules/system/fonts.nix` |
+| 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 | 安装时 | `setup-disk.sh -e` |
+
+> **层级说明**：系统级包进 `modules/**.nix` 的 `system.packages`，所有用户共享；用户级包进 `home/common/*.nix` 的 `home.packages`，跟随当前用户的 Home Manager 配置。mkDefault = false 的条目（Docker、NVIDIA）不改模块文件，只在你自己主机的 `configuration.nix` 里 override。
 
 ## 文档导航
 
