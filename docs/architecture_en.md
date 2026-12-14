@@ -259,8 +259,8 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 The diagram below shows the complete call chain from `flake.nix` declaration through to Hyprland/Niri launching the desktop shell at runtime. **Two independent module systems (NixOS + Home Manager)** are bridged by `home-manager.nixosModules.home-manager`; `sharedModules` only injects `allowUnfree` — desktop options are read directly from the NixOS config tree via `osConfig`.
 
 ```mermaid
-%%{init: { "flowchart": { "nodeSpacing": 60, "rankSpacing": 70 }, "themeVariables": { "fontSize": "22px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#f5f5f5", "edgeLabelBackground": "#1e1e1e", "edgeLabelColor": "#f5f5f5", "subgraphTitleColor": "#7eb8c9" } } }%%
-flowchart TB
+%%{init: { "flowchart": { "nodeSpacing": 55, "rankSpacing": 60 }, "themeVariables": { "fontSize": "22px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#2a2a2a", "edgeLabelBackground": "#ffffff", "edgeLabelColor": "#333333", "subgraphTitleColor": "#4a90a8" } } }%%
+flowchart LR
     subgraph FLAKE["Flake Entry"]
         A["flake.nix<br/>readDir ./hosts"] --> B["nixosConfigurations<br/>demo / alice / ..."]
     end
@@ -291,10 +291,10 @@ flowchart TB
     WM -- "dynamic select windowManager" --> D4
     F -.->|HM independent module system| G
 
-    style FILL fill:#2b2b2b,stroke:#7eb8c9,stroke-width:3px,color:#e0e0e0
-    style NIXOS fill:#1e1e1e,stroke:#c98b7e,stroke-width:3px,color:#e0e0e0
-    style HM fill:#1e1e1e,stroke:#a0c98b,stroke-width:3px,color:#e0e0e0
-    style RUNTIME fill:#1e1e1e,stroke:#c9b57e,stroke-width:3px,color:#e0e0e0
+    style FILL fill:#f0f4f8,stroke:#4a90a8,stroke-width:2px,color:#2a2a2a
+    style NIXOS fill:#fff8f5,stroke:#c97e5e,stroke-width:2px,color:#2a2a2a
+    style HM fill:#f5fff5,stroke:#5ea87e,stroke-width:2px,color:#2a2a2a
+    style RUNTIME fill:#fffdf0,stroke:#c9a54e,stroke-width:2px,color:#2a2a2a
 ```
 
 > **Why do HM modules read `osConfig.desktop.shell` instead of registering the same option on the HM side?**

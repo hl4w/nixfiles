@@ -258,8 +258,8 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 下面这张图展示了从 `flake.nix` 声明到运行时 Hyprland/Niri 启动桌面 Shell 的完整调用链。**两个独立模块系统（NixOS + Home Manager）** 通过 `home-manager.nixosModules.home-manager` 桥接，`sharedModules` 只注入 `allowUnfree`，desktop option 直接从 NixOS config 树读取。
 
 ```mermaid
-%%{init: { "flowchart": { "nodeSpacing": 60, "rankSpacing": 70 }, "themeVariables": { "fontSize": "22px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#f5f5f5", "edgeLabelBackground": "#1e1e1e", "edgeLabelColor": "#f5f5f5", "subgraphTitleColor": "#7eb8c9" } } }%%
-flowchart TB
+%%{init: { "flowchart": { "nodeSpacing": 55, "rankSpacing": 60 }, "themeVariables": { "fontSize": "22px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#2a2a2a", "edgeLabelBackground": "#ffffff", "edgeLabelColor": "#333333", "subgraphTitleColor": "#4a90a8" } } }%%
+flowchart LR
     subgraph FLAKE["Flake 入口"]
         A["flake.nix<br/>readDir ./hosts"] --> B["nixosConfigurations<br/>demo / alice / ..."]
     end
@@ -290,10 +290,10 @@ flowchart TB
     WM -- "动态选 windowManager" --> D4
     F -.->|HM 独立模块系统| G
 
-    style FILL fill:#2b2b2b,stroke:#7eb8c9,stroke-width:3px,color:#e0e0e0
-    style NIXOS fill:#1e1e1e,stroke:#c98b7e,stroke-width:3px,color:#e0e0e0
-    style HM fill:#1e1e1e,stroke:#a0c98b,stroke-width:3px,color:#e0e0e0
-    style RUNTIME fill:#1e1e1e,stroke:#c9b57e,stroke-width:3px,color:#e0e0e0
+    style FILL fill:#f0f4f8,stroke:#4a90a8,stroke-width:2px,color:#2a2a2a
+    style NIXOS fill:#fff8f5,stroke:#c97e5e,stroke-width:2px,color:#2a2a2a
+    style HM fill:#f5fff5,stroke:#5ea87e,stroke-width:2px,color:#2a2a2a
+    style RUNTIME fill:#fffdf0,stroke:#c9a54e,stroke-width:2px,color:#2a2a2a
 ```
 
 > **为什么 Home Manager 模块读 `osConfig.desktop.shell` 而不是自己注册同名 option？**
