@@ -100,6 +100,7 @@ usage() {
     echo "  -f, --force         Force overwrite of existing host config (default: keep as-is)"
     echo "  -U, --username      Specify username"
     echo "  -H, --hostname      Specify hostname"
+    echo "  -Q, --password      Specify initial login password (written to shadow by nixos-install; passwd changes it later)"
     echo "  -G, --git-user      Specify Git username"
     echo "  -E, --git-email     Specify Git email"
     echo "  -T, --host-type     Specify host type: desktop/laptop/server"
@@ -116,6 +117,7 @@ usage() {
 # Defaults
 USERNAME=""
 HOSTNAME=""
+INITIAL_PASSWORD=""
 FLAKE_NAME=""
 FORCE_OVERWRITE="false"
 GIT_USERNAME=""
@@ -150,6 +152,11 @@ while [[ $# -gt 0 ]]; do
         -H|--hostname)
             [ -n "${2:-}" ] || error "Option $1 requires a hostname argument"
             HOSTNAME="$2"
+            shift 2
+            ;;
+        -Q|--password)
+            [ -n "${2:-}" ] || error "Option $1 requires a password argument"
+            INITIAL_PASSWORD="$2"
             shift 2
             ;;
         -G|--git-user)
@@ -220,19 +227,98 @@ fi
 if [ "$NON_INTERACTIVE" = "true" ]; then
     [ -n "$USERNAME" ] || error "Non-interactive mode requires -U/--username"
     [ -n "$HOSTNAME" ] || error "Non-interactive mode requires -H/--hostname"
-    [ -n "$HOST_TYPE_NAME" ] || error "Non-interactive mode requires -T/--host-type"
     [ -n "$FLAKE_NAME" ] || FLAKE_NAME="$HOSTNAME"
     [ -n "$GIT_USERNAME" ] || GIT_USERNAME="$USERNAME"
     [ -n "$GIT_EMAIL" ] || GIT_EMAIL="$USERNAME@example.com"
-    if [ "$HOST_TYPE_NAME" != "server" ]; then
-        [ -n "$WINDOW_MANAGER" ] || error "Non-interactive mode requires -W/--wm"
-        [ -n "$DESKTOP_SHELL" ] || error "Non-interactive mode requires -S/--shell"
+    # Pre-built host (repository already has hosts/$HOSTNAME, no -f): skip host-type/wm/shell
+    if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ]; then
+        [ -n "$HOST_TYPE_NAME" ] || HOST_TYPE_NAME="desktop"
+        [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
+    else
+        [ -n "$HOST_TYPE_NAME" ] || error "Non-interactive mode requires -T/--host-type"
+        if [ "$HOST_TYPE_NAME" != "server" ]; then
+            [ -n "$WINDOW_MANAGER" ] || error "Non-interactive mode requires -W/--wm"
+            [ -n "$DESKTOP_SHELL" ] || error "Non-interactive mode requires -S/--shell"
+        fi
         [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
     fi
 else
     # Interactive input (if not provided via arguments)
     info "Please enter the following configuration:"
     echo
+fi
+
+# Determine whether this is a new host creation or an update of an existing host
+# - New: hosts/$HOSTNAME/configuration.nix does not exist → password is required
+# - Update: file already exists → password is optional (nixos-rebuild won't overwrite shadow)
+# - Pre-built: file exists with password = "..." non-null → reuse preset, skip prompts
+HOST_EXISTS=0
+if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
+    HOST_EXISTS=1
+    info "Existing host config detected — update mode, password field can be skipped"
+else
+    info "New host configuration"
+fi
+
+# Pre-built host flag: repository has hosts/$HOSTNAME and -f/--force was NOT specified
+# Such hosts (e.g. demo) ship desktop.windowManager/shell/password in the repo,
+# so skip interactive prompts for HOST_TYPE/WM/SHELL/POLKIT
+PREBUILT_HOST="false"
+if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
+    PREBUILT_HOST="true"
+fi
+
+# Check whether the target host configuration.nix has a preset password (non-null, non-empty)
+# Outputs the preset password value; silently returns if none or password=null
+detect_preset_password() {
+    local cfg="hosts/$HOSTNAME/configuration.nix"
+    [ ! -f "$cfg" ] && return
+    local line
+    line=$(grep -E '^\s*password\s*=' "$cfg" | head -1)
+    [ -z "$line" ] && return
+    local pwd
+    pwd=$(echo "$line" | sed -n 's/.*password\s*=\s*"\([^"]*\)".*/\1/p')
+    [ -n "$pwd" ] && echo "$pwd"
+}
+
+# Initial login password
+# Priority: CLI -Q flag > preset password (hosts/$HOSTNAME/configuration.nix) > interactive prompt
+# - New host: empty password → error (SDDM/tty won't let you log in with an empty shadow field)
+# - Update host: empty password → write password = null (NixOS rebuild won't touch shadow)
+# - Pre-built host: password = "xxx" (non-null, non-empty) detected → auto-reuse, skip prompt
+if [ -z "$INITIAL_PASSWORD" ]; then
+    if PRESET_PASSWORD=$(detect_preset_password); then
+        info "Preset password found in hosts/$HOSTNAME/configuration.nix, skipping interactive prompt"
+        INITIAL_PASSWORD="$PRESET_PASSWORD"
+    elif [ "$NON_INTERACTIVE" = "true" ]; then
+        # Non-interactive mode: -Q missing
+        if [ "$HOST_EXISTS" -eq 0 ]; then
+            error "Non-interactive mode requires -Q/--password for new hosts (empty password is not allowed)"
+        fi
+        # Update mode: skip is allowed, leave empty
+    else
+        # Interactive prompt
+        if [ "$HOST_EXISTS" -eq 0 ]; then
+            # New host: password is mandatory
+            while true; do
+                read -rsp "Initial login password (required, used by SDDM/tty): " INITIAL_PASSWORD
+                echo
+                if [ -n "$INITIAL_PASSWORD" ]; then
+                    read -rsp "Confirm password: " INITIAL_PASSWORD_CONFIRM
+                    echo
+                    [ "$INITIAL_PASSWORD" = "$INITIAL_PASSWORD_CONFIRM" ] && break
+                    warn "Passwords do not match, please try again"
+                    INITIAL_PASSWORD=""
+                else
+                    warn "Password cannot be empty"
+                fi
+            done
+        else
+            # Update host: password is optional
+            read -rsp "Initial login password (leave empty to keep existing): " INITIAL_PASSWORD
+            echo
+        fi
+    fi
 fi
 
 if [ -z "$USERNAME" ]; then
@@ -297,6 +383,27 @@ fi
 if ! [[ "$GIT_EMAIL" =~ ^.+@.+\..+$ ]]; then
     error "Git email '$GIT_EMAIL' has invalid format"
 fi
+
+# =============================================
+# Host type / window manager / desktop shell / polkit agent
+# Pre-built host (PREBUILT_HOST=true): skip all interactive prompts — the
+# repository configuration.nix already has desktop.windowManager/shell set.
+# If the user explicitly passed -T/-W/-S/-P, those values are still used.
+# =============================================
+
+if [ "$PREBUILT_HOST" = "true" ]; then
+    # Pre-built host: skip HOST_TYPE/WM/SHELL/POLKIT interaction
+    if [ -z "$HOST_TYPE_NAME" ]; then
+        HOST_TYPE_NAME="desktop"
+        info "Pre-built host detected, skipping host type prompt (default: desktop)"
+    fi
+    if [ "$HOST_TYPE_NAME" != "server" ]; then
+        [ -n "$WINDOW_MANAGER" ] || WINDOW_MANAGER="niri"
+        [ -n "$DESKTOP_SHELL" ] || DESKTOP_SHELL="noctalia"
+        [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
+        info "Pre-built host detected, skipping window manager / shell / polkit prompts (using repo defaults)"
+    fi
+else
 
 if [ -z "$HOST_TYPE_NAME" ]; then
     echo
@@ -397,12 +504,14 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
         *) error "Invalid polkit agent: $POLKIT_AGENT (expected: kde/hyprland)" ;;
     esac
 fi
+fi  # closes else branch of PREBUILT_HOST check
 
 echo
 info "Configuration Summary:"
 echo "------------------------------------------"
 echo "Username:        $USERNAME"
 echo "Hostname:        $HOSTNAME"
+echo "Initial password: $([ -n "$INITIAL_PASSWORD" ] && echo "Set" || echo "Not set (empty)")"
 echo "Flake name:      $FLAKE_NAME"
 echo "Host type:       $HOST_TYPE_NAME"
 echo "Window manager:  ${WINDOW_MANAGER:-none}"
@@ -430,7 +539,76 @@ _escape_nix() {
 USERNAME_ESC=$(_escape_nix "$USERNAME")
 GIT_USERNAME_ESC=$(_escape_nix "$GIT_USERNAME")
 GIT_EMAIL_ESC=$(_escape_nix "$GIT_EMAIL")
-unset -f _escape_nix
+
+# Password also needs escaping for double quotes and backslashes, since the Nix
+# string literal wraps it in double quotes
+_escape_nix_string() {
+    local s=$1
+    s=${s//\\/\\\\}   # \ → \\
+    s=${s//\"/\\\"}   # " → \"
+    printf '%s' "$s"
+}
+INITIAL_PASSWORD_ESC=$(_escape_nix_string "$INITIAL_PASSWORD")
+unset -f _escape_nix _escape_nix_string
+
+# =============================================
+# Patch desktop options on a pre-built host with sed
+#
+# Context: pre-built hosts (e.g. demo) ship a hand-tuned configuration.nix
+# with desktop settings already written. When SKIP_CONFIG_GEN=true we do
+# NOT want to overwrite the whole file — that would lose their carefully
+# crafted tweaks (enableInputMethod=false, docker=false, etc.).
+# Instead, if the user explicitly passed -W/-S/-P, we surgically sed only
+# those desktop.* lines, leaving everything else untouched.
+#
+# Supports both Nix styles that appear in host configs:
+#   Style A (demo): desktop.windowManager = "niri";       ← dot-access
+#   Style B (install.sh): desktop = { ... windowManager = "..."; ... };  ← block
+#
+# Safety guarantee: windowManager ∈ {hyprland, niri}, shell ∈ {dms, noctalia},
+# polkitAgent ∈ {kde, hyprland} — none contain sed metacharacters (/ & newline).
+# =============================================
+patch_desktop_options() {
+    local cfg="hosts/$HOSTNAME/configuration.nix"
+    [ ! -f "$cfg" ] && return 0
+
+    local patched=""
+
+    # --- windowManager ---
+    if [ -n "$WINDOW_MANAGER" ]; then
+        # Style A: desktop.windowManager = "niri";  → replace literal globally
+        sed -i "s/desktop\.windowManager = \"[^\"]*\"/desktop.windowManager = \"$WINDOW_MANAGER\"/" "$cfg"
+        # Style B: desktop = { ... windowManager = "niri"; ... };  → replace inside block
+        sed -i "/desktop = {/,/};/s/windowManager = \"[^\"]*\"/windowManager = \"$WINDOW_MANAGER\"/" "$cfg"
+        patched="windowManager=$WINDOW_MANAGER"
+    fi
+
+    # --- shell ---
+    if [ -n "$DESKTOP_SHELL" ]; then
+        sed -i "s/desktop\.shell = \"[^\"]*\"/desktop.shell = \"$DESKTOP_SHELL\"/" "$cfg"
+        sed -i "/desktop = {/,/};/s/shell = \"[^\"]*\"/shell = \"$DESKTOP_SHELL\"/" "$cfg"
+        if [ -n "$patched" ]; then
+            patched="$patched, shell=$DESKTOP_SHELL"
+        else
+            patched="shell=$DESKTOP_SHELL"
+        fi
+    fi
+
+    # --- polkitAgent ---
+    if [ -n "$POLKIT_AGENT" ]; then
+        sed -i "s/desktop\.polkitAgent = \"[^\"]*\"/desktop.polkitAgent = \"$POLKIT_AGENT\"/" "$cfg"
+        sed -i "/desktop = {/,/};/s/polkitAgent = \"[^\"]*\"/polkitAgent = \"$POLKIT_AGENT\"/" "$cfg"
+        if [ -n "$patched" ]; then
+            patched="$patched, polkitAgent=$POLKIT_AGENT"
+        else
+            patched="polkitAgent=$POLKIT_AGENT"
+        fi
+    fi
+
+    if [ -n "$patched" ]; then
+        info "Patched hosts/$HOSTNAME/configuration.nix desktop config: $patched"
+    fi
+}
 
 # =============================================
 # GPU Hardware Detection
@@ -503,6 +681,18 @@ if [ -d "hosts/$HOSTNAME" ]; then
     fi
 fi
 
+# Pre-built host + user explicitly passed desktop flags → patch existing configuration.nix
+# Don't rewrite the whole file (that would lose demo's enableInputMethod=false etc.)
+if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
+    NEED_PATCH="false"
+    [ -n "$WINDOW_MANAGER" ] && NEED_PATCH="true"
+    [ -n "$DESKTOP_SHELL" ] && NEED_PATCH="true"
+    [ -n "$POLKIT_AGENT" ] && NEED_PATCH="true"
+    if [ "$NEED_PATCH" = "true" ]; then
+        patch_desktop_options
+    fi
+fi
+
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
     info "Creating host configuration directory..."
     mkdir -p "hosts/$HOSTNAME"
@@ -557,6 +747,25 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
     # Add "docker" group when Docker daemon is enabled:
     #   extraGroups = [ ... "docker" ];
     shell = pkgs.zsh;
+EOF
+
+# Password line: only written when non-empty
+# New hosts MUST have a password (enforced above); update hosts may skip
+# (preserves existing shadow entry — NixOS rebuild won't touch it)
+if [ -n "$INITIAL_PASSWORD" ]; then
+    cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
+    # Initial password — written to shadow only by nixos-install; nixos-rebuild
+    # will NOT overwrite a changed password. Run 'passwd' after first login.
+    password = "$INITIAL_PASSWORD_ESC";
+EOF
+else
+    # Update mode: skip password field — explicitly write null to say
+    # "don't manage this option", so NixOS rebuild won't clear existing shadow entry
+    echo '    # Password field skipped (update mode) — using existing shadow entry' >> "hosts/$HOSTNAME/configuration.nix"
+    echo '    password = null;' >> "hosts/$HOSTNAME/configuration.nix"
+fi
+
+cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
   };
 
   # Home Manager user binding (written directly by install.sh, no dependency on flake.nix placeholder)
