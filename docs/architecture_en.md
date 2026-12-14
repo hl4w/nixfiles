@@ -212,19 +212,18 @@ The repository is structured around **two orthogonal dimensions** — window man
 ### Global Configuration (nixConfig + outputs)
 
 - **Binary Cache Substituters** (priority from highest to lowest):
-  - LAN local cache (primary): `http://10.3.2.91:5000` — millisecond hits on internal hosts
-  - USTC mirror: `https://mirrors.ustc.edu.cn/nix-channels/store`
+  - USTC mirror (recommended): `https://mirrors.ustc.edu.cn/nix-channels/store`
   - Tsinghua mirror: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
   - BFSU mirror: `https://mirrors.bfsu.edu.cn/nix-channels/store`
   - Official (fallback): `https://cache.nixos.org`
-- **Signing key 3-layer delivery path** (critical!):
-  - **Layer 1: flake.nix outputs let-block** — injected as specialArgs `nixTrustedPublicKeys`
-  - **Layer 2: modules/system/default.nix** — consumed by `nix.settings.trusted-public-keys`, written to deployed system `/etc/nix/nix.conf`
-  - **Layer 3: scripts/*.sh** — `ensure_nix_conf_cache()` writes Live ISO `/etc/nix/nix.conf` BEFORE first rebuild (solves the chicken-and-egg problem)
-  - `nixConfig` no longer carries `trusted-public-keys` — it's a restricted setting, flake-level dispatch is silently dropped by Nix 8.x+ with a `ignoring untrusted flake configuration setting` warning
+  - Custom: prepend your own mirror in `flake.nix` `nixConfig.substituters`
+- **Signature key 2-layer delivery path**:
+  - **Layer 1: flake.nix outputs let-block** — injected as specialArgs `nixSubstituters` / `nixTrustedPublicKeys`
+  - **Layer 2: modules/system/default.nix** — `nix.settings` consumes specialArgs, written to deployed system `/etc/nix/nix.conf` (declarative)
+  - **Live ISO**: when `/etc/nix/nix.conf` does not exist, daemon reads `substituters` and `experimental-features` directly from flake `nixConfig` (NOT restricted, dispatch works). `trusted-public-keys` IS restricted — flake cannot deliver it; write `/etc/nix/nix.conf` manually or let modules/system/default.nix declaratively set it after deploy
+  - `nixConfig` does NOT carry `trusted-public-keys` — it's a restricted setting, flake-level dispatch is silently dropped by Nix 8.x+ with an `ignoring untrusted flake configuration setting` warning
 - **Experimental Features**: Enables `nix-command` and `flakes` (`nixConfig.experimental-features` is NOT restricted — flake dispatch works)
 - **Store Optimization**: `auto-optimise-store` is also restricted — cannot be shipped from flake's nixConfig; set in `modules/system/default.nix` instead
-- **Key list consistency**: All three copies must be identical (flake outputs / modules/system/default.nix / hardcoded in scripts). LAN cache signature verification fails otherwise
 
 ### Auto-discovery and mkHost
 

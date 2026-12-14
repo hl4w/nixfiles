@@ -434,49 +434,34 @@ substituters = [
 ];
 ```
 
-### 如何让 Live ISO 首次 rebuild 就能命中 LAN 缓存？
+### 如何让 Live ISO 首次 rebuild 速度更快？
 
-仓库内置 LAN 缓存 `http://10.3.2.91:5000`（内网机器秒级命中），但首次 rebuild 会遇到一个 chicken-and-egg：
+首次 rebuild 时，系统从 `nixConfig.substituters` 定义的镜像按优先级拉取二进制包：
 
-1. **trusted-public-keys 是 restricted setting** —— flake 的 `nixConfig` 里写它会被 Nix 8.x+ 静默忽略，打印 `ignoring untrusted flake configuration setting`
-2. **正式系统的签名 key 要 rebuild 完后才写入** —— `modules/system/default.nix` 的 `nix.settings.trusted-public-keys` 是 rebuild 之后才生成的 `/etc/nix/nix.conf`
-3. **Live ISO 上没有这个 key** —— 首次 rebuild 时 daemon 不信任 LAN 缓存 → 跳过 → 回退到 cache.nixos.org → 再 fallback 到 GitHub tarball（WowType 等从 GitHub 下载，慢且可能失败）
+```nix
+substituters = [
+  "https://mirrors.ustc.edu.cn/nix-channels/store"  // 中科大（推荐）
+  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  // 清华
+  "https://mirrors.bfsu.edu.cn/nix-channels/store"  // 北外
+  "https://cache.nixos.org"  // 官方（备用）
+];
+trusted-public-keys = [
+  "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+  "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+];
+```
 
-#### 解决方案：三层下发路径（已实现）
+Live ISO 上首次 rebuild 前，`/etc/nix/nix.conf` 还不存在，daemon 会从 flake 的 `nixConfig` 读取 substituters 和 experimental-features（非 restricted，可以下发）。系统部署后，`modules/system/default.nix` 的 `nix.settings` 会声明式写入最终配置，覆盖 daemon 级的临时值。
 
-| 层 | 位置 | 什么时候生效 |
-|---|---|---|
-| 第 1 层 | `flake.nix` outputs let-block → specialArgs | 构建期注入 `nixTrustedPublicKeys` |
-| 第 2 层 | `modules/system/default.nix` nix.settings | **正式系统** deploy 后写入 `/etc/nix/nix.conf`（声明式） |
-| **第 3 层** | `scripts/setup-disk.sh` + `install.sh` 的 `ensure_nix_conf_cache()` | **Live ISO 首次 rebuild 前**直接写 `/etc/nix/nix.conf`（daemon 级生效）|
-
-#### 三层 key 列表必须一致！
-
-三个地方的 key 列表必须完全相同：
-- `flake.nix` outputs let-block 的 `trusted-public-keys`
-- `modules/system/default.nix` 的默认值
-- 两个 setup-disk + 两个 install 脚本里 `ensure_nix_conf_cache()` 硬编码的值
-
-如果 LAN 缓存换签名 key，记得三个地方一起改。
-
-#### 为什么 demo 没问题、新主机有问题？
-
-- **demo 主机**: `desktop.enableInputMethod = false` → 完全不导入 `input-method/default.nix` → WowType flake input 不会被消费 → 不触发任何非官方包下载
-- **新主机**: `desktop.enableInputMethod = true`（默认值）→ 导入 input-method/default.nix → 消费 inputs.wowtype → fetch GitHub tarball → 需要 LAN 缓存签名通过
-
-所以 demo 永远不会暴露这个问题，所有 enableInputMethod=true 的主机都会。
-
-#### 手动修复（脚本版本之前的遗留机器）
+如果 rebuild 非常慢（比如下载 WowType 等 GitHub 包），可以手动在 Live ISO 上写 `/etc/nix/nix.conf` 加自定义镜像：
 
 ```bash
-# Live ISO 上手动写入，让首次 rebuild 信任 LAN 缓存
 sudo mkdir -p /etc/nix
 sudo tee /etc/nix/nix.conf << 'EOF'
-substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = lan-cache:koKKU+EqCglGrwD6dMgPvaiO28rXRkU0VcLPVBw2Vs8= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+substituters = https://your-mirror.example.com https://mirrors.ustc.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = your-mirror-signing-key cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 EOF
-# daemon 已在跑就重载
 sudo nix daemon
 ```
 
