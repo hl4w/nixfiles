@@ -41,3 +41,39 @@ sudo nixos-rebuild switch --flake .#demo
 ## 补充信息
 
 <!-- 可选：截图、dmesg、journalctl、配置片段等 -->
+
+---
+
+## 填写示例
+
+<!-- 👇 真实 Issue 参考，提交时删掉这整个 section -->
+
+**标题**: `bug: setup-disk.sh 在 QEMU 上刷新分区表时 sysfs Permission denied`
+
+**环境**:
+- Hypervisor: QEMU/KVM
+- NixOS ISO 版本: nixos-minimal-26.05.3345.linux-x86_64.iso
+- 仓库 commit: a088a1d
+- 目标主机: demo
+- 硬件: Ryzen 5 5600X / NVIDIA RTX 3070 / /dev/sda (VirtIO)
+
+**问题描述**:
+setup-disk.sh 在第 340 行刷新内核分区表时报 `Permission denied`，虽然脚本继续执行但看起来很吓人。实际 EFI 分区最终还是识别到了，安装没有失败。
+
+**复现步骤**:
+```bash
+# QEMU demo 全新安装
+sudo bash scripts/setup-disk.sh /dev/sda demo demo
+# 选择默认值一路回车
+```
+
+**实际输出**:
+```
+[INFO] 刷新内核分区表（强制）...
+./setup-disk.sh: line 340: /sys/block/sda/sda1/partition: Permission denied
+./setup-disk.sh: line 340: /sys/block/sda/sda2/partition: Permission denied
+[INFO] EFI 分区： /dev/sda1
+```
+
+**补充信息**:
+查了 FAQ 没说这个问题，hypervisor 是 QEMU，磁盘是 VirtIO 类型。
