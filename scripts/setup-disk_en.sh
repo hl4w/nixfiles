@@ -29,6 +29,49 @@ success() { echo -e "${GREEN}[SUCCESS]${NC} $*"; }
 warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 error() { echo -e "${RED}[ERROR]${NC} $*"; exit 1; }
 
+# ---------------------------------------------------------------------------
+# Pre-configure /etc/nix/nix.conf on Live ISO — let first rebuild use LAN cache
+# ---------------------------------------------------------------------------
+# Background:
+#   trusted-public-keys is a Nix "restricted setting"; flake nixConfig cannot
+#   deliver it (Nix 8.x+ prints "ignoring untrusted flake configuration setting").
+#   Default Live ISO /etc/nix/nix.conf has no LAN cache signing key, so first
+#   rebuild fails signature check on LAN cache → falls back to GitHub tarballs
+#   (slow, WowType and other non-official packages may fail to fetch).
+#
+# Fix: write /etc/nix/nix.conf (daemon level) BEFORE first rebuild.
+#   After deploy, modules/system/default.nix nix.settings fully overrides it
+#   (declarative — both key lists must stay identical).
+# ---------------------------------------------------------------------------
+ensure_nix_conf_cache() {
+    local cfg="/etc/nix/nix.conf"
+
+    # Already has LAN key → skip (idempotent)
+    if [ -f "$cfg" ] && grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
+        info "/etc/nix/nix.conf already has LAN cache key, skipping"
+        return 0
+    fi
+
+    warn "Writing /etc/nix/nix.conf — trust LAN cache, avoid GitHub downloads"
+
+    # Must match flake.nix outputs substituters / trusted-public-keys exactly
+    mkdir -p /etc/nix
+    cat > "$cfg" << 'NIXCONF_EOF'
+# Written by HL4W scripts — first-rebuild only; after deploy it will be
+# fully overridden by modules/system/default.nix nix.settings (declarative)
+substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+experimental-features = nix-command flakes
+NIXCONF_EOF
+
+    # Reload daemon if running so it picks up new config immediately
+    if [ -S /nix/var/nix/daemon-socket/socket ] 2>/dev/null; then
+        nix daemon 2>/dev/null || true
+    fi
+
+    info "Wrote $cfg — LAN cache (http://10.3.2.91:5000) is first priority"
+}
+
 confirm() {
     if [ "$NON_INTERACTIVE" = "true" ]; then
         return 0
@@ -564,6 +607,10 @@ fi
 # Run install script (array arguments, no eval injection risk)
 info "Running install script..."
 chmod +x scripts/install.sh
+
+# Pre-configure Live ISO /etc/nix/nix.conf — let first rebuild use LAN cache
+# (trusted-public-keys is restricted, flake nixConfig cannot deliver it)
+ensure_nix_conf_cache
 
 INSTALL_ARGS=(-y -H "$TARGET_HOSTNAME" -U "$TARGET_USERNAME")
 if [ -n "$HOST_TYPE" ]; then

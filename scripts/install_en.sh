@@ -69,6 +69,54 @@ error() {
     exit 1
 }
 
+# ---------------------------------------------------------------------------
+# Pre-configure /etc/nix/nix.conf on Live ISO — let first rebuild use LAN cache
+# ---------------------------------------------------------------------------
+# trusted-public-keys is a Nix "restricted setting"; flake nixConfig cannot
+# deliver it (Nix 8.x+ prints "ignoring untrusted flake configuration setting").
+# Default Live ISO /etc/nix/nix.conf has no LAN cache signing key, so first
+# rebuild fails signature check on LAN cache → falls back to GitHub tarballs.
+# We write /etc/nix/nix.conf directly; after deploy it's fully overridden by
+# modules/system/default.nix nix.settings (both key lists must stay identical).
+# ---------------------------------------------------------------------------
+ensure_nix_conf_cache() {
+    local cfg="/etc/nix/nix.conf"
+
+    # Already has LAN key → skip (idempotent)
+    if [ -f "$cfg" ] && grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
+        info "/etc/nix/nix.conf already has LAN cache key, skipping"
+        return 0
+    fi
+
+    # Non-root cannot write /etc/nix/nix.conf — skip silently
+    if [ "$(id -u)" != "0" ]; then
+        warn "Not running as root — cannot write /etc/nix/nix.conf. If you hit"
+        warn "  'ignoring untrusted flake configuration setting' or slow downloads,"
+        warn "  re-run as root or manually add this line to /etc/nix/nix.conf:"
+        warn "  trusted-public-keys = lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA= ..."
+        return 0
+    fi
+
+    warn "Writing /etc/nix/nix.conf — trust LAN cache, avoid GitHub downloads"
+
+    # Must match flake.nix outputs substituters / trusted-public-keys exactly
+    mkdir -p /etc/nix
+    cat > "$cfg" << 'NIXCONF_EOF'
+# Written by HL4W scripts — first-rebuild only; after deploy it will be
+# fully overridden by modules/system/default.nix nix.settings (declarative)
+substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+experimental-features = nix-command flakes
+NIXCONF_EOF
+
+    # Reload daemon if running
+    if [ -S /nix/var/nix/daemon-socket/socket ] 2>/dev/null; then
+        nix daemon 2>/dev/null || true
+    fi
+
+    info "Wrote $cfg — LAN cache (http://10.3.2.91:5000) is first priority"
+}
+
 # Stage generated/modified files into the Git index
 # This repository is a Git repo, and Nix only sees tracked files for git-type flakes.
 # Untracked files fail with: Path '...' in the repository is not tracked by Git
@@ -217,6 +265,10 @@ if [ -z "$REPO_ROOT" ] || [ ! -d "$REPO_ROOT" ]; then
 fi
 cd "$REPO_ROOT" || error "Unable to cd into the repository root: $REPO_ROOT"
 info "Working directory: $REPO_ROOT"
+
+# Pre-configure Live ISO /etc/nix/nix.conf — let first rebuild use LAN cache
+# (trusted-public-keys is restricted, flake nixConfig cannot deliver it)
+ensure_nix_conf_cache
 
 # Validate the repository layout so we never continue on an incomplete copy
 if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then
