@@ -274,7 +274,95 @@ desktop.shell = "dms";       // 或 "noctalia"
 
 ### 如何配置输入法（中文）？
 
-输入法引擎为 WowType（整句拼音，fcitx5 addon），由 flake input `wowtype` 提供。系统级装在 `modules/input-method/default.nix`，默认引擎 + 输入法列表由 HM 层 `home/common/input-method.nix` **声明式写入** `~/.config/fcitx5/profile`（WowType 作为 DefaultIM），rebuild 后自动生效，无需再手动跑 `wowtype-config --add-to-group`。Catppuccin classicui 主题也由同文件 HM 原生 `settings.addons.classicui.globalSection.Theme` 声明（mocha-mauve 深色）。
+输入法引擎为 **WowType**（整句拼音，fcitx5 addon，来自 flake input `wowtype`），默认引擎 + 输入法列表完全由 **Home Manager 声明式配置**，rebuild 后自动生效，**无需手动执行任何命令**。
+
+#### 两层配置分工
+
+| 层 | 模块文件 | 负责什么 |
+|---|---|---|
+| **系统级** | `modules/input-method/default.nix` | 装 fcitx5 框架 + wowtype addon + catppuccin-fcitx5 主题包；enableInputMethod 选项（默认开启，demo 显式关闭） |
+| **用户级 (HM)** | `home/common/input-method.nix` | 写 `~/.config/fcitx5/profile`（WowType 默认引擎）+ `~/.config/fcitx5/conf/classicui.conf`（Catppuccin 主题） |
+
+#### 主机开关
+
+- 默认开启（`desktop.enableInputMethod = true`）
+- Demo 显式关闭（`desktop.enableInputMethod = false`，精简模式省空间）
+- 自己主机想关：在 `hosts/<你的主机>/configuration.nix` 里加 `desktop.enableInputMethod = false` 即可
+
+#### 默认配置内容（已声明式写入）
+
+```ini
+# ~/.config/fcitx5/profile — WowType 为默认引擎
+[GroupOrder]
+0=Default
+
+[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=wowtype          ← WowType 设为默认
+
+[Groups/0/Items/0]
+Name=keyboard-us
+
+[Groups/0/Items/1]
+Name=wowtype               ← 加入输入法列表
+```
+
+```ini
+# ~/.config/fcitx5/conf/classicui.conf — 深色 Catppuccin
+[ClassicUI]
+Theme=catppuccin-mocha-mauve
+```
+
+#### 切换 Catppuccin 主题
+
+只改 `home/common/input-method.nix` 里的一行：
+
+```nix
+# 格式: catppuccin-{flavor}-{accent}
+# flavor: latte (浅) / frappe / macchiato / mocha (最深)
+# accent: mauve / rosewater / pink / flamingo / red / peach / yellow /
+#         green / teal / sky / sapphire / blue / lavender
+
+i18n.inputMethod.fcitx5.settings.addons.classicui.globalSection.Theme =
+  "catppuccin-macchiato-teal";   # ← 改这里
+```
+
+#### Wayland 下 classicui 不自动加载（设计如此）
+
+Wayland 下 fcitx5 默认用 `waylandim` 合成器原生弹出层，不走 classicui。classicui.conf 的主题只在你**手动**在 `fcitx5-configtool` 里启用 classicui 时生效。主题配置已准备好，随时可用。
+
+#### 验证 WowType 是否生效
+
+```bash
+# 1. 确认 fcitx5 已运行
+fcitx5 -v
+
+# 2. 确认 WowType 引擎已安装
+wowtype-check
+
+# 3. 确认默认引擎是 WowType（声明式写入的 profile）
+cat ~/.config/fcitx5/profile | grep DefaultIM
+# 应输出: DefaultIM=wowtype
+
+# 4. 确认 addon 文件存在
+ls /nix/store/$(nix-store -q $(command -v fcitx5) | sed 's|bin/fcitx5||')/share/fcitx5/inputmethod/wowtype.conf
+
+# 5. 快捷键
+# Ctrl+Space  —— 切换中英文
+# Ctrl+Shift+Space —— 切换 Fcitx5 / 英文键盘
+# Ctrl+Shift+H —— 候选上翻
+# Ctrl+Shift+L —— 候选下翻
+```
+
+#### 如果 fcitx5 没启动？
+
+HM 的 `i18n.inputMethod.fcitx5` 模块自带 systemd 用户服务，rebuild 后应该自动启动：
+
+```bash
+systemctl --user status fcitx5-daemon
+systemctl --user restart fcitx5-daemon
+```
 
 ### 如何使用壁纸自动取色功能？
 

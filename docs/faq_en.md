@@ -278,7 +278,95 @@ desktop.shell = "dms";       // or "noctalia"
 
 ### How do I configure input method (Chinese)?
 
-The input engine is WowType (sentence pinyin, fcitx5 addon), provided by the flake input `wowtype`. System-level package wiring is in `modules/input-method/default.nix`. The default engine + input list are **declaratively written** to `~/.config/fcitx5/profile` by Home Manager (`home/common/input-method.nix`) — WowType is set as DefaultIM automatically after rebuild, no manual `wowtype-config --add-to-group` needed anymore. The Catppuccin classicui theme is also declared there via HM native `settings.addons.classicui.globalSection.Theme` (mocha-mauve dark).
+The input engine is **WowType** (sentence pinyin, fcitx5 addon from flake input `wowtype`). Default engine + input list are fully **Home Manager declarative** — everything works after rebuild, **zero manual commands needed**.
+
+#### Two-layer responsibility split
+
+| Layer | File | What it does |
+|---|---|---|
+| **System** | `modules/input-method/default.nix` | Installs fcitx5 framework + wowtype addon + catppuccin-fcitx5 theme package; `enableInputMethod` option (on by default, demo host explicitly off) |
+| **User (HM)** | `home/common/input-method.nix` | Writes `~/.config/fcitx5/profile` (WowType as default) + `~/.config/fcitx5/conf/classicui.conf` (Catppuccin theme) |
+
+#### Host toggle
+
+- On by default (`desktop.enableInputMethod = true`)
+- Demo explicitly off (`desktop.enableInputMethod = false` — slim mode saves space)
+- To disable on your own host: add `desktop.enableInputMethod = false` to `hosts/<your-host>/configuration.nix`
+
+#### What gets written declaratively
+
+```ini
+# ~/.config/fcitx5/profile — WowType as default engine
+[GroupOrder]
+0=Default
+
+[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=wowtype
+
+[Groups/0/Items/0]
+Name=keyboard-us
+
+[Groups/0/Items/1]
+Name=wowtype
+```
+
+```ini
+# ~/.config/fcitx5/conf/classicui.conf — dark Catppuccin
+[ClassicUI]
+Theme=catppuccin-mocha-mauve
+```
+
+#### Switch Catppuccin theme
+
+Change exactly one line in `home/common/input-method.nix`:
+
+```nix
+# Format: catppuccin-{flavor}-{accent}
+# flavor: latte (light) / frappe / macchiato / mocha (darkest)
+# accent: mauve / rosewater / pink / flamingo / red / peach / yellow /
+#         green / teal / sky / sapphire / blue / lavender
+
+i18n.inputMethod.fcitx5.settings.addons.classicui.globalSection.Theme =
+  "catppuccin-macchiato-teal";   # ← change here
+```
+
+#### classicui does not auto-load on Wayland (by design)
+
+On Wayland, fcitx5 defaults to `waylandim` — the compositor-native popup, which does NOT read classicui.conf. The classicui theme only loads when you **manually** enable classicui in `fcitx5-configtool`. The theme is pre-configured and ready.
+
+#### Verify WowType is working
+
+```bash
+# 1. fcitx5 running?
+fcitx5 -v
+
+# 2. WowType engine installed?
+wowtype-check
+
+# 3. DefaultIM declared as wowtype?
+cat ~/.config/fcitx5/profile | grep DefaultIM
+# Expect: DefaultIM=wowtype
+
+# 4. addon file present?
+ls /nix/store/$(nix-store -q $(command -v fcitx5) | sed 's|bin/fcitx5||')/share/fcitx5/inputmethod/wowtype.conf
+
+# 5. Keyboard shortcuts
+# Ctrl+Space  — toggle CN/EN
+# Ctrl+Shift+Space — toggle Fcitx5 / US keyboard
+# Ctrl+Shift+H — previous candidate
+# Ctrl+Shift+L — next candidate
+```
+
+#### fcitx5 not starting?
+
+HM's `i18n.inputMethod.fcitx5` module ships a systemd user service — it should autostart after rebuild:
+
+```bash
+systemctl --user status fcitx5-daemon
+systemctl --user restart fcitx5-daemon
+```
 
 ### How do I use the wallpaper auto-color feature?
 
