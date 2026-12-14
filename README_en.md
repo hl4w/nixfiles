@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./.github/assets/logo.svg" width="128px" />
+  <img src="./.gite/assets/logo.svg" width="128px" />
   <h1>HL4W - Hack Linux for Work</h1>
   <p><b>A desktop config for NixOS — Hyprland / Niri with Noctalia / DMS Shell, modular, reproducible, customizable.</b></p>
   <div align="center" style="margin-top:8px">
@@ -75,7 +75,7 @@ A modular configuration repository for NixOS — Hyprland / Niri and Noctalia / 
 ## Desktop Environment
 
 > [!NOTE]
-> Contributions of your Hyprland / Niri desktop setups welcome. Drop screenshots under `.github/assets/screenshots/`.
+> Contributions of your Hyprland / Niri desktop setups welcome. Drop screenshots under `.gite/assets/screenshots/`.
 
 | WM × Shell | Screenshot |
 |:---|:---|

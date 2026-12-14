@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./.github/assets/logo.svg" width="128px" />
+  <img src="./.gite/assets/logo.svg" width="128px" />
   <h1>HL4W - Hack Linux for Work</h1>
   <p><b>面向 NixOS 的桌面配置，支持 Hyprland / Niri 与 Noctalia / DMS Shell，模块化、可复现、可定制。</b></p>
   <div align="center" style="margin-top:8px">
@@ -75,7 +75,7 @@ chmod +x setup-disk.sh && sudo ./setup-disk.sh /dev/sda demo demo
 ## 桌面环境
 
 > [!NOTE]
-> 欢迎贡献你的 Hyprland / Niri 桌面截图，请放在 `.github/assets/screenshots/` 下。
+> 欢迎贡献你的 Hyprland / Niri 桌面截图，请放在 `.gite/assets/screenshots/` 下。
 
 | 窗口管理器 × Shell | 截图 |
 |:---|:---|
