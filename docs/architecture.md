@@ -18,9 +18,11 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │   │   ├── desktop-common.nix # 桌面通用配置（用户组等）
 │   │   └── hardware-common.nix # 硬件通用配置（GPU、音频基础）
 │   ├── demo/             # 预置 demo 精简版主机（全新 clone 可直接构建，Niri + SDDM + Noctalia Shell，砍 Fcitx5/WowType/Docker）
-│   │   └── configuration.nix  # import disk-auto.nix — 自动探测 VMware/QEMU/KVM 磁盘布局
+│   │   ├── configuration.nix  # import disk-auto.nix — 自动探测 VMware/QEMU/KVM 磁盘布局
+│   │   └── hardware-configuration.nix  # demo 硬件快照（由 setup-disk.sh 首次安装时 nixos-generate-config 生成）
 │   └── <host>/           # 新主机目录（install.sh 生成或手动创建）
-│       └── configuration.nix
+│       ├── configuration.nix
+│       └── hardware-configuration.nix
 ├── modules/              # 可复用的系统模块
 │   ├── boot/             # 启动相关模块（UEFI、systemd-boot）
 │   │   ├── default.nix
@@ -43,7 +45,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │   │   ├── sddm.nix       # SDDM（仅 Wayland）
 │   │   ├── shell-dms.nix  # DMS Shell（轻量级）
 │   │   ├── shell-noctalia.nix   # Noctalia Shell（现代化）
-│   │   └── unified-theme.nix    # 系统级主题（Qt/SDDM/环境变量/日夜切换）
+│   │   ├── theme-options.nix    # ⭐ desktop.theme / accentHex / inactiveHex 可覆盖选项
+│   │   └── unified-theme.nix    # 系统级主题（Qt/SDDM/环境变量/日夜切换，消费 theme-options）
 │   ├── system/           # 系统基础配置
 │   │   ├── default.nix   # 基础系统配置、用户、包、Nix 配置
 │   │   └── fonts.nix     # 字体配置（Noto CJK、思源、文泉驿）、WPS Office CN 字体别名
@@ -69,7 +72,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │   │   ├── fastfetch.nix # fastfetch 配置（JSONC，首次登录终端展示系统信息）
 │   │   ├── rofi.nix      # Rofi 启动器（config.rasi 声明式安装 + powermenu 电源菜单脚本）
 │   │   ├── theme-gtk.nix   # 用户级主题（GTK/图标，无条件导入）
-│   │   ├── theme-hyprland.nix  # Hyprland 窗口配色（嵌套表写入 settings.config）
+│   │   ├── theme-hyprland.nix  # Hyprland 窗口配色（嵌套表写入 settings.config；desktop 主机导入）
+│   │   ├── theme-niri.nix    # Niri 窗口配色（xdg.configFile KDL 追加；laptop 主机导入）
 │   │   ├── pywal.nix     # pywal 取色服务（登录时从壁纸生成配色缓存）
 │   │   ├── wallpaper-watcher.nix  # 壁纸监听器用户服务
 │   │   └── input-method.nix  # Fcitx5 classicui Catppuccin 主题（用户态 xdg.configFile）
@@ -99,6 +103,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 ├── templates/            # 纯参考模板（install.sh 不依赖，仅手写主机时参考）
 │   └── host-template/   # configuration.nix 完整示例
 ├── docs/                 # 文档
+│   ├── demo.md            # Demo 主机快速安装指南（Hypervisor、QEMU、VMware、VirtualBox）
+│   ├── demo_en.md         # Demo 安装指南（英文）
 │   ├── architecture.md   # 架构说明
 │   ├── architecture_en.md # 架构说明（英文）
 │   ├── CHANGELOG.md      # 变更日志
@@ -138,7 +144,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `desktops/sddm.nix` | SDDM（仅 Wayland 模式，支持 Xwayland） |
 | `desktops/shell-dms.nix` | DMS Shell 依赖 |
 | `desktops/shell-noctalia.nix` | Noctalia Shell 依赖 |
-| `desktops/unified-theme.nix` | 系统级主题（Qt/SDDM/环境变量/日夜切换） |
+| `desktops/theme-options.nix` | ⭐ 桌面主题可覆盖选项：`desktop.theme`（"catppuccin"/"rose-pine"/自定义）、`desktop.accentHex`（accent 颜色）、`desktop.inactiveHex`（非激活窗口色）。用 `lib.mkDefault` 定义，主机 configuration.nix 可以覆盖；Hyprland/Niri/GTK 主题模块消费这些选项 |
+| `desktops/unified-theme.nix` | 系统级主题（Qt/SDDM/环境变量/日夜切换），消费 theme-options 的 accentHex/inactiveHex |
 | `system/fonts.nix` | 系统字体配置（Noto CJK、思源、文泉驿）、WPS Office CN 字体别名映射 |
 | `hardware/bluetooth.nix` | 蓝牙设备配置 |
 | `hardware/firmware.nix` | 额外固件支持（如 Intel WiFi、音频等） |
@@ -165,6 +172,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `niri.nix` | Niri 配置（KDL 格式，含配色；Home Manager 无 wayland.windowManager.niri 模块，用 xdg.configFile 生成；按 `config.desktop.shell` 条件注入 `spawn-at-startup` 自动启动桌面 Shell；laptop 主机导入） |
 | `theme-gtk.nix` | 用户级主题（GTK/图标，无条件导入） |
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
+| `theme-niri.nix` | Niri 窗口配色（`xdg.configFile."niri/config.kdl"` 追加 `general { accent = ...; inactive_window_opacity = ... }` KDL 块，与 `niri.nix` 同一 configFile 深层合并；laptop 主机导入） |
 | `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成模糊背景 `~/.cache/blurred_wallpaper.png`（75% + blur 50x30）并写入 rofi 背景变量文件 `~/.cache/current_wallpaper.rasi`） |
 | `wallpaper-watcher.nix` | 壁纸变化监听器用户服务（自动更新配色） |
 | `input-method.nix` | Fcitx5 classicui 配置（`xdg.configFile."fcitx5/conf/classicui.conf"`；Wayland 默认 waylandim，classicui 为手动启用备用） |
@@ -200,13 +208,19 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `home-manager` | `github:nix-community/home-manager/release-26.05` | Home Manager 与 nixpkgs 版本同步 |
 | `wowtype` | `github:Gloridust/WowType/release` | WowType 智能拼音输入法（fcitx5 引擎）。`inputs.nixpkgs.follows = "nixpkgs"` 保证与系统共用同一份 fcitx5；锁版本可改用具体 tag，如 `github:Gloridust/WowType/v0.3.10`，升级执行 `nix flake update wowtype` |
 
-### 全局配置 (nixConfig)
+### 全局配置 (nixConfig + outputs)
 
-- **二进制缓存源**: 配置中国镜像加速下载
-  - 中科大镜像（主）: `https://mirrors.ustc.edu.cn/nix-channels/store`
+- **二进制缓存源**（优先级从高到低）:
+  - LAN 本地缓存（主）: `http://10.3.2.91:5000` — 内网机器秒级命中
+  - 中科大镜像: `https://mirrors.ustc.edu.cn/nix-channels/store`
   - 清华镜像: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
   - 北外镜像: `https://mirrors.bfsu.edu.cn/nix-channels/store`
   - 官方源（备用）: `https://cache.nixos.org`
+- **trusted-public-keys**（签名验证）:
+  - `lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA=` — LAN 缓存签名
+  - `cache.nixos.org-1:` — 官方源
+  - `nix-community.cachix.org-1:` — Home Manager / community 包
+- **缓存配置双份定义**: `nixConfig` 里写一份（给 flake CLI），`outputs` 的 `let` 里再写一份（作为 specialArgs 注入给 modules/system/default.nix，因为 `trusted-public-keys` 是 restricted setting，flake 的 nixConfig 下发会被 Nix 忽略）
 - **实验性功能**: 启用 `nix-command` 和 `flakes`
 - **存储优化**: `auto-optimise-store` 属于 restricted setting，不能由 flake 的 nixConfig 下发（会输出 "ignoring the client-specified setting" 警告），改由系统配置 `modules/system/default.nix` 设置
 
