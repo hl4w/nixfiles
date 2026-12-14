@@ -119,7 +119,7 @@ ensure_nix_conf_cache() {
 # Written by HL4W scripts — first-rebuild only; after deploy it will be
 # fully overridden by modules/system/default.nix nix.settings (declarative)
 substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+trusted-public-keys = lan-cache:koKKU+EqCglGrwD6dMgPvaiO28rXRkU0VcLPVBw2Vs8= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 NIXCONF_EOF
     } 2>/dev/null || true
