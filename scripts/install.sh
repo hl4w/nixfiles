@@ -73,26 +73,43 @@ error() {
 # 签名校验失败 → 回退到从 GitHub fetch tarball（慢且 WowType 可能失败）。
 # 直接写 /etc/nix/nix.conf，正式系统部署后被 modules/system/default.nix
 # 的 nix.settings 覆盖（两份 key 列表必须一致）。
+#
+# 关键：只在 Live ISO（/etc/nix/nix.conf 可写）上生效。
+# 正式 NixOS 系统 /etc/nix/nix.conf 由 nix.settings 声明式管理，只读，
+# 且 modules/system/default.nix 已经包含 LAN 缓存 key —— 无需重写。
 # ---------------------------------------------------------------------------
 ensure_nix_conf_cache() {
     local cfg="/etc/nix/nix.conf"
 
-    # 已有 lan-cache key 就跳过（幂等）
+    # 已有 lan-cache key → 跳过（幂等，正式 NixOS 系统通常命中这里）
     if [ -f "$cfg" ] && grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
         info "/etc/nix/nix.conf 已包含 LAN 缓存信任 key，跳过"
         return 0
     fi
 
-    # 非 root 无法写 /etc/nix/nix.conf，直接跳过（不报错）
+    # 非 root → 跳过（Live ISO 默认 root，正式系统需要 sudo）
     if [ "$(id -u)" != "0" ]; then
-        warn "非 root 用户，无法写 /etc/nix/nix.conf —— 如果首次 rebuild 遇到"
-        warn "  'ignoring untrusted flake configuration setting' 或下载慢，"
-        warn "  请用 root 权限重新运行本脚本，或手动写入 /etc/nix/nix.conf："
-        warn "  substituters = http://10.3.2.91:5000 ..."
+        warn "非 root 用户，无法写 $cfg"
+        warn "  如果首次 rebuild 遇到签名校验失败或下载慢，请用 root 重新运行本脚本"
         return 0
     fi
 
-    warn "写入 /etc/nix/nix.conf —— 让首次 rebuild 信任 LAN 缓存，避免从 GitHub 下载"
+    # /etc/nix 不可写（正式 NixOS 系统，declarative 管理，只读）→ 跳过
+    if ! [ -w /etc/nix ]; then
+        warn "/etc/nix 不可写 —— 这是正式 NixOS 系统（nix.settings 声明式管理）"
+        warn "  LAN 缓存 key 应该已由 modules/system/default.nix 写入 $cfg"
+        warn "  如缺失，请 rebuild 最新 flake 版本: sudo nixos-rebuild switch --flake .#<host>"
+        return 0
+    fi
+
+    # 文件存在但不可写（更精确：/etc/nix 可写但 cfg 文件本身只读）
+    if [ -f "$cfg" ] && ! [ -w "$cfg" ]; then
+        warn "$cfg 存在但不可写（正式 NixOS 系统 declarative 管理），跳过"
+        return 0
+    fi
+
+    # 到这里说明是 Live ISO 或手动可写的环境 —— 写入
+    warn "写入 $cfg —— 让首次 rebuild 信任 LAN 缓存，避免从 GitHub 下载"
 
     # 和 flake.nix outputs 的 substituters / trusted-public-keys 完全一致
     mkdir -p /etc/nix

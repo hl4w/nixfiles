@@ -52,7 +52,15 @@ ensure_nix_conf_cache() {
         return 0
     fi
 
-    warn "Writing /etc/nix/nix.conf — trust LAN cache, avoid GitHub downloads"
+    # /etc/nix not writable (declarative NixOS system, read-only) → skip
+    # setup-disk.sh only runs on Live ISO where /etc/nix is writable;
+    # this guards against accidental invocation on deployed systems
+    if ! [ -w /etc/nix ]; then
+        warn "/etc/nix not writable — skipping LAN cache pre-config (declarative system)"
+        return 0
+    fi
+
+    warn "Writing $cfg — trust LAN cache, avoid GitHub downloads"
 
     # Must match flake.nix outputs substituters / trusted-public-keys exactly
     mkdir -p /etc/nix

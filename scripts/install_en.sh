@@ -82,22 +82,34 @@ error() {
 ensure_nix_conf_cache() {
     local cfg="/etc/nix/nix.conf"
 
-    # Already has LAN key → skip (idempotent)
+    # Already has LAN key → skip (idempotent; deployed NixOS usually hits here)
     if [ -f "$cfg" ] && grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
         info "/etc/nix/nix.conf already has LAN cache key, skipping"
         return 0
     fi
 
-    # Non-root cannot write /etc/nix/nix.conf — skip silently
+    # Non-root → skip (Live ISO is root; deployed systems need sudo)
     if [ "$(id -u)" != "0" ]; then
-        warn "Not running as root — cannot write /etc/nix/nix.conf. If you hit"
-        warn "  'ignoring untrusted flake configuration setting' or slow downloads,"
-        warn "  re-run as root or manually add this line to /etc/nix/nix.conf:"
-        warn "  trusted-public-keys = lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA= ..."
+        warn "Not running as root — cannot write $cfg"
+        warn "  If you hit signature failures or slow downloads, re-run as root"
         return 0
     fi
 
-    warn "Writing /etc/nix/nix.conf — trust LAN cache, avoid GitHub downloads"
+    # /etc/nix not writable (declarative NixOS system, read-only) → skip
+    if ! [ -w /etc/nix ]; then
+        warn "/etc/nix not writable — this is a deployed NixOS system (nix.settings manages it)"
+        warn "  LAN cache key should already be in $cfg via modules/system/default.nix"
+        warn "  If missing, rebuild latest flake: sudo nixos-rebuild switch --flake .#<host>"
+        return 0
+    fi
+
+    # File exists but not writable (declarative management, more precise check)
+    if [ -f "$cfg" ] && ! [ -w "$cfg" ]; then
+        warn "$cfg exists but is read-only (declarative NixOS system), skipping"
+        return 0
+    fi
+
+    warn "Writing $cfg — trust LAN cache, avoid GitHub downloads"
 
     # Must match flake.nix outputs substituters / trusted-public-keys exactly
     mkdir -p /etc/nix

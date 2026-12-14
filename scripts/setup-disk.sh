@@ -52,7 +52,14 @@ ensure_nix_conf_cache() {
         return 0
     fi
 
-    warn "写入 /etc/nix/nix.conf —— 让首次 rebuild 信任 LAN 缓存，避免从 GitHub 下载"
+    # /etc/nix 不可写（正式 NixOS declarative 管理，只读）→ 跳过
+    # setup-disk.sh 只在 Live ISO 上跑（/etc/nix 可写），这里防误调用
+    if ! [ -w /etc/nix ]; then
+        warn "/etc/nix 不可写 —— 跳过 LAN 缓存预配置（正式系统 declarative 管理）"
+        return 0
+    fi
+
+    warn "写入 $cfg —— 让首次 rebuild 信任 LAN 缓存，避免从 GitHub 下载"
 
     # 和 flake.nix outputs 的 substituters / trusted-public-keys 完全一致
     mkdir -p /etc/nix
