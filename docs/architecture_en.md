@@ -259,7 +259,7 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 The diagram below shows the complete call chain from `flake.nix` declaration through to Hyprland/Niri launching the desktop shell at runtime. **Two independent module systems (NixOS + Home Manager)** are bridged by `home-manager.nixosModules.home-manager`; `sharedModules` only injects `allowUnfree` — desktop options are read directly from the NixOS config tree via `osConfig`.
 
 ```mermaid
-%%{init: { "flowchart": { "nodeSpacing": 60, "rankSpacing": 70, "htmlLabels": true }, "themeVariables": { "fontSize": "22px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#f5f5f5", "edgeLabelBackground": "#1e1e1e", "edgeLabelColor": "#f5f5f5", "subgraphTitleColor": "#7eb8c9", "subgraphPadding": "25px" } } }%%
+%%{init: { "flowchart": { "nodeSpacing": 60, "rankSpacing": 70 }, "themeVariables": { "fontSize": "22px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#f5f5f5", "edgeLabelBackground": "#1e1e1e", "edgeLabelColor": "#f5f5f5", "subgraphTitleColor": "#7eb8c9" } } }%%
 flowchart TB
     subgraph FLAKE["Flake Entry"]
         A["flake.nix<br/>readDir ./hosts"] --> B["nixosConfigurations<br/>demo / alice / ..."]
@@ -268,7 +268,7 @@ flowchart TB
     subgraph NIXOS["NixOS Module System"]
         direction TB
         B --> C["mkHost<br/>lib.nixosSystem"]
-        C --> D["hosts/demo/configuration.nix<br/>desktop.windowManager = niri<br/>desktop.shell = noctalia"]
+        C --> D["hosts/demo/<br/>configuration.nix<br/>desktop.windowManager = niri<br/>desktop.shell = noctalia"]
         D --> D1["modules/system<br/>pkgs / fonts / nix settings"]
         D --> D2["modules/services<br/>Docker mkDefault false"]
         D --> D3["modules/hardware<br/>NVIDIA mkDefault false"]
@@ -278,8 +278,8 @@ flowchart TB
 
     subgraph HM["Home Manager Module System"]
         direction TB
-        E["home-manager.users.demo<br/>(HM registered as NixOS module)"] --> F["home/hosts/demo.nix<br/>import common/lite.nix"]
-        F --> G["home/common/lite.nix<br/>shell / niri / cli / apps / rofi"]
+        E["home-manager.users.demo<br/>(HM as NixOS module)"] --> F["home/hosts/<br/>demo.nix<br/>import common/lite.nix"]
+        F --> G["home/common/<br/>lite.nix<br/>shell / niri / cli / apps"]
     end
 
     subgraph RUNTIME["Runtime"]
@@ -291,10 +291,10 @@ flowchart TB
     WM -- "dynamic select windowManager" --> D4
     F -.->|HM independent module system| G
 
-    style FILL fill:#2b2b2b,stroke:#7eb8c9,stroke-width:3px,color:#e0e0e0,padding:25px
-    style NIXOS fill:#1e1e1e,stroke:#c98b7e,stroke-width:3px,color:#e0e0e0,padding:25px
-    style HM fill:#1e1e1e,stroke:#a0c98b,stroke-width:3px,color:#e0e0e0,padding:25px
-    style RUNTIME fill:#1e1e1e,stroke:#c9b57e,stroke-width:3px,color:#e0e0e0,padding:25px
+    style FILL fill:#2b2b2b,stroke:#7eb8c9,stroke-width:3px,color:#e0e0e0
+    style NIXOS fill:#1e1e1e,stroke:#c98b7e,stroke-width:3px,color:#e0e0e0
+    style HM fill:#1e1e1e,stroke:#a0c98b,stroke-width:3px,color:#e0e0e0
+    style RUNTIME fill:#1e1e1e,stroke:#c9b57e,stroke-width:3px,color:#e0e0e0
 ```
 
 > **Why do HM modules read `osConfig.desktop.shell` instead of registering the same option on the HM side?**

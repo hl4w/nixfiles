@@ -258,7 +258,7 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 下面这张图展示了从 `flake.nix` 声明到运行时 Hyprland/Niri 启动桌面 Shell 的完整调用链。**两个独立模块系统（NixOS + Home Manager）** 通过 `home-manager.nixosModules.home-manager` 桥接，`sharedModules` 只注入 `allowUnfree`，desktop option 直接从 NixOS config 树读取。
 
 ```mermaid
-%%{init: { "flowchart": { "nodeSpacing": 60, "rankSpacing": 70, "htmlLabels": true }, "themeVariables": { "fontSize": "22px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#f5f5f5", "edgeLabelBackground": "#1e1e1e", "edgeLabelColor": "#f5f5f5", "subgraphTitleColor": "#7eb8c9", "subgraphPadding": "25px" } } }%%
+%%{init: { "flowchart": { "nodeSpacing": 60, "rankSpacing": 70 }, "themeVariables": { "fontSize": "22px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#f5f5f5", "edgeLabelBackground": "#1e1e1e", "edgeLabelColor": "#f5f5f5", "subgraphTitleColor": "#7eb8c9" } } }%%
 flowchart TB
     subgraph FLAKE["Flake 入口"]
         A["flake.nix<br/>readDir ./hosts"] --> B["nixosConfigurations<br/>demo / alice / ..."]
@@ -267,7 +267,7 @@ flowchart TB
     subgraph NIXOS["NixOS 模块系统"]
         direction TB
         B --> C["mkHost<br/>lib.nixosSystem"]
-        C --> D["hosts/demo/configuration.nix<br/>desktop.windowManager = niri<br/>desktop.shell = noctalia"]
+        C --> D["hosts/demo/<br/>configuration.nix<br/>desktop.windowManager = niri<br/>desktop.shell = noctalia"]
         D --> D1["modules/system<br/>包 / 字体 / nix settings"]
         D --> D2["modules/services<br/>Docker mkDefault false"]
         D --> D3["modules/hardware<br/>NVIDIA mkDefault false"]
@@ -277,8 +277,8 @@ flowchart TB
 
     subgraph HM["Home Manager 模块系统"]
         direction TB
-        E["home-manager.users.demo<br/>(HM 作为 NixOS 模块注册)"] --> F["home/hosts/demo.nix<br/>import common/lite.nix"]
-        F --> G["home/common/lite.nix<br/>shell / niri / cli / apps / rofi"]
+        E["home-manager.users.demo<br/>(HM 注册为 NixOS 模块)"] --> F["home/hosts/<br/>demo.nix<br/>import common/lite.nix"]
+        F --> G["home/common/<br/>lite.nix<br/>shell / niri / cli / apps"]
     end
 
     subgraph RUNTIME["运行时"]
@@ -290,10 +290,10 @@ flowchart TB
     WM -- "动态选 windowManager" --> D4
     F -.->|HM 独立模块系统| G
 
-    style FILL fill:#2b2b2b,stroke:#7eb8c9,stroke-width:3px,color:#e0e0e0,padding:25px
-    style NIXOS fill:#1e1e1e,stroke:#c98b7e,stroke-width:3px,color:#e0e0e0,padding:25px
-    style HM fill:#1e1e1e,stroke:#a0c98b,stroke-width:3px,color:#e0e0e0,padding:25px
-    style RUNTIME fill:#1e1e1e,stroke:#c9b57e,stroke-width:3px,color:#e0e0e0,padding:25px
+    style FILL fill:#2b2b2b,stroke:#7eb8c9,stroke-width:3px,color:#e0e0e0
+    style NIXOS fill:#1e1e1e,stroke:#c98b7e,stroke-width:3px,color:#e0e0e0
+    style HM fill:#1e1e1e,stroke:#a0c98b,stroke-width:3px,color:#e0e0e0
+    style RUNTIME fill:#1e1e1e,stroke:#c9b57e,stroke-width:3px,color:#e0e0e0
 ```
 
 > **为什么 Home Manager 模块读 `osConfig.desktop.shell` 而不是自己注册同名 option？**
