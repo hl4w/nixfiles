@@ -332,14 +332,17 @@ partprobe "$DISK" 2>/dev/null || true
 # Brute force: remove EVERY old partition node that the kernel knows about,
 # forcing it to re-read the GPT from disk
 SYSFS_BLOCK="/sys/block/$(basename "$DISK")"
+partx -d "$DISK" 2>/dev/null || true
 for p in "$SYSFS_BLOCK"/$(basename "$DISK")*; do
     [ -d "$p" ] || continue
     pnum="${p##*}"                      # sda1 → 1
+    # per-partition partx (most compatible)
+    partx -d -p "$pnum" "$DISK" 2>/dev/null || true
+    # sysfs per-partition node (echo 0 → kernel ignores this partition)
     # group command: 2>/dev/null also swallows redirect failures themselves,
     # so QEMU live ISO / newer kernels that reject sysfs writes as root
     # don't emit "Permission denied"
-    { echo "-$pnum" > "$SYSFS_BLOCK/partition"; } 2>/dev/null || true
-    partx -d -p "$pnum" "$DISK" 2>/dev/null || true
+    { [ -w "$p/partition" ] && echo 0 > "$p/partition"; } 2>/dev/null || true
 done
 
 # Now ask kernel nicely to read the new on-disk GPT
