@@ -337,7 +337,9 @@ for p in "$SYSFS_BLOCK"/$(basename "$DISK")*; do
     # 先尝试 partx（最兼容）
     partx -d -p "$pnum" "$DISK" 2>/dev/null || true
     # 再尝试 sysfs 单分区节点（echo 0 → 内核忽略此分区）
-    [ -w "$p/partition" ] && echo 0 > "$p/partition" 2>/dev/null || true
+    # 用 group command 包装：重定向本身也会被 2>/dev/null 吞掉，
+    # 避免 QEMU live ISO / 新内核里 sysfs 节点虽显示可写但内核拒绝写入的 Permission denied
+    { [ -w "$p/partition" ] && echo 0 > "$p/partition"; } 2>/dev/null || true
 done
 
 # 告诉内核重新读磁盘上的 GPT

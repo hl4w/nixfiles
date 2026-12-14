@@ -335,7 +335,10 @@ SYSFS_BLOCK="/sys/block/$(basename "$DISK")"
 for p in "$SYSFS_BLOCK"/$(basename "$DISK")*; do
     [ -d "$p" ] || continue
     pnum="${p##*}"                      # sda1 → 1
-    echo "-$pnum" > "$SYSFS_BLOCK/partition" 2>/dev/null || true
+    # group command: 2>/dev/null also swallows redirect failures themselves,
+    # so QEMU live ISO / newer kernels that reject sysfs writes as root
+    # don't emit "Permission denied"
+    { echo "-$pnum" > "$SYSFS_BLOCK/partition"; } 2>/dev/null || true
     partx -d -p "$pnum" "$DISK" 2>/dev/null || true
 done
 
