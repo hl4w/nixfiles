@@ -25,8 +25,12 @@
 > **Fastest start**: boot from NixOS ISO, one-shot partition + deploy. Works in any common VM — see [Demo step-by-step](docs/demo_en.md).
 
 ```bash
+# First confirm the target disk (check SIZE and MODEL — pick the right one!)
+lsblk -o NAME,SIZE,MODEL,TYPE
+
+# One-shot installer (will wipe the target disk, e.g. /dev/sda)
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
+chmod +x setup-disk.sh && sudo ./setup-disk.sh /dev/sda demo demo
 ```
 
 ---
@@ -101,14 +105,20 @@ A modular configuration repository for NixOS — Hyprland / Niri and Noctalia / 
 Boot from the NixOS ISO, run one script for partitioning + config deployment.
 
 ```bash
-# 1. Download setup-disk.sh
+# 1. Confirm the target disk (check SIZE and MODEL — don't pick the USB installer!)
+lsblk -o NAME,SIZE,MODEL,TYPE
+#    NAME   SIZE MODEL                 TYPE
+#    sda    64G  QEMU HARDDISK        disk   ← pick this (your target)
+#    sdb   128G  USB Flash Drive       disk   ← NOT this! (installer media)
+
+# 2. Download setup-disk.sh
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
 chmod +x setup-disk.sh
 
-# 2. One-shot installer (will wipe the target disk)
-sudo ./setup-disk.sh <disk> <hostname> <username>
+# 3. One-shot installer (will wipe the target disk, e.g. /dev/sda)
+sudo ./setup-disk.sh /dev/sda <hostname> <username>
 
-# 3. Install system + reboot
+# 4. Install system + reboot
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
 ```
 

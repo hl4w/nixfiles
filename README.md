@@ -25,8 +25,12 @@
 > **最快上手**：从 NixOS ISO 启动，一键完成分区 + 配置部署。常见虚机都能跑，详见 [Demo 完整步骤](docs/demo.md)。
 
 ```bash
+# 先确认目标磁盘（看 SIZE 和模型，千万别选错！）
+lsblk -o NAME,SIZE,MODEL,TYPE
+
+# 一键装机（会清空目标磁盘，如 /dev/sda）
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
+chmod +x setup-disk.sh && sudo ./setup-disk.sh /dev/sda demo demo
 ```
 
 ---
@@ -101,14 +105,20 @@ chmod +x setup-disk.sh && sudo ./setup-disk.sh <disk> demo demo
 从 NixOS ISO 启动，一键完成分区 + 配置部署。
 
 ```bash
-# 1. 下载 setup-disk.sh
+# 1. 确认目标磁盘（看 SIZE 和 MODEL，别把 U 盘或其他盘搞错！）
+lsblk -o NAME,SIZE,MODEL,TYPE
+#    NAME   SIZE MODEL                 TYPE
+#    sda    64G  QEMU HARDDISK        disk   ← 选这个（你的目标盘）
+#    sdb   128G  USB Flash Drive       disk   ← 这个别选！（可能是安装介质）
+
+# 2. 下载 setup-disk.sh
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
 chmod +x setup-disk.sh
 
-# 2. 一键装机（会清空目标磁盘）
-sudo ./setup-disk.sh <disk> <hostname> <username>
+# 3. 一键装机（会清空目标磁盘，如 /dev/sda）
+sudo ./setup-disk.sh /dev/sda <hostname> <username>
 
-# 3. 检查硬件配置后安装系统
+# 4. 检查硬件配置后安装系统
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
 ```
 
