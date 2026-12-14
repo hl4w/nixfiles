@@ -112,13 +112,72 @@ nix flake check --no-build
 
 ### 如何添加包？
 
-| 包类型 | 位置 | 示例 |
-|--------|------|------|
-| 系统包 | `modules/system/default.nix` | git、wget、curl、tmux、zsh |
-| 用户包 | `home/common/cli.nix` | fastfetch、btop、eza、bat、fzf、fd、ripgrep、yazi、zoxide、dust、duf、tokei、hyperfine、procs |
-| 桌面包 | `home/common/apps.nix` | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、vlc、keepassxc、vscodium |
-| 开发包 | `home/common/dev-lsp.nix` | clangd、clang-tools、cmake、ninja、gdb、lldb、go、gopls、python3、pyright、rustc、rust-analyzer、rustfmt、cargo |
-| 办公包 | `home/common/apps.nix` | wps-office-cn、nextcloud-client |
+本仓库用 **两层声明式安装** + **一次性 `nix profile`** 的组合：
+
+| 层级 | 修改位置 | 适用场景 |
+|------|----------|----------|
+| 系统级包 | `modules/system/default.nix` 的 `system.packages` | git、wget、curl、zsh 等所有用户共享的基础 CLI |
+| 用户 CLI | `home/common/cli.nix` 的 `home.packages` | fastfetch、btop、eza、bat、fzf、ripgrep、yazi 等个人日常工具 |
+| 桌面包 | `home/common/apps.nix` 的 `home.packages` | rofi、nemo、vlc、keepassxc、vscodium、alacritty 等 GUI 应用 |
+| 开发工具 | `home/common/dev-lsp.nix` 的 `home.packages` | clangd、gopls、pyright、rust-analyzer、cmake 等 IDE/LSP 依赖 |
+| 临时试用 | `nix profile install nixpkgs#<包名>` | 快速试试某个包好不好用，不想改配置文件。卸载用 `nix profile remove <index>` |
+| 项目级 | `nix shell nixpkgs#<包>` 或 `devShell` | 只在当前 shell 会话可用，退出即消失 |
+
+**添加系统级包示例**（`modules/system/default.nix`）：
+
+```nix
+system.packages = with pkgs; [
+  git wget curl tmux zsh vim nano
+  # 新增：
+  fzf fd ripgrep
+];
+```
+
+**添加用户级包示例**（`home/common/cli.nix` 或 `home/common/apps.nix`）：
+
+```nix
+home.packages = with pkgs; [
+  fastfetch btop eza bat
+  # 新增：
+  tokei procs hyperfine
+];
+```
+
+**添加后应用**：`sudo nixos-rebuild switch --flake .#<主机名>`
+
+> [!TIP]
+> 用户级包优先放在 `home/common/cli.nix` / `apps.nix`，不要放到系统级。这样切换主机配置时更轻量，且只影响当前用户。
+
+### 如何启用 Docker？
+
+Docker 默认关闭（约 ~200MB 额外依赖，Demo 精简版明确禁用）。启用只需修改**两个**文件：
+
+**第一步**：在你的主机 `configuration.nix` 覆盖默认值（不能改 `modules/services/virtualisation.nix`，那里用了 `mkDefault` 让主机配置可以覆盖）：
+
+```nix
+# hosts/<你的主机>/configuration.nix
+{ ... }:
+
+{
+  virtualisation.docker.enable = true;
+
+  # 用户组：把自己加入 docker 组（启用 Docker daemon 后，只有 docker 组的用户能操作）
+  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
+}
+```
+
+Demo 主机（`hosts/demo/configuration.nix`）已经显式写了 `virtualisation.docker.enable = false;`，改为 `true` 即可。
+
+**第二步**：应用：
+
+```bash
+sudo nixos-rebuild switch --flake .#<主机名>
+```
+
+**注意事项**：
+- Docker daemon 第一次启动后，当前 shell 需要重新登录（`exec su -l yourname`）或重启，`docker` 组才会生效
+- 本仓库的 QEMU / VMware / VirtualBox guest agent 是自动探测的（`mkDefault true`），不需要手动开
+- 想了解 mkDefault 机制：详见架构文档中 `modules/services/virtualisation.nix` 的说明
 
 ### 如何添加自定义字体？
 

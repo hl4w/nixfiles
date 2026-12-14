@@ -112,13 +112,72 @@ Edit `home/common/shell.nix` for shared shell configuration or create host-speci
 
 ### How do I add packages?
 
-| Package Type | Location | Example |
-|--------------|----------|---------|
-| System packages | `modules/system/default.nix` | git, wget, curl, tmux, zsh |
-| User packages | `home/common/cli.nix` | fastfetch, btop, eza, bat, fzf, fd, ripgrep, yazi, zoxide, dust, duf, tokei, hyperfine, procs |
-| Desktop packages | `home/common/apps.nix` | rofi, nemo-with-extensions, evince, loupe, alacritty/kitty/foot (foot default), vlc, keepassxc, vscodium |
-| Development packages | `home/common/dev-lsp.nix` | clangd, clang-tools, cmake, ninja, gdb, lldb, go, gopls, python3, pyright, rustc, rust-analyzer, rustfmt, cargo |
-| Office packages | `home/common/apps.nix` | wps-office-cn, nextcloud-client |
+This repository uses **two layers of declarative install** + on-demand `nix profile` for one-off trials:
+
+| Layer | File to edit | When to use |
+|-------|-------------|-------------|
+| System-level | `modules/system/default.nix` → `system.packages` | git, wget, curl, zsh — shared base CLI available to all users |
+| User CLI | `home/common/cli.nix` → `home.packages` | fastfetch, btop, eza, bat, fzf, ripgrep, yazi — personal daily tools |
+| Desktop GUI | `home/common/apps.nix` → `home.packages` | rofi, nemo, vlc, keepassxc, vscodium, alacritty — GUI applications |
+| Dev tools | `home/common/dev-lsp.nix` → `home.packages` | clangd, gopls, pyright, rust-analyzer, cmake — IDE/LSP dependencies |
+| Trial run | `nix profile install nixpkgs#<package>` | Try a package quickly without editing config. Remove with `nix profile remove <index>` |
+| Project-local | `nix shell nixpkgs#<package>` or `devShell` | Available only for the current shell session; gone on exit |
+
+**Add a system-level package** (`modules/system/default.nix`):
+
+```nix
+system.packages = with pkgs; [
+  git wget curl tmux zsh vim nano
+  # New:
+  fzf fd ripgrep
+];
+```
+
+**Add a user-level package** (`home/common/cli.nix` or `home/common/apps.nix`):
+
+```nix
+home.packages = with pkgs; [
+  fastfetch btop eza bat
+  # New:
+  tokei procs hyperfine
+];
+```
+
+**Apply changes**: `sudo nixos-rebuild switch --flake .#<hostname>`
+
+> [!TIP]
+> Prefer user-level packages in `home/common/cli.nix` / `apps.nix` over system-level. This keeps system rebuilds lighter and only affects the current user.
+
+### How do I enable Docker?
+
+Docker is **disabled by default** (~200MB extra runtime; the demo slim host explicitly turns it off). Enable it by editing **two** files:
+
+**Step 1**: Override the default in your host's `configuration.nix` (don't edit `modules/services/virtualisation.nix` — it uses `mkDefault` so hosts can override):
+
+```nix
+# hosts/<your-host>/configuration.nix
+{ ... }:
+
+{
+  virtualisation.docker.enable = true;
+
+  # User group: add yourself to the docker group (only docker-group users can operate the daemon)
+  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
+}
+```
+
+The demo host (`hosts/demo/configuration.nix`) already has `virtualisation.docker.enable = false;` — change that to `true`.
+
+**Step 2**: Apply:
+
+```bash
+sudo nixos-rebuild switch --flake .#<hostname>
+```
+
+**Notes**:
+- After Docker daemon first starts, log out and back in (`exec su -l yourname`) or reboot for the `docker` group membership to take effect
+- QEMU / VMware / VirtualBox guest agents are auto-detected via `mkDefault true` — no manual config needed
+- For how `mkDefault` works with module overrides, see `modules/services/virtualisation.nix` in the architecture doc
 
 ### How do I add custom fonts?
 
