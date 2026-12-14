@@ -259,63 +259,37 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 The diagram below shows the complete call chain from `flake.nix` declaration through to Hyprland/Niri launching the desktop shell at runtime. **Two independent module systems (NixOS + Home Manager)** are bridged by `home-manager.nixosModules.home-manager`; `sharedModules` only injects `allowUnfree` — desktop options are read directly from the NixOS config tree via `osConfig`.
 
 ```mermaid
-%%{init: { "flowchart": { "nodeSpacing": 40, "rankSpacing": 50 }, "themeVariables": { "fontSize": "20px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#e8e8e8", "nodeBorder": "#7eb8c9", "edgeLabelBackground": "#1e1e1e", "edgeLabelColor": "#e0e0e0", "subgraphTitleColor": "#7eb8c9" } } }%%
+%%{init: { "flowchart": { "nodeSpacing": 55, "rankSpacing": 65 }, "themeVariables": { "fontSize": "24px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#f5f5f5", "edgeLabelBackground": "#1e1e1e", "edgeLabelColor": "#f5f5f5", "subgraphTitleColor": "#7eb8c9" } } }%%
 flowchart TB
     subgraph FLAKE["Flake Entry"]
-        A["flake.nix<br/>inputs: nixpkgs / home-manager / wowtype<br/>nixConfig: substituters + trusted-public-keys"]
-        A --> B["builtins.readDir ./hosts<br/>exclude common/"]
-        B --> C["nixosConfigurations<br/>demo = mkHost demo<br/>alice = mkHost alice"]
+        A["flake.nix<br/>readDir ./hosts"] --> B["nixosConfigurations<br/>demo / alice / ..."]
     end
 
-    subgraph NIXOS["NixOS Module System (independent)"]
+    subgraph NIXOS["NixOS Module System"]
         direction TB
-        C --> D["mkHost name<br/>nixpkgs.lib.nixosSystem"]
-        D --> E["modules = 3 items"]
-        D --> F["specialArgs<br/>inputs / substituters / trustedKeys"]
-        E --> M1["① hosts/demo/configuration.nix<br/>users.users.demo<br/>home-manager.users.demo<br/>desktop.windowManager = niri"]
-        E --> M2["② home-manager.nixosModules.home-manager"]
-        E --> M3["③ extraSpecialArgs<br/>+ sharedModules allowUnfree"]
-
-        M1 --> NX1["modules/system/default.nix<br/>system.packages / fonts / nix.settings"]
-        M1 --> NX2["modules/services/*.nix<br/>Docker mkDefault false<br/>NetworkManager / firewall"]
-        M1 --> NX3["modules/hardware/*.nix<br/>NVIDIA mkDefault false<br/>Bluetooth / qemu-guest-agent mkDefault true"]
-        M1 --> NX4["modules/desktops/theme-options.nix<br/>desktop.theme/accentHex<br/>mkDefault overridable per host"]
-        M1 --> NX5["modules/desktops/desktop.nix<br/>reads desktop.windowManager/shell<br/>dynamically imports hyprland.nix or niri.nix"]
-        NX5 --> NX5a["modules/desktops/niri.nix<br/>programs.niri.enable"]
-        NX5 --> NX5b["modules/desktops/hyprland.nix<br/>programs.hyprland.enable"]
-        M1 --> NX6["modules/desktops/sddm.nix<br/>services.displayManager.sddm.enable"]
-        M1 --> NX7["modules/desktops/unified-theme.nix<br/>consumes accentHex / inactiveHex"]
-        M1 --> NX8["modules/input-method/default.nix<br/>Fcitx5 + WowType<br/>inputs.wowtype"]
+        B --> C["mkHost<br/>lib.nixosSystem"]
+        C --> D["hosts/demo/configuration.nix<br/>desktop.windowManager = niri<br/>desktop.shell = noctalia"]
+        D --> D1["modules/system  ← pkgs / fonts / nix settings"]
+        D --> D2["modules/services  ← Docker mkDefault false"]
+        D --> D3["modules/hardware  ← NVIDIA mkDefault false"]
+        D --> D4["modules/desktops  ← theme-options mkDefault"]
+        D --> D5["modules/input-method  ← WowType"]
     end
 
-    subgraph HM["Home Manager Module System (independent)"]
+    subgraph HM["Home Manager Module System"]
         direction TB
-        M2 --> HM_ROOT["home-manager.users.demo"]
-        HM_ROOT --> HM_HOST["home/hosts/demo.nix<br/>import ../common/lite.nix"]
-        HM_HOST --> HM_COM["home/common/lite.nix<br/>demo slim entrypoint"]
-
-        HM_COM --> H1["shell.nix<br/>Zsh + Starship"]
-        HM_COM --> H2["niri.nix<br/>KDL config<br/>reads osConfig.desktop.shell<br/>injects spawn-at-startup"]
-        HM_COM --> H3["theme-niri.nix<br/>KDL append colors<br/>deep-merge with niri.nix"]
-        HM_COM --> H4["cli.nix<br/>eza / bat / fzf / yazi"]
-        HM_COM --> H5["apps.nix<br/>foot / firefox / nemo"]
-        HM_COM --> H6["fastfetch.nix<br/>first-login terminal info"]
-        HM_COM --> H7["rofi.nix<br/>config.rasi + powermenu"]
-        HM_COM --> H8["pywal.nix<br/>wallpaper color oneshot service"]
+        E["home-manager.users.demo<br/>(HM registered as NixOS module)"] --> F["home/hosts/demo.nix<br/>import common/lite.nix"]
+        F --> G["home/common/lite.nix<br/>shell / niri / cli / apps / rofi"]
     end
 
-    subgraph RUNTIME["Runtime Startup Chain"]
-        direction LR
-        SDDM["SDDM<br/>services.displayManager.sddm"]
-        WM["Niri<br/>programs.niri"]
-        SHELL["spawn-at-startup<br/>noctalia-shell"]
-        SDDM --> WM --> SHELL
+    subgraph RUNTIME["Runtime"]
+        SDDM["SDDM"] --> WM["Niri / Hyprland"] --> SHELL["Desktop Shell"]
     end
 
-    F -.->|inputs.wowtype| NX8
-    F -.->|inputs injected| HM_COM
-    NX5a -.->|dynamic select| WM
-    NX5b -.->|Hyprland branch| HYP["Hyprland<br/>hl.on hyprland.start<br/>→ hl.exec_cmd shellBin"]
+    D -- "reads osConfig.desktop" --> G
+    D4 -- "consumes accentHex" --> D1
+    WM -- "dynamic select desktop.windowManager" --> D4
+    F -.->|HM independent module system| G
 
     style FILL fill:#2b2b2b,stroke:#7eb8c9,stroke-width:3px,color:#e0e0e0
     style NIXOS fill:#1e1e1e,stroke:#c98b7e,stroke-width:3px,color:#e0e0e0
