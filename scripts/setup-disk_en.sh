@@ -46,9 +46,9 @@ error() { echo -e "${RED}[ERROR]${NC} $*"; exit 1; }
 ensure_nix_conf_cache() {
     local cfg="/etc/nix/nix.conf"
 
-    # Already has 10.3.2.91 LAN cache marker → skip (idempotent)
-    if [ -f "$cfg" ] && grep -q '10\.3\.2\.91' "$cfg" 2>/dev/null; then
-        info "/etc/nix/nix.conf already has LAN cache config, skipping"
+    # Already has LAN key → skip (idempotent)
+    if [ -f "$cfg" ] && grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
+        info "/etc/nix/nix.conf already has LAN cache key, skipping"
         return 0
     fi
 
@@ -74,14 +74,13 @@ ensure_nix_conf_cache() {
 # Written by HL4W scripts — first-rebuild only; after deploy it will be
 # fully overridden by modules/system/default.nix nix.settings (declarative)
 substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
-trusted-substituters = http://10.3.2.91:5000
+trusted-public-keys = lan-cache:koKKU+EqCglGrwD6dMgPvaiO28rXRkU0VcLPVBw2Vs8= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 NIXCONF_EOF
     } 2>/dev/null || true
 
     # Verify write actually succeeded
-    if ! [ -f "$cfg" ] || ! grep -q '10\.3\.2\.91' "$cfg" 2>/dev/null; then
+    if ! [ -f "$cfg" ] || ! grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
         warn "Write to $cfg failed (Read-only file system?) — skipping LAN cache pre-config"
         return 0
     fi
