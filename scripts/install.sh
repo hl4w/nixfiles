@@ -64,79 +64,6 @@ error() {
     exit 1
 }
 
-# ---------------------------------------------------------------------------
-# Live ISO /etc/nix/nix.conf 预配置 —— 让首次 rebuild 就能用 LAN 缓存
-# ---------------------------------------------------------------------------
-# trusted-public-keys 是 Nix restricted setting，flake nixConfig 无法下发
-# （Nix 8.x+ 会打印 "ignoring untrusted flake configuration setting"）。
-# Live ISO 默认 /etc/nix/nix.conf 没有 LAN 缓存签名 key，导致首次 rebuild
-# 签名校验失败 → 回退到从 GitHub fetch tarball（慢且 WowType 可能失败）。
-# 直接写 /etc/nix/nix.conf，正式系统部署后被 modules/system/default.nix
-# 的 nix.settings 覆盖（两份 key 列表必须一致）。
-#
-# 关键：只在 Live ISO（/etc/nix/nix.conf 可写）上生效。
-# 正式 NixOS 系统 /etc/nix/nix.conf 由 nix.settings 声明式管理，只读，
-# 且 modules/system/default.nix 已经包含 LAN 缓存 key —— 无需重写。
-# ---------------------------------------------------------------------------
-ensure_nix_conf_cache() {
-    local cfg="/etc/nix/nix.conf"
-
-    # 已有 lan-cache key → 跳过（幂等，正式 NixOS 系统通常命中这里）
-    if [ -f "$cfg" ] && grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
-        info "/etc/nix/nix.conf 已包含 LAN 缓存信任 key，跳过"
-        return 0
-    fi
-
-    # 非 root → 跳过（Live ISO 默认 root，正式系统需要 sudo）
-    if [ "$(id -u)" != "0" ]; then
-        warn "非 root 用户，无法写 $cfg"
-        warn "  如果首次 rebuild 遇到签名校验失败或下载慢，请用 root 重新运行本脚本"
-        return 0
-    fi
-
-    # /etc/nix 不可写（正式 NixOS 系统，declarative 管理，只读）→ 跳过
-    if ! [ -w /etc/nix ]; then
-        warn "/etc/nix 不可写 —— 这是正式 NixOS 系统（nix.settings 声明式管理）"
-        warn "  LAN 缓存 key 应该已由 modules/system/default.nix 写入 $cfg"
-        warn "  如缺失，请 rebuild 最新 flake 版本: sudo nixos-rebuild switch --flake .#<host>"
-        return 0
-    fi
-
-    # 文件存在但不可写（更精确：/etc/nix 可写但 cfg 文件本身只读）
-    if [ -f "$cfg" ] && ! [ -w "$cfg" ]; then
-        warn "$cfg 存在但不可写（正式 NixOS 系统 declarative 管理），跳过"
-        return 0
-    fi
-
-    # 到这里说明是 Live ISO 或手动可写的环境 —— 写入
-    warn "写入 $cfg —— 让首次 rebuild 信任 LAN 缓存，避免从 GitHub 下载"
-
-    # 和 flake.nix outputs 的 substituters / trusted-public-keys 完全一致
-    mkdir -p /etc/nix
-    # 双重保险: { ... } 2>/dev/null 吞掉任何写入错误（bash 重定向在打开文件时就可能失败）
-    { cat > "$cfg" << 'NIXCONF_EOF'
-# HL4W 仓库自动写入 —— 首次 rebuild 专用，正式系统部署后会被
-# modules/system/default.nix 的 nix.settings 覆盖（声明式）
-substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = lan-cache:koKKU+EqCglGrwD6dMgPvaiO28rXRkU0VcLPVBw2Vs8= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
-experimental-features = nix-command flakes
-NIXCONF_EOF
-    } 2>/dev/null || true
-
-    # 再确认一下写入是否真的成功
-    if ! [ -f "$cfg" ] || ! grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
-        warn "写入 $cfg 失败（Read-only file system？）— 跳过 LAN 缓存预配置"
-        return 0
-    fi
-
-    # daemon 已在跑就重载
-    if [ -S /nix/var/nix/daemon-socket/socket ] 2>/dev/null; then
-        nix daemon 2>/dev/null || true
-    fi
-
-    info "已写入 $cfg —— LAN 缓存 (http://10.3.2.91:5000) 优先级最高"
-}
-
 # 把生成/修改的文件加入 Git 索引
 # 本仓库是 Git 仓库，Nix 对 git 类型的 flake 只读取「已跟踪」的文件，
 # 未经 git add 的新文件会直接报: Path '...' in the repository is not tracked by Git
@@ -285,10 +212,6 @@ if [ -z "$REPO_ROOT" ] || [ ! -d "$REPO_ROOT" ]; then
 fi
 cd "$REPO_ROOT" || error "无法切换到仓库根目录: $REPO_ROOT"
 info "工作目录: $REPO_ROOT"
-
-# 预配置 Live ISO /etc/nix/nix.conf —— 让首次 rebuild 能用 LAN 缓存
-# （trusted-public-keys 是 restricted setting，flake nixConfig 发不了）
-ensure_nix_conf_cache
 
 # 仓库根目录结构校验，避免在残缺副本上继续执行
 if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then

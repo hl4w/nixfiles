@@ -29,69 +29,6 @@ success() { echo -e "${GREEN}[SUCCESS]${NC} $*"; }
 warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 error() { echo -e "${RED}[ERROR]${NC} $*"; exit 1; }
 
-# ---------------------------------------------------------------------------
-# Live ISO /etc/nix/nix.conf 预配置 —— 让首次 rebuild 就能用 LAN 缓存
-# ---------------------------------------------------------------------------
-# 问题背景:
-#   trusted-public-keys 是 Nix restricted setting，flake.nix 的 nixConfig 无法下发
-#   （Nix 8.x+ 会打印 "ignoring untrusted flake configuration setting"）。
-#   Live ISO 上的 /etc/nix/nix.conf 默认没有 LAN 缓存的签名 key，
-#   导致首次 rebuild 时 daemon 不信任 LAN 缓存 → 回退到从 GitHub fetch tarball
-#   （慢、且 WowType 等非官方包可能下载失败）。
-#
-# 解决: 在首次 rebuild 之前，直接写 /etc/nix/nix.conf（daemon 级）。
-#   正式系统部署后会被 modules/system/default.nix 的 nix.settings 完全覆盖
-#   （声明式，两份 key 列表必须保持一致）。
-# ---------------------------------------------------------------------------
-ensure_nix_conf_cache() {
-    local cfg="/etc/nix/nix.conf"
-
-    # 已经有 lan-cache key 就跳过（幂等）
-    if [ -f "$cfg" ] && grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
-        info "/etc/nix/nix.conf 已包含 LAN 缓存信任 key，跳过"
-        return 0
-    fi
-
-    # /etc/nix 目录不可写 → 跳过（正式 NixOS declarative 管理，只读）
-    if ! [ -w /etc/nix ]; then
-        warn "/etc/nix 不可写 —— 跳过 LAN 缓存预配置（正式系统 declarative 管理）"
-        return 0
-    fi
-
-    # 文件已存在且本身不可写 → 跳过（Live ISO /etc/nix/nix.conf 可能是只读文件或 bind mount）
-    if [ -f "$cfg" ] && ! [ -w "$cfg" ]; then
-        warn "$cfg 存在但不可写 —— 跳过 LAN 缓存预配置（可能是只读挂载）"
-        return 0
-    fi
-
-    warn "写入 $cfg —— 让首次 rebuild 信任 LAN 缓存，避免从 GitHub 下载"
-
-    # 和 flake.nix outputs 的 substituters / trusted-public-keys 完全一致
-    mkdir -p /etc/nix
-    # 双重保险: { ... } 2>/dev/null 吞掉任何写入错误（bash 重定向在打开文件时就可能失败）
-    { cat > "$cfg" << 'NIXCONF_EOF'
-# HL4W 仓库自动写入 —— 首次 rebuild 专用，正式系统部署后会被
-# modules/system/default.nix 的 nix.settings 覆盖（声明式）
-substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = lan-cache:koKKU+EqCglGrwD6dMgPvaiO28rXRkU0VcLPVBw2Vs8= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
-experimental-features = nix-command flakes
-NIXCONF_EOF
-    } 2>/dev/null || true
-
-    # 再确认一下写入是否真的成功
-    if ! [ -f "$cfg" ] || ! grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
-        warn "写入 $cfg 失败（Read-only file system？）— 跳过 LAN 缓存预配置"
-        return 0
-    fi
-
-    # Live ISO 上 nix daemon 已在跑就重载让它读新配置
-    if [ -S /nix/var/nix/daemon-socket/socket ] 2>/dev/null; then
-        nix daemon 2>/dev/null || true
-    fi
-
-    info "已写入 $cfg —— LAN 缓存 (http://10.3.2.91:5000) 优先级最高"
-}
-
 confirm() {
     if [ "$NON_INTERACTIVE" = "true" ]; then
         return 0
@@ -621,10 +558,6 @@ fi
 # 运行安装脚本（使用数组传参，避免 eval 注入）
 info "运行安装脚本..."
 chmod +x scripts/install.sh
-
-# 预配置 Live ISO 的 /etc/nix/nix.conf —— 让首次 rebuild 能用 LAN 缓存
-# （trusted-public-keys 是 restricted setting，flake nixConfig 发不了）
-ensure_nix_conf_cache
 
 INSTALL_ARGS=(-y -H "$TARGET_HOSTNAME" -U "$TARGET_USERNAME")
 if [ -n "$HOST_TYPE" ]; then

@@ -69,75 +69,6 @@ error() {
     exit 1
 }
 
-# ---------------------------------------------------------------------------
-# Pre-configure /etc/nix/nix.conf on Live ISO — let first rebuild use LAN cache
-# ---------------------------------------------------------------------------
-# trusted-public-keys is a Nix "restricted setting"; flake nixConfig cannot
-# deliver it (Nix 8.x+ prints "ignoring untrusted flake configuration setting").
-# Default Live ISO /etc/nix/nix.conf has no LAN cache signing key, so first
-# rebuild fails signature check on LAN cache → falls back to GitHub tarballs.
-# We write /etc/nix/nix.conf directly; after deploy it's fully overridden by
-# modules/system/default.nix nix.settings (both key lists must stay identical).
-# ---------------------------------------------------------------------------
-ensure_nix_conf_cache() {
-    local cfg="/etc/nix/nix.conf"
-
-    # Already has LAN key → skip (idempotent; deployed NixOS usually hits here)
-    if [ -f "$cfg" ] && grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
-        info "/etc/nix/nix.conf already has LAN cache key, skipping"
-        return 0
-    fi
-
-    # Non-root → skip (Live ISO is root; deployed systems need sudo)
-    if [ "$(id -u)" != "0" ]; then
-        warn "Not running as root — cannot write $cfg"
-        warn "  If you hit signature failures or slow downloads, re-run as root"
-        return 0
-    fi
-
-    # /etc/nix not writable (declarative NixOS system, read-only) → skip
-    if ! [ -w /etc/nix ]; then
-        warn "/etc/nix not writable — this is a deployed NixOS system (nix.settings manages it)"
-        warn "  LAN cache key should already be in $cfg via modules/system/default.nix"
-        warn "  If missing, rebuild latest flake: sudo nixos-rebuild switch --flake .#<host>"
-        return 0
-    fi
-
-    # File exists but not writable (declarative management, more precise check)
-    if [ -f "$cfg" ] && ! [ -w "$cfg" ]; then
-        warn "$cfg exists but is read-only (declarative NixOS system), skipping"
-        return 0
-    fi
-
-    warn "Writing $cfg — trust LAN cache, avoid GitHub downloads"
-
-    # Must match flake.nix outputs substituters / trusted-public-keys exactly
-    mkdir -p /etc/nix
-    # Belt-and-suspenders: { ... } 2>/dev/null swallows any write error
-    # (bash redirection fails at file-open time, before the command runs)
-    { cat > "$cfg" << 'NIXCONF_EOF'
-# Written by HL4W scripts — first-rebuild only; after deploy it will be
-# fully overridden by modules/system/default.nix nix.settings (declarative)
-substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = lan-cache:koKKU+EqCglGrwD6dMgPvaiO28rXRkU0VcLPVBw2Vs8= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
-experimental-features = nix-command flakes
-NIXCONF_EOF
-    } 2>/dev/null || true
-
-    # Verify write actually succeeded
-    if ! [ -f "$cfg" ] || ! grep -q 'lan-cache:' "$cfg" 2>/dev/null; then
-        warn "Write to $cfg failed (Read-only file system?) — skipping LAN cache pre-config"
-        return 0
-    fi
-
-    # Reload daemon if running
-    if [ -S /nix/var/nix/daemon-socket/socket ] 2>/dev/null; then
-        nix daemon 2>/dev/null || true
-    fi
-
-    info "Wrote $cfg — LAN cache (http://10.3.2.91:5000) is first priority"
-}
-
 # Stage generated/modified files into the Git index
 # This repository is a Git repo, and Nix only sees tracked files for git-type flakes.
 # Untracked files fail with: Path '...' in the repository is not tracked by Git
@@ -286,10 +217,6 @@ if [ -z "$REPO_ROOT" ] || [ ! -d "$REPO_ROOT" ]; then
 fi
 cd "$REPO_ROOT" || error "Unable to cd into the repository root: $REPO_ROOT"
 info "Working directory: $REPO_ROOT"
-
-# Pre-configure Live ISO /etc/nix/nix.conf — let first rebuild use LAN cache
-# (trusted-public-keys is restricted, flake nixConfig cannot deliver it)
-ensure_nix_conf_cache
 
 # Validate the repository layout so we never continue on an incomplete copy
 if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then
