@@ -477,7 +477,8 @@ So demo never exposes this. Every host with enableInputMethod=true does.
 sudo mkdir -p /etc/nix
 sudo tee /etc/nix/nix.conf << 'EOF'
 substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = lan-cache:koKKU+EqCglGrwD6dMgPvaiO28rXRkU0VcLPVBw2Vs8= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+trusted-substituters = http://10.3.2.91:5000
 experimental-features = nix-command flakes
 EOF
 # Reload daemon if already running

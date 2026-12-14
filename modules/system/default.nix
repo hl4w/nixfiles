@@ -1,6 +1,6 @@
 # 系统级公共配置模块
 # 包含所有主机类型共享的基础系统配置
-{ pkgs, lib, nixSubstituters ? null, nixTrustedPublicKeys ? null, ... }:
+{ pkgs, lib, nixSubstituters ? null, nixTrustedPublicKeys ? null, nixTrustedSubstituters ? null, ... }:
 
 {
   # 导入子模块
@@ -42,6 +42,11 @@
       trusted-public-keys = if nixTrustedPublicKeys != null then nixTrustedPublicKeys else [
         "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+      ];
+      # 跳过 LAN 缓存签名校验（nix-serve 暂未配置 secret key）
+      # 内部网络安全可控；nix-serve 配好签名后可移除此项
+      trusted-substituters = if nixTrustedSubstituters != null then nixTrustedSubstituters else [
+        "http://10.3.2.91:5000"
       ];
       auto-optimise-store = true;          # 自动优化 Nix store
       experimental-features = [ "nix-command" "flakes" ];  # 启用 Nix 命令和 Flakes

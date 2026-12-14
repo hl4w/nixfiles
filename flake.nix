@@ -76,10 +76,13 @@
       "https://cache.nixos.org"
     ];
     trusted-public-keys = [
-      "lan-cache:koKKU+EqCglGrwD6dMgPvaiO28rXRkU0VcLPVBw2Vs8="
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
     ];
+    # LAN 缓存 nix-serve 暂未配置 --secret-key-file，不产出 .narinfo.sig。
+    # 用 trusted-substituters 告诉 daemon 跳过这一个 substituter 的签名校验。
+    # 内部网络安全可控；nix-serve 配好签名后移除此行。
+    trusted-substituters = [ "http://10.3.2.91:5000" ];
 
     # ------------------------------------------------------------
     # 主机自动发现
@@ -132,6 +135,7 @@
         inherit inputs;
         nixSubstituters = substituters;
         nixTrustedPublicKeys = trusted-public-keys;
+        nixTrustedSubstituters = trusted-substituters;
       };
     };
     nixosConfs = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) {} hostNames;
