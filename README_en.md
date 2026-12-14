@@ -98,7 +98,7 @@ A modular configuration repository for NixOS — Hyprland / Niri and Noctalia / 
 ## Installation
 
 > [!IMPORTANT]
-> This repository targets NixOS 26.05, requires basic Nix / NixOS concepts, and we recommend reading the [NixOS manual](https://nixos.org/manual/nixos/stable/) beforehand.
+> This repository targets NixOS, requires basic Nix / NixOS concepts, and we recommend reading the [NixOS manual](https://nixos.org/manual/nixos/stable/) beforehand.
 
 ### Option A · Fresh install (recommended)
 

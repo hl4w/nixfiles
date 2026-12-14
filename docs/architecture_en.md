@@ -4,7 +4,7 @@
 
 ## Overview
 
-HL4W is a modern configuration repository built on NixOS 26.05 with a modular, host-specific structure. `flake.nix` auto-discovers all subdirectories under `hosts/` via `builtins.readDir` — creating a new host's configuration file is enough; flake.nix never needs editing.
+HL4W is a modern configuration repository built on NixOS with a modular, host-specific structure. `flake.nix` auto-discovers all subdirectories under `hosts/` via `builtins.readDir` — creating a new host's configuration file is enough; flake.nix never needs editing.
 
 The repository is structured around **two orthogonal dimensions** — window manager and desktop shell — each with independent choices: window manager picks Hyprland or Niri; desktop shell picks DMS Shell or Noctalia Shell. Any window manager can pair with any desktop shell; all four combinations are supported, with identical physical keybinds. Uses Lix as the high-performance Nix implementation.
 
@@ -65,7 +65,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   │   ├── dev-lsp.nix   # LSP servers (Nix / C/C++ / Go / Python / Rust)
 │   │   ├── git.nix       # Git configuration
 │   │   ├── hyprland.nix  # Hyprland detailed config (Lua format, configType = "lua"; extraConfig injects hl.on("hyprland.start") → hl.exec_cmd(shellBin) for shell autostart)
-│   │   ├── niri.nix      # Niri config (KDL format with colors; HM 26.05 has no niri module, uses xdg.configFile; conditionally injects spawn-at-startup for shell autostart)
+│   │   ├── niri.nix      # Niri config (KDL format with colors; Home Manager has no niri module, uses xdg.configFile; conditionally injects spawn-at-startup for shell autostart)
 │   │   ├── fastfetch.nix # fastfetch config (JSONC, shown in the first terminal after login)
 │   │   ├── rofi.nix      # Rofi launcher (declarative config.rasi + powermenu script)
 │   │   ├── theme-gtk.nix   # User-level theme (GTK/icons, unconditionally imported)
@@ -163,7 +163,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `dev-lsp.nix` | Development tools and LSP servers (Nix: nil/nixpkgs-fmt; C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb; Go: go/gopls; Python: python3/pyright; Rust: rustc/rust-analyzer/rustfmt/cargo) |
 | `git.nix` | Git global configuration |
 | `hyprland.nix` | Hyprland detailed config (`configType = "lua"`: `settings.config` → `hl.config`, `settings.bind` → `hl.bind` + `hl.dsp.*`, `settings.window_rule` → `hl.window_rule`; `extraConfig` injects `hl.on("hyprland.start")` → `hl.exec_cmd(shellBin)` for desktop shell autostart; HM writes `~/.config/hypr/hyprland.lua`) |
-| `niri.nix` | Niri config (KDL format with colors; HM 26.05 has no wayland.windowManager.niri module, generated via xdg.configFile; conditionally injects `spawn-at-startup` for desktop shell autostart via `config.desktop.shell`; laptop host) |
+| `niri.nix` | Niri config (KDL format with colors; Home Manager has no wayland.windowManager.niri module, generated via xdg.configFile; conditionally injects `spawn-at-startup` for desktop shell autostart via `config.desktop.shell`; laptop host) |
 | `theme-gtk.nix` | User-level theme (GTK/icons, unconditionally imported) |
 | `theme-hyprland.nix` | Hyprland window colors (nested tables under `settings.config`'s `general.col` / `decoration`, deep-merged with `hyprland.nix`; desktop host) |
 | `pywal.nix` | pywal color service (oneshot + `RemainAfterExit`; `wal -R` first, falling back to `wal -i`; after extraction it generates the blurred background `~/.cache/blurred_wallpaper.png` (75% + blur 50x30) and writes the rofi background variable file `~/.cache/current_wallpaper.rasi`) |
@@ -197,7 +197,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 
 | Input | URL | Description |
 |-------|-----|-------------|
-| `nixpkgs` | `github:NixOS/nixpkgs/nixos-26.05` | NixOS 26.05 stable |
+| `nixpkgs` | `github:NixOS/nixpkgs/nixos-26.05` | NixOS stable |
 | `home-manager` | `github:nix-community/home-manager/release-26.05` | Home Manager, synced with nixpkgs version |
 | `wowtype` | `github:Gloridust/WowType/release` | WowType smart pinyin input method (fcitx5 engine). `inputs.nixpkgs.follows = "nixpkgs"` keeps it on the same fcitx5 as the system; pin a version with a tag such as `github:Gloridust/WowType/v0.3.10` and upgrade via `nix flake update wowtype` |
 
@@ -479,7 +479,7 @@ System-level spell check support:
 
 ### kdePackages/qt6Packages Prefix
 
-In NixOS 26.05, some Qt/KDE packages require `kdePackages` or `qt6Packages` prefix:
+In NixOS, some Qt/KDE packages require `kdePackages` or `qt6Packages` prefix:
 
 - `qt6Packages.qtwayland`
 - `qt6Packages.fcitx5-configtool`

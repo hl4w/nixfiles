@@ -10,7 +10,7 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 |----------------|-------------------|-------|-------|
 | HL4W (Hack Linux for Workflow) | — | Project name; spell out on first use | `Hack Linux`, `hl4w project` |
 | configuration repository | — | What this repository is | config repo, dotfiles repo |
-| NixOS 26.05 | `nixos-26.05` | Target release; spell out on first use | `26.05 system`, `NixOS 26` |
+| NixOS | `nixos-26.05` | Target release; spell out on first use | `26.05 system`, `NixOS 26` |
 | Nix Flakes | `flake.nix`, `flake.lock` | Dependency locking and configuration entry point | `Flakes`, `flake file` (when meaning the entry point) |
 | flake input | `inputs.*` | Flake dependency (nixpkgs, wowtype) | flake dependency, inputs |
 | flake configuration name | `-N/--name`, `nixosConfigurations.<name>` | Configuration name used by the installer, defaults to the hostname | flake name |

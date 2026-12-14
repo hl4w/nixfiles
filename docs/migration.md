@@ -143,7 +143,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | `wofi` | `rofi` | rofi 对 Wayland 支持更好 |
 | `waybar` | 窗口管理器内置 | Hyprland/Niri 有内置状态栏 |
 
-### kdePackages/qt6Packages 前缀（NixOS 26.05）
+### kdePackages/qt6Packages 前缀（NixOS）
 
 一些包现在需要 `kdePackages` 或 `qt6Packages` 前缀：
 
@@ -153,7 +153,7 @@ qtwayland
 fcitx5-configtool
 fcitx5-chinese-addons
 
-# 新版（NixOS 26.05）
+# 新版（NixOS）
 qt6Packages.qtwayland
 qt6Packages.fcitx5-configtool
 qt6Packages.fcitx5-chinese-addons
@@ -350,7 +350,7 @@ wp-color -a
 
 如果您之前使用手动主题切换，请迁移到新的统一主题系统：
 
-1. 系统层主题由 `modules/desktops/desktop.nix` 自动导入 `unified-theme.nix`，无需手动添加；用户级主题已拆分：`theme-gtk.nix`（GTK/图标，所有主机无条件导入）、`theme-hyprland.nix`（Hyprland 配色，Hyprland 主机导入）；Niri 配色合并进 `niri.nix`（KDL 格式，因 HM 26.05 无 `wayland.windowManager.niri` 模块，用 `xdg.configFile` 生成 `~/.config/niri/config.kdl`），需要 Niri 的主机在 `home/hosts/<hostname>.nix` 里 import 即可
+1. 系统层主题由 `modules/desktops/desktop.nix` 自动导入 `unified-theme.nix`，无需手动添加；用户级主题已拆分：`theme-gtk.nix`（GTK/图标，所有主机无条件导入）、`theme-hyprland.nix`（Hyprland 配色，Hyprland 主机导入）；Niri 配色合并进 `niri.nix`（KDL 格式，因 Home Manager 无 `wayland.windowManager.niri` 模块，用 `xdg.configFile` 生成 `~/.config/niri/config.kdl`），需要 Niri 的主机在 `home/hosts/<hostname>.nix` 里 import 即可
 
 2. 在主机配置中配置主题模式：
 ```nix

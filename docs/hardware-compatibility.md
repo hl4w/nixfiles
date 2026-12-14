@@ -1,6 +1,6 @@
 # 硬件兼容性表
 
-> 最后更新: 2026-12-01 | NixOS 26.05 / Home Manager release-26.05
+> 最后更新: 2026-12-01 | NixOS / Home Manager release-26.05
 
 本表基于仓库**实际存在的硬件模块**生成，不捏造支持项。标注"已验证"的条目在 silas 的物理机或 VMware 虚拟机上跑通 Hyprland + dms + NixOS 重建；标注"理论支持"的条目因 install.sh 有对应检测逻辑和模块声明，但未在硬件上实测。
 
@@ -43,7 +43,7 @@
 | **WiFi（Intel AX 系列 200/201/211/212）** | ✅ 理论支持 | firmware.nix + network.nix | iwlwifi 驱动 + iwlwifi-*-ucode 固件 |
 | **WiFi（Realtek RTL8852 / 8856 等）** | ⚠️ 理论支持 | 同上 | rtw89 驱动已合入内核 6.6，理论可用但信号/功耗表现可能不佳 |
 | **WiFi（MediaTek MT7921 / MT7922）** | ⚠️ 理论支持 | 同上 | mt76 驱动，26.05 内核已包含 |
-| **旧款 Broadcom BCM943xx** | ❌ 不支持 | — | 需专有的 broadcom-sta 驱动，NixOS 26.05 已从 nixpkgs 移除 |
+| **旧款 Broadcom BCM943xx** | ❌ 不支持 | — | 需专有的 broadcom-sta 驱动，NixOS 已从 nixpkgs 移除 |
 | **有线 VPN（OpenVPN / OpenConnect / IKEv2）** | ✅ 已验证（理论） | laptop 主机 | `networking.networkmanager.plugins` 已声明 openvpn / openconnect / vpnc |
 
 ## 蓝牙
@@ -84,7 +84,7 @@
 ## 明确不支持
 
 - **ARM / RISC-V / PowerPC**：所有模块 x86_64-only
-- **旧款 NVIDIA（GeForce 700 及更老，Kepler/Fermi/Maxwell 一代）**：nixpkgs 26.05 的 NVIDIA 驱动最低支持 Volta（GTX 10 系列）
+- **旧款 NVIDIA（GeForce 700 及更老，Kepler/Fermi/Maxwell 一代）**：nixpkgs 的 NVIDIA 驱动最低支持 Volta（GTX 10 系列）
 - **Broadcom 专有 WiFi（BCM943xx 系列）**：nixpkgs 已移除 broadcom-sta
 - **Steam Deck / 其他 Valve 硬件**：需要自定义 jupiter 内核和 Dock 支持，未测
 - **所有需要外部闭源固件的设备（某些 4G/5G 模块、HDMI 采集卡、专业图形卡 Quadro RTX Ada 等）**

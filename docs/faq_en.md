@@ -4,7 +4,7 @@
 
 ### What is this configuration?
 
-HL4W is a NixOS 26.05 configuration repository that uses Nix Flakes and Home Manager to manage system and user configurations across multiple machines. It supports Hyprland and Niri window managers, using Wayland only.
+HL4W is a NixOS configuration repository that uses Nix Flakes and Home Manager to manage system and user configurations across multiple machines. It supports Hyprland and Niri window managers, using Wayland only.
 
 ### Why use Flakes?
 
@@ -452,7 +452,7 @@ Check:
 
 ### kdePackages/qt6Packages package not found
 
-In NixOS 26.05, some Qt packages require specific prefixes:
+In NixOS, some Qt packages require specific prefixes:
 
 ```nix
 // Correct

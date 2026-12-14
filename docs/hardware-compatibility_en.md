@@ -1,6 +1,6 @@
 # Hardware Compatibility Table
 
-> Last updated: 2026-12-01 | NixOS 26.05 / Home Manager release-26.05
+> Last updated: 2026-12-01 | NixOS / Home Manager release-26.05
 
 This table is derived **exclusively from hardware modules that actually exist in this repository**; unsupported items are not fabricated. Entries marked "Verified" have booted Hyprland + dms + rebuilt via NixOS on silas's physical machine or VMware VM. Entries marked "Theoretical" have matching detection logic in install.sh and module declarations but have not been tested on real hardware.
 
@@ -43,7 +43,7 @@ This table is derived **exclusively from hardware modules that actually exist in
 | **WiFi (Intel AX 200/201/211/212)** | ✅ Theoretical | firmware.nix + network.nix | iwlwifi driver + iwlwifi-*-ucode firmware |
 | **WiFi (Realtek RTL8852 / 8856, etc.)** | ⚠️ Theoretical | Same as above | rtw89 driver merged in 6.6, should work but signal/power-save quality may vary |
 | **WiFi (MediaTek MT7921 / MT7922)** | ⚠️ Theoretical | Same as above | mt76 driver, included in 26.05 kernel |
-| **Legacy Broadcom BCM943xx** | ❌ Not supported | — | Needs proprietary broadcom-sta driver, removed from nixpkgs 26.05 |
+| **Legacy Broadcom BCM943xx** | ❌ Not supported | — | Needs proprietary broadcom-sta driver, removed from nixpkgs |
 | **Wired VPN (OpenVPN / OpenConnect / IKEv2)** | ✅ Verified (theoretical) | laptop host | `networking.networkmanager.plugins` declares openvpn / openconnect / vpnc |
 
 ## Bluetooth
@@ -84,7 +84,7 @@ This table is derived **exclusively from hardware modules that actually exist in
 ## Explicitly Unsupported
 
 - **ARM / RISC-V / PowerPC**: all modules are x86_64-only
-- **Legacy NVIDIA (GeForce 700 and older, Kepler/Fermi/Maxwell gen1)**: nixpkgs 26.05 NVIDIA driver minimum support is Volta (GTX 10 series)
+- **Legacy NVIDIA (GeForce 700 and older, Kepler/Fermi/Maxwell gen1)**: nixpkgs NVIDIA driver minimum support is Volta (GTX 10 series)
 - **Broadcom proprietary WiFi (BCM943xx series)**: nixpkgs has removed broadcom-sta
 - **Steam Deck / other Valve hardware**: needs custom jupiter kernel and Dock support, untested
 - **Any device requiring external closed-source firmware (certain 4G/5G modems, HDMI capture cards, Quadro RTX Ada professional GPUs, etc.)**

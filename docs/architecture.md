@@ -4,7 +4,7 @@
 
 ## 概述
 
-HL4W 是一个基于 NixOS 26.05 的现代化配置仓库，采用模块化、主机特定的结构，通过 flake.nix 的 `builtins.readDir` 自动发现 `hosts/` 子目录，新增主机无需修改 flake.nix。
+HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机特定的结构，通过 flake.nix 的 `builtins.readDir` 自动发现 `hosts/` 子目录，新增主机无需修改 flake.nix。
 
 仓库由**窗口管理器**与**桌面 Shell**两个正交维度构成，各自独立取值：窗口管理器可选 Hyprland 或 Niri，桌面 Shell 可选 DMS Shell 或 Noctalia Shell。任一窗口管理器均可与任一桌面 Shell 搭配，四种组合均支持，物理快捷键完全一致。底层使用 Lix 作为高性能 Nix 实现。
 
@@ -65,7 +65,7 @@ HL4W 是一个基于 NixOS 26.05 的现代化配置仓库，采用模块化、�
 │   │   ├── dev-lsp.nix   # LSP 服务器（Nix / C/C++ / Go / Python / Rust）
 │   │   ├── git.nix       # Git 配置
 │   │   ├── hyprland.nix  # Hyprland 详细配置（Lua 格式，configType = "lua"）
-│   │   ├── niri.nix      # Niri 配置（KDL 格式，含配色；HM 26.05 无 niri 模块，用 xdg.configFile）
+│   │   ├── niri.nix      # Niri 配置（KDL 格式，含配色；Home Manager 无 niri 模块，用 xdg.configFile）
 │   │   ├── fastfetch.nix # fastfetch 配置（JSONC，首次登录终端展示系统信息）
 │   │   ├── rofi.nix      # Rofi 启动器（config.rasi 声明式安装 + powermenu 电源菜单脚本）
 │   │   ├── theme-gtk.nix   # 用户级主题（GTK/图标，无条件导入）
@@ -162,7 +162,7 @@ HL4W 是一个基于 NixOS 26.05 的现代化配置仓库，采用模块化、�
 | `dev-lsp.nix` | 开发工具和 LSP 服务器（Nix: nil/nixpkgs-fmt；C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb；Go: go/gopls；Python: python3/pyright；Rust: rustc/rust-analyzer/rustfmt/cargo） |
 | `git.nix` | Git 全局配置 |
 | `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；`extraConfig` 注入 `hl.on("hyprland.start")` → `hl.exec_cmd(shellBin)` 自动启动桌面 Shell；HM 生成 `~/.config/hypr/hyprland.lua`） |
-| `niri.nix` | Niri 配置（KDL 格式，含配色；HM 26.05 无 wayland.windowManager.niri 模块，用 xdg.configFile 生成；按 `config.desktop.shell` 条件注入 `spawn-at-startup` 自动启动桌面 Shell；laptop 主机导入） |
+| `niri.nix` | Niri 配置（KDL 格式，含配色；Home Manager 无 wayland.windowManager.niri 模块，用 xdg.configFile 生成；按 `config.desktop.shell` 条件注入 `spawn-at-startup` 自动启动桌面 Shell；laptop 主机导入） |
 | `theme-gtk.nix` | 用户级主题（GTK/图标，无条件导入） |
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
 | `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成模糊背景 `~/.cache/blurred_wallpaper.png`（75% + blur 50x30）并写入 rofi 背景变量文件 `~/.cache/current_wallpaper.rasi`） |
@@ -196,7 +196,7 @@ HL4W 是一个基于 NixOS 26.05 的现代化配置仓库，采用模块化、�
 
 | 输入 | URL | 说明 |
 |------|-----|------|
-| `nixpkgs` | `github:NixOS/nixpkgs/nixos-26.05` | NixOS 26.05 稳定版 |
+| `nixpkgs` | `github:NixOS/nixpkgs/nixos-26.05` | NixOS 稳定版 |
 | `home-manager` | `github:nix-community/home-manager/release-26.05` | Home Manager 与 nixpkgs 版本同步 |
 | `wowtype` | `github:Gloridust/WowType/release` | WowType 智能拼音输入法（fcitx5 引擎）。`inputs.nixpkgs.follows = "nixpkgs"` 保证与系统共用同一份 fcitx5；锁版本可改用具体 tag，如 `github:Gloridust/WowType/v0.3.10`，升级执行 `nix flake update wowtype` |
 
@@ -478,7 +478,7 @@ nixConfig = {
 
 ### kdePackages/qt6Packages 前缀
 
-在 NixOS 26.05 中，一些 Qt/KDE 包需要 `kdePackages` 或 `qt6Packages` 前缀：
+在 NixOS 中，一些 Qt/KDE 包需要 `kdePackages` 或 `qt6Packages` 前缀：
 
 - `qt6Packages.qtwayland`
 - `qt6Packages.fcitx5-configtool`

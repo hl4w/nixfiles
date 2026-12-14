@@ -10,7 +10,7 @@
 |---------------|-------------|--------------|------|----------|
 | HL4W（Hack Linux for Workflow） | HL4W (Hack Linux for Workflow) | — | 项目名称，首次出现给出全称 | `Hack Linux`、`hl4w 项目` |
 | 配置仓库 | configuration repository | — | 本仓库定位 | 配置库、dotfiles 仓库 |
-| NixOS 26.05 | NixOS 26.05 | `nixos-26.05` | 目标系统版本，首次出现写全称 | `26.05 系统`、`NixOS 26` |
+| NixOS | NixOS | `nixos-26.05` | 目标系统版本，首次出现写全称 | `26.05 系统`、`NixOS 26` |
 | Nix Flakes | Nix Flakes | `flake.nix`、`flake.lock` | 依赖锁定与配置入口 | `Flakes`、`flake 文件`（指代入口时） |
 | flake 输入 | flake input | `inputs.*` | flake 的依赖项（如 nixpkgs、wowtype） | flake 依赖项、inputs |
 | flake 配置名称 | flake configuration name | `-N/--name`、`nixosConfigurations.<name>` | 安装脚本中的配置名，默认取主机名 | Flake 名称、flake 名称 |

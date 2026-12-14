@@ -143,7 +143,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | `wofi` | `rofi` | rofi has better Wayland support |
 | `waybar` | WM built-in | Hyprland/Niri have built-in status bars |
 
-### kdePackages/qt6Packages Prefix (NixOS 26.05)
+### kdePackages/qt6Packages Prefix (NixOS)
 
 Some packages now require `kdePackages` or `qt6Packages` prefix:
 
@@ -153,7 +153,7 @@ qtwayland
 fcitx5-configtool
 fcitx5-chinese-addons
 
-# New (NixOS 26.05)
+# New (NixOS)
 qt6Packages.qtwayland
 qt6Packages.fcitx5-configtool
 qt6Packages.fcitx5-chinese-addons
@@ -350,7 +350,7 @@ wp-color -a
 
 If you were using manual theme switching, migrate to the new unified theme system:
 
-1. The system-level theme is imported automatically by `modules/desktops/desktop.nix` via `unified-theme.nix`, so no manual import is needed; the user-level theme has been split: `theme-gtk.nix` (GTK/icons, imported unconditionally by all hosts), `theme-hyprland.nix` (Hyprland colors, import on Hyprland hosts); Niri colors are merged into `niri.nix` (KDL format, since HM 26.05 has no `wayland.windowManager.niri` module, generates `~/.config/niri/config.kdl` via `xdg.configFile`) — import it in your `home/hosts/<hostname>.nix` on Niri hosts
+1. The system-level theme is imported automatically by `modules/desktops/desktop.nix` via `unified-theme.nix`, so no manual import is needed; the user-level theme has been split: `theme-gtk.nix` (GTK/icons, imported unconditionally by all hosts), `theme-hyprland.nix` (Hyprland colors, import on Hyprland hosts); Niri colors are merged into `niri.nix` (KDL format, since Home Manager has no `wayland.windowManager.niri` module, generates `~/.config/niri/config.kdl` via `xdg.configFile`) — import it in your `home/hosts/<hostname>.nix` on Niri hosts
 
 2. Configure theme mode in your host configuration:
 ```nix
