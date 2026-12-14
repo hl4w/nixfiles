@@ -110,20 +110,64 @@ nix flake check --no-build
 
 Edit `home/common/shell.nix` for shared shell configuration or create host-specific overrides in `home/hosts/`.
 
-### How do I add packages?
+### Entry point quick-reference: add / modify features
 
-This repository uses **two layers of declarative install** + on-demand `nix profile` for one-off trials:
+Want to enable something? Look it up here — every entry lists the exact file and option:
 
-| Layer | File to edit | When to use |
-|-------|-------------|-------------|
-| System-level | `modules/system/default.nix` → `system.packages` | git, wget, curl, zsh — shared base CLI available to all users |
-| User CLI | `home/common/cli.nix` → `home.packages` | fastfetch, btop, eza, bat, fzf, ripgrep, yazi — personal daily tools |
-| Desktop GUI | `home/common/apps.nix` → `home.packages` | rofi, nemo, vlc, keepassxc, vscodium, alacritty — GUI applications |
-| Dev tools | `home/common/dev-lsp.nix` → `home.packages` | clangd, gopls, pyright, rust-analyzer, cmake — IDE/LSP dependencies |
-| Trial run | `nix profile install nixpkgs#<package>` | Try a package quickly without editing config. Remove with `nix profile remove <index>` |
-| Project-local | `nix shell nixpkgs#<package>` or `devShell` | Available only for the current shell session; gone on exit |
+| What you want | File to edit | What to write |
+|---------------|-------------|---------------|
+| **Add a system-level package** (git, wget, curl — shared CLI available to all users) | `modules/system/default.nix` | `system.packages = with pkgs; [ ... ];` |
+| **Add a user-level CLI** (btop, eza, ripgrep — personal daily tools) | `home/common/cli.nix` | `home.packages = with pkgs; [ ... ];` |
+| **Add a desktop GUI app** (vlc, keepassxc, vscodium) | `home/common/apps.nix` | `home.packages = with pkgs; [ ... ];` |
+| **Add a dev tool / LSP** (clangd, gopls, pyright) | `home/common/dev-lsp.nix` | `home.packages = with pkgs; [ ... ];` |
+| **Try a package quickly** (don't commit to config) | Run once from shell | `nix profile install nixpkgs#<pkg>`, remove with `nix profile remove <index>` |
+| **Project-local only** | Run once from shell | `nix shell nixpkgs#<pkg>` — disappears when you exit |
+| **Enable Docker daemon** | Your host's `configuration.nix` (NOT `virtualisation.nix`) | `virtualisation.docker.enable = true;` + add `"docker"` to `extraGroups` |
+| **Enable Libvirt / virt manager** | Your host's `configuration.nix` | `virtualisation.libvirtd.enable = true;` |
+| **Switch window manager** (Hyprland ↔ Niri) | Your host's `configuration.nix` | `desktop.windowManager = "hyprland"` or `"niri"` |
+| **Switch desktop shell** (Noctalia ↔ DMS) | Your host's `configuration.nix` | `desktop.shell = "noctalia"` or `"dms"` |
+| **Add custom fonts** | `modules/system/fonts.nix` | `fonts.packages = with pkgs; [ ... ];` |
+| **Enable Fcitx5 Chinese input method** | Auto-configured | Set `desktop.enableInputMethod = true` on your host (demo slim host has it `false` — change to `true`) |
+| **Enable NVIDIA driver** | Your host's `configuration.nix` | `hardware.nvidia.enable = true;` (default `mkDefault false`) |
+| **Enable Bluetooth** | Auto-configured | `hardware/bluetooth.nix` is imported; `services.bluetooth.enable = true` |
+| **Enable WiFi** | Auto-configured | NetworkManager is enabled by default — USB WiFi adapters are detected automatically |
+| **Enable printer support** | Your host's `configuration.nix` | `services.printing.enable = true;` |
 
-**Add a system-level package** (`modules/system/default.nix`):
+> [!IMPORTANT]
+> After any change, apply with: `sudo nixos-rebuild switch --flake .#<hostname>`
+
+#### Which package layer should I use?
+
+| Scenario | Layer | Why |
+|----------|-------|-----|
+| All users need it, system-wide essential | System-level `system.packages` | Rebuild-managed, never lost |
+| For yourself only, leave it behind when you change hosts | User-level `home.packages` | Lightweight, controlled separately by `home-manager switch` |
+| Try it once, don't commit to Git | `nix profile` | Clean one-off — uninstall with `nix profile remove` |
+| Only needed in this project | `nix shell` / `devShell` | Isolated, no global pollution, gone on exit |
+
+#### Docker enable — detailed steps
+
+Docker is disabled by default (~200MB extra runtime; demo slim host explicitly turns it off). **Do NOT** edit `modules/services/virtualisation.nix` — that file uses `mkDefault false` so hosts can override it. Edit your host config instead:
+
+```nix
+# hosts/<your-host>/configuration.nix
+{ ... }:
+
+{
+  virtualisation.docker.enable = true;
+
+  # User group: only docker-group users can operate the daemon
+  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
+}
+```
+
+The demo host (`hosts/demo/configuration.nix`) already has `virtualisation.docker.enable = false;` — change that to `true`.
+
+**After enabling Docker**: log out and back in (`exec su -l yourname`) or reboot for the `docker` group membership to take effect.
+
+#### Package addition — code examples
+
+**System-level** (`modules/system/default.nix`):
 
 ```nix
 system.packages = with pkgs; [
@@ -133,7 +177,7 @@ system.packages = with pkgs; [
 ];
 ```
 
-**Add a user-level package** (`home/common/cli.nix` or `home/common/apps.nix`):
+**User-level** (`home/common/cli.nix` / `apps.nix`):
 
 ```nix
 home.packages = with pkgs; [
@@ -143,41 +187,8 @@ home.packages = with pkgs; [
 ];
 ```
 
-**Apply changes**: `sudo nixos-rebuild switch --flake .#<hostname>`
-
 > [!TIP]
-> Prefer user-level packages in `home/common/cli.nix` / `apps.nix` over system-level. This keeps system rebuilds lighter and only affects the current user.
-
-### How do I enable Docker?
-
-Docker is **disabled by default** (~200MB extra runtime; the demo slim host explicitly turns it off). Enable it by editing **two** files:
-
-**Step 1**: Override the default in your host's `configuration.nix` (don't edit `modules/services/virtualisation.nix` — it uses `mkDefault` so hosts can override):
-
-```nix
-# hosts/<your-host>/configuration.nix
-{ ... }:
-
-{
-  virtualisation.docker.enable = true;
-
-  # User group: add yourself to the docker group (only docker-group users can operate the daemon)
-  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
-}
-```
-
-The demo host (`hosts/demo/configuration.nix`) already has `virtualisation.docker.enable = false;` — change that to `true`.
-
-**Step 2**: Apply:
-
-```bash
-sudo nixos-rebuild switch --flake .#<hostname>
-```
-
-**Notes**:
-- After Docker daemon first starts, log out and back in (`exec su -l yourname`) or reboot for the `docker` group membership to take effect
-- QEMU / VMware / VirtualBox guest agents are auto-detected via `mkDefault true` — no manual config needed
-- For how `mkDefault` works with module overrides, see `modules/services/virtualisation.nix` in the architecture doc
+> Prefer user-level packages in `home/common/cli.nix` / `apps.nix` over system-level. Rebuilds are faster and scope is smaller.
 
 ### How do I add custom fonts?
 

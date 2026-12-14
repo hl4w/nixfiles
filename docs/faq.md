@@ -106,24 +106,64 @@ nix flake check --no-build
 
 ## 配置
 
-### 如何自定义 Shell？
+### 添加 / 修改功能入口速查
 
-编辑 `home/common/shell.nix` 进行共享 Shell 配置，或在 `home/hosts/` 中创建主机特定的覆盖配置。
+想加或改某个功能？按下面查找对应的入口文件和选项：
 
-### 如何添加包？
+| 你想做什么 | 改哪个文件 | 写什么 |
+|-----------|-----------|--------|
+| **加一个系统级包**（git、wget、curl 等全用户共享的 CLI） | `modules/system/default.nix` | `system.packages = with pkgs; [ ... ];` |
+| **加一个用户级 CLI**（btop、eza、ripgrep 等个人工具） | `home/common/cli.nix` | `home.packages = with pkgs; [ ... ];` |
+| **加一个桌面 GUI app**（vlc、keepassxc、vscodium 等） | `home/common/apps.nix` | `home.packages = with pkgs; [ ... ];` |
+| **加一个开发工具 / LSP**（clangd、gopls、pyright 等） | `home/common/dev-lsp.nix` | `home.packages = with pkgs; [ ... ];` |
+| **临时试用一个包**（不想改配置） | 命令行直接运行 | `nix profile install nixpkgs#<包名>`，卸载 `nix profile remove <index>` |
+| **项目级仅临时可用** | 命令行直接运行 | `nix shell nixpkgs#<包>` —— 退出 shell 即消失 |
+| **启用 Docker daemon** | 你的主机 `configuration.nix`（不是 `virtualisation.nix`） | `virtualisation.docker.enable = true;` + 把 `"docker"` 加进 `extraGroups` |
+| **启用 Libvirt / 虚拟机管理器** | 你的主机 `configuration.nix` | `virtualisation.libvirtd.enable = true;` |
+| **切换窗口管理器**（Hyprland ↔ Niri） | 你的主机 `configuration.nix` | `desktop.windowManager = "hyprland"` 或 `"niri"` |
+| **切换桌面 Shell**（Noctalia ↔ DMS） | 你的主机 `configuration.nix` | `desktop.shell = "noctalia"` 或 `"dms"` |
+| **加自定义字体** | `modules/system/fonts.nix` | `fonts.packages = with pkgs; [ ... ];` |
+| **启用 Fcitx5 中文输入法** | 系统自动（已配好） | 主机上 `desktop.enableInputMethod = true`（Demo 精简版是 false，改 true 即可） |
+| **启用 NVIDIA 驱动** | 你的主机 `configuration.nix` | `hardware.nvidia.enable = true;`（默认 mkDefault false） |
+| **启用蓝牙** | 系统自动（已配好） | `hardware/bluetooth.nix` 已 import，`services.bluetooth.enable = true` |
+| **启用 WiFi** | 系统自动 | NetworkManager 已默认启用，USB WiFi 插上去自动识别 |
+| **启用打印机** | 你的主机 `configuration.nix` | `services.printing.enable = true;` |
 
-本仓库用 **两层声明式安装** + **一次性 `nix profile`** 的组合：
+> [!IMPORTANT]
+> 应用任何配置后都要运行：`sudo nixos-rebuild switch --flake .#<主机名>`
 
-| 层级 | 修改位置 | 适用场景 |
-|------|----------|----------|
-| 系统级包 | `modules/system/default.nix` 的 `system.packages` | git、wget、curl、zsh 等所有用户共享的基础 CLI |
-| 用户 CLI | `home/common/cli.nix` 的 `home.packages` | fastfetch、btop、eza、bat、fzf、ripgrep、yazi 等个人日常工具 |
-| 桌面包 | `home/common/apps.nix` 的 `home.packages` | rofi、nemo、vlc、keepassxc、vscodium、alacritty 等 GUI 应用 |
-| 开发工具 | `home/common/dev-lsp.nix` 的 `home.packages` | clangd、gopls、pyright、rust-analyzer、cmake 等 IDE/LSP 依赖 |
-| 临时试用 | `nix profile install nixpkgs#<包名>` | 快速试试某个包好不好用，不想改配置文件。卸载用 `nix profile remove <index>` |
-| 项目级 | `nix shell nixpkgs#<包>` 或 `devShell` | 只在当前 shell 会话可用，退出即消失 |
+#### 包层级怎么选？
 
-**添加系统级包示例**（`modules/system/default.nix`）：
+| 场景 | 层级 | 为什么 |
+|------|------|--------|
+| 所有用户都能用、跟系统共存亡 | 系统级 `system.packages` | 跟随系统重建自动更新，不丢失 |
+| 只给自己用、换主机不想带过去 | 用户级 `home.packages` | 轻量，`home-manager switch` 单独控制 |
+| 快速试试好不好用 | `nix profile` | 无需提交 Git，用完 `nix profile remove` 干净卸载 |
+| 只当前项目需要 | `nix shell` / `devShell` | 隔离不污染全局，退出 shell 即消失 |
+
+#### Docker 启用详细步骤
+
+Docker 默认关闭（~200MB 额外依赖，Demo 精简版明确禁用）。**不要**改 `modules/services/virtualisation.nix`（那里的 `mkDefault false` 就是给主机配置覆盖用的），改你自己的主机配置：
+
+```nix
+# hosts/<你的主机>/configuration.nix
+{ ... }:
+
+{
+  virtualisation.docker.enable = true;
+
+  # 用户组：只有 docker 组的用户能操作 daemon
+  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
+}
+```
+
+Demo 主机（`hosts/demo/configuration.nix`）已经显式写了 `virtualisation.docker.enable = false;`，改为 `true` 即可。
+
+**Docker 应用后需要**：重新登录（`exec su -l yourname`）或重启，`docker` 组成员才会生效。
+
+#### 添加包代码示例
+
+**系统级**（`modules/system/default.nix`）：
 
 ```nix
 system.packages = with pkgs; [
@@ -133,7 +173,7 @@ system.packages = with pkgs; [
 ];
 ```
 
-**添加用户级包示例**（`home/common/cli.nix` 或 `home/common/apps.nix`）：
+**用户级**（`home/common/cli.nix` / `apps.nix`）：
 
 ```nix
 home.packages = with pkgs; [
@@ -143,41 +183,8 @@ home.packages = with pkgs; [
 ];
 ```
 
-**添加后应用**：`sudo nixos-rebuild switch --flake .#<主机名>`
-
 > [!TIP]
-> 用户级包优先放在 `home/common/cli.nix` / `apps.nix`，不要放到系统级。这样切换主机配置时更轻量，且只影响当前用户。
-
-### 如何启用 Docker？
-
-Docker 默认关闭（约 ~200MB 额外依赖，Demo 精简版明确禁用）。启用只需修改**两个**文件：
-
-**第一步**：在你的主机 `configuration.nix` 覆盖默认值（不能改 `modules/services/virtualisation.nix`，那里用了 `mkDefault` 让主机配置可以覆盖）：
-
-```nix
-# hosts/<你的主机>/configuration.nix
-{ ... }:
-
-{
-  virtualisation.docker.enable = true;
-
-  # 用户组：把自己加入 docker 组（启用 Docker daemon 后，只有 docker 组的用户能操作）
-  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
-}
-```
-
-Demo 主机（`hosts/demo/configuration.nix`）已经显式写了 `virtualisation.docker.enable = false;`，改为 `true` 即可。
-
-**第二步**：应用：
-
-```bash
-sudo nixos-rebuild switch --flake .#<主机名>
-```
-
-**注意事项**：
-- Docker daemon 第一次启动后，当前 shell 需要重新登录（`exec su -l yourname`）或重启，`docker` 组才会生效
-- 本仓库的 QEMU / VMware / VirtualBox guest agent 是自动探测的（`mkDefault true`），不需要手动开
-- 想了解 mkDefault 机制：详见架构文档中 `modules/services/virtualisation.nix` 的说明
+> 用户级包优先放 `home/common/cli.nix` / `apps.nix`，不要塞到系统级。重建更快、范围更小。
 
 ### 如何添加自定义字体？
 
