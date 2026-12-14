@@ -258,54 +258,55 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 下面这张图展示了从 `flake.nix` 声明到运行时 Hyprland/Niri 启动桌面 Shell 的完整调用链。**两个独立模块系统（NixOS + Home Manager）** 通过 `home-manager.nixosModules.home-manager` 桥接，`sharedModules` 只注入 `allowUnfree`，desktop option 直接从 NixOS config 树读取。
 
 ```mermaid
+%%{init: { "flowchart": { "nodeSpacing": 40, "rankSpacing": 50 }, "themeVariables": { "fontSize": "20px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#e8e8e8", "nodeBorder": "#7eb8c9", "edgeLabelBackground": "#1e1e1e", "edgeLabelColor": "#e0e0e0", "subgraphTitleColor": "#7eb8c9" } } }%%
 flowchart TB
     subgraph FLAKE["Flake 入口"]
-        A[flake.nix<br/>inputs: nixpkgs / home-manager / wowtype<br/>nixConfig: substituters + trusted-public-keys]
-        A --> B[builtins.readDir ./hosts<br/>排除 common/]
-        B --> C[nixosConfigurations<br/>demo = mkHost demo<br/>alice = mkHost alice<br/>...]
+        A["flake.nix<br/>inputs: nixpkgs / home-manager / wowtype<br/>nixConfig: substituters + trusted-public-keys"]
+        A --> B["builtins.readDir ./hosts<br/>排除 common/"]
+        B --> C["nixosConfigurations<br/>demo = mkHost demo<br/>alice = mkHost alice"]
     end
 
     subgraph NIXOS["NixOS 模块系统（独立）"]
         direction TB
-        C --> D[mkHost name<br/>nixpkgs.lib.nixosSystem]
-        D --> E[modules = 3 项]
-        D --> F[specialArgs<br/>inputs / substituters / trustedKeys]
-        E --> M1[① hosts/demo/configuration.nix<br/>users.users.demo<br/>home-manager.users.demo = import ...<br/>desktop.windowManager = niri<br/>desktop.shell = noctalia]
-        E --> M2[② home-manager.nixosModules.home-manager<br/>HM 作为 NixOS 模块注册]
-        E --> M3[③ home-manager.extraSpecialArgs<br/>+ sharedModules<br/>allowUnfree = true]
+        C --> D["mkHost name<br/>nixpkgs.lib.nixosSystem"]
+        D --> E["modules = 3 项"]
+        D --> F["specialArgs<br/>inputs / substituters / trustedKeys"]
+        E --> M1["① hosts/demo/configuration.nix<br/>users.users.demo<br/>home-manager.users.demo<br/>desktop.windowManager = niri"]
+        E --> M2["② home-manager.nixosModules.home-manager"]
+        E --> M3["③ extraSpecialArgs<br/>+ sharedModules allowUnfree"]
 
-        M1 --> NX1[modules/system/default.nix<br/>system.packages / fonts / nix.settings]
-        M1 --> NX2[modules/services/*.nix<br/>Docker mkDefault false<br/>NetworkManager / firewall]
-        M1 --> NX3[modules/hardware/*.nix<br/>NVIDIA mkDefault false<br/>Bluetooth / qemu-guest-agent mkDefault true]
-        M1 --> NX4[modules/desktops/theme-options.nix<br/>desktop.theme/accentHex/inactiveHex<br/>mkDefault — 主机可覆盖]
-        M1 --> NX5[modules/desktops/desktop.nix<br/>读 desktop.windowManager/shell<br/>动态导入 hyprland.nix 或 niri.nix]
+        M1 --> NX1["modules/system/default.nix<br/>system.packages / fonts / nix.settings"]
+        M1 --> NX2["modules/services/*.nix<br/>Docker mkDefault false<br/>NetworkManager / firewall"]
+        M1 --> NX3["modules/hardware/*.nix<br/>NVIDIA mkDefault false<br/>Bluetooth / qemu-guest-agent mkDefault true"]
+        M1 --> NX4["modules/desktops/theme-options.nix<br/>desktop.theme/accentHex<br/>mkDefault 主机可覆盖"]
+        M1 --> NX5["modules/desktops/desktop.nix<br/>读 desktop.windowManager/shell<br/>动态导入 hyprland.nix 或 niri.nix"]
         NX5 --> NX5a["modules/desktops/niri.nix<br/>programs.niri.enable"]
         NX5 --> NX5b["modules/desktops/hyprland.nix<br/>programs.hyprland.enable"]
-        M1 --> NX6[modules/desktops/sddm.nix<br/>services.displayManager.sddm.enable]
-        M1 --> NX7[modules/desktops/unified-theme.nix<br/>消费 accentHex / inactiveHex]
-        M1 --> NX8[modules/input-method/default.nix<br/>Fcitx5 + WowType<br/>inputs.wowtype]
+        M1 --> NX6["modules/desktops/sddm.nix<br/>services.displayManager.sddm.enable"]
+        M1 --> NX7["modules/desktops/unified-theme.nix<br/>消费 accentHex / inactiveHex"]
+        M1 --> NX8["modules/input-method/default.nix<br/>Fcitx5 + WowType<br/>inputs.wowtype"]
     end
 
     subgraph HM["Home Manager 模块系统（独立）"]
         direction TB
-        M2 --> HM_ROOT[home-manager.users.demo]
-        HM_ROOT --> HM_HOST[home/hosts/demo.nix<br/>import ../common/lite.nix]
-        HM_HOST --> HM_COM[home/common/lite.nix<br/>demo 精简版入口]
+        M2 --> HM_ROOT["home-manager.users.demo"]
+        HM_ROOT --> HM_HOST["home/hosts/demo.nix<br/>import ../common/lite.nix"]
+        HM_HOST --> HM_COM["home/common/lite.nix<br/>demo 精简版入口"]
 
-        HM_COM --> H1[shell.nix<br/>Zsh + Starship]
-        HM_COM --> H2[niri.nix<br/>KDL config<br/>读 osConfig.desktop.shell<br/>注入 spawn-at-startup]
-        HM_COM --> H3[theme-niri.nix<br/>KDL append 配色<br/>deep-merge with niri.nix]
-        HM_COM --> H4[cli.nix<br/>eza / bat / fzf / yazi / starship]
-        HM_COM --> H5[apps.nix<br/>foot / firefox / nemo / keepassxc]
-        HM_COM --> H6[fastfetch.nix<br/>首次登录终端展示]
-        HM_COM --> H7[rofi.nix<br/>config.rasi + powermenu]
-        HM_COM --> H8[pywal.nix<br/>壁纸取色 oneshot 服务]
+        HM_COM --> H1["shell.nix<br/>Zsh + Starship"]
+        HM_COM --> H2["niri.nix<br/>KDL config<br/>读 osConfig.desktop.shell<br/>注入 spawn-at-startup"]
+        HM_COM --> H3["theme-niri.nix<br/>KDL append 配色<br/>deep-merge with niri.nix"]
+        HM_COM --> H4["cli.nix<br/>eza / bat / fzf / yazi"]
+        HM_COM --> H5["apps.nix<br/>foot / firefox / nemo"]
+        HM_COM --> H6["fastfetch.nix<br/>首次登录终端展示"]
+        HM_COM --> H7["rofi.nix<br/>config.rasi + powermenu"]
+        HM_COM --> H8["pywal.nix<br/>壁纸取色 oneshot 服务"]
     end
 
     subgraph RUNTIME["运行时启动链"]
         direction LR
-        SDDM["SDDM (services.displayManager.sddm)"]
-        WM["Niri (programs.niri)"]
+        SDDM["SDDM<br/>services.displayManager.sddm"]
+        WM["Niri<br/>programs.niri"]
         SHELL["spawn-at-startup<br/>noctalia-shell"]
         SDDM --> WM --> SHELL
     end
@@ -313,12 +314,12 @@ flowchart TB
     F -.->|inputs.wowtype| NX8
     F -.->|inputs 注入| HM_COM
     NX5a -.->|动态选择| WM
-    NX5b -.->|Hyprland 分支| HYP["Hyprland branch<br/>hl.on hyprland.start<br/>→ hl.exec_cmd shellBin"]
+    NX5b -.->|Hyprland 分支| HYP["Hyprland<br/>hl.on hyprland.start<br/>→ hl.exec_cmd shellBin"]
 
-    style FILL fill:#2b2b2b,stroke:#7eb8c9,color:#e0e0e0
-    style NIXOS fill:#1e1e1e,stroke:#c98b7e,color:#e0e0e0
-    style HM fill:#1e1e1e,stroke:#a0c98b,color:#e0e0e0
-    style RUNTIME fill:#1e1e1e,stroke:#c9b57e,color:#e0e0e0
+    style FILL fill:#2b2b2b,stroke:#7eb8c9,stroke-width:3px,color:#e0e0e0
+    style NIXOS fill:#1e1e1e,stroke:#c98b7e,stroke-width:3px,color:#e0e0e0
+    style HM fill:#1e1e1e,stroke:#a0c98b,stroke-width:3px,color:#e0e0e0
+    style RUNTIME fill:#1e1e1e,stroke:#c9b57e,stroke-width:3px,color:#e0e0e0
 ```
 
 > **为什么 Home Manager 模块读 `osConfig.desktop.shell` 而不是自己注册同名 option？**
