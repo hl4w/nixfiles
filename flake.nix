@@ -80,10 +80,6 @@
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
     ];
-    # LAN 缓存暂未签名（nix-serve 端未配置 secretKeyFile），
-    # 用 trusted-substituters 告诉 daemon 跳过签名验证。
-    # 内部网络安全可控；若将来 nix-serve 正确签名后可移除此项。
-    trusted-substituters = [ "http://10.3.2.91:5000" ];
 
     # ------------------------------------------------------------
     # 主机自动发现
@@ -136,7 +132,6 @@
         inherit inputs;
         nixSubstituters = substituters;
         nixTrustedPublicKeys = trusted-public-keys;
-        nixTrustedSubstituters = trusted-substituters;
       };
     };
     nixosConfs = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) {} hostNames;
