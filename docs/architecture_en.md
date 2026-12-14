@@ -217,13 +217,14 @@ The repository is structured around **two orthogonal dimensions** — window man
   - Tsinghua mirror: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
   - BFSU mirror: `https://mirrors.bfsu.edu.cn/nix-channels/store`
   - Official (fallback): `https://cache.nixos.org`
-- **trusted-public-keys** (signature verification):
-  - `lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA=` — LAN cache signing key
-  - `cache.nixos.org-1:` — official cache
-  - `nix-community.cachix.org-1:` — Home Manager / community packages
-- **Cache config defined twice**: `nixConfig` has one copy (for flake CLI), `outputs`' inner `let` has another (injected as `specialArgs` to `modules/system/default.nix` — because `trusted-public-keys` is a restricted setting and flake's nixConfig dispatch is ignored by Nix)
-- **Experimental Features**: Enables `nix-command` and `flakes`
-- **Store Optimization**: `auto-optimise-store` is also restricted — cannot be shipped from flake's nixConfig (would log "ignoring the client-specified setting"); set in `modules/system/default.nix` instead
+- **Signing key 3-layer delivery path** (critical!):
+  - **Layer 1: flake.nix outputs let-block** — injected as specialArgs `nixTrustedPublicKeys`
+  - **Layer 2: modules/system/default.nix** — consumed by `nix.settings.trusted-public-keys`, written to deployed system `/etc/nix/nix.conf`
+  - **Layer 3: scripts/*.sh** — `ensure_nix_conf_cache()` writes Live ISO `/etc/nix/nix.conf` BEFORE first rebuild (solves the chicken-and-egg problem)
+  - `nixConfig` no longer carries `trusted-public-keys` — it's a restricted setting, flake-level dispatch is silently dropped by Nix 8.x+ with a `ignoring untrusted flake configuration setting` warning
+- **Experimental Features**: Enables `nix-command` and `flakes` (`nixConfig.experimental-features` is NOT restricted — flake dispatch works)
+- **Store Optimization**: `auto-optimise-store` is also restricted — cannot be shipped from flake's nixConfig; set in `modules/system/default.nix` instead
+- **Key list consistency**: All three copies must be identical (flake outputs / modules/system/default.nix / hardcoded in scripts). LAN cache signature verification fails otherwise
 
 ### Auto-discovery and mkHost
 

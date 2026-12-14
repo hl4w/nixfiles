@@ -438,6 +438,52 @@ substituters = [
 ];
 ```
 
+### How to make Live ISO first rebuild hit the LAN cache?
+
+The repo ships an internal LAN cache at `http://10.3.2.91:5000` (millisecond hits on internal hosts), but there's a chicken-and-egg on the first rebuild:
+
+1. **`trusted-public-keys` is a restricted setting** — flake `nixConfig` delivery is silently dropped by Nix 8.x+ with an `ignoring untrusted flake configuration setting` warning
+2. **The deployed system key is written AFTER rebuild** — `modules/system/default.nix` `nix.settings.trusted-public-keys` only produces `/etc/nix/nix.conf` during deploy
+3. **Live ISO has no LAN signing key** — first rebuild → daemon doesn't trust LAN cache → skips it → falls back to `cache.nixos.org` → then to GitHub tarballs (WowType and other non-official packages download from GitHub — slow, may fail)
+
+#### Solution: 3-layer delivery path (implemented)
+
+| Layer | Location | When it works |
+|---|---|---|
+| Layer 1 | `flake.nix` outputs let-block → specialArgs | Build-time injection of `nixTrustedPublicKeys` |
+| Layer 2 | `modules/system/default.nix` nix.settings | **Deployed system** writes `/etc/nix/nix.conf` (declarative) |
+| **Layer 3** | `scripts/setup-disk.sh` + `install.sh` `ensure_nix_conf_cache()` | **Live ISO BEFORE first rebuild** writes `/etc/nix/nix.conf` directly (daemon-level) |
+
+#### All three key lists MUST be identical!
+
+Three places carry the same list:
+- `flake.nix` outputs let-block `trusted-public-keys`
+- `modules/system/default.nix` default values
+- Hardcoded in `ensure_nix_conf_cache()` across both setup-disk and both install scripts
+
+If LAN cache signs with a new key, update all three together.
+
+#### Why demo host works but new hosts don't?
+
+- **demo host**: `desktop.enableInputMethod = false` → never imports `input-method/default.nix` → WowType flake input never consumed → no non-official package fetch required
+- **new hosts**: `desktop.enableInputMethod = true` (default) → imports input-method/default.nix → consumes inputs.wowtype → fetches GitHub tarball → needs LAN cache signature to pass
+
+So demo never exposes this. Every host with enableInputMethod=true does.
+
+#### Manual fix (for machines deployed before this script fix)
+
+```bash
+# On Live ISO, write daemon-level config before first rebuild
+sudo mkdir -p /etc/nix
+sudo tee /etc/nix/nix.conf << 'EOF'
+substituters = http://10.3.2.91:5000 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+experimental-features = nix-command flakes
+EOF
+# Reload daemon if already running
+sudo nix daemon
+```
+
 ## Troubleshooting
 
 ### Message: experimental Nix feature 'nix-command' is disabled

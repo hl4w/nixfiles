@@ -216,13 +216,14 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
   - 清华镜像: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
   - 北外镜像: `https://mirrors.bfsu.edu.cn/nix-channels/store`
   - 官方源（备用）: `https://cache.nixos.org`
-- **trusted-public-keys**（签名验证）:
-  - `lan-cache:KdwH4pFcxPsRij2QWyt6Vc4I3cjAjk0ZWg59dVdK8rA=` — LAN 缓存签名
-  - `cache.nixos.org-1:` — 官方源
-  - `nix-community.cachix.org-1:` — Home Manager / community 包
-- **缓存配置双份定义**: `nixConfig` 里写一份（给 flake CLI），`outputs` 的 `let` 里再写一份（作为 specialArgs 注入给 modules/system/default.nix，因为 `trusted-public-keys` 是 restricted setting，flake 的 nixConfig 下发会被 Nix 忽略）
-- **实验性功能**: 启用 `nix-command` 和 `flakes`
+- **签名 key 三层下发路径**（重要！）:
+  - **第 1 层: flake.nix outputs let-block** — 作为 specialArgs 注入 `nixTrustedPublicKeys`
+  - **第 2 层: modules/system/default.nix** — `nix.settings.trusted-public-keys` 消费，写入正式系统 `/etc/nix/nix.conf`
+  - **第 3 层: scripts/*.sh** — `ensure_nix_conf_cache()` 在 Live ISO 首次 rebuild 前写入 `/etc/nix/nix.conf`（chicken-and-egg 解决方案）
+  - `nixConfig` 里**不再写** `trusted-public-keys` —— 它是 restricted setting，flake 级下发被 Nix 8.x+ 静默忽略，会打印 `ignoring untrusted flake configuration setting` 警告
+- **实验性功能**: 启用 `nix-command` 和 `flakes`（`nixConfig.experimental-features` 非 restricted，可以由 flake 下发）
 - **存储优化**: `auto-optimise-store` 属于 restricted setting，不能由 flake 的 nixConfig 下发（会输出 "ignoring the client-specified setting" 警告），改由系统配置 `modules/system/default.nix` 设置
+- **签名 key 列表一致性**: 三份 key 列表必须完全相同（flake outputs / modules/system/default.nix / scripts ensure_nix_conf_cache 硬编码），否则 LAN 缓存签名校验会失败
 
 ### 主机自动发现与 mkHost
 
