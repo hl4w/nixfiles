@@ -6,6 +6,48 @@
 
 > 约定：版本号不变时，每次提交均以**当日日期**开一个新的小节，当日所有改动聚合在该节下，便于按日期追踪未发布版本的变更。
 
+### 2026-12-14
+
+#### 功能改进
+- **install_en.sh 补齐 214 行，与 install.sh 功能完全同步**（`scripts/install_en.sh`）：之前英文版落后中文版整整 6 个功能模块——`-Q/--password` CLI + `INITIAL_PASSWORD` 变量、`HOST_EXISTS` / `PREBUILT_HOST` 检测、`detect_preset_password()` 预置密码读取、交互式密码双次确认、`patch_desktop_options()` 预置主机 desktop patch（支持 dot-access 和 block 两种 Nix 写法）、configuration.nix 里 password 字段写入（新主机写 `"escaped"`，更新主机写 `null`）。骨架 diff 中文版 521 行 / 英文版 404 行 → 补完后功能完全一致，仅注释语言不同
+- **setup-disk_en.sh 分区表刷新逻辑与中文版对齐**（`scripts/setup-disk_en.sh`）：英文版之前缺少 `partx -d "$DISK"` 整体清空步骤；sysfs 接口从整盘 bitmap（`echo "-pnum" > partition`）统一为单分区节点（`echo 0 > "$p/partition"`），中文版的 `{ ...; } 2>/dev/null || true` group command 写法同步过去，sysfs Permission denied 错误在 QEMU live ISO 上静默吞掉
+- **统一入口速查表（FAQ 文档）**（`docs/faq.md` / `_en.md`）：把分散的"如何添加包？"和"如何启用 Docker？"两个章节合并为一张 16 行的"添加 / 修改功能入口速查表"——用户按"我想做什么"反推"改哪个文件、写什么 Nix 选项"，覆盖 4 种包层级（system / user CLI / desktop GUI / dev LSP）+ 12 种功能开关（Docker / Libvirt / WM 切换 / Shell 切换 / 字体 / 输入法 / NVIDIA / 蓝牙 / WiFi / 打印机）。每个条目写清楚**不能改什么**（如 "NOT virtualisation.nix"）避免踩 mkDefault 的坑
+- **Docker 启用说明独立成文**（`docs/faq.md`）：原来分散在 CHANGELOG、configuration.nix 注释、virtualisation.nix 注释的 Docker 说明，统一到 FAQ。明确"不要改 virtualisation.nix（那里 mkDefault false 就是让主机覆盖用的）、改 hosts/<host>/configuration.nix 两行、Demo 已显式写 `= false` 改 true 即可"
+- **README 快捷安装段补 `lsblk` 磁盘识别**（`README.md` / `README_en.md`）：setup-disk.sh 会清空目标盘——先 `lsblk -o NAME,SIZE,MODEL,TYPE` 看一眼再确认。示例输出里区分了 QEMU HARDDISK（选它）和 USB Flash Drive（别选，可能是安装介质）
+- **所有非 CHANGELOG 文档去掉 "NixOS 26.05" 版本号**（12 个 .md 文件 +30/-30 行）：CHANGELOG 保留历史记录，但 architecture / faq / migration / glossary / hardware-compatibility 等 prose 里统一写 `NixOS`、`Home Manager`、`nixpkgs`。git 分支名 `nixos-26.05` / `release-26.05` 和 ISO 文件名 `nixos-minimal-26.05.iso` 保留不动
+- **architecture.md 同步仓库实际状态**（`docs/architecture.md` / `_en.md`）：目录树补 hardware-configuration.nix、theme-options.nix、theme-niri.nix、demo.md / demo_en.md；Flake 配置从小标题 Global Configuration (nixConfig) 扩展到 (nixConfig + outputs)，补 LAN 本地缓存 http://10.3.2.91:5000（之前完全没提）、完整 trusted-public-keys 列表、双份定义原因（trusted-public-keys 是 restricted setting，flake 的 nixConfig 下发被 Nix 忽略）；模块表补 theme-options.nix（desktop.theme/accentHex/inactiveHex）和 theme-niri.nix（KDL 追加 + deep-merge 原理）
+
+#### Bug 修复
+- **所有 shell 脚本强制 LF 行尾**（`.gitattributes` + 14 个 .sh 文件自动 fix）：Windows autocrlf=true 让 working tree 里全是 CRLF，Linux 上执行直接 `bad interpreter: bash^M`。`.gitattributes` 加 `*.sh eol=lf` / `*.nix eol=lf`，任何平台 clone 都不会再生成 CRLF
+- **setup-disk.sh / setup-disk_en.sh QEMU live ISO sysfs Permission denied**（line ~340）：Bash 重定向陷阱——`[ -w ] && echo 0 > file 2>/dev/null || true` 里重定向在主 shell 层面，`2>/dev/null` 捕获不到内核拒绝的 Permission denied。改为 `{ [ -w ... ] && echo 0 > file; } 2>/dev/null || true` group command 把整个 stderr 吞掉
+
+### 2026-12-13
+
+#### Bug 修复
+- **脚本默认值从 hyprland/dms 对齐到 demo 仓库预置的 niri/noctalia**（`scripts/install.sh` / `install_en.sh` / `setup-disk.sh` / `setup-disk_en.sh`）：4 处改动——install.sh PREBUILT_HOST 兜底默认值、setup-disk.sh prompt_choice 选项顺序（niri 排第 1）、所有 case 菜单 Enter 默认提示、help 示例。用户显式选 hyprland/dms 仍可
+
+#### 文档
+- **demo 快速安装文档全部更新为中文**（`docs/demo.md`）：原来只有 demo_en.md 英文版，补齐中文版 Hypervisor 安装指南（QEMU / VMware SATA+NVMe / VirtualBox）和"安装脚本行为矩阵"（setup-disk.sh / install.sh × 预置主机 × 新主机 × patch 场景的 8 行覆盖表）
+
+#### 代码质量
+- **所有 shell 脚本 bash -n 语法检查通过**：14 个脚本全部 exit 0
+
+### 2026-12-12
+
+#### 功能改进
+- **setup-disk.sh 自动跳过预置主机的交互提示**（`scripts/setup-disk.sh`）：HOST_TYPE / WM / SHELL / POLKIT 四组提示从仓库克隆**之前**移到克隆**之后**，新增 `SKIP_PRESET_HOST_PROMPTS` 检测——当 hosts/$HOSTNAME 存在且没 `-f` 时，4 组提示全部跳过，有明确 info 提示 "Skipping host-type/wm/shell prompts for prebuilt host"
+- **install.sh 交互模式跳过 HOST_TYPE / WM / SHELL / POLKIT 提示**（`scripts/install.sh`）：PREBUILT_HOST 时不弹任何 case 菜单，自动继承仓库里的配置文件；用户显式传 `-T/-W/-S/-P` 则按用户意图覆盖（触发后面的 patch_desktop_options）
+- **install.sh 预置主机 patch 而非重写 desktop 选项**（`scripts/install.sh`）：新增 `patch_desktop_options()` 函数，SKIP_CONFIG_GEN=true（配置不重写）且用户显式传了 `-W/-S/-P` 时，只 sed 替换 configuration.nix 里的 `desktop.windowManager = "..."` / `desktop.shell = "..."`，其余 demo 预置的精简配置（enableInputMethod=false、docker=false 等）全部保留。支持两种 Nix 写法（dot-access 和 block）
+- **install.sh / setup-disk.sh 自动检测预置密码**（`scripts/install.sh` / `install_en.sh` / `setup-disk.sh` / `setup-disk_en.sh`）：detect_preset_password() 函数从 hosts/$HOSTNAME/configuration.nix 里 grep `password = "xxx"`（非 null、非空），自动复用，跳过两次交互密码输入。优先级：环境变量 INITIAL_PASSWORD > 预置密码 > 交互提示。demo 主机写了 `password = "demo"`——跳过后全程零密码输入
+
+#### 文档
+- **demo.md 补"安装脚本行为矩阵"**（`docs/demo.md` / `demo_en.md`）：setup-disk.sh / install.sh × 预置主机 vs 新主机 × patch vs 重写 × 跳过 vs 交互——8 行完整覆盖表
+
+### 2026-12-11
+
+#### 功能改进
+- **LAN 本地二进制缓存（10.3.2.91:5000）作为 substituters 第 1 项**（`flake.nix`）：内网机器构建秒级命中。trusted-public-keys 新增 lan-cache 签名 key。nixConfig 和 outputs 两个位置同步更新
+
 ### 2026-12-10
 
 #### 功能改进

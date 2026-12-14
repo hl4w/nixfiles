@@ -6,6 +6,48 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > Convention: when the version number stays the same, each commit opens a new section with the current date. All changes made on the same day are grouped under that section, so commits can be traced back to their day even before the next release is cut.
 
+### 2026-12-14
+
+#### Features
+- **install_en.sh补齐 +214 lines — full feature parity with install.sh** (`scripts/install_en.sh`): The English version had fallen behind across 6 functional modules — `-Q/--password` CLI + `INITIAL_PASSWORD`, `HOST_EXISTS` / `PREBUILT_HOST` detection, `detect_preset_password()`, interactive password twice-confirmation, `patch_desktop_options()` (supports both dot-access and block Nix styles), and password field writing inside configuration.nix. Skeleton diff CN 521 lines / EN 404 lines → now feature-identical; only comments/messages differ in language
+- **setup-disk_en.sh partition-refresh logic aligned with CN** (`scripts/setup-disk_en.sh`): The English version was missing `partx -d "$DISK"` (wipe whole disk first); sysfs interface unified from per-disk bitmap (`echo "-pnum" > partition`) to per-partition node (`echo 0 > "$p/partition"`); Bash group command `{ ...; } 2>/dev/null || true` synced so sysfs Permission denied errors on QEMU live ISO are swallowed silently
+- **Unified FAQ quick-reference table** (`docs/faq.md` / `_en.md`): Merged "How do I add packages?" and "How do I enable Docker?" into a single 16-row "Add / modify features entry point quick-reference" — users look up "I want to do X" → "edit this file, write this Nix option". Covers 4 package tiers (system / user CLI / desktop GUI / dev LSP) + 12 feature toggles (Docker / Libvirt / WM switch / Shell switch / fonts / input method / NVIDIA / Bluetooth / WiFi / printer). Each entry writes out what NOT to edit (e.g. "NOT virtualisation.nix") to avoid mkDefault pitfalls
+- **Docker enable standalone section** (`docs/faq.md`): Previously scattered across CHANGELOG, configuration.nix comments, and virtualisation.nix comments. Unified in one place with explicit guidance: "don't edit virtualisation.nix (that's mkDefault false for host override — edit hosts/<host>/configuration.nix, two lines, demo already has enable = false, change to true)"
+- **README quick-start adds `lsblk` disk identification** (`README.md` / `README_en.md`): setup-disk.sh wipes the target disk — first run `lsblk -o NAME,SIZE,MODEL,TYPE`. Example output distinguishes QEMU HARDDISK (pick it) from USB Flash Drive (don't pick, it might be the installer)
+- **Non-changelog docs drop "NixOS 26.05" prose version references** (12 .md files, +30/-30 lines): CHANGELOG.md keeps history, but architecture / faq / migration / glossary / hardware-compatibility all write plain `NixOS`, `Home Manager`, `nixpkgs`. Git branch names `nixos-26.05` / `release-26.05` and ISO filename `nixos-minimal-26.05.iso` preserved
+- **architecture.md synced to repo reality** (`docs/architecture.md` / `_en.md`): Directory tree adds hardware-configuration.nix, theme-options.nix, theme-niri.nix, demo.md / demo_en.md; Flake config section expanded from subtitle "Global Configuration (nixConfig)" to "(nixConfig + outputs)" — documents dual definition of substituters + trusted-public-keys (trusted-public-keys is a restricted setting, flake's nixConfig dispatch is ignored by Nix), adds LAN local cache http://10.3.2.91:5000 (previously missing entirely), full trusted-public-keys list; module tables add theme-options.nix (desktop.theme/accentHex/inactiveHex) and theme-niri.nix (KDL append + deep-merge principle)
+
+#### Bug fixes
+- **All shell scripts force LF line endings** (`.gitattributes` + 14 .sh files auto-fixed): Windows autocrlf=true produced CRLF in the working tree, causing `bad interpreter: bash^M` on Linux. `.gitattributes` adds `*.sh eol=lf` / `*.nix eol=lf` — any platform clone yields LF-only
+- **setup-disk.sh / setup-disk_en.sh QEMU live ISO sysfs Permission denied** (~line 340): Bash redirection trap — `[ -w ] && echo 0 > file 2>/dev/null || true` lets the shell open the file before echo runs; the kernel rejects the write so stderr happens at shell level (2>/dev/null doesn't catch it). Fixed with `{ [ -w ... ] && echo 0 > file; } 2>/dev/null || true` group command swallowing all stderr
+
+### 2026-12-13
+
+#### Bug fixes
+- **Script defaults aligned from hyprland/dms to demo preset niri/noctalia** (`scripts/install.sh` / `install_en.sh` / `setup-disk.sh` / `setup-disk_en.sh`): 4 changes — PREBUILT_HOST fallback in install.sh, option order in setup-disk.sh prompt_choice (niri #1), Enter default in all case menus, help examples. Users can still explicitly pick hyprland/dms
+
+#### Documentation
+- **demo.md fully updated to Chinese** (`docs/demo.md`): Previously only demo_en.md existed; Chinese version now covers Hypervisor install guides (QEMU / VMware SATA+NVMe / VirtualBox) and the "Install Script Behavior Matrix" (setup-disk.sh / install.sh × prebuilt host × new host × patch scenarios — 8 rows)
+
+#### Code quality
+- **All shell scripts pass `bash -n` syntax check**: 14 scripts exit 0
+
+### 2026-12-12
+
+#### Features
+- **setup-disk.sh auto-skips interactive prompts for prebuilt hosts** (`scripts/setup-disk.sh`): HOST_TYPE / WM / SHELL / POLKIT prompts moved from BEFORE repo clone to AFTER clone; new `SKIP_PRESET_HOST_PROMPTS` detection — when hosts/$HOSTNAME exists and no `-f`, all 4 prompts skipped with explicit info message "Skipping host-type/wm/shell prompts for prebuilt host"
+- **install.sh interactive mode skips HOST_TYPE / WM / SHELL / POLKIT prompts** (`scripts/install.sh`): PREBUILT_HOST triggers automatic inherit from repo config; explicit `-T/-W/-S/-P` still honored (triggers patch_desktop_options below)
+- **install.sh patches prebuilt host desktop options instead of silently ignoring CLI values** (`scripts/install.sh`): New `patch_desktop_options()` function — when SKIP_CONFIG_GEN=true AND user passed `-W/-S/-P`, surgically sed-only those desktop.* lines in configuration.nix; all other demo preset tweaks (enableInputMethod=false, docker=false, etc.) preserved untouched. Supports both Nix styles (dot-access and block)
+- **install.sh / setup-disk.sh auto-detect preset password** (`scripts/install.sh` / `install_en.sh` / `setup-disk.sh` / `setup-disk_en.sh`): `detect_preset_password()` greps `hosts/$HOSTNAME/configuration.nix` for `password = "xxx"` (non-null, non-empty), auto-fills, skips both interactive password prompts. Priority: env var INITIAL_PASSWORD > preset password > interactive prompt. Demo host has `password = "demo"` → zero password input end-to-end
+
+#### Documentation
+- **demo.md adds "Install Script Behavior Matrix"** (`docs/demo.md` / `demo_en.md`): setup-disk.sh / install.sh × prebuilt vs new host × patch vs rewrite × skip vs interactive — 8-row full coverage table
+
+### 2026-12-11
+
+#### Features
+- **LAN local binary cache (10.3.2.91:5000) as substituters #1** (`flake.nix`): Millisecond hits on internal hosts. trusted-public-keys adds LAN cache signing key. Both nixConfig and outputs locations updated
+
 ### 2026-12-10
 
 #### Features
