@@ -6,6 +6,25 @@
 
 > 约定：版本号不变时，每次提交均以**当日日期**开一个新的小节，当日所有改动聚合在该节下，便于按日期追踪未发布版本的变更。
 
+### 2026-12-15
+
+#### 功能改进
+- **SDDM + sddm-astronaut 主题可配置化**（`modules/desktops/sddm.nix`）：从硬编码 `pkgs.sddm-astronaut` 改用 `pkgs.sddm-astronaut.override { embeddedTheme; themeConfig; }`（包原生 override 机制）。新增 7 个 `desktop.sddm.*` 可选项（主机 `configuration.nix` 覆盖）：`variant`（10 种变体：astronaut / cyberpunk / black_hole / purple_leaves / hyprland_kath 等）、`background`（默认跟随 `desktop.wallpaperPath`）、`fontSize`、`locale`、`dateFormat`、`blur`、`formBackground`
+- **Catppuccin Mocha 主题统一**（`modules/desktops/unified-theme.nix` + `modules/desktops/theme-options.nix` + 各 WM/HM 模块）：系统级 accentHex 默认值从 `#3584e4`（Adwaita blue）改为 `#cba6f7`（Catppuccin Mauve），inactiveHex 从 `#3d3d3d` 改为 `#313244`（Catppuccin Surface0）。Hyprland/Niri/Kwgt 全部消费 theme-options 的 `desktop.accentHex`，不再各写一套颜色值
+- **Niri 配置独立为 Home Manager 模块**（`home/common/niri-config.nix`）：从 Hyprland+Niri 混合的 `niri.nix` 拆出，KDL 配置（spawn-at-startup、键盘布局、workspace、窗口规则）独立管理
+
+#### 重构
+- **modules/system/default.nix 瘦身**（+215/-287 行）：剥离杂项选项，职责聚焦到 Nix 引擎配置、substituters/trusted-public-keys 三层下发（flake outputs → specialArgs → system default.nix → options）
+- **home/common/cli.nix 清理**：+88/-98 行，按 tool 分组，每个 tool 写用途说明和选它的理由
+- **hosts/demo/configuration.nix 与 home/hosts/demo.nix 同步**：shell=noctalia、windowManager=niri、inputMethodEngine=pinyin、wallpaperColor.enable=false
+
+#### 探索性尝试（已回滚）
+- Shell-native greeter（noctalia-greeter / dms-greeter 替代 SDDM）在 VMware 上因 wlroots DRM seat 链权限问题（`/dev/tty0` VT 切换、seatd socket、logind session owner）未能打通。回滚到 SDDM，待后续在物理机上验证后再迭代
+- Shell-owns-wallpaper（Noctalia/DMS Shell 内建壁纸渲染替代 hyprpaper）与 Shell greeter 探索一起回滚
+
+#### 移除
+- **LAN 二进制缓存 10.3.2.91:5000**（`flake.nix` + 4 个脚本的 `ensure_nix_conf_cache()`）：nix-serve 无法产出 `.narinfo.sig` 签名，trusted-substituters 绕过方案引入额外复杂度。需要自定义镜像时在 `flake.nix` `nixConfig.substituters` 最前面加一行即可
+
 ### 2026-12-14
 
 #### 功能改进

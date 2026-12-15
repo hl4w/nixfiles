@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > Convention: when the version number stays the same, each commit opens a new section with the current date. All changes made on the same day are grouped under that section, so commits can be traced back to their day even before the next release is cut.
 
+### 2026-12-15
+
+#### Features
+- **SDDM + sddm-astronaut theme configurable** (`modules/desktops/sddm.nix`): Replaces hardcoded `pkgs.sddm-astronaut` with `pkgs.sddm-astronaut.override { embeddedTheme; themeConfig; }` (native package override). Adds 7 new `desktop.sddm.*` options overridable per host: `variant` (10 variants: astronaut / cyberpunk / black_hole / purple_leaves / hyprland_kath, etc.), `background` (defaults to `desktop.wallpaperPath`), `fontSize`, `locale`, `dateFormat`, `blur`, `formBackground`
+- **Catppuccin Mocha theme unified** (`modules/desktops/unified-theme.nix` + `modules/desktops/theme-options.nix` + WM/HM modules): System-level accentHex default changed from `#3584e4` (Adwaita blue) to `#cba6f7` (Catppuccin Mauve), inactiveHex from `#3d3d3d` to `#313244` (Catppuccin Surface0). Hyprland/Niri/Kwgt all consume `desktop.accentHex` from theme-options
+- **Niri config split into Home Manager module** (`home/common/niri-config.nix`): Split from the combined Hyprland+Niri `niri.nix`. KDL config (spawn-at-startup, keyboard layout, workspaces, window rules) managed independently
+
+#### Refactors
+- **modules/system/default.nix slimmed down** (+215/-287 lines): Stripped miscellaneous options; focus now on Nix engine config + three-layer substituters/trusted-public-keys dispatch (flake outputs → specialArgs → system default.nix → options)
+- **home/common/cli.nix cleaned up**: +88/-98 lines, grouped by tool, each with purpose and selection rationale
+- **hosts/demo/configuration.nix synced with home/hosts/demo.nix**: shell=noctalia, windowManager=niri, inputMethodEngine=pinyin, wallpaperColor.enable=false
+
+#### Exploratory attempts (rolled back)
+- Shell-native greeter (noctalia-greeter / dms-greeter replacing SDDM) could not boot on VMware — wlroots DRM seat chain permission issues (`/dev/tty0` VT switch, seatd socket, logind session owner). Rolled back to SDDM; physical machine validation deferred
+- Shell-owns-wallpaper (Noctalia/DMS Shell built-in wallpaper rendering replacing hyprpaper) rolled back together with the Shell greeter exploration
+
+#### Removed
+- **LAN binary cache 10.3.2.91:5000** (`flake.nix` + `ensure_nix_conf_cache()` across 4 scripts): nix-serve cannot produce `.narinfo.sig` signatures; the trusted-substituters workaround added too much complexity. To add a custom mirror, prepend one line to `flake.nix` `nixConfig.substituters`
+
 ### 2026-12-14
 
 #### Features
