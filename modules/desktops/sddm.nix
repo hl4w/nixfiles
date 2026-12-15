@@ -33,12 +33,35 @@ let
       Font = "Noto Sans";
       FontSize = toString sddmCfg.fontSize;
 
+      # 日期/时间的本地化来源（见 Components/Clock.qml）：
+      #   toLocaleDateString(Qt.locale(config.Locale), DateFormat)
+      # Locale 非空时，Qt 直接用该 locale 的 CLDR 数据做格式化，不依赖进程 locale；
+      # Locale 留空才会回落到 Qt 默认 locale（= greeter 进程的 LANG/LC_*，
+      # 由 SDDM daemon 从 systemd 环境透传，最终取决于 i18n.defaultLocale）。
+      # 这里显式钉住 zh_CN，绕开系统 locale/LOCALE_ARCHIVE 的不确定性。
+      Locale = sddmCfg.locale;
+      # DateFormat 是 Qt 日期格式串（不是 Locale.ShortFormat/LongFormat 枚举；
+      # 只有值等于 "short" 或留空时主题才会改用 ShortFormat/LongFormat）
+      DateFormat = sddmCfg.dateFormat;
+
       # Background 是 store 里的绝对路径：QML Image.source 接受绝对路径，
       # 不需要把图片复制进主题的 Backgrounds/ 目录。
       # 这里是静态引用，不会跟随运行时换壁纸（与 pywal / ~/.wallpapers 的联动留到下一轮）
       Background = toString sddmCfg.background;
       # 亮色壁纸（雪山长城）配白色文字，需要压暗才可读
       DimBackground = "0.5";
+
+      # 表单区域是否「有底板」由两个独立开关决定（Main.qml）：
+      #   formBackground 矩形：visible = HaveFormBackground，色值 FormBackgroundColor，
+      #     QML 里硬编码 opacity = PartialBlur ? 0.3 : 1（想半透明底板就把色值写成
+      #     #AARRGGBB，例如 "#8021222C"）
+      #   blurMask + MultiEffect：visible = FullBlur || PartialBlur，在表单区域盖一层
+      #     模糊 —— 默认 PartialBlur="true"，所以即使底板不可见，表单那块仍是一块
+      #     磨砂面板，看起来就是「挡住了壁纸」
+      # 两个都关掉才是真正的透明（直接露出壁纸）
+      HaveFormBackground = lib.boolToString sddmCfg.formBackground;
+      PartialBlur = lib.boolToString (sddmCfg.blur == "partial");
+      FullBlur = lib.boolToString (sddmCfg.blur == "full");
     };
   };
 in
@@ -72,6 +95,35 @@ in
       type = lib.types.int;
       default = 14;
       description = "登录界面字号（pt）";
+    };
+
+    locale = lib.mkOption {
+      type = lib.types.str;
+      default = "zh_CN";
+      description = "登录界面日期/时间的 locale（主题 config 的 Locale，交给 Qt.locale() 解析）";
+    };
+
+    dateFormat = lib.mkOption {
+      type = lib.types.str;
+      default = "yyyy年M月d日 dddd";
+      description = "登录界面日期格式（Qt 日期格式串；默认值对应中文显示，换 locale 时需同步调整）";
+    };
+
+    blur = lib.mkOption {
+      type = lib.types.enum [ "none" "partial" "full" ];
+      default = "none";
+      description = ''
+        表单区域模糊：none（不模糊，直接露出壁纸）/ partial（只模糊表单区域）/ full（全屏模糊）
+      '';
+    };
+
+    formBackground = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        是否显示表单底板色块（主题 config 的 HaveFormBackground）；
+        开启后底色取主题 FormBackgroundColor，需要半透明可把该色值写成 #AARRGGBB
+      '';
     };
   };
 
