@@ -72,6 +72,13 @@
   desktop.windowManager = "niri";
   desktop.shell = "noctalia";
 
+  # Demo 是 VM：没有蓝牙适配器、也没有电池，Noctalia 的 blueman / upower /
+  # power-profiles-daemon 只会空转（还会刷 adapter 不存在的错误）
+  desktop.noctalia = {
+    enableBluetooth = false;
+    enablePowerManagement = false;
+  };
+
   # Demo 精简：不启 Docker（container 场景才需要；virtualisation.nix 默认已是 false）
   virtualisation.docker.enable = false;
 

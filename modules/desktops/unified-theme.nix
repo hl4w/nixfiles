@@ -41,6 +41,11 @@
       # XDG 基础环境变量（非主题相关，保留）
       # QT_QPA_PLATFORMTHEME 由下面的 qt.platformTheme = "gnome" 自动设置，不手动覆盖
       QT_QPA_FONTDIR = "${pkgs.noto-fonts}/share/fonts";
+
+      # 光标主题/尺寸：Wayland（niri、GTK4、Qt）统一读这两个变量，
+      # 不设置时会各自回落到不同默认值（VM 里常见光标巨大或直接是 X 光标）
+      XCURSOR_THEME = "Adwaita";
+      XCURSOR_SIZE = "24";
       # XDG_DATA_DIRS 用列表而非字符串——NixOS 26.05 的 display-manager 模块
       # 也定义了它为列表，列表形式会自动合并；字符串会因重复定义冲突
       XDG_DATA_DIRS = [

@@ -1,0 +1,215 @@
+# Niri 配置生成器（输出 config.kdl 文本）
+#
+# 为什么单独一个文件：
+#   Home Manager 用它生成 ~/.config/niri/config.kdl，flake checks 里的
+#   niri validate 校验同一份文本。若校验的是手抄副本，等于没校验。
+#
+# 参数只有标量/字符串，不引入 attrs 类型 option（原因见 theme-options.nix）：
+#   accentHex / inactiveHex — 跨层共享主色
+#   apps                    — 应用命令；某个值为 null 时对应 bind 整条不生成
+#   polkitAgent             — polkit 认证代理路径；null = 不 spawn
+#   outputName / outputScale — output 块；name = null 时不生成
+{ lib
+, accentHex
+, inactiveHex
+, apps
+, polkitAgent ? null
+, outputName ? null
+, outputScale ? 1.0
+}:
+
+let
+  # 应用启动 bind：命令为 null 时返回空串。
+  # demo 没装 firefox/codium，靠这个在生成阶段直接跳过对应绑定，而不是留死键。
+  # 统一用 spawn-sh：允许命令带参数（例如 "rofi -show drun"）。
+  appBind = key: cmd:
+    lib.optionalString (cmd != null) ''
+      ${key} { spawn-sh "${cmd}"; }
+    '';
+
+  appBinds =
+    appBind "Mod+Return" apps.terminal
+    + appBind "Mod+E" apps.fileManager
+    + appBind "Mod+Space" apps.launcher
+    + appBind "Mod+C" apps.editor
+    + appBind "Mod+B" apps.browser
+    + appBind "Mod+P" apps.powerMenu;
+
+  outputBlock = lib.optionalString (outputName != null) ''
+    output "${outputName}" {
+      scale ${toString outputScale}
+    }
+
+  '';
+
+  polkitBlock = lib.optionalString (polkitAgent != null) ''
+    spawn-at-startup "${polkitAgent}"
+
+  '';
+in
+''
+  // Niri 配置（KDL 格式）
+  // 由 home/common/niri-config.nix 生成（Home Manager 与 flake checks 共用）
+  // Home Manager release-26.05 无 wayland.windowManager.niri 模块，只能落文件
+  //
+  // 键盘布局不在本文件写：niri 的 libxkbcommon 上下文在未配置 input.keyboard.xkb
+  // 时读取 XKB_DEFAULT_*，唯一来源是 services.xserver.xkb（modules/desktops/desktop.nix）
+
+  // ===== 显示器 =====
+  // 连接器名用 niri msg outputs 查；outputName 为 null 时不生成该块
+  ${outputBlock}
+  // ===== 启动进程 =====
+  // 桌面 Shell 改由 systemd user service 托管（graphical-session.target），
+  // 这里不再 spawn-at-startup，避免同一进程两条启动路径。
+  // polkit 认证代理必须显式启动，否则 GUI 提权操作会静默失败。
+  ${polkitBlock}
+  // ===== 输入 =====
+  input {
+    keyboard {
+      // 不写 xkb 块 = 布局/变体/选项全部跟随 XKB_DEFAULT_*
+      repeat-delay 300
+      repeat-rate 40
+      numlock
+    }
+
+    touchpad {
+      tap
+      natural-scroll
+    }
+  }
+
+  // ===== 杂项 =====
+  // 让应用走服务端装饰：niri 自己画边框，标题栏风格统一
+  prefer-no-csd
+  // path 支持 ~ 和 strftime 占位符（目录由 HM activation 预先创建）
+  screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+
+  // ===== 布局 =====
+  layout {
+    gaps 8
+
+    // Focus ring（聚焦环，默认 on，配色来自 desktop.accentHex / inactiveHex）
+    focus-ring {
+      width 2
+      active-color "${accentHex}"
+      inactive-color "${inactiveHex}"
+    }
+
+    // Border（始终可见的边框，默认 off —— 必须显式 on；颜色同 focus-ring）
+    border {
+      on
+      width 2
+      active-color "${accentHex}"
+      inactive-color "${inactiveHex}"
+    }
+  }
+
+  // ===== 窗口规则 =====
+  // 设置类/对话框类窗口平铺没有意义，默认浮动
+  window-rule {
+    match app-id="^(pavucontrol|nm-connection-editor|blueman-manager)$"
+    open-floating true
+  }
+
+  // 终端默认半屏宽；Mod+R 仍可在预设列宽之间切换
+  window-rule {
+    match app-id="^foot$"
+    default-column-width { proportion 0.5; }
+  }
+
+  // ===== 快捷键 =====
+  // 与 Hyprland (home/common/hyprland.nix) 相同物理键位映射
+  //
+  // Niri dispatcher 名来自 niri_ipc Action enum (Rust PascalCase → kebab-case):
+  //   close-window, quit, spawn, spawn-sh,
+  //   focus-column-left/right, focus-window-up/down,
+  //   move-column-left/right, move-window-up/down,
+  //   toggle-window-floating, fullscreen-window, toggle-overview,
+  //   focus-workspace, move-column-to-workspace,
+  //   focus-workspace-up/down, show-hotkey-overlay,
+  //   set-column-width, set-window-height, reset-window-height,
+  //   move-column-to-workspace-down/up, switch-preset-column-width,
+  //   maximize-column, consume-or-expel-window-left/right,
+  //   focus-next-floating-window
+  //
+  // KDL 参数写法:
+  //   spawn  "binary" "arg1"      — 多字符串，直接 exec
+  //   spawn-sh "shell command"    — 一个字符串，走 sh -c
+  //   focus-workspace 2           — 裸数字，WorkspaceReferenceArg::Index
+  //   set-column-width "-10%"     — 带引号字符串，SizeChange
+
+  binds {
+    // ── 启动应用（apps.* 为 null 时整条不生成）─────────────────────────
+  ${appBinds}
+    Mod+Q           { close-window; }
+    Mod+Shift+Q     { quit; }
+
+    // ── 窗口移动（与 Hyprland SUPER+H/J/K/L 同物理键）───────────────────
+    // Niri 把"移动"和"聚焦"分成不同 dispatcher，这里先聚焦再 move
+    // H = 左,  L = 右,  J = 下,  K = 上
+    Mod+H           { focus-column-left; }
+    Mod+L           { focus-column-right; }
+    Mod+J           { focus-window-down; }
+    Mod+K           { focus-window-up; }
+
+    // Ctrl+方向 = 物理移动（整列 / 窗口）
+    // Hyprland 直接 move，Niri 需要单独的 move-column / move-window
+    Mod+Ctrl+H      { move-column-left; }
+    Mod+Ctrl+L      { move-column-right; }
+    Mod+Ctrl+J      { move-window-down; }
+    Mod+Ctrl+K      { move-window-up; }
+
+    // ── 窗口状态（与 Hyprland 同物理键）─────────────────────────────────
+    Mod+F           { toggle-window-floating; }
+    // Hyprland 用 Shift+Return 做 fullscreen toggle；
+    // Niri 官方默认是 Shift+F，这里保持与 Hyprland 物理键一致
+    Mod+Shift+F     { fullscreen-window; }
+
+    // ── 工作区（与 Hyprland SUPER+N / SUPER+SHIFT+N 同物理键）──────────────
+    // focus-workspace 1..5  = 切换到第 N 个工作区
+    // move-column-to-workspace 1..5 = 把当前列移到第 N 个工作区
+    Mod+1           { focus-workspace 1; }
+    Mod+2           { focus-workspace 2; }
+    Mod+3           { focus-workspace 3; }
+    Mod+4           { focus-workspace 4; }
+    Mod+5           { focus-workspace 5; }
+
+    Mod+Shift+1     { move-column-to-workspace 1; }
+    Mod+Shift+2     { move-column-to-workspace 2; }
+    Mod+Shift+3     { move-column-to-workspace 3; }
+    Mod+Shift+4     { move-column-to-workspace 4; }
+    Mod+Shift+5     { move-column-to-workspace 5; }
+
+    // ── 工作区上下切换（滚轮）──────────────────────────────────────────
+    Mod+WheelScrollDown   { focus-workspace-down; }
+    Mod+WheelScrollUp     { focus-workspace-up; }
+
+    // ── 其他 Niri 默认有用键 ──────────────────────────────────────────
+    Mod+D           { toggle-overview; }
+    Mod+Shift+Slash { show-hotkey-overlay; }
+
+    // ── 工作区上下滚动（整列移动到上/下一个工作区）───────────────────────
+    Mod+Ctrl+Page_Down  { move-column-to-workspace-down; }
+    Mod+Ctrl+Page_Up    { move-column-to-workspace-up; }
+
+    // ── 列宽预设切换（1/3 ↔ 1/2 ↔ 2/3 循环）──────────────────────────────
+    Mod+R           { switch-preset-column-width; }
+
+    // ── 列最大化（占满剩余空间）────────────────────────────────────────
+    // Niri 默认 Mod+F，但我们 Mod+F 留给 toggle-window-floating
+    Mod+Ctrl+F      { maximize-column; }
+
+    // ── Consume / Expel（合并或拆出窗口到相邻列）──────────────────────────
+    // Niri 默认 Mod+BracketLeft / Mod+BracketRight
+    Mod+BracketLeft   { consume-or-expel-window-left; }
+    Mod+BracketRight  { consume-or-expel-window-right; }
+
+    // [Niri-only] resize（Hyprland 没有直接等价物）
+    // set-column-width / set-window-height 接收 KDL 位置参数："-10%" / "+10%"
+    Mod+Minus       { set-column-width "-10%"; }
+    Mod+Equal       { set-column-width "+10%"; }
+    Mod+Shift+Minus { set-window-height "-10%"; }
+    Mod+Shift+Equal  { set-window-height "+10%"; }
+    Mod+Ctrl+R      { reset-window-height; }
+  }
+''

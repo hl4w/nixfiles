@@ -1,11 +1,11 @@
 # Noctalia Shell 用户级配置（v4 legacy / Quickshell 实现）
 #
-# Noctalia v4 的配置是运行时 JSON（$XDG_CONFIG_HOME/quickshell/noctalia/settings.json），
-# 不参与 Nix 求值，因此这里不做声明式覆盖，只做一件和跨层统一有关的事：
-#
-#   首次激活时播种壁纸目录 —— 让 shell 的壁纸和 SDDM 登录背景同源：
-#   SDDM 背景 = desktop.wallpaperPath（wallpapers/default.jpg），
-#   Noctalia 壁纸目录 = ~/.wallpapers（wallpapers/ 在家目录的副本，见 home/common/shell.nix）。
+# 1) 生命周期：systemd 用户服务托管（见文件末尾），取代 niri 的 spawn-at-startup
+# 2) 壁纸同源：Noctalia v4 的配置是运行时 JSON
+#    （$XDG_CONFIG_HOME/quickshell/noctalia/settings.json），不参与 Nix 求值，
+#    因此首次激活时播种壁纸目录，让 shell 的壁纸和 SDDM 登录背景同源：
+#    SDDM 背景 = desktop.wallpaperPath（wallpapers/default.jpg），
+#    Noctalia 壁纸目录 = ~/.wallpapers（wallpapers/ 在家目录的副本，见 home/common/shell.nix）。
 #
 # 文件已存在就不再写入，保留用户在 Noctalia 设置界面里的修改（否则每次
 # nixos-rebuild 都会把运行时配置冲掉，而这个文件在 store 里的 symlink 是只读的，
@@ -33,6 +33,24 @@ let
   });
 in
 lib.mkIf (osConfig.desktop.shell == "noctalia") {
+  # Shell 生命周期交给 systemd 用户服务（取代 niri 的 spawn-at-startup）：
+  # 崩溃自动重启，并随 graphical-session.target 一起起停。
+  # 注意: 与 niri-config.nix 里「不生成 spawn-at-startup」是二选一关系，
+  #       两条启动路径同时存在会拉起两个实例。
+  systemd.user.services.noctalia = {
+    Unit = {
+      Description = "Noctalia shell";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.noctalia-shell}/bin/noctalia-shell";
+      Restart = "on-failure";
+      RestartSec = 3;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
   home.activation.noctaliaWallpaperSeed =
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       target=${lib.escapeShellArg settingsFile}

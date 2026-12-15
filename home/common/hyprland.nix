@@ -36,17 +36,6 @@ let
 
   # 工作区编号（1-5），用于批量生成切换 / 移动绑定
   workspaceIds = [ 1 2 3 4 5 ];
-
-  # 桌面 Shell 二进制路径（用于 hyprland.start callback 自动启动）
-  # 读 osConfig.desktop.shell（NixOS config 树），不是 config.desktop.shell（HM config 树）。
-  # 原因：HM 有独立模块系统，host configuration.nix 里的 desktop.shell = "noctalia"
-  #       只覆盖 NixOS config，HM 的 config.desktop.shell 还是默认值 "dms"。
-  #       osConfig 是 HM 硬编码注入的 NixOS config 引用，两边同步 ✅
-  shellBin = if osConfig.desktop.shell == "noctalia"
-             then "${pkgs.noctalia-shell}/bin/noctalia-shell"
-             else if osConfig.desktop.shell == "dms"
-             then "${pkgs.dms-shell}/bin/dms-shell"
-             else null;
 in
 {
   wayland.windowManager.hyprland = {
@@ -56,14 +45,8 @@ in
     # Hyprland 0.55+ 官方配置格式
     configType = "lua";
 
-    # hyprland.start 事件触发时启动桌面 Shell
-    # 官方推荐 Lua callback 而非 exec-once（后者有已知 bug：进程杀不死）
-    extraConfig = lib.optionalString (shellBin != null) ''
-      -- 自动启动桌面 shell（noctalia / dms）
-      hl.on("hyprland.start", function()
-        hl.exec_cmd("${shellBin}")
-      end)
-    '';
+    # 桌面 Shell 不再在这里 exec：noctalia / dms 都由各自的 systemd user
+    # service 托管（graphical-session.target），两条启动路径同时存在会拉起两个实例。
 
     settings = {
       # ── 全局配置（一次 hl.config({...}) 调用）──────────────────────────────

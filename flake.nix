@@ -140,9 +140,43 @@
     # 部署: sudo nixos-rebuild switch --flake .#<hostname>
     # 新增主机: mkdir -p hosts/<host> && install.sh -U <user> -H <host> ...
     #
-    # 注意: 不单独定义 checks 输出 —— `nix flake check` 会自动对所有 nixosConfigurations
-    # 做 evaluate + build 验证（等价于对每个主机跑 nixosSystem 的 config.system.build.toplevel）。
-    # 手动写 checks 会因类型不匹配而报错。
+    # `nix flake check` 会对所有 nixosConfigurations 做 evaluate + build 验证
+    # （等价于对每个主机跑 nixosSystem 的 config.system.build.toplevel），
+    # 下面的 checks 再额外跑一次 niri 配置语法校验。
+    # ============================================================
+    # checks：niri 配置校验
+    # KDL 文本由 home/common/niri-config.nix 生成，Home Manager 与这里共用
+    # 同一份文本 —— 校验的是实际会写到 ~/.config/niri/config.kdl 的内容。
+    # ============================================================
+    checks = lib.genAttrs [ "x86_64-linux" ] (system: let
+      pkgs = nixpkgs.legacyPackages.${system};
+
+      niriConfig = import ./home/common/niri-config.nix {
+        inherit lib;
+        accentHex = "#3584e4";
+        inactiveHex = "#3d3d3d";
+        # 校验用「全部 bind 都生成」的最大集合，不依赖具体主机的 null 覆盖
+        apps = {
+          terminal = "foot";
+          fileManager = "nemo";
+          launcher = "rofi -show drun -replace -i";
+          browser = "firefox";
+          editor = "codium";
+          powerMenu = "powermenu";
+        };
+        polkitAgent = "${pkgs.kdePackages.polkit-kde-agent-1}/libexec/polkit-kde-authentication-agent-1";
+        outputName = "Virtual-1";
+        outputScale = 1.0;
+      };
+    in {
+      niri-config = pkgs.runCommand "niri-config-validate" {
+        nativeBuildInputs = [ pkgs.niri ];
+      } ''
+        niri validate --config ${pkgs.writeText "config.kdl" niriConfig}
+        touch $out
+      '';
+    });
+
     nixosConfigurations = nixosConfs;
   };
 }
