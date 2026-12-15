@@ -1,6 +1,6 @@
 # Demo 精简版主机测试指南
 
-仓库预置了 **demo** 精简版主机（Hyprland + SDDM，砍掉输入法/Docker 约 400MB，适合 VM 快速体验）。磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读 DMI + `/dev` 设备路径，自动选对的磁盘模块。
+仓库预置了 **demo** 精简版主机（Niri + SDDM + Noctalia Shell；中文输入用 fcitx5 pinyin 最小档，无开发工具包/Docker/取色链路，适合 VM 快速体验）。磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读 DMI + `/dev` 设备路径，自动选对的磁盘模块。
 
 ## 可直接运行的 Hypervisor
 

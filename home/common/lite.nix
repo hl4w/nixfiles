@@ -7,10 +7,12 @@
 #   - editor.nix            (neovim + treesitter + 插件 ~300MB)
 #   - pywal.nix             (壁纸取色 oneshot 服务 ~50MB)
 #   - wallpaper-watcher.nix (壁纸变化监听脚本 —— 依赖 pywal 的 rasi 生成)
-#   - input-method.nix      (Catppuccin classicui 主题配置 —— 系统层已关 enableInputMethod)
+#   - input-method.nix      (WowType 的 HM profile + classicui 主题 —— demo 的
+#                            输入法走系统层 pinyin 档，不需要用户级 profile)
 #
-# 保留 (Hyprland 桌面基本可用所需):
+# 保留 (Niri + Noctalia 桌面基本可用所需):
 #   shell.nix / fastfetch.nix / rofi.nix / cli.nix / git.nix
+#   cli.nix / shell.nix 会按系统层开关裁剪，demo 上 devTools 与取色链路都是关的
 
 {
   home.stateVersion = "26.05";

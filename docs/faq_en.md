@@ -118,7 +118,7 @@ Want to enable something? Look it up here — every entry lists the exact file a
 |---------------|-------------|---------------|
 | **Add a system-level package** (git, wget, curl — shared CLI available to all users) | `modules/system/default.nix` | `system.packages = with pkgs; [ ... ];` |
 | **Add a user-level CLI** (btop, eza, ripgrep — personal daily tools) | `home/common/cli.nix` | `home.packages = with pkgs; [ ... ];` |
-| **Add a desktop GUI app** (vlc, keepassxc, vscodium) | `home/common/apps.nix` | `home.packages = with pkgs; [ ... ];` |
+| **Add a desktop GUI app** (vlc, keepassxc, firefox) | `home/common/apps.nix` | `home.packages = with pkgs; [ ... ];` |
 | **Add a dev tool / LSP** (clangd, gopls, pyright) | `home/common/dev-lsp.nix` | `home.packages = with pkgs; [ ... ];` |
 | **Try a package quickly** (don't commit to config) | Run once from shell | `nix profile install nixpkgs#<pkg>`, remove with `nix profile remove <index>` |
 | **Project-local only** | Run once from shell | `nix shell nixpkgs#<pkg>` — disappears when you exit |
@@ -127,7 +127,7 @@ Want to enable something? Look it up here — every entry lists the exact file a
 | **Switch window manager** (Hyprland ↔ Niri) | Your host's `configuration.nix` | `desktop.windowManager = "hyprland"` or `"niri"` |
 | **Switch desktop shell** (Noctalia ↔ DMS) | Your host's `configuration.nix` | `desktop.shell = "noctalia"` or `"dms"` |
 | **Add custom fonts** | `modules/system/fonts.nix` | `fonts.packages = with pkgs; [ ... ];` |
-| **Enable Fcitx5 Chinese input method** | Auto-configured | Set `desktop.enableInputMethod = true` on your host (demo slim host has it `false` — change to `true`) |
+| **Enable Fcitx5 Chinese input method** | Auto-configured | Set `desktop.enableInputMethod = true` on your host (the demo host also has it `true`, just with the minimal `pinyin` engine) |
 | **Enable NVIDIA driver** | Your host's `configuration.nix` | `hardware.nvidia.enable = true;` (default `mkDefault false`) |
 | **Enable Bluetooth** | Auto-configured | `hardware/bluetooth.nix` is imported; `services.bluetooth.enable = true` |
 | **Enable WiFi** | Auto-configured | NetworkManager is enabled by default — USB WiFi adapters are detected automatically |
@@ -278,20 +278,21 @@ desktop.shell = "dms";       // or "noctalia"
 
 ### How do I configure input method (Chinese)?
 
-The input engine is **WowType** (sentence pinyin, fcitx5 addon from flake input `wowtype`). Default engine + input list are fully **Home Manager declarative** — everything works after rebuild, **zero manual commands needed**.
+Two engine tiers exist: **WowType** (default — sentence pinyin, fcitx5 addon from flake input `wowtype`) and **pinyin** (minimal — only the pinyin engine shipped with `fcitx5-chinese-addons`; the demo host uses this tier). Default engine + input list are fully declaratively generated — everything works after rebuild, **zero manual commands needed**.
 
 #### Two-layer responsibility split
 
 | Layer | File | What it does |
 |---|---|---|
-| **System** | `modules/input-method/default.nix` | Installs fcitx5 framework + wowtype addon + catppuccin-fcitx5 theme package; `enableInputMethod` option (on by default, demo host explicitly off) |
-| **User (HM)** | `home/common/input-method.nix` | Writes `~/.config/fcitx5/profile` (WowType as default) + `~/.config/fcitx5/conf/classicui.conf` (Catppuccin theme) |
+| **System** | `modules/input-method/default.nix` | Installs the fcitx5 framework + pinyin engine; `enableInputMethod` (on by default) + `inputMethodEngine` (`wowtype` / `pinyin`). The wowtype tier additionally installs the WowType addon and the catppuccin-fcitx5 theme. The fcitx5 core, GTK/Qt IM modules and fcitx5-configtool come from nixpkgs' `fcitx5-with-addons` wrapper |
+| **User (HM)** | `home/common/input-method.nix` | Writes `~/.config/fcitx5/profile` (WowType as default) + `~/.config/fcitx5/conf/classicui.conf` (Catppuccin theme); imported for the wowtype tier only — the pinyin tier writes its profile to the system-wide `/etc/xdg/fcitx5/profile` |
 
 #### Host toggle
 
-- On by default (`desktop.enableInputMethod = true`)
-- Demo explicitly off (`desktop.enableInputMethod = false` — slim mode saves space)
-- To disable on your own host: add `desktop.enableInputMethod = false` to `hosts/<your-host>/configuration.nix`
+- On by default, full tier (`desktop.enableInputMethod = true`, `desktop.inputMethodEngine = "wowtype"`)
+- Demo host: on, but minimal tier (`inputMethodEngine = "pinyin"` — no WowType model / theme / configtool)
+- To turn it off: add `desktop.enableInputMethod = false` to `hosts/<your-host>/configuration.nix`
+- The fcitx5 process is started by niri's `spawn-at-startup` (generated in `home/common/niri-config.nix`), not by XDG autostart
 
 #### What gets written declaratively
 

@@ -21,6 +21,5 @@
     qutebrowser
     vlc
     keepassxc
-    vscodium                  # VSCodium 编辑器（开源版 VS Code）
   ];
 }

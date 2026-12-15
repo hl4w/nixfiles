@@ -17,7 +17,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │   │   ├── default.nix        # 默认导入配置
 │   │   ├── desktop-common.nix # 桌面通用配置（用户组等）
 │   │   └── hardware-common.nix # 硬件通用配置（GPU、音频基础）
-│   ├── demo/             # 预置 demo 精简版主机（全新 clone 可直接构建，Niri + SDDM + Noctalia Shell，砍 Fcitx5/WowType/Docker）
+│   ├── demo/             # 预置 demo 精简版主机（全新 clone 可直接构建，Niri + SDDM + Noctalia Shell；输入法用 fcitx5 pinyin 最小档，无开发工具包/Docker/Pywal 取色链路）
 │   │   ├── configuration.nix  # import disk-auto.nix — 自动探测 VMware/QEMU/KVM 磁盘布局
 │   │   └── hardware-configuration.nix  # demo 硬件快照（由 setup-disk.sh 首次安装时 nixos-generate-config 生成）
 │   └── <host>/           # 新主机目录（install.sh 生成或手动创建）
@@ -45,7 +45,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │   │   ├── sddm.nix       # SDDM（仅 Wayland）
 │   │   ├── shell-dms.nix  # DMS Shell（轻量级）
 │   │   ├── shell-noctalia.nix   # Noctalia Shell（现代化）
-│   │   ├── theme-options.nix    # ⭐ desktop.theme / accentHex / inactiveHex 可覆盖选项
+│   │   ├── theme-options.nix    # ⭐ desktop.accentHex / inactiveHex / wallpaperPath / wallpaperColor 可覆盖选项
 │   │   └── unified-theme.nix    # 系统级主题（Qt/SDDM/环境变量/日夜切换，消费 theme-options）
 │   ├── system/           # 系统基础配置
 │   │   ├── default.nix   # 基础系统配置、用户、包、Nix 配置
@@ -56,7 +56,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │   │   ├── security.nix  # 防火墙、安全设置
 │   │   └── virtualisation.nix # Docker（mkDefault false，按需显式 true）、Libvirt、VMware/VirtualBox guest
 │   └── input-method/     # 输入法配置
-│       └── default.nix   # Fcitx5 + WowType 输入法（仅 Wayland）
+│       └── default.nix   # Fcitx5 输入法（仅 Wayland；inputMethodEngine = wowtype / pinyin 两档）
 ├── home/                 # Home Manager 配置
 │   ├── common/           # 共享用户配置
 │   │   ├── default.nix   # 全量入口（import 所有 shell/editor/cli/apps/dev-lsp/git/hyprland/niri/fastfetch/rofi/theme-*）
@@ -137,14 +137,14 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `services/virtualisation.nix` | Docker（默认 false）+ Libvirt（默认 false）+ VMware/VirtualBox/QEMU guest agent（mkDefault true，自动探测） |
 | `boot/default.nix` | UEFI 启动，使用 systemd-boot，保留 3 个启动项，静默启动参数 |
 | `boot/plymouth.nix` | Plymouth 启动动画配置（配合 systemd initrd） |
-| `input-method/default.nix` | Fcitx5 + WowType 输入法（仅 Wayland），含 Catppuccin 主题；WowType 整句拼音引擎（`inputs.wowtype`，装为 fcitx5 addon）。默认引擎 + 输入法列表由 Home Manager 层 `home/common/input-method.nix` 声明式写入 ~/.config/fcitx5/profile，替代原先的手动 `wowtype-config --add-to-group` 步骤 |
+| `input-method/default.nix` | Fcitx5 输入法（仅 Wayland）。`desktop.inputMethodEngine` 选档：`wowtype`（默认，WowType 整句拼音 `inputs.wowtype` + Catppuccin 主题 + WowType 工具）或 `pinyin`（最小档，只用 `fcitx5-chinese-addons` 拼音引擎，Wayland 原生应用走 text-input-v3）。fcitx5 内核、GTK/Qt IM 模块与 fcitx5-configtool 由 nixpkgs 的 `qt6Packages.fcitx5-with-addons` 包装统一提供，两档相同。pinyin 档的默认引擎写系统级 `/etc/xdg/fcitx5/profile`，wowtype 档由 Home Manager 的 `home/common/input-method.nix` 写用户级 profile。fcitx5 进程由 niri 的 `spawn-at-startup` 拉起 |
 | `desktops/desktop.nix` | 桌面环境配置模块（动态选择窗口管理器和桌面 shell） |
 | `desktops/hyprland.nix` | Hyprland 系统级安装（programs.hyprland） |
 | `desktops/niri.nix` | Niri 系统级安装（programs.niri） |
 | `desktops/sddm.nix` | SDDM（仅 Wayland 模式，支持 Xwayland） |
 | `desktops/shell-dms.nix` | DMS Shell 依赖 |
 | `desktops/shell-noctalia.nix` | Noctalia Shell 依赖 |
-| `desktops/theme-options.nix` | ⭐ 桌面主题可覆盖选项：`desktop.theme`（"catppuccin"/"rose-pine"/自定义）、`desktop.accentHex`（accent 颜色）、`desktop.inactiveHex`（非激活窗口色）。用 `lib.mkDefault` 定义，主机 configuration.nix 可以覆盖；Hyprland/Niri/GTK 主题模块消费这些选项 |
+| `desktops/theme-options.nix` | ⭐ 桌面主题可覆盖选项（纯 options，无 config）：`desktop.accentHex`（强调色，默认 `#3584e4`）、`desktop.inactiveHex`（非激活窗口色，默认 `#3d3d3d`）、`desktop.wallpaperPath`（默认壁纸）、`desktop.wallpaperColor.enable`（是否装 pywal 取色链路）、`desktop.unified-theme.{themeMode,dayStart,nightStart}`。全部是标量/布尔类型，主机 configuration.nix 可直接覆盖；**没有 `desktop.theme` 这种整体主题选择项**。SDDM / Niri / Hyprland / GTK 主题模块消费这些选项 |
 | `desktops/unified-theme.nix` | 系统级主题（Qt/SDDM/环境变量/日夜切换），消费 theme-options 的 accentHex/inactiveHex |
 | `system/fonts.nix` | 系统字体配置（Noto CJK、思源、文泉驿）、WPS Office CN 字体别名映射 |
 | `hardware/bluetooth.nix` | 蓝牙设备配置 |
@@ -159,23 +159,24 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | 模块 | 描述 |
 |------|------|
 | `default.nix` | **全量入口** —— import 下列所有模块（正式主机用，~4.5GB closure） |
-| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/cli/git（Demo 主机用，~1.5GB closure；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method） |
+| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/cli/git（Demo 主机用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会按系统层 `devTools` / `wallpaperColor` 开关再裁一刀） |
 | `shell.nix` | Bash + Zsh + Starship 提示符（支持 pywal 动态配色；zsh 首次登录终端展示 fastfetch） |
 | `fastfetch.nix` | fastfetch 配置（`xdg.configFile."fastfetch/config.jsonc"`，NixOS logo + OS/内核/窗口管理器/CPU/GPU/内存/磁盘等模块） |
 | `rofi.nix` | Rofi 启动器（`xdg.configFile."rofi/config.rasi"` 引用 `home/common/rofi/config.rasi`；`powermenu` 脚本用 `rofi -dmenu` 提供注销/重启/关机；activation 兜底生成 `~/.cache/current_wallpaper.rasi`） |
 | `editor.nix` | Neovim（treesitter 解析器由 `nvim-treesitter.withPlugins` 随包安装；LSP 用 `vim.lsp.config` / `vim.lsp.enable` 新 API 配置 nil_ls、clangd、gopls、pyright、rust_analyzer）、Emacs |
-| `cli.nix` | CLI 工具集：eza、bat、fd、rg、fzf、yazi（终端文件管理器，支持 zoxide 集成）、zoxide（智能目录导航）、fastfetch、btop、dust、duf、tokei、hyperfine、procs、starship，以及 `home-manager` 命令行（取自 flake input，版本与模块一致） |
+| `cli.nix` | CLI 工具集，按系统层开关分三档：基础（eza、bat、fd、rg、fzf、fastfetch、btop、zoxide、starship）；`devTools.enable` 追加 yazi（zoxide 集成）、dust、duf、tokei、hyperfine、procs、`home-manager` 命令行；`desktop.wallpaperColor.enable` 追加 imagemagick |
 | `apps.nix` | GUI 应用（浏览器、办公、媒体） |
 | `dev-lsp.nix` | 开发工具和 LSP 服务器（Nix: nil/nixpkgs-fmt；C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb；Go: go/gopls；Python: python3/pyright；Rust: rustc/rust-analyzer/rustfmt/cargo） |
 | `git.nix` | Git 全局配置 |
-| `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；`extraConfig` 注入 `hl.on("hyprland.start")` → `hl.exec_cmd(shellBin)` 自动启动桌面 Shell；HM 生成 `~/.config/hypr/hyprland.lua`） |
-| `niri.nix` | Niri 配置（KDL 格式，含配色；Home Manager 无 wayland.windowManager.niri 模块，用 xdg.configFile 生成；按 `config.desktop.shell` 条件注入 `spawn-at-startup` 自动启动桌面 Shell；laptop 主机导入） |
+| `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；**不再**在这里 `hl.exec_cmd` 拉桌面 Shell —— Shell 由 systemd 用户服务托管，两条启动路径会起两个实例）；HM 生成 `~/.config/hypr/hyprland.lua` |
+| `niri.nix` | Niri 配置入口（KDL 文本由 `niri-config.nix` 生成；Home Manager 无 wayland.windowManager.niri 模块，用 xdg.configFile 落到 `~/.config/niri/config.kdl`）。喂入配色、`niri.apps` 应用命令、polkit 代理、显示器，以及按 `i18n.inputMethod` 推导的 fcitx5 `spawn-at-startup`；桌面 Shell 交给 systemd 用户服务，不在这里 spawn |
+| `niri-config.nix` | Niri KDL 文本生成器（纯函数）：HM 与 `flake.nix` 的 `checks.niri-config` 共用同一份文本，`niri validate` 校验的就是实际写入的文件 |
 | `theme-gtk.nix` | 用户级主题（GTK/图标，无条件导入） |
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
 | `theme-niri.nix` | Niri 窗口配色（`xdg.configFile."niri/config.kdl"` 追加 `general { accent = ...; inactive_window_opacity = ... }` KDL 块，与 `niri.nix` 同一 configFile 深层合并；laptop 主机导入） |
 | `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成模糊背景 `~/.cache/blurred_wallpaper.png`（75% + blur 50x30）并写入 rofi 背景变量文件 `~/.cache/current_wallpaper.rasi`） |
 | `wallpaper-watcher.nix` | 壁纸变化监听器用户服务（自动更新配色） |
-| `input-method.nix` | Fcitx5 classicui 配置（`xdg.configFile."fcitx5/conf/classicui.conf"`；Wayland 默认 waylandim，classicui 为手动启用备用） |
+| `input-method.nix` | WowType 档的用户级 Fcitx5 配置（`i18n.inputMethod.fcitx5.settings` 生成 `~/.config/fcitx5/profile` 与 classicui Catppuccin 主题）；demo 用系统层 pinyin 档，不导入本文件 |
 
 ### 文档 (`docs/`)
 
@@ -305,7 +306,7 @@ flowchart LR
 
 - **nixosConfigurations**: 由 `builtins.readDir` 自动发现 `hosts/*` 子目录生成；仓库预置 demo 主机，用户通过 install.sh 生成新主机
 - **demo 主机 hypervisor 自动适配**: `hosts/demo/configuration.nix` import `modules/hardware/disk-auto.nix`，在 **求值期**（而非运行时）用 `builtins.readFile` 读 DMI (`/sys/class/dmi/id/*`) + `builtins.pathExists` 查 `/dev/vda` `/dev/sda` `/dev/nvme0n1`，自动选对 `disk-qemu.nix`（QEMU/KVM）/ `disk-sata.nix`（VMware SATA + VirtualBox）/ `disk-vmware-nvme.nix`（VMware NVMe）。**为什么不能 mkDefault？** NixOS fileSystems 是纯求值期静态的（不像 qemu-guest-agent 那样可以运行时 systemd 服务自动判断 hypervisor）；disk-auto.nix 等价于在运行前最后一刻做判断。Guest Additions 层（qemu-guest-agent / open-vm-tools / VirtualBox Guest Additions）统一用 mkDefault，在 `modules/services/virtualisation.nix` + `modules/hardware/qemu-guest-agent.nix` 里声明。真实机器用 `nixos-generate-config` 生成 hardware-configuration.nix 会覆盖 disk-auto.nix 的值
-- **不定义 checks 输出**: `nix flake check` 会自动对所有 `nixosConfigurations` 做 evaluate + build 验证（等价于对每个主机跑 `config.system.build.toplevel`）。手动写 checks 会因类型不匹配而报错（见 flake.nix 注释）
+- **checks**: `nix flake check` 自动对所有 `nixosConfigurations` 做 evaluate + build；另外显式定义了 `checks.<system>.niri-config` —— 用 `pkgs.runCommand` 在 `nativeBuildInputs = [ pkgs.niri ]` 下对 `home/common/niri-config.nix` 生成的 KDL 文本跑 `niri validate`，校验的就是实际写入 `~/.config/niri/config.kdl` 的那份内容。新增 checks 时注意 `checks` 的类型是 `attrsOf (attrsOf derivation)`，不是 nixosSystem
 
 ### 添加新主机
 
@@ -375,8 +376,9 @@ nixConfig = {
 
 - **集成**:
   - 颜色存储在 `~/.cache/wal/`
-  - 在 `home/common/shell.nix` 中自动加载
-  - 与 DMS Shell 和 Noctalia Shell 无缝协作
+  - 在 `home/common/shell.nix` 中自动加载（bash/zsh 的 `source colors.sh`）
+  - **只覆盖终端与 Starship**；Noctalia / DMS Shell 各自从壁纸取色，不读 `~/.cache/wal`
+  - 整条链路受 `desktop.wallpaperColor.enable` 控制（demo 主机为 `false`：不装 pywal/imagemagick/python3，`wp-*` 别名与 rofi 模糊背景都不可用）
 
 ### 日夜主题切换
 
@@ -412,10 +414,11 @@ nixConfig = {
 - **配置选项**:
   ```nix
   desktop = {
-    windowManager = "hyprland";  # 可选: "hyprland" 或 "niri"
-    shell = "dms";               # 可选: "dms" 或 "noctalia"
+    windowManager = "hyprland";   # 可选: "hyprland" 或 "niri"
+    shell = "dms";                # 可选: "dms" 或 "noctalia"
     enableInputMethod = true;     # 是否启用输入法
-    polkitAgent = "kde";         # 可选: "kde" (polkit-kde-agent-1) 或 "hyprland" (hyprpolkitagent)
+    inputMethodEngine = "wowtype"; # 可选: "wowtype"（完整档）或 "pinyin"（最小档）
+    polkitAgent = "kde";          # 可选: "kde" (polkit-kde-agent-1) 或 "hyprland" (hyprpolkitagent)
   };
   ```
 
@@ -464,7 +467,14 @@ nixConfig = {
   - 终端（Alacritty、Kitty、Foot）
   - Starship 提示符
   - Neovim 编辑器
-  - DMS Shell 和 Noctalia Shell
+  - 注意: **不包括** DMS Shell / Noctalia Shell —— 两者有自己的壁纸与取色实现，
+    与 pywal 的 `~/.cache/wal` 互不相通。想让 Shell 跟随壁纸，用 Shell 自己的
+    壁纸设置（Noctalia v4 的 `wallpaper.directory` 由 HM activation 播种，见
+    `home/common/shell-noctalia.nix`）
+
+- **开关**: `desktop.wallpaperColor.enable`（默认 `true`）；置 `false` 时
+  系统级 pywal/imagemagick/python3 与用户级 imagemagick 都不安装，
+  `home/common/pywal.nix` / `wallpaper-watcher.nix` 也不会被 demo 的 lite.nix 导入
 
 - **实现**:
   - 脚本: `scripts/wallpaper-color.sh`
@@ -483,9 +493,9 @@ nixConfig = {
 
 | 级别 | 包 | 位置 |
 |------|------|------|
-| 系统 | git、wget、curl、nil、tmux、zsh、tree、highlight、nixpkgs-fmt | `modules/system/default.nix` |
-| 用户 | fastfetch、btop、eza、bat、fzf、fd、ripgrep、yazi、zoxide、dust、duf、tokei、hyperfine、procs | `home/common/cli.nix` |
-| 桌面 | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、vlc、keepassxc、vscodium | `home/common/apps.nix` |
+| 系统 | git、wget、curl、tmux、zsh、tree（常装）+ nil、nixpkgs-fmt、highlight（`devTools.enable` 控制） | `modules/system/default.nix` |
+| 用户 | 基础：fastfetch、btop、eza、bat、fzf、fd、ripgrep、zoxide、starship；`devTools.enable` 追加 yazi、dust、duf、tokei、hyperfine、procs、home-manager CLI；`desktop.wallpaperColor.enable` 追加 imagemagick | `home/common/cli.nix` |
+| 桌面 | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、vlc、keepassxc | `home/common/apps.nix` |
 | 开发 | clangd、clang-tools、cmake、ninja、gdb、lldb、go、gopls、python3、pyright、rustc、rust-analyzer、rustfmt、cargo | `home/common/dev-lsp.nix` |
 | 办公 | wps-office-cn、nextcloud-client | `home/common/apps.nix` |
 

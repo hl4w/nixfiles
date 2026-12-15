@@ -156,15 +156,18 @@
         accentHex = "#3584e4";
         inactiveHex = "#3d3d3d";
         # 校验用「全部 bind 都生成」的最大集合，不依赖具体主机的 null 覆盖
+        # （editor 默认 null —— 仓库不再预装 codium）
         apps = {
           terminal = "foot";
           fileManager = "nemo";
           launcher = "rofi -show drun -replace -i";
           browser = "firefox";
-          editor = "codium";
+          editor = null;
           powerMenu = "powermenu";
         };
         polkitAgent = "${pkgs.kdePackages.polkit-kde-agent-1}/libexec/polkit-kde-authentication-agent-1";
+        # 输入法自启同样进校验：spawn-at-startup 的 KDL 写法由 niri validate 兜底
+        imeArgs = [ "fcitx5" "-d" ];
         outputName = "Virtual-1";
         outputScale = 1.0;
       };

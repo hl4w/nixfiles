@@ -53,7 +53,7 @@ chmod +x setup-disk.sh && sudo ./setup-disk.sh /dev/sda demo demo
 ```text
 .
 ├── hosts/               # 主机配置（系统级，NixOS 原生选项）
-│   ├── demo/            # 预置精简版（Hyprland + SDDM，砍输入法/Docker）
+│   ├── demo/            # 预置精简版（Niri + SDDM + Noctalia，无开发工具/Docker）
 │   └── <host>/          # 新主机（install.sh 生成）
 ├── modules/             # 可复用系统模块
 │   ├── desktops/        # hyprland / niri / sddm / unified-theme / theme-options
@@ -144,13 +144,13 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | 桌面 Shell | Noctalia · DMS Shell（可任选） | 系统级（主机覆盖） | `modules/desktops/shell-noctalia.nix` · **主机** `desktop.shell = ...` |
 | 终端模拟器 | foot · kitty · alacritty | 用户级 | `home/common/apps.nix` |
 | Shell | zsh · bash + Starship | 用户级 | `home/common/shell.nix` |
-| 编辑器 / IDE | vscodium · Neovim | 用户级 | `home/common/editor.nix` |
+| 编辑器 / IDE | Neovim | 用户级 | `home/common/editor.nix` |
 | 开发工具 | clangd · gopls · rust-analyzer · pyright | 用户级 | `home/common/dev-lsp.nix` |
 | CLI 工具 | eza · bat · rg · fzf · yazi · btop · fastfetch | 用户级 | `home/common/cli.nix` |
 | GUI 应用 | VLC · Loupe · Nemo · Firefox · Keepassxc | 用户级 | `home/common/apps.nix` |
 | 配色方案 | Adwaita-dark（可覆盖） | 系统级（可覆盖） | `modules/desktops/theme-options.nix` · 主机 `desktop.accentHex` |
 | 网络管理 | NetworkManager · systemd-resolved | 系统级 | `modules/services/network.nix` |
-| 输入法 | Fcitx5 + WowType | 系统级 + HM | **系统** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
+| 输入法 | Fcitx5（`wowtype` 完整档 / `pinyin` 最小档） | 系统级 + HM | **系统** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
 | Docker | 默认关闭 | 主机覆盖 | `modules/services/virtualisation.nix` · **主机** `virtualisation.docker.enable = true` |
 | NVIDIA | 默认关闭（open-kernel-module RTX 40+ 支持） | 主机覆盖 | `modules/hardware/nvidia.nix` · **主机** `hardware.nvidia.enable = true` |
 | 字体 | Noto Sans / Serif CJK · JetBrains Mono | 系统级 | `modules/system/fonts.nix` |

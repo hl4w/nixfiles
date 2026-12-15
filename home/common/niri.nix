@@ -14,8 +14,9 @@
 #   - 配色：跨层共享的 desktop.accentHex / desktop.inactiveHex
 #     （types.str 标量，不经过 attrs merge，不会触发历史上的
 #      "expected a list but found a string" 崩溃）
-#   - 应用命令：niri.apps，null = 生成阶段跳过对应 bind（demo 砍 firefox/codium）
+#   - 应用命令：niri.apps，null = 生成阶段跳过对应 bind（demo 砍 firefox / editor）
 #   - polkit 代理：按 desktop.polkitAgent 推导，也可显式覆盖
+#   - 输入法：i18n.inputMethod 启用 fcitx5 时自动 spawn-at-startup
 #   - 显示器：niri.outputName / outputScale
 { pkgs, lib, osConfig, config, ... }:
 
@@ -28,7 +29,15 @@ let
     inactiveHex = osConfig.desktop.inactiveHex;
     apps = cfg.apps;
     inherit (cfg) polkitAgent outputName outputScale;
+    inherit imeArgs;
   };
+
+  # 输入法自启参数：与 NixOS 层 i18n.inputMethod 同源，不额外加开关。
+  # niri 不跑 XDG autostart，没有这一行 fcitx5 不会起来（Ctrl+Space 无效）。
+  imeArgs =
+    if osConfig.i18n.inputMethod.enable && osConfig.i18n.inputMethod.type == "fcitx5"
+    then [ "fcitx5" "-d" ]
+    else null;
 
   # polkit 认证代理路径（对应的包由 modules/desktops/desktop.nix 安装）
   defaultPolkitAgent =
@@ -61,8 +70,11 @@ in
       };
       editor = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
-        default = "codium";
-        description = "编辑器命令（Mod+C）；demo 未安装 codium，设为 null";
+        default = null;
+        description = ''
+          编辑器命令（Mod+C）。默认不绑定：仓库不再预装 codium，
+          需要时由主机显式写 "foot nvim" 之类；null = 不生成该绑定
+        '';
       };
       powerMenu = lib.mkOption {
         type = lib.types.nullOr lib.types.str;

@@ -121,16 +121,19 @@
     };
 
     # ==================== 主题包和切换脚本 ====================
-    environment.systemPackages = lib.mkAfter (with pkgs; [
-      pywal
-      imagemagick
-      python3
+    environment.systemPackages = lib.mkAfter (
+      # 取色链路（可通过 desktop.wallpaperColor.enable 关闭，demo 主机即关闭）
+      lib.optionals config.desktop.wallpaperColor.enable (with pkgs; [
+        pywal
+        imagemagick
+        python3
+      ])
+      ++ (with pkgs; [
+        papirus-icon-theme
+        kdePackages.breeze-icons
+        hicolor-icon-theme
 
-      papirus-icon-theme
-      kdePackages.breeze-icons
-      hicolor-icon-theme
-
-      (pkgs.writeScriptBin "theme-switch" ''
+        (pkgs.writeScriptBin "theme-switch" ''
         #!/bin/sh
         MODE=$1
 
@@ -213,6 +216,7 @@ EOF
         #!/bin/sh
         exec theme-switch light
       '')
-    ]);
+      ])
+    );
   };
 }

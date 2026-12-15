@@ -20,7 +20,6 @@
 | `Super + E` | 打开文件管理器 | `hl.dsp.exec_cmd("nemo")` |
 | `Super + Space` | 打开应用启动器 | `hl.dsp.exec_cmd("rofi -show drun -replace -i")` |
 | `Super + Return` | 打开终端 | `hl.dsp.exec_cmd("foot")` |
-| `Super + C` | 打开编辑器 | `hl.dsp.exec_cmd("codium")` |
 | `Super + B` | 打开浏览器 | `hl.dsp.exec_cmd("firefox")` |
 | `Super + P` | 打开电源菜单 | `hl.dsp.exec_cmd("powermenu")` |
 
@@ -82,7 +81,6 @@
 | `Mod + Return` | 打开终端 | `spawn "foot"` |
 | `Mod + Space` | 打开应用启动器 | `spawn-sh "rofi -show drun -replace -i"` |
 | `Mod + E` | 打开文件管理器 | `spawn "nemo"` |
-| `Mod + C` | 打开编辑器 | `spawn "codium"` |
 | `Mod + B` | 打开浏览器 | `spawn "firefox"` |
 | `Mod + P` | 打开电源菜单 | `spawn-sh "powermenu"` |
 | `Mod + Q` | 关闭窗口 | `close-window` |

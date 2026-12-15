@@ -166,9 +166,9 @@ Packages are now classified by level:
 
 | Level | Packages | Location |
 |-------|----------|----------|
-| System | git, wget, curl, nil, tmux, zsh, tree, highlight, nixpkgs-fmt | `modules/system/default.nix` |
-| User | fastfetch, btop, eza, bat, fzf, fd, ripgrep, yazi, zoxide, dust, duf, tokei, hyperfine, procs | `home/common/cli.nix` |
-| Desktop | rofi, nemo-with-extensions, evince, loupe, alacritty/kitty/foot (foot default), vlc, keepassxc, vscodium | `home/common/apps.nix` |
+| System | git, wget, curl, tmux, zsh, tree (always) + nil, nixpkgs-fmt, highlight (gated by `devTools.enable`) | `modules/system/default.nix` |
+| User | base: fastfetch, btop, eza, bat, fzf, fd, ripgrep, zoxide, starship; `devTools.enable` adds yazi, dust, duf, tokei, hyperfine, procs | `home/common/cli.nix` |
+| Desktop | rofi, nemo-with-extensions, evince, loupe, alacritty/kitty/foot (foot default), vlc, keepassxc | `home/common/apps.nix` |
 | Development | clangd, clang-tools, cmake, ninja, gdb, lldb, go, gopls, python3, pyright, rustc, rust-analyzer, rustfmt, cargo | `home/common/dev-lsp.nix` |
 | Office | wps-office-cn, nextcloud-client | `home/common/apps.nix` |
 

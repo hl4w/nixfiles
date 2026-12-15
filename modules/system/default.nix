@@ -1,116 +1,135 @@
 # 系统级公共配置模块
 # 包含所有主机类型共享的基础系统配置
-{ pkgs, lib, nixSubstituters ? null, nixTrustedPublicKeys ? null, ... }:
+#
+# 注意: 由于本文件同时声明 options 和 config，所有配置项必须收进显式 config 属性，
+#       imports 仍然放在顶层（imports 不能出现在 config 里）。
+{ pkgs, lib, config, nixSubstituters ? null, nixTrustedPublicKeys ? null, ... }:
 
 {
+  options.devTools.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      是否安装开发工具链（nil / nixpkgs-fmt / highlight）。
+      体验型主机（demo）设为 false：这些包只在写 Nix 代码或看源码时有用，
+      关掉能显著缩小闭包。系统级的 zsh/git/curl 等基础工具不受影响。
+    '';
+  };
+
   # 导入子模块
   imports = [
     ./fonts.nix  # 字体配置模块
   ];
 
-  # 系统级安装的工具 - 所有用户均可使用
-  environment.systemPackages = with pkgs; [
-    git          # 版本控制工具
-    wget         # 命令行下载工具
-    curl         # 命令行下载工具
-    tmux         # 终端复用工具
-    bash         # Bash shell
-    zsh          # Z shell
-    tree         # 目录树显示
-    highlight    # 代码语法高亮
-    nixpkgs-fmt  # Nix 代码格式化工具
-    nil          # Nix 语言服务器
-  ];
+  config = {
+    # 系统级安装的工具 - 所有用户均可使用
+    environment.systemPackages =
+      (with pkgs; [
+        git          # 版本控制工具
+        wget         # 命令行下载工具
+        curl         # 命令行下载工具
+        tmux         # 终端复用工具
+        bash         # Bash shell
+        zsh          # Z shell
+        tree         # 目录树显示
+      ])
+      # 开发工具：nil (Nix LSP) / nixpkgs-fmt / highlight（代码高亮）
+      ++ lib.optionals config.devTools.enable (with pkgs; [
+        highlight
+        nixpkgs-fmt
+        nil
+      ]);
 
-  # 启用系统级程序配置
-  programs.bash.enable = true;   # 启用 Bash 配置支持
-  programs.zsh.enable = true;   # 启用 Zsh 配置支持
-  programs.git.enable = true;   # 启用 Git 配置支持
+    # 启用系统级程序配置
+    programs.bash.enable = true;   # 启用 Bash 配置支持
+    programs.zsh.enable = true;    # 启用 Zsh 配置支持
+    programs.git.enable = true;    # 启用 Git 配置支持
 
-  # Nix 配置
-  # 使用 Lix 作为 Nix 实现（比原生 Nix 更快，兼容所有功能）
-  nix = {
-    package = pkgs.lix;
-    settings = {
-      # 二进制缓存源（从 flake 继承，如无则使用默认值）
-      substituters = if nixSubstituters != null then nixSubstituters else [
-        "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大镜像
-        "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华镜像
-        "https://cache.nixos.org"  # 官方源
-      ];
-      # 信任的公钥（从 flake 继承，如无则使用默认值）
-      trusted-public-keys = if nixTrustedPublicKeys != null then nixTrustedPublicKeys else [
-        "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-        "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-      ];
-      auto-optimise-store = true;          # 自动优化 Nix store
-      experimental-features = [ "nix-command" "flakes" ];  # 启用 Nix 命令和 Flakes
+    # Nix 配置
+    # 使用 Lix 作为 Nix 实现（比原生 Nix 更快，兼容所有功能）
+    nix = {
+      package = pkgs.lix;
+      settings = {
+        # 二进制缓存源（从 flake 继承，如无则使用默认值）
+        substituters = if nixSubstituters != null then nixSubstituters else [
+          "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大镜像
+          "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华镜像
+          "https://cache.nixos.org"  # 官方源
+        ];
+        # 信任的公钥（从 flake 继承，如无则使用默认值）
+        trusted-public-keys = if nixTrustedPublicKeys != null then nixTrustedPublicKeys else [
+          "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+          "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+        ];
+        auto-optimise-store = true;          # 自动优化 Nix store
+        experimental-features = [ "nix-command" "flakes" ];  # 启用 Nix 命令和 Flakes
+      };
+      gc = {
+        # 自动垃圾回收配置
+        automatic = true;                      # 启用自动垃圾回收
+        dates = "weekly";                      # 每周执行一次
+        options = "--delete-older-than 7d";    # 删除 7 天前的旧版本
+      };
+      # 保留最近 3 个系统版本
+      extraOptions = ''
+        keep-derivations = true
+        keep-outputs = true
+      '';
     };
-    gc = {
-      # 自动垃圾回收配置
-      automatic = true;                      # 启用自动垃圾回收
-      dates = "weekly";                      # 每周执行一次
-      options = "--delete-older-than 7d";    # 删除 7 天前的旧版本
-    };
-    # 保留最近 3 个系统版本
-    extraOptions = ''
-      keep-derivations = true
-      keep-outputs = true
-    '';
-  };
-  # 使用 overlay 确保依赖 Nix 的工具也使用 Lix
-  nixpkgs.overlays = [
-    (final: prev: {
-      nixpkgs-review = prev.lixPackages.nixpkgs-review;
-      nix-eval-jobs = prev.lixPackages.nix-eval-jobs;
-    })
-  ];
-
-  # 允许 unfree 包（steam、discord 等非自由软件）
-  nixpkgs.config.allowUnfree = true;
-
-  # 系统环境变量和别名
-  environment.shellAliases = {
-    ls = "eza --icons";       # 使用 eza 替代 ls
-    ll = "eza --icons -la";   # 详细列表显示
-    grep = "grep --color=auto";  # 彩色 grep 输出
-  };
-
-  # 系统本地化配置 - 完整中文支持
-  time.timeZone = "Asia/Shanghai";    # 时区：上海
-  i18n = {
-    defaultLocale = "zh_CN.UTF-8";    # 默认语言：中文
-    # NixOS 24.11+ 已移除 i18n.locales，改用 extraLocales
-    # 注意: 每个条目必须是 "locale/charmap" 格式（如 "en_US.UTF-8/UTF-8"），
-    #       裸写 "en_US.UTF-8" 会导致 glibc-locales 构建失败：
-    #       "Error: unsupported locales detected: en_US.UTF-8 ..."
-    extraLocales = [                  # 额外构建的语言环境
-      "zh_CN.UTF-8/UTF-8"
-      "en_US.UTF-8/UTF-8"
+    # 使用 overlay 确保依赖 Nix 的工具也使用 Lix
+    nixpkgs.overlays = [
+      (final: prev: {
+        nixpkgs-review = prev.lixPackages.nixpkgs-review;
+        nix-eval-jobs = prev.lixPackages.nix-eval-jobs;
+      })
     ];
-  };
-  
-  # 控制台字体和键盘
-  console = {
-    font = "Lat2-Terminus16";         # 控制台字体（英文）
-    # 控制台键盘布局不再单独定义，统一从 services.xserver.xkb 派生
-    # （唯一来源：modules/desktops/desktop.nix）。
-    # 注意: ckbcomp 生成的 keymap 对多布局（如 "us,cn"）不一定被 loadkeys 接受，
-    #       真要多布局 tty 时再改回显式 console.keyMap。
-    useXkbConfig = true;
-  };
 
-  # 系统环境变量
-  environment.variables = {
-    LANG = "zh_CN.UTF-8";             # 语言环境变量
-    LC_ALL = "zh_CN.UTF-8";           # 所有本地化设置
-    LC_TIME = "zh_CN.UTF-8";          # 时间格式
-    LC_MESSAGES = "zh_CN.UTF-8";      # 消息语言
-  };
+    # 允许 unfree 包（steam、discord 等非自由软件）
+    nixpkgs.config.allowUnfree = true;
 
-  # systemd-boot 自动限制配置数量
-  # 保留最近 3 个系统版本的引导条目，由 systemd-boot 自身管理
-  # 不要用 tmpfiles 干预 /boot/loader/entries：age 字段默认为秒，
-  # 每次开机都会删掉系统刚写入的所有引导条目，轻则菜单空、重则无法引导
-  boot.loader.systemd-boot.configurationLimit = 3;
+    # 系统环境变量和别名
+    environment.shellAliases = {
+      ls = "eza --icons";       # 使用 eza 替代 ls
+      ll = "eza --icons -la";   # 详细列表显示
+      grep = "grep --color=auto";  # 彩色 grep 输出
+    };
+
+    # 系统本地化配置 - 完整中文支持
+    time.timeZone = "Asia/Shanghai";    # 时区：上海
+    i18n = {
+      defaultLocale = "zh_CN.UTF-8";    # 默认语言：中文
+      # NixOS 24.11+ 已移除 i18n.locales，改用 extraLocales
+      # 注意: 每个条目必须是 "locale/charmap" 格式（如 "en_US.UTF-8/UTF-8"），
+      #       裸写 "en_US.UTF-8" 会导致 glibc-locales 构建失败：
+      #       "Error: unsupported locales detected: en_US.UTF-8 ..."
+      extraLocales = [                  # 额外构建的语言环境
+        "zh_CN.UTF-8/UTF-8"
+        "en_US.UTF-8/UTF-8"
+      ];
+    };
+
+    # 控制台字体和键盘
+    console = {
+      font = "Lat2-Terminus16";         # 控制台字体（英文）
+      # 控制台键盘布局不再单独定义，统一从 services.xserver.xkb 派生
+      # （唯一来源：modules/desktops/desktop.nix）。
+      # 注意: ckbcomp 生成的 keymap 对多布局（如 "us,cn"）不一定被 loadkeys 接受，
+      #       真要多布局 tty 时再改回显式 console.keyMap。
+      useXkbConfig = true;
+    };
+
+    # 系统环境变量
+    environment.variables = {
+      LANG = "zh_CN.UTF-8";             # 语言环境变量
+      LC_ALL = "zh_CN.UTF-8";           # 所有本地化设置
+      LC_TIME = "zh_CN.UTF-8";          # 时间格式
+      LC_MESSAGES = "zh_CN.UTF-8";      # 消息语言
+    };
+
+    # systemd-boot 自动限制配置数量
+    # 保留最近 3 个系统版本的引导条目，由 systemd-boot 自身管理
+    # 不要用 tmpfiles 干预 /boot/loader/entries：age 字段默认为秒，
+    # 每次开机都会删掉系统刚写入的所有引导条目，轻则菜单空、重则无法引导
+    boot.loader.systemd-boot.configurationLimit = 3;
+  };
 }

@@ -8,19 +8,21 @@
 #   accentHex / inactiveHex — 跨层共享主色
 #   apps                    — 应用命令；某个值为 null 时对应 bind 整条不生成
 #   polkitAgent             — polkit 认证代理路径；null = 不 spawn
+#   imeArgs                 — 输入法自启参数（如 [ "fcitx5" "-d" ]）；null = 不 spawn
 #   outputName / outputScale — output 块；name = null 时不生成
 { lib
 , accentHex
 , inactiveHex
 , apps
 , polkitAgent ? null
+, imeArgs ? null
 , outputName ? null
 , outputScale ? 1.0
 }:
 
 let
   # 应用启动 bind：命令为 null 时返回空串。
-  # demo 没装 firefox/codium，靠这个在生成阶段直接跳过对应绑定，而不是留死键。
+  # demo 没装 firefox / 编辑器，靠这个在生成阶段直接跳过对应绑定，而不是留死键。
   # 统一用 spawn-sh：允许命令带参数（例如 "rofi -show drun"）。
   appBind = key: cmd:
     lib.optionalString (cmd != null) ''
@@ -46,6 +48,14 @@ let
     spawn-at-startup "${polkitAgent}"
 
   '';
+
+  # KDL 的 spawn-at-startup 接收多个独立字符串参数（不是 shell 命令）：
+  # 因此 imeArgs 是字符串列表，逐项加引号拼成 "fcitx5" "-d"
+  # （用普通双引号字符串拼接，避免在缩进字符串里再嵌一层缩进字符串）
+  imeBlock = lib.optionalString (imeArgs != null) ''
+    spawn-at-startup ${lib.concatMapStringsSep " " (arg: "\"${arg}\"") imeArgs}
+
+  '';
 in
 ''
   // Niri 配置（KDL 格式）
@@ -62,7 +72,8 @@ in
   // 桌面 Shell 改由 systemd user service 托管（graphical-session.target），
   // 这里不再 spawn-at-startup，避免同一进程两条启动路径。
   // polkit 认证代理必须显式启动，否则 GUI 提权操作会静默失败。
-  ${polkitBlock}
+  // 输入法同理：niri 不跑 XDG autostart，fcitx5 只能靠这里拉起。
+  ${polkitBlock}${imeBlock}
   // ===== 输入 =====
   input {
     keyboard {

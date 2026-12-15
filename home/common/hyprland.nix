@@ -141,7 +141,6 @@ in
         (kb "SUPER + E" "hl.dsp.exec_cmd(\"nemo\")" null)
         (kb "SUPER + SPACE" "hl.dsp.exec_cmd(\"rofi -show drun -replace -i\")" null)
         (kb "SUPER + RETURN" "hl.dsp.exec_cmd(\"foot\")" null)
-        (kb "SUPER + C" "hl.dsp.exec_cmd(\"codium\")" null)
         (kb "SUPER + B" "hl.dsp.exec_cmd(\"firefox\")" null)
         (kb "SUPER + P" "hl.dsp.exec_cmd(\"powermenu\")" null)
 

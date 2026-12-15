@@ -20,7 +20,6 @@ This document details the keyboard shortcuts for Hyprland and Niri window manage
 | `Super + E` | Open file manager | `hl.dsp.exec_cmd("nemo")` |
 | `Super + Space` | Open application launcher | `hl.dsp.exec_cmd("rofi -show drun -replace -i")` |
 | `Super + Return` | Open terminal | `hl.dsp.exec_cmd("foot")` |
-| `Super + C` | Open editor | `hl.dsp.exec_cmd("codium")` |
 | `Super + B` | Open browser | `hl.dsp.exec_cmd("firefox")` |
 | `Super + P` | Open power menu | `hl.dsp.exec_cmd("powermenu")` |
 
@@ -82,7 +81,6 @@ Mouse bindings are registered via `hl.bind(..., { mouse = true; })`.
 | `Mod + Return` | Open terminal | `spawn "foot"` |
 | `Mod + Space` | Open application launcher | `spawn-sh "rofi -show drun -replace -i"` |
 | `Mod + E` | Open file manager | `spawn "nemo"` |
-| `Mod + C` | Open editor | `spawn "codium"` |
 | `Mod + B` | Open browser | `spawn "firefox"` |
 | `Mod + P` | Open power menu | `spawn-sh "powermenu"` |
 | `Mod + Q` | Close window | `close-window` |

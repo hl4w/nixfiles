@@ -557,7 +557,7 @@ unset -f _escape_nix _escape_nix_string
 # Context: pre-built hosts (e.g. demo) ship a hand-tuned configuration.nix
 # with desktop settings already written. When SKIP_CONFIG_GEN=true we do
 # NOT want to overwrite the whole file — that would lose their carefully
-# crafted tweaks (enableInputMethod=false, docker=false, etc.).
+# crafted tweaks (devTools/wallpaperColor=false, docker=false, etc.).
 # Instead, if the user explicitly passed -W/-S/-P, we surgically sed only
 # those desktop.* lines, leaving everything else untouched.
 #
@@ -682,7 +682,7 @@ if [ -d "hosts/$HOSTNAME" ]; then
 fi
 
 # Pre-built host + user explicitly passed desktop flags → patch existing configuration.nix
-# Don't rewrite the whole file (that would lose demo's enableInputMethod=false etc.)
+# Don't rewrite the whole file (that would lose demo's devTools=false etc.)
 if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
     NEED_PATCH="false"
     [ -n "$WINDOW_MANAGER" ] && NEED_PATCH="true"

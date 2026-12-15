@@ -114,7 +114,7 @@ nix flake check --no-build
 |-----------|-----------|--------|
 | **加一个系统级包**（git、wget、curl 等全用户共享的 CLI） | `modules/system/default.nix` | `system.packages = with pkgs; [ ... ];` |
 | **加一个用户级 CLI**（btop、eza、ripgrep 等个人工具） | `home/common/cli.nix` | `home.packages = with pkgs; [ ... ];` |
-| **加一个桌面 GUI app**（vlc、keepassxc、vscodium 等） | `home/common/apps.nix` | `home.packages = with pkgs; [ ... ];` |
+| **加一个桌面 GUI app**（vlc、keepassxc、firefox 等） | `home/common/apps.nix` | `home.packages = with pkgs; [ ... ];` |
 | **加一个开发工具 / LSP**（clangd、gopls、pyright 等） | `home/common/dev-lsp.nix` | `home.packages = with pkgs; [ ... ];` |
 | **临时试用一个包**（不想改配置） | 命令行直接运行 | `nix profile install nixpkgs#<包名>`，卸载 `nix profile remove <index>` |
 | **项目级仅临时可用** | 命令行直接运行 | `nix shell nixpkgs#<包>` —— 退出 shell 即消失 |
@@ -123,7 +123,7 @@ nix flake check --no-build
 | **切换窗口管理器**（Hyprland ↔ Niri） | 你的主机 `configuration.nix` | `desktop.windowManager = "hyprland"` 或 `"niri"` |
 | **切换桌面 Shell**（Noctalia ↔ DMS） | 你的主机 `configuration.nix` | `desktop.shell = "noctalia"` 或 `"dms"` |
 | **加自定义字体** | `modules/system/fonts.nix` | `fonts.packages = with pkgs; [ ... ];` |
-| **启用 Fcitx5 中文输入法** | 系统自动（已配好） | 主机上 `desktop.enableInputMethod = true`（Demo 精简版是 false，改 true 即可） |
+| **启用 Fcitx5 中文输入法** | 系统自动（已配好） | 主机上 `desktop.enableInputMethod = true`（demo 也是 true，只是引擎用最小档 `pinyin`） |
 | **启用 NVIDIA 驱动** | 你的主机 `configuration.nix` | `hardware.nvidia.enable = true;`（默认 mkDefault false） |
 | **启用蓝牙** | 系统自动（已配好） | `hardware/bluetooth.nix` 已 import，`services.bluetooth.enable = true` |
 | **启用 WiFi** | 系统自动 | NetworkManager 已默认启用，USB WiFi 插上去自动识别 |
@@ -274,20 +274,21 @@ desktop.shell = "dms";       // 或 "noctalia"
 
 ### 如何配置输入法（中文）？
 
-输入法引擎为 **WowType**（整句拼音，fcitx5 addon，来自 flake input `wowtype`），默认引擎 + 输入法列表完全由 **Home Manager 声明式配置**，rebuild 后自动生效，**无需手动执行任何命令**。
+输入法引擎有两档：**WowType**（默认，整句拼音，fcitx5 addon，来自 flake input `wowtype`）和 **pinyin**（最小档，只用 `fcitx5-chinese-addons` 自带拼音引擎，demo 主机用这一档）。默认引擎 + 输入法列表完全由声明式配置生成，rebuild 后自动生效，**无需手动执行任何命令**。
 
 #### 两层配置分工
 
 | 层 | 模块文件 | 负责什么 |
 |---|---|---|
-| **系统级** | `modules/input-method/default.nix` | 装 fcitx5 框架 + wowtype addon + catppuccin-fcitx5 主题包；enableInputMethod 选项（默认开启，demo 显式关闭） |
-| **用户级 (HM)** | `home/common/input-method.nix` | 写 `~/.config/fcitx5/profile`（WowType 默认引擎）+ `~/.config/fcitx5/conf/classicui.conf`（Catppuccin 主题） |
+| **系统级** | `modules/input-method/default.nix` | 装 fcitx5 框架 + 拼音引擎；`enableInputMethod`（默认开）+ `inputMethodEngine`（`wowtype` / `pinyin`）；wowtype 档额外装 WowType addon 与 catppuccin-fcitx5 主题。fcitx5 内核、GTK/Qt IM 模块、fcitx5-configtool 由 nixpkgs 的 `fcitx5-with-addons` 包装统一提供 |
+| **用户级 (HM)** | `home/common/input-method.nix` | 写 `~/.config/fcitx5/profile`（WowType 默认引擎）+ `~/.config/fcitx5/conf/classicui.conf`（Catppuccin 主题）；只对 wowtype 档导入，pinyin 档的 profile 写在系统级 `/etc/xdg/fcitx5/profile` |
 
 #### 主机开关
 
-- 默认开启（`desktop.enableInputMethod = true`）
-- Demo 显式关闭（`desktop.enableInputMethod = false`，精简模式省空间）
-- 自己主机想关：在 `hosts/<你的主机>/configuration.nix` 里加 `desktop.enableInputMethod = false` 即可
+- 默认开启且为完整档（`desktop.enableInputMethod = true`、`desktop.inputMethodEngine = "wowtype"`）
+- Demo 开启但用最小档（`inputMethodEngine = "pinyin"`：不装 WowType 模型 / 主题 / 配置工具）
+- 想彻底关掉：在 `hosts/<你的主机>/configuration.nix` 里写 `desktop.enableInputMethod = false`
+- fcitx5 进程由 niri 的 `spawn-at-startup` 拉起（`home/common/niri-config.nix` 生成），不依赖 XDG autostart
 
 #### 默认配置内容（已声明式写入）
 

@@ -593,7 +593,7 @@ echo "------------------------------------------"
 # Patch 预置主机的 desktop 配置
 # 场景：仓库已有 hosts/$HOSTNAME/configuration.nix（如 demo），
 # 但用户显式通过 CLI 传了 -W/-S/-P 想改桌面组合。
-# 不能全量重写（会丢失 demo 的 enableInputMethod=false / docker=false 等精简配置），
+# 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false 等精简配置），
 # 只 patch windowManager / shell / polkitAgent 这几个字段。
 #
 # 兼容两种 Nix 写法:
@@ -683,7 +683,7 @@ else
 fi
 
 # 预置主机 + 用户显式传了桌面参数 → patch 现有 configuration.nix 中的 desktop 字段
-# 不能全量重写（会丢失 demo 的 enableInputMethod=false / docker=false 等精简配置）
+# 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false 等精简配置）
 if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
     NEED_PATCH="false"
     [ -n "$WINDOW_MANAGER" ] && NEED_PATCH="true"

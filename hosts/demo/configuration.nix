@@ -1,15 +1,28 @@
-# Demo 主机配置 - Hyprland + QEMU/VMware 通用
+# Demo 主机配置 - Niri + Noctalia（QEMU / VMware 通用）
 # 社区版预置: 全新 clone 后 `nix flake check` + `nix build .#nixosConfigurations.demo` 都能过
 # 硬件支持: vmwgfx (VMware) + virtio (QEMU) + modesetting (fallback)
 #
 # ============== Demo 精简模式 ==============
-# Demo 目标是让体验者最快看到 Hyprland 桌面，砍掉了非必要包以加速部署:
-#   - desktop.enableInputMethod = false  → 跳过 WowType + fcitx5 + catppuccin-fcitx5 (~200MB)
-#   - virtualisation.docker.enable = false → 默认关闭，Demo 保持精简不启 Docker
-#   - apps.nix 未被 import               → 跳过 vscodium/vlc/firefox/keepassxc 等重型包
-#   - demo.nix home.packages 精简        → 只留 foot + rofi + nemo
+# Demo 目标是让体验者最快看到 Niri + Noctalia 桌面，并且中文开箱即可输入。
+# 砍掉的都是「非桌面必需」的重包:
+#   - desktop.inputMethodEngine = "pinyin"
+#       → 只装 fcitx5-chinese-addons 自带拼音引擎；跳过 WowType 整句模型与
+#         Catppuccin 输入法主题（fcitx5 内核/IM 模块/configtool 由 nixpkgs
+#         的 fcitx5-with-addons 包装统一带上，两档相同）
+#   - devTools.enable = false
+#       → 跳过系统级 nil / nixpkgs-fmt / highlight，HM 侧跳过
+#         yazi / tokei / hyperfine / procs / home-manager CLI
+#   - desktop.wallpaperColor.enable = false
+#       → 跳过 pywal + imagemagick + python3 取色链路（Noctalia 自带取色）
+#   - apps.nix / dev-lsp.nix / editor.nix 未 import
+#       → 无 firefox / neovim / 编译器 / LSP
+#   - virtualisation.docker.enable = false → 不启 Docker daemon
+#   - desktop.noctalia.{enableBluetooth,enablePowerManagement} = false
+#       → VM 没有蓝牙适配器和电池，避免 blueman / upower / power-profiles-daemon 空转
+#   - home.packages 精简为 foot + rofi + nemo
 #
-# 体验者升级到正式主机时：install.sh 生成的配置默认 enableInputMethod=true，Docker 按需显式 true
+# 体验者升级到正式主机时：install.sh 生成的配置默认 inputMethodEngine = "wowtype"，
+# devTools / wallpaperColor 全开，Docker 按需显式 true
 # ==============================================
 #
 # 磁盘布局（fileSystems / swapDevices）:
@@ -40,7 +53,7 @@
     # ../../modules/hardware/disk-sata.nix    # VMware SATA (vmw_pvscsi, /dev/sda*)
     # ../../modules/hardware/disk-vmware-nvme.nix    # VMware NVMe (vmware-nvme, /dev/nvme0n1p*)
 
-    ../../modules/desktops/desktop.nix  # Hyprland + fcitx5 + WowType + SDDM + 主题
+    ../../modules/desktops/desktop.nix  # 桌面选项（SDDM + 输入法 + 主题；WM/shell 见下方 desktop.*）
     ../../modules/hardware/qemu-guest-agent.nix  # QEMU/KVM 时间同步与通信（mkDefault，自动探测）
     ../../modules/services/virtualisation.nix    # Docker + VMware guest（mkDefault，自动探测）
   ];
@@ -64,9 +77,17 @@
     password = "demo";
   };
 
-  # Demo 精简：关掉输入法模块（WowType + fcitx5 + catppuccin-fcitx5 + GTK/Qt6 前端）
-  # 正式主机默认 enableInputMethod = true（见 modules/desktops/desktop.nix）
-  desktop.enableInputMethod = false;
+  # 中文输入法：demo 用最小档 —— fcitx5 + fcitx5-chinese-addons 拼音引擎，
+  # 不构建 WowType 整句模型、不装输入法主题。
+  # Wayland 原生应用（foot / GTK3 / Qt6）走 text-input-v3，由 fcitx5 自带的
+  # waylandim 前端接管；fcitx5 进程由 home/common/niri-config.nix 生成的
+  # spawn-at-startup 拉起（niri 不跑 XDG autostart）。
+  desktop.enableInputMethod = true;
+  desktop.inputMethodEngine = "pinyin";
+
+  # Demo 精简开关（见文件头说明）
+  devTools.enable = false;                  # 系统级 nil / nixpkgs-fmt / highlight
+  desktop.wallpaperColor.enable = false;    # pywal + imagemagick + python3 取色链路
 
   # Demo 组合: Niri + Noctalia Shell
   desktop.windowManager = "niri";

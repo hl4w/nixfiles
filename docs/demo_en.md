@@ -1,6 +1,6 @@
 # Demo Slim Host Test Guide
 
-The repo ships a **demo** slim preset (Hyprland + SDDM, IME/Docker stripped ~400MB lighter — ideal for quick VM test drives). Disk layout is auto-detected at Nix eval time by `modules/hardware/disk-auto.nix` — reads DMI + `/dev` paths and picks the right disk module.
+The repo ships a **demo** slim preset (Niri + SDDM + Noctalia Shell; Chinese input via the minimal fcitx5 pinyin tier, no dev toolchain / Docker / wallpaper-color chain — ideal for quick VM test drives). Disk layout is auto-detected at Nix eval time by `modules/hardware/disk-auto.nix` — reads DMI + `/dev` paths and picks the right disk module.
 
 ## Supported Hypervisors
 
