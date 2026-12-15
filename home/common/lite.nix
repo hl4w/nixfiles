@@ -21,5 +21,6 @@
     ./rofi.nix
     ./cli.nix
     ./git.nix
+    ./shell-noctalia.nix   # 壁纸目录播种（osConfig.desktop.shell == "noctalia" 时生效）
   ];
 }

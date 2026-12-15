@@ -14,6 +14,11 @@ let
   cfg = config.desktop;
   sddmCfg = config.desktop.sddm;
 
+  # 登录表单底板色 = 跨层共享的主色（desktop.accentHex）。
+  # 前缀 "80" 是 QML #AARRGGBB 的 alpha 通道；只在 formBackground = true 时写进
+  # 主题配置，关闭底板时保持主题变体自带的配色，不做无意义的覆盖。
+  formBackgroundColor = "#80" + lib.removePrefix "#" config.desktop.accentHex;
+
   # sddm-astronaut 主题包定制
   #
   # 只用包自身的 override（README 的 NixOS 用法），不复制 /nix/store 里的主题目录：
@@ -62,6 +67,9 @@ let
       HaveFormBackground = lib.boolToString sddmCfg.formBackground;
       PartialBlur = lib.boolToString (sddmCfg.blur == "partial");
       FullBlur = lib.boolToString (sddmCfg.blur == "full");
+    } // lib.optionalAttrs sddmCfg.formBackground {
+      # 底板色跟随 desktop.accentHex（未开启底板时不写，避免覆盖变体配色）
+      FormBackgroundColor = formBackgroundColor;
     };
   };
 in
@@ -87,8 +95,9 @@ in
 
     background = lib.mkOption {
       type = lib.types.path;
-      default = ./../../wallpapers/default.jpg;
-      description = "登录界面背景壁纸（静态引用，不随运行时壁纸变化）";
+      # 默认跟随跨层共享壁纸（desktop.wallpaperPath），主机可单独覆盖
+      default = config.desktop.wallpaperPath;
+      description = "登录界面背景壁纸（默认取 desktop.wallpaperPath；静态引用，不随运行时壁纸变化）";
     };
 
     fontSize = lib.mkOption {

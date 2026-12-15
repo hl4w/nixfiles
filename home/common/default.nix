@@ -17,5 +17,6 @@
     ./pywal.nix
     ./wallpaper-watcher.nix
     ./input-method.nix   # fcitx5 classicui Catppuccin 主题（用户态配置）
+    ./shell-noctalia.nix # Noctalia 壁纸目录播种（osConfig.desktop.shell == "noctalia" 时生效）
   ];
 }

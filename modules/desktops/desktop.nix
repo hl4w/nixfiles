@@ -47,6 +47,28 @@ in
   ];
 
   config = {
+    # ==================== 键盘布局（唯一来源） ====================
+    # 桌面侧不再各自写键盘布局：
+    #   - SDDM Wayland greeter / niri 读取 XKB_DEFAULT_*（由本模块的值导出）
+    #   - 控制台 keymap 由 console.useXkbConfig 从同一组值派生
+    #     （见 modules/system/default.nix）
+    #   - Hyprland 不读环境变量，在 home/common/hyprland.nix 里引用
+    #     osConfig.services.xserver.xkb，仍然只有这一处定义
+    services.xserver.xkb = {
+      layout = lib.mkDefault "us";
+      variant = lib.mkDefault "";
+      options = lib.mkDefault "grp:alt_shift_toggle";
+    };
+
+    # 显式导出给 Wayland 侧：libxkbcommon（niri 用它做默认键盘配置）在没有
+    # input.keyboard.xkb 时读 XKB_DEFAULT_*。与上面的 xkb 同源，
+    # 若 nixpkgs 已经导出相同键值，重复定义会因值相等直接合并。
+    environment.sessionVariables = {
+      XKB_DEFAULT_LAYOUT = config.services.xserver.xkb.layout;
+      XKB_DEFAULT_VARIANT = config.services.xserver.xkb.variant;
+      XKB_DEFAULT_OPTIONS = config.services.xserver.xkb.options;
+    };
+
     # 系统级包配置
     environment.systemPackages =
       (with pkgs; [

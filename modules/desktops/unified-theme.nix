@@ -29,7 +29,10 @@
     #       此处不再重复设置，避免环境变量覆盖 HM 的 gtk/xdg.iconTheme 模块配置
     environment.sessionVariables = {
       WAL_CACHE_DIR = "$HOME/.cache/wal";
+      # WALLPAPER_DIR 是用户可浏览的壁纸目录（wallpapers/ 的副本），
+      # WALLPAPER_PATH 是跨层共享的「当前默认壁纸」文件（与 SDDM 登录背景同一张）
       WALLPAPER_DIR = "$HOME/.wallpapers";
+      WALLPAPER_PATH = toString config.desktop.wallpaperPath;
 
       THEME_MODE = currentThemeMode;
       THEME_DAY_START = "${toString startDay}";

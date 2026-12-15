@@ -93,7 +93,11 @@
   # 控制台字体和键盘
   console = {
     font = "Lat2-Terminus16";         # 控制台字体（英文）
-    keyMap = "us";                    # 控制台键盘布局
+    # 控制台键盘布局不再单独定义，统一从 services.xserver.xkb 派生
+    # （唯一来源：modules/desktops/desktop.nix）。
+    # 注意: ckbcomp 生成的 keymap 对多布局（如 "us,cn"）不一定被 loadkeys 接受，
+    #       真要多布局 tty 时再改回显式 console.keyMap。
+    useXkbConfig = true;
   };
 
   # 系统环境变量

@@ -14,14 +14,14 @@
 # 配色（border-color 等）也合并在此文件，因为 KDL 配置是单一文件，
 # 不能像 attrset 那样由多个模块自动 merge。
 #
-# 边框配色硬编码 Adwaita-dark accent blue #3584e4。
-# 为什么不读 NixOS option？见 theme-hyprland.nix 注释——
-#   lib.types.attrs merge 会对子 key 递归 filterAttrsByKey，字符串传 head() 崩溃。
+# 边框配色来自跨层共享的 NixOS option（desktop.accentHex / desktop.inactiveHex，
+# 见 modules/desktops/theme-options.nix）。那里用的是 types.str 标量类型，
+# 不经过 attrs merge，不会触发 "expected a list but found a string" 崩溃。
 { pkgs, lib, osConfig, ... }:
 
 let
-  accentHex   = "#3584e4";
-  inactiveHex = "#3d3d3d";
+  accentHex   = osConfig.desktop.accentHex;
+  inactiveHex = osConfig.desktop.inactiveHex;
 
   # 桌面 Shell 二进制路径（用于 spawn-at-startup 自动启动）
   # 读 osConfig.desktop.shell（NixOS config 树），不是 config.desktop.shell（HM config 树）。
@@ -51,12 +51,15 @@ in
     //
     // Niri 没有内置字体 / workspace-strip —— 字体靠 GTK/Qt 环境变量，
     // workspace 条用外部 waybar/ags。
+    //
+    // 键盘布局不在这里写：niri 未配置 input.keyboard.xkb 时按 XKB_DEFAULT_*
+    // 初始化，唯一来源是 services.xserver.xkb（modules/desktops/desktop.nix）。
 
     // ===== 布局 =====
     layout {
       gaps 8
 
-      // Focus ring（聚焦环，默认 on，跟随 unified-theme Adwaita-dark 配色）
+      // Focus ring（聚焦环，默认 on，配色来自 desktop.accentHex / inactiveHex）
       focus-ring {
         width 2
         active-color "${accentHex}"

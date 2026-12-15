@@ -79,10 +79,12 @@ in
         };
 
         input = {
-          kb_layout = "us";                 # 键盘布局（中文由 fcitx5 处理，无需 cn）
-          kb_variant = "";
-          kb_options = "grp:alt_shift_toggle";
-          kb_rules = "evdev";
+          # 键盘布局不在本文件定义：唯一来源是 services.xserver.xkb
+          # （modules/desktops/desktop.nix）。Hyprland 不读 XKB_DEFAULT_* 环境变量，
+          # 所以这里从 osConfig 引用同一组值，避免出现第二份定义。
+          kb_layout = osConfig.services.xserver.xkb.layout;
+          kb_variant = osConfig.services.xserver.xkb.variant;
+          kb_options = osConfig.services.xserver.xkb.options;
           touchpad = {
             natural_scroll = true;
             tap_to_click = true;
