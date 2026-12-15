@@ -156,13 +156,13 @@
         accentHex = "#3584e4";
         inactiveHex = "#3d3d3d";
         # 校验用「全部 bind 都生成」的最大集合，不依赖具体主机的 null 覆盖
-        # （editor 默认 null —— 仓库不再预装 codium）
+        # （editor 默认 null，demo 显式设成 "foot -e nvim"）
         apps = {
           terminal = "foot";
           fileManager = "nemo";
           launcher = "rofi -show drun -replace -i";
           browser = "firefox";
-          editor = null;
+          editor = "foot -e nvim";
           powerMenu = "powermenu";
         };
         polkitAgent = "${pkgs.kdePackages.polkit-kde-agent-1}/libexec/polkit-kde-authentication-agent-1";

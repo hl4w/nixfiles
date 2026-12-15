@@ -10,6 +10,9 @@
 #   polkitAgent             — polkit 认证代理路径；null = 不 spawn
 #   imeArgs                 — 输入法自启参数（如 [ "fcitx5" "-d" ]）；null = 不 spawn
 #   outputName / outputScale — output 块；name = null 时不生成
+#   cornerRadius            — 窗口圆角半径（window-rule geometry-corner-radius）；0 = 直角
+#   focusRingWidth          — 聚焦环宽度（layout.focus-ring.width）
+#   borderWidth             — 常驻边框宽度（layout.border.width）
 { lib
 , accentHex
 , inactiveHex
@@ -18,12 +21,18 @@
 , imeArgs ? null
 , outputName ? null
 , outputScale ? 1.0
+, cornerRadius ? 8.0
+, focusRingWidth ? 1.0
+, borderWidth ? 1.0
 }:
 
 let
+  # KDL 数值格式化：toString 对 float 会输出 6 位小数（8.0 → "8.000000"），
+  # 整数值先 floor 回 int 再去掉尾巴，保持生成出来的配置可读。
+  num = v: if v == builtins.floor v then toString (builtins.floor v) else toString v;
   # 应用启动 bind：命令为 null 时返回空串。
-  # demo 没装 firefox / 编辑器，靠这个在生成阶段直接跳过对应绑定，而不是留死键。
-  # 统一用 spawn-sh：允许命令带参数（例如 "rofi -show drun"）。
+  # 主机没装对应程序时把 apps.<key> 设 null，生成阶段直接跳过绑定，而不是留死键。
+  # 统一用 spawn-sh：允许命令带参数（例如 "rofi -show drun"、"foot -e nvim"）。
   appBind = key: cmd:
     lib.optionalString (cmd != null) ''
       ${key} { spawn-sh "${cmd}"; }
@@ -54,6 +63,19 @@ let
   # （用普通双引号字符串拼接，避免在缩进字符串里再嵌一层缩进字符串）
   imeBlock = lib.optionalString (imeArgs != null) ''
     spawn-at-startup ${lib.concatMapStringsSep " " (arg: "\"${arg}\"") imeArgs}
+
+  '';
+
+  # 窗口圆角：window-rule 的 geometry-corner-radius（niri 自 0.1.6 起支持，
+  # flake 锁定的 26.04 自然包含）。语义按官方文档：
+  #   geometry-corner-radius 单独用时只让 border / focus-ring 跟着做圆角，
+  #   要连窗口内容一起圆角必须同时 clip-to-geometry true。
+  # 不带 match 的 window-rule 匹配所有窗口；cornerRadius 为 0 时整条规则不生成（直角）。
+  cornerBlock = lib.optionalString (cornerRadius > 0) ''
+    window-rule {
+      geometry-corner-radius ${num cornerRadius}
+      clip-to-geometry true
+    }
 
   '';
 in
@@ -101,7 +123,7 @@ in
 
     // Focus ring（聚焦环，默认 on，配色来自 desktop.accentHex / inactiveHex）
     focus-ring {
-      width 2
+      width ${num focusRingWidth}
       active-color "${accentHex}"
       inactive-color "${inactiveHex}"
     }
@@ -109,12 +131,15 @@ in
     // Border（始终可见的边框，默认 off —— 必须显式 on；颜色同 focus-ring）
     border {
       on
-      width 2
+      width ${num borderWidth}
       active-color "${accentHex}"
       inactive-color "${inactiveHex}"
     }
   }
 
+  // ===== 窗口圆角 =====
+  // 全窗口生效的 window-rule（详见文件头 cornerRadius 参数）
+  ${cornerBlock}
   // ===== 窗口规则 =====
   // 设置类/对话框类窗口平铺没有意义，默认浮动
   window-rule {

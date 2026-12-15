@@ -20,8 +20,9 @@
 | `Super + E` | 打开文件管理器 | `hl.dsp.exec_cmd("nemo")` |
 | `Super + Space` | 打开应用启动器 | `hl.dsp.exec_cmd("rofi -show drun -replace -i")` |
 | `Super + Return` | 打开终端 | `hl.dsp.exec_cmd("foot")` |
-| `Super + B` | 打开浏览器 | `hl.dsp.exec_cmd("firefox")` |
-| `Super + P` | 打开电源菜单 | `hl.dsp.exec_cmd("powermenu")` |
+| `Super + B` | 打开浏览器 | `hl.dsp.exec_cmd("firefox")`（`hyprland.apps.browser`，设 null 则不生成） |
+| `Super + C` | 打开编辑器 | `hl.dsp.exec_cmd("foot -e nvim")`（`hyprland.apps.editor`，默认 null → 不绑定） |
+| `Super + P` | 打开电源菜单 | `hl.dsp.exec_cmd("powermenu")`（`hyprland.apps.powerMenu`，设 null 则不生成） |
 
 ### 窗口移动（方向键 = hjkl）
 
@@ -70,7 +71,7 @@
 
 ## Niri 快捷键
 
-**配置摘要**：gaps 8px，focus-ring + border 各 2px（绿色活动 / 灰色非活动）。Niri 是可滚动平铺窗口管理器，不内置 workspace bar（用外部 waybar/ags）。
+**配置摘要**：gaps 8px，focus-ring + border 各 1px（active = `desktop.accentHex`，inactive = `desktop.inactiveHex`），窗口圆角 8px（`niri.cornerRadius`，0 = 直角）。Niri 是可滚动平铺窗口管理器，不内置 workspace bar（用外部 waybar/ags）。
 
 > 注意：Niri 没有 reload keybind，修改配置后需要 **登出 SDDM → 重新登录**。
 
@@ -81,8 +82,9 @@
 | `Mod + Return` | 打开终端 | `spawn "foot"` |
 | `Mod + Space` | 打开应用启动器 | `spawn-sh "rofi -show drun -replace -i"` |
 | `Mod + E` | 打开文件管理器 | `spawn "nemo"` |
-| `Mod + B` | 打开浏览器 | `spawn "firefox"` |
-| `Mod + P` | 打开电源菜单 | `spawn-sh "powermenu"` |
+| `Mod + B` | 打开浏览器 | `spawn-sh "firefox"`（`niri.apps.browser`，设 null 则不生成） |
+| `Mod + C` | 打开编辑器 | `spawn-sh "foot -e nvim"`（`niri.apps.editor`；默认 null，demo 已启用） |
+| `Mod + P` | 打开电源菜单 | `spawn-sh "powermenu"`（`niri.apps.powerMenu`，设 null 则不生成） |
 | `Mod + Q` | 关闭窗口 | `close-window` |
 | `Mod + Shift + Q` | 退出 Niri | `quit` |
 

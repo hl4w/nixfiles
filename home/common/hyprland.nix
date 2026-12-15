@@ -18,7 +18,7 @@
 #
 # 系统级配置（安装包、桌面会话）在 modules/desktops/hyprland.nix
 # 通过 programs.hyprland.enable = true 管理
-{ pkgs, lib, osConfig, ... }:
+{ pkgs, lib, osConfig, config, ... }:
 
 let
   inherit (lib.generators) mkLuaInline;
@@ -36,8 +36,80 @@ let
 
   # 工作区编号（1-5），用于批量生成切换 / 移动绑定
   workspaceIds = [ 1 2 3 4 5 ];
+
+  hyprCfg = config.hyprland;
+
+  # 输入法自启参数：与 NixOS 层 i18n.inputMethod 同源，逻辑与 home/common/niri.nix 一致。
+  # Hyprland 不跑 XDG autostart，没有这条 fcitx5 不会起来（Wayland 原生应用里 Ctrl+Space 无效）。
+  imeArgs =
+    if osConfig.i18n.inputMethod.enable && osConfig.i18n.inputMethod.type == "fcitx5" then
+      [ "fcitx5" "-d" ]
+    else
+      null;
+
+  # polkit 认证代理路径（对应的包由 modules/desktops/desktop.nix 按 desktop.polkitAgent 安装）
+  defaultPolkitAgent =
+    if osConfig.desktop.polkitAgent == "kde" then
+      "${pkgs.kdePackages.polkit-kde-agent-1}/libexec/polkit-kde-authentication-agent-1"
+    else
+      "${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent";
+
+  # 会话启动项（等价于 niri 生成器里的 spawn-at-startup）：polkit 代理 + 输入法
+  startupCmds =
+    lib.optional (hyprCfg.polkitAgent != null) hyprCfg.polkitAgent
+    ++ lib.optional (imeArgs != null) (lib.concatStringsSep " " imeArgs);
+
+  # 启动回调体：Lua 模式下 settings 的每个键都会生成一次 hl.<name>(...) 调用，
+  # 带 _args 的值生成多参数调用 —— 于是 settings.on 会渲染成
+  #   hl.on("hyprland.start", function() hl.exec_cmd("...") ... end)
+  autostartLua = lua ''
+    function()
+    ${lib.concatMapStringsSep "\n" (cmd: ''  hl.exec_cmd("${cmd}")'') startupCmds}
+    end
+  '';
+
+  # 应用类绑定：命令为 null 时生成阶段直接跳过（与 niri.apps 同构）
+  appBinds =
+    lib.optional (hyprCfg.apps.browser != null) (
+      kb "SUPER + B" "hl.dsp.exec_cmd(\"${hyprCfg.apps.browser}\")" null
+    )
+    ++ lib.optional (hyprCfg.apps.editor != null) (
+      kb "SUPER + C" "hl.dsp.exec_cmd(\"${hyprCfg.apps.editor}\")" null
+    )
+    ++ lib.optional (hyprCfg.apps.powerMenu != null) (
+      kb "SUPER + P" "hl.dsp.exec_cmd(\"${hyprCfg.apps.powerMenu}\")" null
+    );
 in
 {
+  options.hyprland = {
+    apps = {
+      browser = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = "firefox";
+        description = "浏览器命令（SUPER+B）；null = 不生成该绑定";
+      };
+      editor = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        description = ''
+          编辑器命令（SUPER+C）。默认不绑定：编辑器是终端程序，需要主机显式写
+          "foot -e nvim" 之类的「终端 + 命令」形式；null = 不生成该绑定
+        '';
+      };
+      powerMenu = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = "powermenu";
+        description = "电源菜单命令（SUPER+P，脚本来自 home/common/rofi.nix）；null = 不生成该绑定";
+      };
+    };
+
+    polkitAgent = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = defaultPolkitAgent;
+      description = "polkit 认证代理的可执行路径（会话启动时 exec）；null = Hyprland 不启动它";
+    };
+  };
+
   wayland.windowManager.hyprland = {
     enable = true;
     package = pkgs.hyprland;
@@ -47,6 +119,7 @@ in
 
     # 桌面 Shell 不再在这里 exec：noctalia / dms 都由各自的 systemd user
     # service 托管（graphical-session.target），两条启动路径同时存在会拉起两个实例。
+    # 需要 exec 的只有 polkit 认证代理与 fcitx5 —— 见 settings.on（文件末尾）。
 
     settings = {
       # ── 全局配置（一次 hl.config({...}) 调用）──────────────────────────────
@@ -141,8 +214,6 @@ in
         (kb "SUPER + E" "hl.dsp.exec_cmd(\"nemo\")" null)
         (kb "SUPER + SPACE" "hl.dsp.exec_cmd(\"rofi -show drun -replace -i\")" null)
         (kb "SUPER + RETURN" "hl.dsp.exec_cmd(\"foot\")" null)
-        (kb "SUPER + B" "hl.dsp.exec_cmd(\"firefox\")" null)
-        (kb "SUPER + P" "hl.dsp.exec_cmd(\"powermenu\")" null)
 
         # 窗口移动（方向参数需全名 left/down/up/right）
         (kb "SUPER + H" "hl.dsp.window.move({ direction = \"left\" })" null)
@@ -166,6 +237,8 @@ in
         (kb "SUPER + mouse:273" "hl.dsp.window.resize()" { mouse = true; })
         (kb "SUPER + mouse:274" "hl.dsp.window.float({ action = \"toggle\" })" null)
       ]
+      # 应用类绑定（browser / editor / powerMenu 可设 null 跳过；与 niri.apps 同构）
+      ++ appBinds
       # 工作区 1-5：SUPER+N 切换，SUPER+SHIFT+N 把窗口移过去
       ++ lib.concatMap (
         n:
@@ -177,6 +250,15 @@ in
           (kb "SUPER + SHIFT + ${id}" "hl.dsp.window.move({ workspace = ${id} })" null)
         ]
       ) workspaceIds;
+    }
+    # ── 会话自启（hyprland.start 回调 ≈ hyprlang 的 exec-once）
+    # 只放 polkit 认证代理与输入法：桌面 Shell 仍由各自的 systemd 用户服务托管，
+    # 这里再 exec 一次会起两个实例。
+    // lib.optionalAttrs (startupCmds != [ ]) {
+      on._args = [
+        "hyprland.start"
+        autostartLua
+      ];
     };
   };
 }

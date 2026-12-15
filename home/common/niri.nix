@@ -14,10 +14,12 @@
 #   - 配色：跨层共享的 desktop.accentHex / desktop.inactiveHex
 #     （types.str 标量，不经过 attrs merge，不会触发历史上的
 #      "expected a list but found a string" 崩溃）
-#   - 应用命令：niri.apps，null = 生成阶段跳过对应 bind（demo 砍 firefox / editor）
+#   - 应用命令：niri.apps，null = 生成阶段跳过对应 bind
+#     （主机按装了什么自行开关，例如没装 firefox 的主机把 browser 设 null）
 #   - polkit 代理：按 desktop.polkitAgent 推导，也可显式覆盖
 #   - 输入法：i18n.inputMethod 启用 fcitx5 时自动 spawn-at-startup
 #   - 显示器：niri.outputName / outputScale
+#   - 外观：niri.cornerRadius（窗口圆角）/ focusRingWidth / borderWidth
 { pkgs, lib, osConfig, config, ... }:
 
 let
@@ -28,7 +30,7 @@ let
     accentHex = osConfig.desktop.accentHex;
     inactiveHex = osConfig.desktop.inactiveHex;
     apps = cfg.apps;
-    inherit (cfg) polkitAgent outputName outputScale;
+    inherit (cfg) polkitAgent outputName outputScale cornerRadius focusRingWidth borderWidth;
     inherit imeArgs;
   };
 
@@ -66,14 +68,14 @@ in
       browser = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = "firefox";
-        description = "浏览器命令（Mod+B）；demo 未安装 firefox，设为 null";
+        description = "浏览器命令（Mod+B）；主机没装浏览器时设为 null";
       };
       editor = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = null;
         description = ''
-          编辑器命令（Mod+C）。默认不绑定：仓库不再预装 codium，
-          需要时由主机显式写 "foot nvim" 之类；null = 不生成该绑定
+          编辑器命令（Mod+C）。默认不绑定：编辑器是终端程序，需要主机显式写
+          "foot -e nvim" 之类的「终端 + 命令」形式；null = 不生成该绑定
         '';
       };
       powerMenu = lib.mkOption {
@@ -99,6 +101,29 @@ in
       type = lib.types.float;
       default = 1.0;
       description = "output 块的缩放倍率（仅在 outputName 非 null 时生效）";
+    };
+
+    cornerRadius = lib.mkOption {
+      type = lib.types.float;
+      default = 8.0;
+      description = ''
+        窗口圆角半径（px），生成
+        window-rule { geometry-corner-radius …; clip-to-geometry true; }。
+        geometry-corner-radius 自 niri 0.1.6 起支持（当前锁定 26.04）。
+        0 = 直角（整条规则不生成）。
+      '';
+    };
+
+    focusRingWidth = lib.mkOption {
+      type = lib.types.float;
+      default = 1.0;
+      description = "聚焦环宽度（px），只在窗口聚焦时显示";
+    };
+
+    borderWidth = lib.mkOption {
+      type = lib.types.float;
+      default = 1.0;
+      description = "常驻边框宽度（px），所有窗口始终可见";
     };
   };
 

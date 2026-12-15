@@ -20,8 +20,9 @@ This document details the keyboard shortcuts for Hyprland and Niri window manage
 | `Super + E` | Open file manager | `hl.dsp.exec_cmd("nemo")` |
 | `Super + Space` | Open application launcher | `hl.dsp.exec_cmd("rofi -show drun -replace -i")` |
 | `Super + Return` | Open terminal | `hl.dsp.exec_cmd("foot")` |
-| `Super + B` | Open browser | `hl.dsp.exec_cmd("firefox")` |
-| `Super + P` | Open power menu | `hl.dsp.exec_cmd("powermenu")` |
+| `Super + B` | Open browser | `hl.dsp.exec_cmd("firefox")` (`hyprland.apps.browser`, `null` skips the bind) |
+| `Super + C` | Open editor | `hl.dsp.exec_cmd("foot -e nvim")` (`hyprland.apps.editor`, defaults to `null` → not bound) |
+| `Super + P` | Open power menu | `hl.dsp.exec_cmd("powermenu")` (`hyprland.apps.powerMenu`, `null` skips the bind) |
 
 ### Window Movement (arrow keys = hjkl)
 
@@ -70,7 +71,7 @@ Mouse bindings are registered via `hl.bind(..., { mouse = true; })`.
 
 ## Niri Shortcuts
 
-**Config summary**: gaps 8px, focus-ring + border (2px each, green active / gray inactive). Niri is a scrollable-tiling window manager with no built-in workspace strip — use an external bar (waybar/ags).
+**Config summary**: gaps 8px, focus-ring + border (1px each; active = `desktop.accentHex`, inactive = `desktop.inactiveHex`), window corner radius 8px (`niri.cornerRadius`, 0 = square). Niri is a scrollable-tiling window manager with no built-in workspace strip — use an external bar (waybar/ags).
 
 > Note: Niri has no reload keybind. After editing config, **log out of SDDM and log back in**.
 
@@ -81,8 +82,9 @@ Mouse bindings are registered via `hl.bind(..., { mouse = true; })`.
 | `Mod + Return` | Open terminal | `spawn "foot"` |
 | `Mod + Space` | Open application launcher | `spawn-sh "rofi -show drun -replace -i"` |
 | `Mod + E` | Open file manager | `spawn "nemo"` |
-| `Mod + B` | Open browser | `spawn "firefox"` |
-| `Mod + P` | Open power menu | `spawn-sh "powermenu"` |
+| `Mod + B` | Open browser | `spawn-sh "firefox"` (`niri.apps.browser`, `null` skips the bind) |
+| `Mod + C` | Open editor | `spawn-sh "foot -e nvim"` (`niri.apps.editor`; defaults to `null`, enabled on demo) |
+| `Mod + P` | Open power menu | `spawn-sh "powermenu"` (`niri.apps.powerMenu`, `null` skips the bind) |
 | `Mod + Q` | Close window | `close-window` |
 | `Mod + Shift + Q` | Quit Niri | `quit` |
 

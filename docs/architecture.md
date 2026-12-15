@@ -168,7 +168,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `apps.nix` | GUI 应用（浏览器、办公、媒体） |
 | `dev-lsp.nix` | 开发工具和 LSP 服务器（Nix: nil/nixpkgs-fmt；C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb；Go: go/gopls；Python: python3/pyright；Rust: rustc/rust-analyzer/rustfmt/cargo） |
 | `git.nix` | Git 全局配置 |
-| `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；**不再**在这里 `hl.exec_cmd` 拉桌面 Shell —— Shell 由 systemd 用户服务托管，两条启动路径会起两个实例）；HM 生成 `~/.config/hypr/hyprland.lua` |
+| `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；**不再**在这里 `hl.exec_cmd` 拉桌面 Shell —— Shell 由 systemd 用户服务托管，两条启动路径会起两个实例）。`settings.on`（Lua 模式下带 `_args` 的键渲染成 `hl.on(...)`）只在 `hl.on("hyprland.start")` 里 exec polkit 认证代理与 fcitx5（分别按 `desktop.polkitAgent` / `i18n.inputMethod` 推导，与 niri 生成器同源）；`hyprland.apps.{browser,editor,powerMenu}` 设 null 则跳过对应绑定；HM 生成 `~/.config/hypr/hyprland.lua` |
 | `niri.nix` | Niri 配置入口（KDL 文本由 `niri-config.nix` 生成；Home Manager 无 wayland.windowManager.niri 模块，用 xdg.configFile 落到 `~/.config/niri/config.kdl`）。喂入配色、`niri.apps` 应用命令、polkit 代理、显示器，以及按 `i18n.inputMethod` 推导的 fcitx5 `spawn-at-startup`；桌面 Shell 交给 systemd 用户服务，不在这里 spawn |
 | `niri-config.nix` | Niri KDL 文本生成器（纯函数）：HM 与 `flake.nix` 的 `checks.niri-config` 共用同一份文本，`niri validate` 校验的就是实际写入的文件 |
 | `theme-gtk.nix` | 用户级主题（GTK/图标，无条件导入） |
