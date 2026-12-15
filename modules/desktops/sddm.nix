@@ -75,59 +75,63 @@ in
     };
   };
 
-  # 禁用完整的 X11 服务器（使用 Xwayland 兼容 X 应用）
-  services.xserver.enable = false;
+  # 注意: 顶层已经出现 options，配置项必须全部收进显式 config 属性，
+  #       否则模块系统会报 "has an unsupported attribute 'environment'"
+  config = {
+    # 禁用完整的 X11 服务器（使用 Xwayland 兼容 X 应用）
+    services.xserver.enable = false;
 
-  # 启用显示管理器
-  # 注意: NixOS 选项路径为 services.displayManager（驼峰命名）
-  #       display-manager 含连字符，不是合法的 Nix 标识符，会导致解析错误
-  services.displayManager = {
-    enable = true;
-    # 默认会话根据窗口管理器选择动态设置
-    defaultSession = lib.mkDefault (
-      if cfg.windowManager == "hyprland" then "hyprland"
-      else if cfg.windowManager == "niri" then "niri"
-      else "hyprland"
-    );
-  };
-
-  # SDDM 配置 - Simple Desktop Display Manager
-  # 注意: SDDM 选项路径为 services.displayManager.sddm，
-  #       services.sddm 在 NixOS 中不存在，会导致求值失败
-  services.displayManager.sddm = {
-    enable = true;                    # 启用 SDDM
-    wayland.enable = true;            # 以 Wayland 方式运行 greeter
-    package = pkgs.kdePackages.sddm;  # 使用 Qt6 版本的 SDDM（NixOS 26.05）
-
-    # 用绝对路径指向定制后的主题，避免依赖 share/sddm/themes/ 下的同名目录
-    theme = "${sddmTheme}/share/sddm/themes/sddm-astronaut-theme";
-
-    # extraPackages 注入到 SDDM greeter 的 Qt/QML 运行时环境
-    # 按 NixOS Wiki（SDDM Themes）：主题包除了 systemPackages 也要放进 extraPackages，
-    # 否则 greeter 环境里找不到主题依赖的 QML 模块/资源
-    extraPackages = with pkgs.kdePackages; [
-      sddmTheme
-      qtmultimedia      # QML QtMultimedia（sddm-astronaut 硬依赖）
-      qtsvg              # SVG 图标/图片渲染
-      qtvirtualkeyboard  # 虚拟键盘支持
-    ];
-
-    # 登录界面默认开启小键盘
-    autoNumlock = true;
-
-    # [Theme] 段（与模块默认值 recursiveUpdate 合并，不会覆盖 Current/ThemeDir）
-    settings.Theme = {
-      # HiDPI 屏幕上光标过小的常见修法
-      CursorTheme = "Adwaita";
-      CursorSize = 32;
-      # 头像扫描会遍历家目录（慢，且 NFS/大目录更明显）；主题本身也不显示头像
-      EnableAvatars = false;
+    # 启用显示管理器
+    # 注意: NixOS 选项路径为 services.displayManager（驼峰命名）
+    #       display-manager 含连字符，不是合法的 Nix 标识符，会导致解析错误
+    services.displayManager = {
+      enable = true;
+      # 默认会话根据窗口管理器选择动态设置
+      defaultSession = lib.mkDefault (
+        if cfg.windowManager == "hyprland" then "hyprland"
+        else if cfg.windowManager == "niri" then "niri"
+        else "hyprland"
+      );
     };
-  };
 
-  # 主题包 —— 保留在 systemPackages 里，让 /run/current-system/sw/share/sddm/themes/
-  # 下也有同名目录，便于 sddm-greeter-qt6 --test-mode 直接预览
-  environment.systemPackages = [
-    sddmTheme
-  ];
+    # SDDM 配置 - Simple Desktop Display Manager
+    # 注意: SDDM 选项路径为 services.displayManager.sddm，
+    #       services.sddm 在 NixOS 中不存在，会导致求值失败
+    services.displayManager.sddm = {
+      enable = true;                    # 启用 SDDM
+      wayland.enable = true;            # 以 Wayland 方式运行 greeter
+      package = pkgs.kdePackages.sddm;  # 使用 Qt6 版本的 SDDM（NixOS 26.05）
+
+      # 用绝对路径指向定制后的主题，避免依赖 share/sddm/themes/ 下的同名目录
+      theme = "${sddmTheme}/share/sddm/themes/sddm-astronaut-theme";
+
+      # extraPackages 注入到 SDDM greeter 的 Qt/QML 运行时环境
+      # 按 NixOS Wiki（SDDM Themes）：主题包除了 systemPackages 也要放进 extraPackages，
+      # 否则 greeter 环境里找不到主题依赖的 QML 模块/资源
+      extraPackages = with pkgs.kdePackages; [
+        sddmTheme
+        qtmultimedia      # QML QtMultimedia（sddm-astronaut 硬依赖）
+        qtsvg              # SVG 图标/图片渲染
+        qtvirtualkeyboard  # 虚拟键盘支持
+      ];
+
+      # 登录界面默认开启小键盘
+      autoNumlock = true;
+
+      # [Theme] 段（与模块默认值 recursiveUpdate 合并，不会覆盖 Current/ThemeDir）
+      settings.Theme = {
+        # HiDPI 屏幕上光标过小的常见修法
+        CursorTheme = "Adwaita";
+        CursorSize = 32;
+        # 头像扫描会遍历家目录（慢，且 NFS/大目录更明显）；主题本身也不显示头像
+        EnableAvatars = false;
+      };
+    };
+
+    # 主题包 —— 保留在 systemPackages 里，让 /run/current-system/sw/share/sddm/themes/
+    # 下也有同名目录，便于 sddm-greeter-qt6 --test-mode 直接预览
+    environment.systemPackages = [
+      sddmTheme
+    ];
+  };
 }
