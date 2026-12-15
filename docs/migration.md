@@ -324,7 +324,7 @@ nixConfig = {
 
 如果您之前使用自定义壁纸设置，请迁移到新的自动取色系统：
 
-1. **壁纸目录**：系统自动创建 `~/.wallpapers/` 并从项目 `wallpapers/` 同步
+1. **壁纸目录**：系统自动创建 `~/Pictures/Wallpapers/` 并从项目 `wallpapers/` 同步
 
 2. **设置壁纸并应用颜色**：
 ```bash

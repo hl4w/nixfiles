@@ -51,7 +51,7 @@ let
 
       # Background 是 store 里的绝对路径：QML Image.source 接受绝对路径，
       # 不需要把图片复制进主题的 Backgrounds/ 目录。
-      # 这里是静态引用，不会跟随运行时换壁纸（与 pywal / ~/.wallpapers 的联动留到下一轮）
+      # 这里是静态引用，不会跟随运行时换壁纸（与 pywal / ~/Pictures/Wallpapers 的联动留到下一轮）
       Background = toString sddmCfg.background;
       # 亮色壁纸（雪山长城）配白色文字，需要压暗才可读
       DimBackground = "0.5";

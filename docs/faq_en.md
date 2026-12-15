@@ -377,7 +377,7 @@ This configuration includes a wallpaper auto-color system using `pywal`:
 # Set specified wallpaper and apply colors (-s requires a name or path)
 wp-color -s my-wallpaper.png
 
-# Pick a random wallpaper from ~/.wallpapers (same as wp-color -d)
+# Pick a random wallpaper from ~/Pictures/Wallpapers (same as wp-color -d)
 wp-random
 
 # Apply the current color scheme only (no wallpaper change, no re-extraction)
@@ -388,15 +388,15 @@ wp-color -l
 wp-color -c
 ```
 
-Colors are extracted from the wallpaper and applied to terminals (alacritty, kitty, foot), Starship prompt, Neovim and the DMS Shell / Noctalia Shell color config files.
+Colors are extracted from the wallpaper and applied to terminals (alacritty, kitty, foot), the Starship prompt and Neovim. (DMS Shell / Noctalia Shell derive their own colors from the wallpaper and never read `~/.cache/wal`.)
 
-**Auto Watcher**: The `wallpaper-watcher` systemd user service monitors wallpaper changes in `~/.wallpapers`. Status: `systemctl --user status wallpaper-watcher`.
+**Auto Watcher**: The `wallpaper-watcher` systemd user service monitors wallpaper changes in `~/Pictures/Wallpapers`. Status: `systemctl --user status wallpaper-watcher`.
 
 ### Wallpaper colors not applying?
 
 Checklist:
 - `pywal` is installed (declared in `modules/desktops/unified-theme.nix`)
-- Wallpaper directory exists: `~/.wallpapers` (auto-created on first login)
+- Wallpaper directory exists: `~/Pictures/Wallpapers` (auto-created on first login)
 - Colors are loaded in shell: `source ~/.cache/wal/colors.sh`
 - Watcher service is running: `systemctl --user status wallpaper-watcher`
 - Manual regeneration: run `wal -R`

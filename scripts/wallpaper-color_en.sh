@@ -28,7 +28,7 @@ NC='\033[0m'
 
 # ============== Configuration Variables ==============
 # User wallpaper directory (Home Manager will automatically copy wallpapers here)
-WALLPAPER_DIR="${HOME}/.wallpapers"
+WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 # Default wallpaper file
 DEFAULT_WALLPAPER="default.jpg"
 WAL_CACHE="${HOME}/.cache/wal"
@@ -98,7 +98,7 @@ show_help() {
     echo "  -s, --set <wallpaper>   Set specified wallpaper and apply colors"
     echo ""
     echo "Environment Variables:"
-    echo "  WALLPAPER_DIR   Wallpaper directory (default: ~/.wallpapers)"
+    echo "  WALLPAPER_DIR   Wallpaper directory (default: ~/Pictures/Wallpapers)"
     echo "  WAL_CACHE       pywal cache directory (default: ~/.cache/wal)"
 }
 

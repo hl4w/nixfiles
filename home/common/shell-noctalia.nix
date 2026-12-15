@@ -5,7 +5,8 @@
 #    （$XDG_CONFIG_HOME/quickshell/noctalia/settings.json），不参与 Nix 求值，
 #    因此首次激活时播种壁纸目录，让 shell 的壁纸和 SDDM 登录背景同源：
 #    SDDM 背景 = desktop.wallpaperPath（wallpapers/default.jpg），
-#    Noctalia 壁纸目录 = ~/.wallpapers（wallpapers/ 在家目录的副本，见 home/common/shell.nix）。
+#    Noctalia 壁纸目录 = ~/Pictures/Wallpapers（wallpapers/ 在家目录的副本，
+#    见 home/common/shell.nix；与 WALLPAPER_DIR / 取色脚本同一路径）。
 #
 # 文件已存在就不再写入，保留用户在 Noctalia 设置界面里的修改（否则每次
 # nixos-rebuild 都会把运行时配置冲掉，而这个文件在 store 里的 symlink 是只读的，
@@ -23,7 +24,7 @@ let
   # 只写壁纸相关的子集，其余键交给 Noctalia 自己补默认值
   seed = pkgs.writeText "noctalia-settings-seed.json" (builtins.toJSON {
     wallpaper = {
-      directory = "${config.home.homeDirectory}/.wallpapers";
+      directory = "${config.home.homeDirectory}/Pictures/Wallpapers";
       enabled = true;
       fillMode = "crop";
       randomEnabled = false;

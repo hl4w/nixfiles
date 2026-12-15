@@ -371,7 +371,7 @@ This configuration includes a wallpaper auto-color system using `pywal`:
 - **Scripts**:
   - `scripts/wallpaper-color.sh`: Main script for wallpaper color extraction
   - `wp-color -s <wallpaper>`: Set the specified wallpaper and extract colors
-  - `wp-color -d` / `wp-random`: Pick a random wallpaper from `~/.wallpapers/` and extract colors
+  - `wp-color -d` / `wp-random`: Pick a random wallpaper from `~/Pictures/Wallpapers/` and extract colors
   - `wp-color -a`: Apply the current color scheme (no wallpaper change, no re-extraction)
   - `wp-color -l` / `wp-color -c`: List available wallpapers / show the current color scheme
 
@@ -457,7 +457,7 @@ The configuration uses `pywal` to extract colors from wallpaper and apply them t
 
 - **Wallpaper Directory**:
   - Project: `wallpapers/`
-  - User: `~/.wallpapers/` (automatically synced from project)
+  - User: `~/Pictures/Wallpapers/` (automatically synced from project; also Noctalia's `wallpaper.directory`)
   - Default: `default.jpg` (Chinese-style majestic landscape dark theme)
 
 - **Auto Watcher**:

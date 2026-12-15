@@ -1,9 +1,10 @@
 { pkgs, config, ... }:
 
 {
-  # 复制项目壁纸目录到用户目录
-  home.file.".wallpapers".source = ./../../wallpapers;
-  home.file.".wallpapers".recursive = true;
+  # 复制项目壁纸目录到用户目录（~/.wallpapers → ~/Pictures/Wallpapers，
+  # 与 Noctalia 的 wallpaper.directory / WALLPAPER_DIR / 取色脚本保持同一路径）
+  home.file."Pictures/Wallpapers".source = ./../../wallpapers;
+  home.file."Pictures/Wallpapers".recursive = true;
   
   # Bash 配置
   programs.bash = {

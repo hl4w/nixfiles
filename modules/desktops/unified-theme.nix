@@ -29,9 +29,10 @@
     #       此处不再重复设置，避免环境变量覆盖 HM 的 gtk/xdg.iconTheme 模块配置
     environment.sessionVariables = {
       WAL_CACHE_DIR = "$HOME/.cache/wal";
-      # WALLPAPER_DIR 是用户可浏览的壁纸目录（wallpapers/ 的副本），
-      # WALLPAPER_PATH 是跨层共享的「当前默认壁纸」文件（与 SDDM 登录背景同一张）
-      WALLPAPER_DIR = "$HOME/.wallpapers";
+      # WALLPAPER_DIR 是用户可浏览的壁纸目录（wallpapers/ 的副本，放在
+      # ~/Pictures/Wallpapers），WALLPAPER_PATH 是跨层共享的「当前默认壁纸」
+      # 文件（与 SDDM 登录背景同一张）
+      WALLPAPER_DIR = "$HOME/Pictures/Wallpapers";
       WALLPAPER_PATH = toString config.desktop.wallpaperPath;
 
       THEME_MODE = currentThemeMode;
@@ -81,7 +82,7 @@
     # Home Manager 配置安装后会覆盖这些系统级默认值
     environment.etc = {
       # environment.etc.submodule 默认对目录 source 做递归复制，不需要 recursive = true（26.05 已移除此选项）
-      "skel/.wallpapers".source = ./../../wallpapers;
+      "skel/Pictures/Wallpapers".source = ./../../wallpapers;
 
       "gtk-3.0/settings.ini".text = ''
         [Settings]

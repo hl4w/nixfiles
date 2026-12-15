@@ -370,7 +370,7 @@ nixConfig = {
 - **脚本**:
   - `scripts/wallpaper-color.sh`: 壁纸颜色提取主脚本
   - `wp-color -s <壁纸>`: 设置指定壁纸并取色
-  - `wp-color -d` / `wp-random`: 从 `~/.wallpapers/` 随机选择壁纸并取色
+  - `wp-color -d` / `wp-random`: 从 `~/Pictures/Wallpapers/` 随机选择壁纸并取色
   - `wp-color -a`: 应用当前配色（不更换壁纸、不重新取色）
   - `wp-color -l` / `wp-color -c`: 列出可用壁纸 / 查看当前配色
 
@@ -456,7 +456,7 @@ nixConfig = {
 
 - **壁纸目录**:
   - 项目: `wallpapers/`
-  - 用户: `~/.wallpapers/`（从项目自动同步）
+  - 用户: `~/Pictures/Wallpapers/`（从项目自动同步；同时也是 Noctalia 的 `wallpaper.directory`）
   - 默认: `default.jpg`（中国风雄伟山河深色调）
 
 - **自动监听器**:

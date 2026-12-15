@@ -28,7 +28,7 @@ NC='\033[0m'
 
 # ============== 配置变量 ==============
 # 用户壁纸目录（Home Manager 会自动从项目复制壁纸到这里）
-WALLPAPER_DIR="${HOME}/.wallpapers"
+WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 # 默认壁纸文件
 DEFAULT_WALLPAPER="default.jpg"
 WAL_CACHE="${HOME}/.cache/wal"
@@ -98,7 +98,7 @@ show_help() {
     echo "  -s, --set <wallpaper>   设置指定壁纸并配色"
     echo ""
     echo "环境变量:"
-    echo "  WALLPAPER_DIR   壁纸目录（默认: ~/.wallpapers）"
+    echo "  WALLPAPER_DIR   壁纸目录（默认: ~/Pictures/Wallpapers）"
     echo "  WAL_CACHE       pywal 缓存目录（默认: ~/.cache/wal）"
 }
 

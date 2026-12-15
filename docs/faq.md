@@ -373,7 +373,7 @@ systemctl --user restart fcitx5-daemon
 # 设置指定壁纸并应用颜色（-s 必须带壁纸名称或路径）
 wp-color -s my-wallpaper.png
 
-# 从 ~/.wallpapers/ 随机选择壁纸并取色（等价于 wp-color -d）
+# 从 ~/Pictures/Wallpapers/ 随机选择壁纸并取色（等价于 wp-color -d）
 wp-random
 
 # 应用当前配色（不更换壁纸，不重新取色）
@@ -384,7 +384,7 @@ wp-color -l
 wp-color -c
 ```
 
-颜色会自动从壁纸提取并应用到终端（alacritty、kitty、foot）、Starship 提示符、Neovim 以及 DMS Shell / Noctalia Shell 的配色文件。
+颜色会自动从壁纸提取并应用到终端（alacritty、kitty、foot）、Starship 提示符、Neovim。（DMS Shell / Noctalia Shell 各自从壁纸取色，不读 `~/.cache/wal`）
 
 **自动监听器**：壁纸变化时自动取色（`home/common/wallpaper-watcher.nix` systemd 用户服务），可通过 `systemctl --user status wallpaper-watcher` 查看状态。
 
@@ -392,7 +392,7 @@ wp-color -c
 
 确保：
 - `pywal` 已安装（包含在 `modules/desktops/unified-theme.nix` 中）
-- 壁纸目录存在：`~/.wallpapers`（首次登录自动创建）
+- 壁纸目录存在：`~/Pictures/Wallpapers`（首次登录自动创建）
 - 颜色已在 Shell 中加载：`source ~/.cache/wal/colors.sh`
 - 壁纸监听器服务正在运行：`systemctl --user status wallpaper-watcher`
 - 运行 `wal -R` 手动重新生成模板

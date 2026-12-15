@@ -27,7 +27,7 @@ YELLOW='\033[1;33m'
 NC='\033[0m'
 
 # 配置变量
-WALLPAPER_DIR="${HOME}/.wallpapers"
+WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 WAL_CACHE="${HOME}/.cache/wal"
 CURRENT_WALLPAPER_FILE="${WAL_CACHE}/wal"
 WATCH_INTERVAL="${WATCH_INTERVAL:-5}"  # 检查间隔（秒），默认 5 秒以降低 CPU 占用

@@ -21,7 +21,7 @@ let
 
     # 优先恢复上次配色；无缓存则从当前壁纸提取
     ${pkgs.pywal}/bin/wal -R 2>/dev/null \
-      || ${pkgs.pywal}/bin/wal -i "$(head -n 1 "$wal_cache/wal" 2>/dev/null || echo "$home/.wallpapers/default.jpg")" 2>/dev/null \
+      || ${pkgs.pywal}/bin/wal -i "$(head -n 1 "$wal_cache/wal" 2>/dev/null || echo "$home/Pictures/Wallpapers/default.jpg")" 2>/dev/null \
       || true
 
     # 生成 rofi 背景：

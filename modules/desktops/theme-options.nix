@@ -41,7 +41,7 @@
       default = ../../wallpapers/default.jpg;
       description = ''
         默认壁纸文件。SDDM 登录背景直接引用该文件；
-        Noctalia 的壁纸目录指向 wallpapers/ 在用户家目录的副本（~/.wallpapers）。
+        Noctalia 的壁纸目录指向 wallpapers/ 在用户家目录的副本（~/Pictures/Wallpapers）。
       '';
     };
 

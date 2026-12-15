@@ -324,14 +324,14 @@ nixConfig = {
 
 If you were using a custom wallpaper setup, migrate to the new auto-color system:
 
-1. **Wallpaper directory**: The system automatically creates `~/.wallpapers/` and syncs from project `wallpapers/`
+1. **Wallpaper directory**: The system automatically creates `~/Pictures/Wallpapers/` and syncs from project `wallpapers/`
 
 2. **Set wallpaper and apply colors**:
 ```bash
 # Set specified wallpaper
 wp-color -s your-wallpaper.png
 
-# Pick a random wallpaper from ~/.wallpapers
+# Pick a random wallpaper from ~/Pictures/Wallpapers
 wp-color -d
 
 # Apply the existing color scheme only (no re-extraction)

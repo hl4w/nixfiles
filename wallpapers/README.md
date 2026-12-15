@@ -10,19 +10,19 @@ For the complete wallpaper collection with more options, please clone the dedica
 git clone --depth 1 https://github.com/hl4w/wallpaper.git
 ```
 
-After cloning, copy the desired wallpapers to this directory or symlink the repository to `~/.wallpapers/` for automatic integration with the pywal color system.
+After cloning, copy the desired wallpapers to this directory for automatic integration with the pywal color system (the repo copy is linked to `~/Pictures/Wallpapers/`, which is also Noctalia's wallpaper directory).
 
 ## Usage
 
 1. Add your wallpaper images to this directory (supports: .jpg, .jpeg, .png, .gif, .webp)
-2. During installation, wallpapers will be automatically copied to `~/.wallpapers/`
+2. During installation, wallpapers will be automatically copied to `~/Pictures/Wallpapers/`
 3. Use the following commands to manage wallpapers (`wp-color` and `wp-random` are shell aliases defined in `home/common/shell.nix`):
 
 ```bash
 # Set a specified wallpaper and apply colors (-s requires a name or path)
 wp-color -s my-wallpaper.png
 
-# Pick a random wallpaper from ~/.wallpapers and apply colors (same as wp-color -d)
+# Pick a random wallpaper from ~/Pictures/Wallpapers and apply colors (same as wp-color -d)
 wp-random
 
 # Apply the current color scheme only (no wallpaper change, no re-extraction)

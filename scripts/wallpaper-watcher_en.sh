@@ -27,7 +27,7 @@ YELLOW='\033[1;33m'
 NC='\033[0m'
 
 # Configuration variables
-WALLPAPER_DIR="${HOME}/.wallpapers"
+WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 WAL_CACHE="${HOME}/.cache/wal"
 CURRENT_WALLPAPER_FILE="${WAL_CACHE}/wal"
 WATCH_INTERVAL="${WATCH_INTERVAL:-5}"  # Check interval (seconds), default 5 to keep CPU usage low
