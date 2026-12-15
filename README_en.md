@@ -139,7 +139,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 | Category | Components | Layer | Config Location |
 |:---|:---|:---|:---|
-| Display manager | SDDM + sddm-astronaut | System | `modules/desktops/sddm.nix` |
+| Display manager | SDDM + sddm-astronaut (10 variants) | System (overridable per host) | `modules/desktops/sddm.nix` · **Host** `desktop.sddm.{variant,background,fontSize,locale,dateFormat,blur,formBackground}` |
 | Window manager | Hyprland · Niri | System (overridable per host) | `modules/desktops/hyprland.nix` / `niri.nix` · **Host** `desktop.windowManager = ...` |
 | Desktop shell | Noctalia · DMS Shell | System (overridable per host) | `modules/desktops/shell-noctalia.nix` · **Host** `desktop.shell = ...` |
 | Terminal emulator | foot · kitty · alacritty | User | `home/common/apps.nix` |
