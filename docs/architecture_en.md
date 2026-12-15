@@ -142,7 +142,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `desktops/desktop.nix` | Desktop environment configuration module (dynamic window manager and shell selection) |
 | `desktops/hyprland.nix` | Hyprland system-level install (programs.hyprland) |
 | `desktops/niri.nix` | Niri system-level install (programs.niri) |
-| `desktops/sddm.nix` | SDDM (Wayland only, Xwayland). 10 sddm-astronaut theme variants (`cyberpunk`, `black_hole`, `purple_leaves`, etc.). Overridable per host: `desktop.sddm.{variant,background,fontSize,locale,dateFormat,blur,formBackground}`. Background defaults to `desktop.wallpaperPath` |
+| `desktops/sddm.nix` | SDDM (Wayland mode only, Xwayland support) |
 | `desktops/shell-dms.nix` | DMS Shell dependencies |
 | `desktops/shell-noctalia.nix` | Noctalia Shell dependencies |
 | `desktops/theme-options.nix` | ⭐ Overrideable desktop theme options (options only, no config): `desktop.accentHex` (default `#3584e4`), `desktop.inactiveHex` (default `#3d3d3d`), `desktop.wallpaperPath`, `desktop.wallpaperColor.enable` (install the pywal chain or not), `desktop.unified-theme.{themeMode,dayStart,nightStart}`. All scalar/bool — **there is no `desktop.theme` selector**. Consumed by SDDM / Niri / Hyprland / GTK theme modules |

@@ -141,7 +141,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `desktops/desktop.nix` | 桌面环境配置模块（动态选择窗口管理器和桌面 shell） |
 | `desktops/hyprland.nix` | Hyprland 系统级安装（programs.hyprland） |
 | `desktops/niri.nix` | Niri 系统级安装（programs.niri） |
-| `desktops/sddm.nix` | SDDM（仅 Wayland 模式，支持 Xwayland）。10 个 sddm-astronaut 主题变体可选（`cyberpunk` / `black_hole` / `purple_leaves` 等）。`desktop.sddm.{variant,background,fontSize,locale,dateFormat,blur,formBackground}` 主机可覆盖。背景默认跟随 `desktop.wallpaperPath` |
+| `desktops/sddm.nix` | SDDM（仅 Wayland 模式，支持 Xwayland） |
 | `desktops/shell-dms.nix` | DMS Shell 依赖 |
 | `desktops/shell-noctalia.nix` | Noctalia Shell 依赖 |
 | `desktops/theme-options.nix` | ⭐ 桌面主题可覆盖选项（纯 options，无 config）：`desktop.accentHex`（强调色，默认 `#3584e4`）、`desktop.inactiveHex`（非激活窗口色，默认 `#3d3d3d`）、`desktop.wallpaperPath`（默认壁纸）、`desktop.wallpaperColor.enable`（是否装 pywal 取色链路）、`desktop.unified-theme.{themeMode,dayStart,nightStart}`。全部是标量/布尔类型，主机 configuration.nix 可直接覆盖；**没有 `desktop.theme` 这种整体主题选择项**。SDDM / Niri / Hyprland / GTK 主题模块消费这些选项 |

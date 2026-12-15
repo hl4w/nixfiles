@@ -139,7 +139,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 | 分类 | 组件 | 层级 | 配置位置 |
 |:---|:---|:---|:---|
-| 显示管理器 | SDDM + sddm-astronaut（10 变体可选） | 系统级（主机覆盖） | `modules/desktops/sddm.nix` · **主机** `desktop.sddm.{variant,background,fontSize,locale,dateFormat,blur,formBackground}` |
+| 显示管理器 | SDDM + sddm-astronaut | 系统级 | `modules/desktops/sddm.nix` |
 | 窗口管理器 | Hyprland · Niri（可任选） | 系统级（主机覆盖） | `modules/desktops/hyprland.nix` / `niri.nix` · **主机** `desktop.windowManager = ...` |
 | 桌面 Shell | Noctalia · DMS Shell（可任选） | 系统级（主机覆盖） | `modules/desktops/shell-noctalia.nix` · **主机** `desktop.shell = ...` |
 | 终端模拟器 | foot · kitty · alacritty | 用户级 | `home/common/apps.nix` |
