@@ -168,6 +168,11 @@
         polkitAgent = "${pkgs.kdePackages.polkit-kde-agent-1}/libexec/polkit-kde-authentication-agent-1";
         # 输入法自启同样进校验：spawn-at-startup 的 KDL 写法由 niri validate 兜底
         imeArgs = [ "fcitx5" "-d" ];
+        # 外观项显式写死（不用生成器默认值），避免默认值以后再变动时
+        # check 校验的数值与预期脱节；当前与 niri.nix 默认值一致
+        cornerRadius = 12.0;
+        focusRingWidth = 1.0;
+        borderWidth = 1.0;
         outputName = "Virtual-1";
         outputScale = 1.0;
       };

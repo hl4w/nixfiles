@@ -38,13 +38,10 @@
   # 名字不一致时用 `niri msg outputs` 查；不匹配的 output 块会被 niri 忽略
   niri.outputName = "Virtual-1";
 
-  # 窗口圆角：全局默认 8.0，demo 给略明显的 12（0 = 直角）
-  niri.cornerRadius = 12.0;
-
   # Demo 最小应用集：终端 + 启动器 + 文件管理器 + 浏览器 + 编辑器
+  # foot 不在这里列 —— home/common/foot.nix 的 programs.foot.enable 已经装它了
   # 仍不装 vlc / keepassxc / evince / loupe（完整 ~1.5GB+ closure）
   home.packages = with pkgs; [
-    foot      # 默认终端（Niri 快捷键绑定需要）
     rofi      # 启动器 / 窗口切换
     nemo      # 文件管理器
     firefox   # Mod+B（未做任何 profile 预配置，保持上游默认）

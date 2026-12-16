@@ -105,7 +105,7 @@ in
 
     cornerRadius = lib.mkOption {
       type = lib.types.float;
-      default = 8.0;
+      default = 12.0;
       description = ''
         窗口圆角半径（px），生成
         window-rule { geometry-corner-radius …; clip-to-geometry true; }。

@@ -71,7 +71,7 @@
 
 ## Niri 快捷键
 
-**配置摘要**：gaps 8px，focus-ring + border 各 1px（active = `desktop.accentHex`，inactive = `desktop.inactiveHex`），窗口圆角默认 8px（demo 设 12px，`niri.cornerRadius`，0 = 直角）。Niri 是可滚动平铺窗口管理器，不内置 workspace bar（用外部 waybar/ags）。
+**配置摘要**：gaps 8px，focus-ring + border 各 1px（active = `desktop.accentHex`，inactive = `desktop.inactiveHex`），窗口圆角 12px（`niri.cornerRadius`，0 = 直角）。Niri 是可滚动平铺窗口管理器，不内置 workspace bar（用外部 waybar/ags）。
 
 > 注意：Niri 没有 reload keybind，修改配置后需要 **登出 SDDM → 重新登录**。
 

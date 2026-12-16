@@ -230,25 +230,47 @@ update_terminal() {
     fi
 }
 
-# ============== Update Shell Colors (Noctalia-Shell and DMS-Shell) ==============
+# ============== Update Shell Colors (Noctalia / DMS) ==============
+# Where Noctalia (noctalia-shell 4.7.6, the version pinned in the flake) actually reads:
+#   * config dir = $XDG_CONFIG_HOME/noctalia/   (configDir in Commons/Settings.qml)
+#   * custom colors = $XDG_CONFIG_HOME/noctalia/colors.json
+#     (Commons/Color.qml watches it via FileView + watchChanges, so writing reloads live)
+#   * JSON, Material Design 3 key names with an `m` prefix, 16 keys in total
+# The old ~/.config/noctalia-shell/colors.conf was wrong in both directory and format
+# and was never read by anything.
 update_shell_colors() {
     [ ! -f "$COLOR_FILE" ] && return
-    
+
     source "$COLOR_FILE"
-    
-    # Update Noctalia-Shell colors
-    if [ -d "${HOME}/.config/noctalia-shell" ]; then
-        cat > "${HOME}/.config/noctalia-shell/colors.conf" << EOF
-# Auto-generated pywal colors
-background=$background
-foreground=$foreground
-accent=$color2
-primary=$color4
-secondary=$color5
-warning=$color3
-error=$color1
+
+    # Update Noctalia colors
+    local noctalia_dir="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
+    if [ -d "$noctalia_dir" ]; then
+        local noctalia_colors="$noctalia_dir/colors.json"
+        # Write to a temp file and mv: Noctalia's FileView is watchChanges + 200ms debounce,
+        # so overwriting in place can make it read a half-written JSON
+        cat > "${noctalia_colors}.tmp" << EOF
+{
+  "mPrimary": "$color4",
+  "mOnPrimary": "$background",
+  "mSecondary": "$color5",
+  "mOnSecondary": "$background",
+  "mTertiary": "$color6",
+  "mOnTertiary": "$background",
+  "mError": "$color1",
+  "mOnError": "$background",
+  "mSurface": "$background",
+  "mOnSurface": "$foreground",
+  "mSurfaceVariant": "$color0",
+  "mOnSurfaceVariant": "$color7",
+  "mOutline": "$color8",
+  "mShadow": "$background",
+  "mHover": "$color0",
+  "mOnHover": "$foreground"
+}
 EOF
-        success "Noctalia-Shell colors updated"
+        mv -f "${noctalia_colors}.tmp" "$noctalia_colors"
+        success "Noctalia colors updated"
     fi
     
     # Update DMS-Shell colors

@@ -71,7 +71,7 @@ Mouse bindings are registered via `hl.bind(..., { mouse = true; })`.
 
 ## Niri Shortcuts
 
-**Config summary**: gaps 8px, focus-ring + border (1px each; active = `desktop.accentHex`, inactive = `desktop.inactiveHex`), window corner radius 8px by default (demo sets 12px; `niri.cornerRadius`, 0 = square). Niri is a scrollable-tiling window manager with no built-in workspace strip — use an external bar (waybar/ags).
+**Config summary**: gaps 8px, focus-ring + border (1px each; active = `desktop.accentHex`, inactive = `desktop.inactiveHex`), window corner radius 12px (`niri.cornerRadius`, 0 = square). Niri is a scrollable-tiling window manager with no built-in workspace strip — use an external bar (waybar/ags).
 
 > Note: Niri has no reload keybind. After editing config, **log out of SDDM and log back in**.
 

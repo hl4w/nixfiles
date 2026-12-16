@@ -229,25 +229,46 @@ update_terminal() {
     fi
 }
 
-# ============== 更新 Shell 配色（Noctalia-Shell 和 DMS-Shell） ==============
+# ============== 更新 Shell 配色（Noctalia / DMS） ==============
+# Noctalia（flake 锁定的 noctalia-shell 4.7.6）真正读的地方：
+#   * 配置目录 = $XDG_CONFIG_HOME/noctalia/   （Commons/Settings.qml 的 configDir）
+#   * 自定义配色 = $XDG_CONFIG_HOME/noctalia/colors.json
+#     （Commons/Color.qml 用 FileView + watchChanges 监听这个文件，写入即热重载）
+#   * 格式是 JSON，键名沿用 Material Design 3 命名并统一加 m 前缀，共 16 个键
+# 旧写法 ~/.config/noctalia-shell/colors.conf 目录名和格式都不对，从来没被读过。
 update_shell_colors() {
     [ ! -f "$COLOR_FILE" ] && return
-    
+
     source "$COLOR_FILE"
-    
-    # 更新 Noctalia-Shell 配色
-    if [ -d "${HOME}/.config/noctalia-shell" ]; then
-        cat > "${HOME}/.config/noctalia-shell/colors.conf" << EOF
-# 自动生成的 pywal 配色
-background=$background
-foreground=$foreground
-accent=$color2
-primary=$color4
-secondary=$color5
-warning=$color3
-error=$color1
+
+    # 更新 Noctalia 配色
+    local noctalia_dir="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
+    if [ -d "$noctalia_dir" ]; then
+        local noctalia_colors="$noctalia_dir/colors.json"
+        # 先写临时文件再 mv：Noctalia 的 FileView 是 watchChanges + 200ms 防抖，
+        # 直接原地覆盖有概率让它读到写了一半的 JSON
+        cat > "${noctalia_colors}.tmp" << EOF
+{
+  "mPrimary": "$color4",
+  "mOnPrimary": "$background",
+  "mSecondary": "$color5",
+  "mOnSecondary": "$background",
+  "mTertiary": "$color6",
+  "mOnTertiary": "$background",
+  "mError": "$color1",
+  "mOnError": "$background",
+  "mSurface": "$background",
+  "mOnSurface": "$foreground",
+  "mSurfaceVariant": "$color0",
+  "mOnSurfaceVariant": "$color7",
+  "mOutline": "$color8",
+  "mShadow": "$background",
+  "mHover": "$color0",
+  "mOnHover": "$foreground"
+}
 EOF
-        success "Noctalia-Shell 配色已更新"
+        mv -f "${noctalia_colors}.tmp" "$noctalia_colors"
+        success "Noctalia 配色已更新"
     fi
     
     # 更新 DMS-Shell 配色
