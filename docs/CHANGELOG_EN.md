@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > Convention: when the version number stays the same, each commit opens a new section with the current date. All changes made on the same day are grouped under that section, so commits can be traced back to their day even before the next release is cut.
 
+### 2026-12-17
+
+#### Features
+- **Generic disk install options** (`modules/hardware/disk-layout.nix`, new): desktop-agnostic `disk.*` options (`device` / `espSize` / `rootFsType` / `swapMode` / `swapSize` / `bootMode` / `labelPrefix` / `minSizeGiB` / `encrypted`) that `mkDefault`-derive bootloader (efi → systemd-boot, bios → grub) and swapfile settings. The `device` description recommends `/dev/disk/by-id/...`, falls back to `/dev/disk/by-path/...` for virtio disks without a serial, and limits `/dev/vda` to throwaway VMs
+- **disko declarations for installation** (`lib/disk-layout.nix` new; `flake.nix` gains a `disko` input and a `diskoConfigurations` output): a pure function turns `disk.*` into `disko.devices` — ESP + root for EFI, root only for BIOS, with fixed partition names `<labelPrefix>-BOOT` / `<labelPrefix>-ROOT`. The output iterates `hostNames`, emits only for hosts that declare `disk.device`, and skips the rest with `lib.warn` (same style as `lib/checks` for non-desktop hosts)
+- **Generic install script** (`scripts/install-disk.sh`, new): `install-disk.sh <host>` reads the device from eval, lists candidate disks (filtering `TYPE≠disk` / `RM=1` / `TRAN=usb`), verifies the typed device matches the config, enforces a minimum size, re-checks `/mnt` mounts, swap and `wipefs -n`, scans for `by-partlabel` name collisions, diffs `lsblk` snapshots before/after, requires typing `ERASE <device>`, then runs `disko --mode destroy,format,mount` + `nixos-install`
+
+- **Filesystem labels** (`lib/disk-layout.nix`): disko's filesystem type has no `label` option and `mkfs` does not set a label automatically, so `extraArgs = [ "-L" "nixos" ]` (root) and `[ "-n" "BOOT" ]` (ESP; vfat uses `-n`) are passed explicitly to match the runtime `by-label` references in `disk-*.nix`. Without them, a machine installed via `install-disk.sh` would fail to mount root in stage-1
+- **Three deploy paths documented** (README / architecture, CN + EN): Option A `setup-disk.sh`, Option B `install.sh`, Option C `install-disk.sh` (disko), with a comparison table (who partitions / who provides `fileSystems` / root identity / rollback) and an explicit statement that Option C does not affect A or B
+
+#### Notes
+- Step A covers the install side only: runtime `fileSystems` still come from `modules/hardware/disk-auto.nix` / `disk-*.nix` (`by-label`), the evaluated result of `nixosConfigurations.demo` is unchanged, and neither `install.sh` config generation nor `setup-disk*.sh` was touched
+
 ### 2026-12-16
 
 #### Features

@@ -702,6 +702,33 @@ nix flake update
 ./scripts/update.sh
 ```
 
+### 磁盘安装声明（disko，Step A）
+
+- `modules/hardware/disk-layout.nix`：与桌面**无关**的 `disk.*` option
+  （`device` / `espSize` / `rootFsType` / `swapMode` / `swapSize` /
+  `bootMode` / `labelPrefix` / `minSizeGiB` / `encrypted`），并以 `mkDefault`
+  派生引导（efi → systemd-boot，bios → grub）与 swapfile 配置
+- `lib/disk-layout.nix`：纯函数，把 `disk.*` 转成 `disko.devices`
+  （EFI 建 `<prefix>-BOOT` + `<prefix>-ROOT`；BIOS 只建 `<prefix>-ROOT`）
+- `flake.nix`：新增 `disko` 输入与 `diskoConfigurations` 输出，按
+  `hostNames` 遍历；未声明 `disk.device` 的主机跳过并 `lib.warn`
+  （与 `lib/checks` 处理非桌面主机的风格一致）
+- `scripts/install-disk.sh <host>`：选盘 → 校验配置一致 → 容量下限 /
+  挂载 / swap / `wipefs` 复检 → `by-partlabel` 冲突扫描 → 装前装后
+  `lsblk` 快照 → `disko --mode destroy,format,mount` → `nixos-install`
+- `lib/disk-layout.nix` 通过 `extraArgs` **显式写文件系统卷标**：disko 的
+  filesystem 类型没有 `label` 选项，`mkfs.<format>` 也不会自动打标签，所以
+  root 传 `[ "-L" "nixos" ]`、ESP 传 `[ "-n" "BOOT" ]`（vfat 用 `-n`）——
+  这是与运行时 `by-label` 匹配的前提
+- 三种部署方式的边界：方式一/二 由 `install.sh` 生成的
+  `hardware-configuration.nix` 提供 `fileSystems`（`by-uuid`，**普通优先级**，
+  压过 `disk-*.nix` 的 `mkDefault`）；方式三 用 disko 建盘，运行时仍是
+  `disk-*.nix` 的 `by-label`；`diskoConfigurations` 不被任何运行时路径消费
+- **Step A 的边界**：只覆盖安装侧。运行时 `fileSystems` 仍来自
+  `modules/hardware/disk-auto.nix` / `disk-*.nix`（`by-label`），
+  `nixosConfigurations.<host>` 的求值不读 `diskoConfigurations`，
+  部署路径（`nixos-rebuild` / `nixos-install`）不受影响
+
 ### 验证与回滚
 
 ```bash

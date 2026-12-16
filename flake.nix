@@ -58,6 +58,13 @@
       url = "github:Gloridust/WowType/release";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # disko：声明式磁盘布局（Step A 仅用于安装侧：diskoConfigurations）
+    # inputs.nixpkgs.follows = "nixpkgs" 避免 lock 里出现第二份 nixpkgs
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   # ============================================================
@@ -157,6 +164,31 @@
       inherit lib hostNames;
       nixosConfigurations = nixosConfs;
     };
+
+    # ============================================================
+    # disko 磁盘声明（Step A：仅安装侧使用）
+    #
+    # 只对"声明了 disk.device"的主机产出；其余主机跳过并 warn ——
+    # 与 lib/checks 对非桌面主机的处理风格一致（跳过而不是报错）。
+    #
+    # 用法:
+    #   nix run github:nix-community/disko -- --mode destroy,format,mount --flake .#<host>
+    #   （推荐直接用 scripts/install-disk.sh <host>，内含防误清检查）
+    #
+    # 影响面: nixosConfigurations 的求值不读本输出，部署路径不变。
+    # ============================================================
+    hostsWithDisk = lib.filter
+      (n: let o = nixosConfs.${n}.options.disk or { }; in (o ? device) && o.device.isDefined)
+      hostNames;
+
+    diskoConfigurations =
+      lib.genAttrs hostsWithDisk
+        (n: import ./lib/disk-layout.nix { inherit lib; } nixosConfs.${n}.config.disk)
+      // lib.optionalAttrs (hostNames != hostsWithDisk)
+        (lib.warn ''
+          diskoConfigurations: 以下主机未声明 disk.device，已跳过磁盘声明：
+          ${lib.concatStringsSep ", " (lib.subtractLists hostsWithDisk hostNames)}
+        '' { });
 
     nixosConfigurations = nixosConfs;
   };

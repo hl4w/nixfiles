@@ -135,6 +135,46 @@ chmod +x scripts/install.sh && sudo ./scripts/install.sh
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
+### 方式三 · disko 安装（install-disk.sh）
+
+适用于「从 ISO 全新装机」但想要**声明式分区**的场景：主机先在
+`configuration.nix` 里声明 `disk.*`，再由 disko 建表 / 格式化 / 挂载。
+
+```bash
+# 1. 克隆仓库到安装目标（与方式一相同位置）
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git /mnt/etc/nixos
+cd /mnt/etc/nixos
+
+# 2. 确认 disk.device 已写在 hosts/<hostname>/configuration.nix 里
+#    真实主机用 by-id；virtio 无序列号用 by-path；/dev/vda 仅限一次性 VM
+
+# 3. 一键安装（内含防误清检查：容量下限 / 挂载 / swap / wipefs / 分区名冲突）
+sudo ./scripts/install-disk.sh <hostname>
+```
+
+### 三种方式对照
+
+| | 方式一 `setup-disk.sh` | 方式二 `install.sh` | 方式三 `install-disk.sh` |
+|:---|:---|:---|:---|
+| 使用脚本 | `scripts/setup-disk.sh` | `scripts/install.sh` | `scripts/install-disk.sh` |
+| 适用场景 | ISO 全新装机 | 已有 NixOS 内重建 / 换组合 | ISO 全新装机（声明式分区） |
+| 分区由谁创建 | 脚本内 `parted` + `mkfs` | 不涉及（已有系统） | `disko --mode destroy,format,mount` |
+| `fileSystems` 由谁提供 | `install.sh` 生成的 `hardware-configuration.nix` | 同左 | `modules/hardware/disk-*.nix` |
+| 根分区靠什么标识 | `by-uuid`（装机时探测，普通优先级） | `by-uuid` | `by-label/nixos`（disko 用 `extraArgs = [ "-L" "nixos" ]` 写入） |
+| 失败回滚 | 重跑脚本（`-f` 可强制） | `nixos-rebuild switch --rollback` | `nixos-rebuild boot` + 启动菜单选旧代，或重跑脚本 |
+
+**方式三不影响方式一 / 方式二**：
+
+- `diskoConfigurations` 是**旁路输出**，`nixosConfigurations` 从不读它 → 部署路径不变；
+- `setup-disk.sh` 仍会生成 `hardware-configuration.nix`，其 `fileSystems` 是**普通优先级**，
+  压过 `disk-*.nix` 的 `mkDefault` → 方式一装出的系统仍靠 `by-uuid` 找根；
+- 三种方式共用同一份 `hosts/<hostname>/configuration.nix`，切换方式只需换脚本，不必改配置。
+
+```nix
+# 方式三：真实主机请用 by-id（型号+序列号可读）；virtio 无序列号时用 by-path
+disk.device = "/dev/disk/by-id/ata-<型号>_<序列号>";
+```
+
 ## 组件
 
 | 分类 | 组件 | 层级 | 配置位置 |

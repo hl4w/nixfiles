@@ -45,6 +45,7 @@
     ./hardware-configuration.nix   # VM 通用 boot + kernel modules（fileSystems 由 disk 模块提供）
 
     # ===== 磁盘布局选择 =====
+    ../../modules/hardware/disk-layout.nix  # 磁盘安装参数（Step A：仅安装侧 disko 使用）
     # 自动探测（默认，推荐）
     ../../modules/hardware/disk-auto.nix
 
@@ -92,6 +93,17 @@
   # Demo 组合: Niri + Noctalia Shell
   desktop.windowManager = "niri";
   desktop.shell = "noctalia";
+
+  # 磁盘安装参数（Step A：只被 scripts/install-disk.sh 与 diskoConfigurations 消费，
+  # 不参与运行时的 fileSystems —— 那部分仍由 disk-auto.nix / disk-qemu.nix 提供）。
+  # demo 是 virtio VM（无序列号 → 没有 by-id 链接）；真实主机请改成：
+  #   disk.device = "/dev/disk/by-id/ata-<型号>_<序列号>";
+  # 固定端口的 VM 也可以写 by-path（更稳）：/dev/disk/by-path/pci-0000:00:05.0
+  disk = {
+    device = "/dev/vda";
+    bootMode = "efi";
+    swapMode = "none";   # VM 演示不建 swap 分区
+  };
 
   # 每次开机从 /home/demo/Pictures/Wallpapers 随机选一张作为登录背景。
   # 源目录由 unprivileged 用户随意增删图片（无需 rebuild）；家目录仍保持 0700，
