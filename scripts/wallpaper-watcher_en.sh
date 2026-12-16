@@ -100,6 +100,10 @@ apply_colors() {
                 return 0
             fi
 
+            # Generate terminal templates (wal -t writes ~/.cache/wal/colors-<terminal>.ini)
+            # foot/kitty/alacritty include these files in their config for dynamic theming
+            wal -t -o foot -o kitty -o alacritty >/dev/null 2>&1 || true
+
             # Build the rofi background: resize to 75% then blur 50x30 for the
             # blurred variant (matching wallpaper.sh in gitea-nixfiles25)
             _wp=$(head -n 1 "${WAL_CACHE}/wal" 2>/dev/null | tr -d '"' || true)

@@ -5,18 +5,26 @@
 #   最终生成 $XDG_CONFIG_HOME/foot/foot.ini；且 enable 会把 foot 包加进
 #   home.packages —— 所以主机配置里不要再自己列 foot（会重复声明）。
 #
-# 配色来源：desktop.accentHex（静态、跨层同源），**不接 pywal**：
-#   - pywal 只写 ~/.cache/wal/，仓库里从来没有人把它接进 foot.ini；
-#   - demo 甚至没装 pywal（desktop.wallpaperColor.enable = false）；
-#   - scripts/wallpaper-color.sh 里那句 `wal -t -o foot` 有 foot.ini 存在性门槛，
-#     而且写的是 pywal 自己的缓存产物，不是这份配置。
-#   将来要让终端跟壁纸变色，正确做法是在 foot.ini 里 include pywal 的输出文件，
-#   而不是把这里的静态配色删掉（否则没跑 pywal 的会话就没配色了）。
-{ osConfig, ... }:
+# 配色策略：
+#   - 静态 Catppuccin Mocha 调色板作为**基线**（没有 pywal 时的保底）；
+#   - `desktop.accentHex` 驱动光标色和选中色（强调色跨层同源）；
+#   - pywal 运行时**叠加覆盖**：main 段 include ~/.cache/wal/colors-foot.ini，
+#     同名字段以 pywal 为准。换壁纸后自动生效，无需重建。
+#   - activation hook 兜底：首次部署时若 pywal 缓存不存在，用默认壁纸跑一次
+#     wal -i 生成 colors-foot.ini；pywal 未装则写空文件占位（foot include 接受）。
+#
+# 与 pywal 链路的关系：
+#   home/common/pywal.nix 的 systemd service（登录时跑 wal -R / wal -i）+
+#   scripts/wallpaper-color.sh 的 `wal -t -o foot`（换壁纸时跑）→ 生成模板；
+#   本模块只负责 include + 首次兜底，不自己跑 wal。
+{ osConfig, config, lib, pkgs, ... }:
 
 let
   # foot.ini 的颜色写法是不带 # 的十六进制，accentHex 是 "#3584e4" 这种形式
   accent = builtins.replaceStrings [ "#" ] [ "" ] osConfig.desktop.accentHex;
+
+  # pywal 模板输出路径（wal -t -o foot 的产物）
+  walFootIni = "${config.home.homeDirectory}/.cache/wal/colors-foot.ini";
 in
 {
   programs.foot = {
@@ -38,6 +46,10 @@ in
         # 不写 dpi-aware：保持默认 no。niri 是合成器侧缩放，foot 会把 scale 乘到
         # 字号上，改 niri.outputScale 时物理尺寸不变；设成 yes 反而会忽略 scale。
         # 同理字号用 :size=（point）而不是 :pixelsize=，才能吃到这套缩放。
+
+        # pywal 动态调色板覆盖（include 会在 foot.ini 末尾合并，
+        # 同名字段以 pywal 模板为准；无 pywal 时静态调色板兜底）。
+        include = walFootIni;
       };
 
       cursor = {
@@ -70,10 +82,12 @@ in
         # 光标颜色属于**颜色段**：foot 1.27 的 [cursor] 段只有 style / blink /
         # beam-thickness / hide-when-typing 等形状项，没有 color 键
         # （写在 [cursor] 里会报 "not a valid option: color"）。
-        # 这里的 cursor 是**双颜色值**（空格分隔）：第一个是光标前景（文字反色），
-        # 第二个是光标背景（光标本身的颜色）。写单值会报 "invalid double color value"。
-        # 用 default 作为第二个值，光标背景跟随系统默认（前景/背景色反转）。
-        cursor = "${accent} default";
+        # 这里的 cursor 是**双 RRGGBB 值**（空格分隔）：第一个是光标前景
+        # （光标覆盖处的文字颜色），第二个是光标背景（光标本身的颜色）。
+        # 必须两个都是合法 RRGGBB，不接受 default 这类关键字。
+        # 前景用深色（与终端背景同色，形成反色效果），背景用强调色。
+        # pywal 模板里也会有 cursor 键，届时会以 pywal 的为准覆盖。
+        cursor = "1e1e2e ${accent}";
 
         # 选中文本用统一强调色，和 niri 焦点环 / SDDM 表单底同源
         selection-foreground = "1e1e2e";
@@ -81,4 +95,23 @@ in
       };
     };
   };
+
+  # activation 兜底：确保 include 指向的 colors-foot.ini 文件存在
+  # 首次部署时 pywal 还没跑过（systemd service 要等登录后才启动），
+  # 没有这个文件 foot 会打印 "include file not found" 警告。
+  home.activation.footWalInclude = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    target=${lib.escapeShellArg walFootIni}
+    if [ ! -f "$target" ]; then
+      mkdir -p "$(dirname "$target")"
+      if command -v wal >/dev/null 2>&1; then
+        # pywal 可用：用桌面默认壁纸跑一次 wal -i -t -o foot
+        wall=${lib.escapeShellArg osConfig.desktop.wallpaperPath}
+        if [ -f "$wall" ]; then
+          wal -i "$wall" -t -o foot >/dev/null 2>&1 || true
+        fi
+      fi
+      # 仍不存在 → 写空文件占位（foot include 接受空文件）
+      touch "$target"
+    fi
+  '';
 }

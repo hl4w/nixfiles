@@ -24,6 +24,10 @@ let
       || ${pkgs.pywal}/bin/wal -i "$(head -n 1 "$wal_cache/wal" 2>/dev/null || echo "$home/Pictures/Wallpapers/default.jpg")" 2>/dev/null \
       || true
 
+    # 生成终端模板（wal -t 会写 ~/.cache/wal/colors-<terminal>.ini）
+    # foot/kitty/alacritty 各自在配置里 include 这些文件实现动态配色
+    ${pkgs.pywal}/bin/wal -t -o foot -o kitty -o alacritty >/dev/null 2>&1 || true
+
     # 生成 rofi 背景：
     #   1. 先把壁纸缩放到 75% 再 blur 50x30，得到模糊版（参考 gitea-nixfiles25
     #      的 home/hypr/scripts/wallpaper.sh），避免壁纸细节干扰列表文字；
