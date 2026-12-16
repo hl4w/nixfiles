@@ -28,7 +28,7 @@ in
         # fastfetch / starship 的图标字形不会裂。
         # 中文不用在这里列：foot 的渲染层 fcft 会走 fontconfig 回落到
         # Source Han Mono SC / Noto Sans CJK（fonts.nix 里已有 prefer 规则）。
-        font = "JetBrainsMono Nerd Font:size=14";
+        font = "JetBrainsMono Nerd Font:size=11";
 
         # 留白（像素，随 output scale 缩放）。
         # 默认值是 "0x0 center-when-maximized-and-fullscreen"，一旦自定义就不再居中；
@@ -70,8 +70,10 @@ in
         # 光标颜色属于**颜色段**：foot 1.27 的 [cursor] 段只有 style / blink /
         # beam-thickness / hide-when-typing 等形状项，没有 color 键
         # （写在 [cursor] 里会报 "not a valid option: color"）。
-        # 若某个版本仍报 cursor 键非法，删掉这一行即可，光标会回落到前景色。
-        cursor = accent;
+        # 这里的 cursor 是**双颜色值**（空格分隔）：第一个是光标前景（文字反色），
+        # 第二个是光标背景（光标本身的颜色）。写单值会报 "invalid double color value"。
+        # 用 default 作为第二个值，光标背景跟随系统默认（前景/背景色反转）。
+        cursor = "${accent} default";
 
         # 选中文本用统一强调色，和 niri 焦点环 / SDDM 表单底同源
         selection-foreground = "1e1e2e";

@@ -47,6 +47,75 @@ in
   ];
 
   config = {
+    # ==================== 语义不变量（求值期断言） ====================
+    # 只放「类型系统抓不到、但一旦违反必然导致静默故障」的规则：
+    #   1. 取色链路关掉后仍引用 pywal 产物 → 命令找不到 / 提示符渲染成空
+    #   2. TUI 编辑器没被终端包一层 → 从 GUI 会话 exec 不会出现在任何窗口里
+    #
+    # 断言随每次 nixos-rebuild 求值运行，零额外构建成本，报错定位到具体用户。
+    #
+    # 读取 Home Manager 配置的方式：NixOS 的 home-manager.users.<user> 就是 HM 的
+    # config 树，与 lib/checks 用的是同一条读取路径。这里只读叶子 option，
+    # 不读 osConfig 的 assertions，因此不会形成求值环。
+    assertions =
+      let
+        hmUsers = if config ? home-manager then config.home-manager.users else { };
+        users = lib.attrNames hmUsers;
+
+        hm = u: hmUsers.${u};
+        # 用 attrByPath 而非 `?`：option 不存在或值为 null 都安全返回 null
+        get = u: path: lib.attrByPath path null (hm u);
+        str = v: if v == null then "" else toString v;
+
+        wpEnabled = config.desktop.wallpaperColor.enable;
+
+        # 取色链路关闭后，这两个位置不应再出现 pywal 的产物
+        shellText = u:
+          str (get u [ "programs" "bash" "initExtra" ])
+          + str (get u [ "programs" "zsh" "initContent" ]);
+        starshipJson = u: let v = get u [ "programs" "starship" "settings" ]; in
+          if v == null then "" else builtins.toJSON v;
+
+        pywalAssertions = u:
+          lib.optional (!wpEnabled && lib.hasInfix "wp-color" (shellText u)) {
+            assertion = false;
+            message = ''
+              ${u}: desktop.wallpaperColor.enable = false，但 Home Manager 的 shell
+              初始化里仍有 wp-* 别名。这些别名依赖 pywal，开关关闭后必定 command not found。
+              检查 home/common/shell.nix 里 lib.optionalString wpEnabled 的分支。
+            '';
+          }
+          ++ lib.optional (!wpEnabled && lib.hasInfix "$color" (starshipJson u)) {
+            assertion = false;
+            message = ''
+              ${u}: desktop.wallpaperColor.enable = false，但 starship 配色仍引用 pywal
+              导出的 $colorN 环境变量。关闭取色链路后这些变量不存在，提示符会渲染成空。
+              检查 home/common/shell.nix 里 starship 配置的 wpEnabled 分支。
+            '';
+          };
+
+        # 终端类程序：GUI 会话里直接 exec 不会出现在任何窗口，必须由终端包一层
+        terminals = [ "foot" "kitty" "alacritty" ];
+        terminalWrapped = cmd:
+          lib.any (t: cmd == t || lib.hasPrefix (t + " ") cmd) terminals;
+
+        editorAssertions = u:
+          lib.concatLists (map
+            (wm:
+              let editor = get u [ wm "apps" "editor" ]; in
+              lib.optional (editor != null && !terminalWrapped editor) {
+                assertion = false;
+                message = ''
+                  ${u}: ${wm}.apps.editor = "${editor}" 不是「终端 + 命令」形式。
+                  编辑器是 TUI 程序，从 GUI 会话直接 exec 不会出现在任何窗口里。
+                  请写成 "foot -e nvim" 这类形式，或设为 null 不生成该绑定。
+                '';
+              })
+            # 只检查该用户实际 import 了的 WM 模块（option 不存在时跳过）
+            (lib.filter (wm: builtins.hasAttr wm (hm u)) [ "niri" "hyprland" ]));
+      in
+      lib.concatMap pywalAssertions users ++ lib.concatMap editorAssertions users;
+
     # ==================== 键盘布局（唯一来源） ====================
     # 桌面侧不再各自写键盘布局：
     #   - SDDM Wayland greeter / niri 读取 XKB_DEFAULT_*（由本模块的值导出）

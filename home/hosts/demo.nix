@@ -17,7 +17,10 @@
   imports = [
     ../common/lite.nix
     ../common/theme-gtk.nix
-    ../common/niri.nix
+    # WM 的 HM 配置不再在这里硬编码：
+    # wm.nix 读 osConfig.desktop.windowManager（本主机 configuration.nix 设为 "niri"），
+    # 派生 niri.nix + theme-niri.nix 的 import —— 单一事实来源在 NixOS option 上。
+    ../common/wm.nix
   ];
 
   # Git 覆盖默认值（home/common/git.nix 用了 mkDefault）

@@ -21,13 +21,19 @@
 #   | powerManagement         | —                             | enable + cpuFreqGovernor=powersave       | —                   |
 #   | services.openssh        | —                             | —                                        | enable = true       |
 #   | desktop.* config        | windowManager + shell + polkit + enableInputMethod=true | 同 desktop  | —   |
-#   | home/hosts 额外 import  | apps + GTK + WM 主题          | apps + GTK + WM 主题                     | （仅 common/default）|
+#   | home/hosts 额外 import  | apps + GTK + wm.nix           | apps + GTK + wm.nix                      | （仅 common/default）|
 #
 # GPU 自动检测分支（install.sh 实现）：
 #   nvidia  → imports 加 nvidia.nix + boot.kernelParams = [ nvidia_drm.modeset=1 nvidia_drm.fbdev=1 ]
 #   amd     → boot.kernelParams = [ amdgpu.si_support=1 amdgpu.cik_support=1 ]
 #   intel   → 无 GPU 相关 imports / params
 #   unknown → 同上
+#
+# 注意 WM 的 Home Manager 配置：
+#   不要在 home/hosts/<host>.nix 里写 ../common/niri.nix 或 ../common/hyprland.nix，
+#   统一 import ../common/wm.nix —— 它按 desktop.windowManager 派生
+#   （niri → niri.nix + theme-niri.nix；hyprland → hyprland.nix + theme-hyprland.nix）。
+#   两者同时 import 会触发 option 重复声明。
 # ========================================================================
 
 { pkgs, ... }:

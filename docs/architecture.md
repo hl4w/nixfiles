@@ -59,7 +59,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │       └── default.nix   # Fcitx5 输入法（仅 Wayland；inputMethodEngine = wowtype / pinyin 两档）
 ├── home/                 # Home Manager 配置
 │   ├── common/           # 共享用户配置
-│   │   ├── default.nix   # 全量入口（import 所有 shell/editor/cli/apps/dev-lsp/git/hyprland/niri/fastfetch/rofi/theme-*）
+│   │   ├── default.nix   # 全量入口（shell/fastfetch/rofi/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia；WM 与 apps/theme-gtk 由主机自己 import）
 │   │   ├── lite.nix      # 精简入口（仅 shell/fastfetch/rofi/cli/git，Demo 主机用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method 省 ~1.5GB closure）
 │   │   ├── shell.nix     # Zsh、Starship
 │   │   ├── editor.nix    # Neovim、Emacs
@@ -69,11 +69,12 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │   │   ├── git.nix       # Git 配置
 │   │   ├── hyprland.nix  # Hyprland 详细配置（Lua 格式，configType = "lua"）
 │   │   ├── niri.nix      # Niri 配置（KDL 格式，含配色；Home Manager 无 niri 模块，用 xdg.configFile）
+│   │   ├── wm.nix        # ⭐ WM 的 HM 入口：按 osConfig.desktop.windowManager 派生 niri+theme-niri / hyprland+theme-hyprland 的 import（不再由 install.sh 分支写死）
 │   │   ├── fastfetch.nix # fastfetch 配置（JSONC，首次登录终端展示系统信息）
 │   │   ├── rofi.nix      # Rofi 启动器（config.rasi 声明式安装 + powermenu 电源菜单脚本）
 │   │   ├── theme-gtk.nix   # 用户级主题（GTK/图标，无条件导入）
-│   │   ├── theme-hyprland.nix  # Hyprland 窗口配色（嵌套表写入 settings.config；desktop 主机导入）
-│   │   ├── theme-niri.nix    # Niri 窗口配色（xdg.configFile KDL 追加；laptop 主机导入）
+│   │   ├── theme-hyprland.nix  # Hyprland 窗口配色（嵌套表写入 settings.config；由 wm.nix 按 WM 派生导入）
+│   │   ├── theme-niri.nix    # Niri 窗口配色（xdg.configFile KDL 追加；由 wm.nix 按 WM 派生导入）
 │   │   ├── pywal.nix     # pywal 取色服务（登录时从壁纸生成配色缓存）
 │   │   ├── wallpaper-watcher.nix  # 壁纸监听器用户服务
 │   │   └── input-method.nix  # Fcitx5 classicui Catppuccin 主题（用户态 xdg.configFile）
@@ -93,6 +94,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │   ├── setup-disk_en.sh  # 同上（英文版本）
 │   ├── setup-direnv.sh   # direnv 设置脚本
 │   ├── setup-direnv_en.sh # direnv 设置脚本（英文版本）
+│   ├── check-combos.sh   # 手动跑的 eval-only 组合矩阵（无主机组合的回归网，不进 flake 输出）
 │   ├── wallpaper-color.sh # 壁纸自动取色脚本
 │   ├── wallpaper-color_en.sh # 壁纸取色脚本（英文版本）
 │   ├── wallpaper-watcher.sh # 壁纸变化监听器
@@ -163,7 +165,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 
 | 模块 | 描述 |
 |------|------|
-| `default.nix` | **全量入口** —— import 下列所有模块（正式主机用，~4.5GB closure） |
+| `default.nix` | **全量入口** —— import shell/fastfetch/rofi/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia（正式主机用，~4.5GB closure）。**不含** WM、apps、theme-gtk —— 那三样由主机自己 import |
 | `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/cli/git（Demo 主机用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会按系统层 `devTools` / `wallpaperColor` 开关再裁一刀） |
 | `shell.nix` | Bash + Zsh + Starship 提示符（支持 pywal 动态配色；zsh 首次登录终端展示 fastfetch） |
 | `fastfetch.nix` | fastfetch 配置（`xdg.configFile."fastfetch/config.jsonc"`，NixOS logo + OS/内核/窗口管理器/CPU/GPU/内存/磁盘等模块） |
@@ -177,7 +179,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；**不再**在这里 `hl.exec_cmd` 拉桌面 Shell —— Shell 由 systemd 用户服务托管，两条启动路径会起两个实例）。`settings.on`（Lua 模式下带 `_args` 的键渲染成 `hl.on(...)`）只在 `hl.on("hyprland.start")` 里 exec polkit 认证代理与 fcitx5（分别按 `desktop.polkitAgent` / `i18n.inputMethod` 推导，与 niri 生成器同源）；`hyprland.apps.{browser,editor,powerMenu}` 设 null 则跳过对应绑定；HM 生成 `~/.config/hypr/hyprland.lua` |
 | `niri.nix` | Niri 配置入口（KDL 文本由 `niri-config.nix` 生成；Home Manager 无 wayland.windowManager.niri 模块，用 xdg.configFile 落到 `~/.config/niri/config.kdl`）。喂入配色、`niri.apps` 应用命令、polkit 代理、显示器，以及按 `i18n.inputMethod` 推导的 fcitx5 `spawn-at-startup`；桌面 Shell 交给 systemd 用户服务，不在这里 spawn |
 | `niri-config.nix` | Niri KDL 文本生成器（纯函数）：HM 用主机真实配置喂它；`checks.<host>-niri-config` 校验的就是这份文本（见 `lib/checks/niri.nix`），不存在参数副本 |
-| `theme-gtk.nix` | 用户级主题（GTK/图标，无条件导入） |
+| `wm.nix` | ⭐ WM 的 HM 入口：`imports` 由 `osConfig.desktop.windowManager` 派生（niri → `niri.nix` + `theme-niri.nix`；hyprland → `hyprland.nix` + `theme-hyprland.nix`）。**install.sh 不再按选择的 WM 分支写 import**，主机配置里只保留 option，避免「option 说 niri、HM 却 import 了 hyprland.nix」这种两处事实来源不一致。同一台主机不要同时 import `wm.nix` 与 `niri.nix`/`hyprland.nix` 单体 |
+| `theme-gtk.nix` | 用户级主题（GTK/图标；由主机 import，不在 `default.nix` / `lite.nix` 里） |
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
 | `theme-niri.nix` | Niri 窗口配色（`xdg.configFile."niri/config.kdl"` 追加 `general { accent = ...; inactive_window_opacity = ... }` KDL 块，与 `niri.nix` 同一 configFile 深层合并；laptop 主机导入） |
 | `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成模糊背景 `~/.cache/blurred_wallpaper.png`（75% + blur 50x30）并写入 rofi 背景变量文件 `~/.cache/current_wallpaper.rasi`） |
@@ -316,6 +319,22 @@ flowchart LR
   - **niri 主机**：产出 `<host>-niri-config` —— 取该主机 HM **真实写出的** `niri/config.kdl` 文本（支持 `.text` / `.source`，仅限声明式路径），用主机自己的 `pkgs.niri` 跑 `niri validate`，校验过的 KDL 落 `$out` 便于 diff
   - **hyprland 主机**：产出 `<host>-hyprland-config` —— 主检 `Hyprland --verify-config -c <file>`（0.47+ schema 校验），fallback `luac -p`（仅 Lua 语法，失败不阻断 check、stderr 带 WARN）。sandbox 里设 `HOME/XDG_RUNTIME_DIR/XDG_CONFIG_HOME=$TMPDIR` 避免写 store
   - 注意类型是 `attrsOf (attrsOf derivation)`，不是 nixosSystem；部署路径不读 checks，不受影响
+
+### 组合覆盖与验证边界
+
+四种组合（niri|hyprland × dms|noctalia）**不靠预演验证，靠真实装机验证**：用户在 `install.sh` 里选了什么，那台机器就会完整跑一遍 eval → build → 运行时。装机同时覆盖了任何 eval 手段都碰不到的东西（合成器起不来、Shell 不自启、IME 切不动、键位冲突）。
+
+覆盖的真实来源是「有机器在跑」，不是「测过」：
+
+| 组合状态 | 覆盖强度 |
+|---|---|
+| 有主机、且跟着 HEAD 更新 | 最强（每次 `nixos-rebuild` 都是一次完整回归） |
+| 有主机、但钉在旧 revision | 只覆盖那个 revision，对 HEAD 无意义 |
+| 没有主机 | **零** |
+
+**没有主机的组合在 HEAD 上没有求值覆盖 —— 这是有意取舍，不是遗漏。** 本仓库不为它们建立四主机矩阵：`install.sh` 自己就会跑 `nix flake check`，把矩阵塞进 `checks` 会让每次装机都为多套系统付 instantiate 成本，而装机路径上最不该加成本。
+
+替代手段是 `scripts/check-combos.sh`（手动、eval-only，只强制 `toplevel.drvPath`，不 build）。触发时机：`nix flake update` 之后、改过 `modules/desktops/*` 或 `home/common/{wm,hyprland,niri,theme-*,shell}.nix` 之后、发版前。
 
 ### 添加新主机
 
@@ -628,7 +647,11 @@ bind = [
 
 ### 初始安装
 
-全新安装（NixOS ISO 环境，需 root）：`setup-disk.sh` 会在挂载目标磁盘后自动把仓库克隆到 `/mnt/etc/nixos`，并以 `-y` 模式调用 `install.sh` 生成主机配置、`nix flake check` 验证语法、`nixos-generate-config --root /mnt` 生成硬件配置。仓库 `flake.lock` 已入库（对应 v0.1.0 固定版本），无需额外锁定。用户只需检查生成的硬件配置后执行 `nixos-install`。
+全新安装（NixOS ISO 环境，需 root）：`setup-disk.sh` 会在挂载目标磁盘后自动把仓库克隆到 `/mnt/etc/nixos`，并以 `-y` 模式调用 `install.sh` 生成主机配置、生成硬件配置、再做**单主机 eval 验证**（只强制 `config.system.build.toplevel.drvPath`，不构建），最后 `nixos-generate-config --root /mnt` 落盘。
+
+> **单主机 eval 验证为什么是 `.drvPath`**：NixOS 的 option 求值按 option 惰性，强制一个便宜叶子（如 `config.networking.hostName`）只会求值那一个 option，`environment.systemPackages` / `boot.*` / HM 子模块里的错误全都不会触发；只有 `toplevel` 会把整棵模块树走一遍。用 `.drvPath` 而非 `nix build` 是只 instantiate、不 realisation，秒级完成，而紧接着的 `nixos-install` 本来就要做同一件事。失败只 `warn` 并转发原文，不阻断 —— 硬件配置可能缺失、Live ISO 的 substituters 也可能不全，阻断会把用户卡在无法自助解决的错误上。全仓库体检保留为可选（`nix flake check --no-build`，加 `--no-build` 是为了不去 build checks、把 niri / Hyprland 闭包拖进 Live ISO）。
+
+仓库 `flake.lock` 已入库（对应 v0.1.0 固定版本），无需额外锁定。用户只需检查生成的硬件配置后执行 `nixos-install`。
 
 ```bash
 # ISO 环境无需预先 clone；已 clone 过仓库时可直接从仓库根目录运行 setup-disk.sh
@@ -673,8 +696,11 @@ nix flake update
 ### 验证与回滚
 
 ```bash
-# 检查配置语法
-nix flake check
+# 检查配置语法（只求值，不构建 checks）
+nix flake check --no-build
+
+# 无主机组合的回归网（手动，eval-only，不构建）
+./scripts/check-combos.sh
 
 # 测试构建（不部署）
 nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel

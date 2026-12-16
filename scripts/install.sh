@@ -826,17 +826,12 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
     echo "    ../common/apps.nix" >> "home/hosts/$HOSTNAME.nix"
     # 导入用户级主题基础块（GTK/XDG 图标，无条件）
     echo "    ../common/theme-gtk.nix" >> "home/hosts/$HOSTNAME.nix"
-    # 根据选择的窗口管理器导入对应配置 + WM 主题配色
-    case $WINDOW_MANAGER in
-        hyprland)
-            echo "    ../common/hyprland.nix" >> "home/hosts/$HOSTNAME.nix"
-            echo "    ../common/theme-hyprland.nix" >> "home/hosts/$HOSTNAME.nix"
-            ;;
-        niri)
-            echo "    ../common/niri.nix" >> "home/hosts/$HOSTNAME.nix"
-            echo "    ../common/theme-niri.nix" >> "home/hosts/$HOSTNAME.nix"
-            ;;
-    esac
+    # WM 的 HM 配置不再按 $WINDOW_MANAGER 分支写出：
+    # home/common/wm.nix 从 osConfig.desktop.windowManager 派生
+    # niri+theme-niri 或 hyprland+theme-hyprland 的 import。
+    # 这样「用哪个 WM」只剩一个事实来源 —— 下面 configuration.nix 里的 option，
+    # 不会出现「option 说 niri、HM 却 import 了 hyprland.nix」这种静默不一致。
+    echo "    ../common/wm.nix" >> "home/hosts/$HOSTNAME.nix"
 fi
 
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"
@@ -908,17 +903,66 @@ fi
 # 验证配置
 # =============================================
 echo
-if confirm "是否验证配置是否正确？"; then
-    info "验证 flake 配置..."
-    # 兜底：确保所有生成文件都已跟踪，避免 "Path ... is not tracked by Git"
-    git_track "hosts/$HOSTNAME/configuration.nix" "home/hosts/$HOSTNAME.nix"
-    if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
-        git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+
+# 先把生成的文件加入 Git 索引：flake 只读取已跟踪文件，
+# 未跟踪会让下面的 nix eval 直接报 "Path ... is not tracked by Git"。
+git_track "hosts/$HOSTNAME/configuration.nix" "home/hosts/$HOSTNAME.nix"
+HOST_HW="hosts/$HOSTNAME/hardware-configuration.nix"
+if [ -f "$HOST_HW" ]; then
+    git_track "$HOST_HW"
+fi
+
+# 单主机 eval 验证 —— 装上之前唯一能提前发现「这版代码把该组合弄坏了」的闸门。
+#
+# 为什么强制 config.system.build.toplevel.drvPath：
+#   NixOS 的 option 求值是**按 option 惰性**的。强制一个便宜叶子（比如
+#   config.networking.hostName）只会求值那一个 option 的定义，
+#   environment.systemPackages / boot.* / Home Manager 子模块里的错误
+#   全都不会触发。只有 toplevel 会把整棵模块树走一遍。
+#
+# 为什么用 .drvPath 而不是 nix build：
+#   只 instantiate（求值 + 生成推导图），不做 realisation（下载/编译），
+#   秒级到十几秒；而紧接着的 nixos-install / nixos-rebuild 本来就要做同一件事，
+#   等于零额外工作、只是把失败提前了。
+validate_host_config() {
+    if [ ! -f "$HOST_HW" ]; then
+        info "跳过 eval 验证：$HOST_HW 不存在"
+        info "  缺少文件系统 / 引导配置时 eval 必然失败，与本次生成的配置无关。"
+        info "  生成硬件配置后可单独重跑："
+        info "    nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
+        return 0
     fi
-    if "${NIX[@]}" flake check; then
-        info "✅ flake 配置验证通过"
+
+    info "eval 验证 $FLAKE_NAME（只 instantiate，不构建）..."
+    local out
+    if out=$("${NIX[@]}" eval --raw \
+        ".#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath" 2>&1); then
+        info "✅ eval 通过: $out"
+        return 0
+    fi
+
+    # 不阻断的三个理由：
+    #   1. 硬件配置可能是用户按自己机器手改的，脚本无权判定它错；
+    #   2. Live ISO 的 substituters 可能不全，失败也可能只是网络 / metadata；
+    #   3. 本脚本的职责是「生成配置」，阻断会把用户卡在无法自助解决的错误上。
+    warn "❌ eval 未通过（不阻断，原文如下）:"
+    printf '%s\n' "$out" | sed 's/^/    /'
+    warn "   排查建议: 若刚执行过 nix flake update，先排除镜像 / metadata 问题；"
+    warn "   否则按上面的错误定位到具体模块，改完重跑上面那条 nix eval 即可。"
+    return 1
+}
+
+validate_host_config || true
+
+# 全仓库体检：评估所有主机 + 所有 checks，但不构建（--no-build）。
+# 会为每台主机各付一次完整 eval，主机多了明显变慢，所以放在可选分支里，
+# 并且加 --no-build —— 否则会去 build checks，把 niri / Hyprland 闭包
+# 一起拉进 Live ISO 环境。
+if confirm "是否额外做一次全仓库体检（nix flake check --no-build，较慢）？"; then
+    if "${NIX[@]}" flake check --no-build; then
+        info "✅ 全仓库体检通过"
     else
-        warn "❌ flake 配置验证失败，请检查错误信息"
+        warn "❌ 全仓库体检未通过，请检查上面的错误信息（不影响本次安装）"
     fi
 fi
 

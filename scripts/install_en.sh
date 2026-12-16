@@ -833,17 +833,12 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
     echo "    ../common/apps.nix" >> "home/hosts/$HOSTNAME.nix"
     # Import user-level theme base block (GTK/XDG icons, unconditional)
     echo "    ../common/theme-gtk.nix" >> "home/hosts/$HOSTNAME.nix"
-    # Import WM-specific configuration + WM theme colors based on selection
-    case $WINDOW_MANAGER in
-        hyprland)
-            echo "    ../common/hyprland.nix" >> "home/hosts/$HOSTNAME.nix"
-            echo "    ../common/theme-hyprland.nix" >> "home/hosts/$HOSTNAME.nix"
-            ;;
-        niri)
-            echo "    ../common/niri.nix" >> "home/hosts/$HOSTNAME.nix"
-            echo "    ../common/theme-niri.nix" >> "home/hosts/$HOSTNAME.nix"
-            ;;
-    esac
+    # WM config is no longer branched on $WINDOW_MANAGER here:
+    # home/common/wm.nix derives the niri+theme-niri / hyprland+theme-hyprland
+    # imports from osConfig.desktop.windowManager. That keeps a single source of
+    # truth (the option below in configuration.nix) and rules out the silent
+    # "option says niri but Home Manager imported hyprland.nix" mismatch.
+    echo "    ../common/wm.nix" >> "home/hosts/$HOSTNAME.nix"
 fi
 
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"
@@ -915,17 +910,72 @@ fi
 # Verify configuration
 # =============================================
 echo
-if confirm "Verify configuration correctness?"; then
-    info "Verifying flake configuration..."
-    # Safety net: stage every generated file to avoid "Path ... is not tracked by Git"
-    git_track "hosts/$HOSTNAME/configuration.nix" "home/hosts/$HOSTNAME.nix"
-    if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
-        git_track "hosts/$HOSTNAME/hardware-configuration.nix"
+
+# Stage generated files first: flakes only read tracked files, and an untracked
+# host config makes the eval below fail with "Path ... is not tracked by Git".
+git_track "hosts/$HOSTNAME/configuration.nix" "home/hosts/$HOSTNAME.nix"
+HOST_HW="hosts/$HOSTNAME/hardware-configuration.nix"
+if [ -f "$HOST_HW" ]; then
+    git_track "$HOST_HW"
+fi
+
+# Per-host eval gate — the only cheap way to find out, before installing, that
+# the current code broke the combination this host is about to use.
+#
+# Why force config.system.build.toplevel.drvPath:
+#   NixOS option evaluation is lazy per option. Forcing a cheap leaf (say
+#   config.networking.hostName) only evaluates that one option's definitions, so
+#   errors inside environment.systemPackages / boot.* / Home Manager submodules
+#   never surface. Only toplevel walks the whole module tree.
+#
+# Why .drvPath instead of nix build:
+#   Instantiate only (evaluate + emit the derivation graph), no realisation
+#   (no downloads, no compiling). Seconds rather than minutes — and the
+#   nixos-install / nixos-rebuild right after does the very same work anyway,
+#   so this costs nothing extra, it only surfaces failures earlier.
+validate_host_config() {
+    if [ ! -f "$HOST_HW" ]; then
+        info "Skipping eval check: $HOST_HW does not exist"
+        info "  Without filesystem/boot config the eval is guaranteed to fail,"
+        info "  and that has nothing to do with the config just generated."
+        info "  Re-run it later once the hardware config exists:"
+        info "    nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
+        return 0
     fi
-    if "${NIX[@]}" flake check; then
-        info "✅ Flake configuration verified successfully"
+
+    info "Evaluating $FLAKE_NAME (instantiate only, no build)..."
+    local out
+    if out=$("${NIX[@]}" eval --raw \
+        ".#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath" 2>&1); then
+        info "✅ eval OK: $out"
+        return 0
+    fi
+
+    # Three reasons this must not block the install:
+    #   1. the hardware config may be hand-edited for this machine — the script
+    #      is in no position to declare it wrong;
+    #   2. substituters on a live ISO may be incomplete, so the failure can be
+    #      network / metadata rather than the config;
+    #   3. this script's job is to generate config, and blocking would strand the
+    #      user on an error they cannot self-serve.
+    warn "❌ eval failed (not blocking, original output below):"
+    printf '%s\n' "$out" | sed 's/^/    /'
+    warn "   If you just ran nix flake update, rule out mirror / metadata issues first;"
+    warn "   otherwise follow the error above, fix the module, and re-run that nix eval."
+    return 1
+}
+
+validate_host_config || true
+
+# Whole-repo health check: evaluates every host and every check but builds
+# nothing (--no-build). It costs one full eval per host, which gets slow with
+# many hosts, hence the optional prompt. --no-build matters: without it the
+# checks get built and drag the niri / Hyprland closures into the live ISO.
+if confirm "Also run a whole-repo health check (nix flake check --no-build, slower)?"; then
+    if "${NIX[@]}" flake check --no-build; then
+        info "✅ Whole-repo health check passed"
     else
-        warn "❌ Flake configuration verification failed, please check error messages"
+        warn "❌ Whole-repo health check failed, see the errors above (install is unaffected)"
     fi
 fi
 
