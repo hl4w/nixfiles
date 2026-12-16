@@ -93,6 +93,11 @@
   desktop.windowManager = "niri";
   desktop.shell = "noctalia";
 
+  # 每次开机从 /home/demo/Pictures/Wallpapers 随机选一张作为登录背景。
+  # 源目录由 unprivileged 用户随意增删图片（无需 rebuild）；家目录仍保持 0700，
+  # 由 sddm-wallpaper-sync 在开机时同步一份到 /var/lib/sddm-wallpapers（0755）。
+  desktop.sddm.rotateBackground = true;
+
   # Demo 是 VM：没有蓝牙适配器、也没有电池，Noctalia 的 blueman / upower /
   # power-profiles-daemon 只会空转（还会刷 adapter 不存在的错误）
   desktop.noctalia = {

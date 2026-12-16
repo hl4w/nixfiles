@@ -397,6 +397,22 @@ wp-color -c
 - 壁纸监听器服务正在运行：`systemctl --user status wallpaper-watcher`
 - 运行 `wal -R` 手动重新生成模板
 
+### SDDM 登录背景为什么不是每次登录都换？
+
+它是**每次开机**随机选一张（需主机开启 `desktop.sddm.rotateBackground = true`）：
+
+- 家目录保持 `0700`，sddm 用户无法遍历，所以开机时 `sddm-wallpaper-sync`（root）先把 `~/Pictures/Wallpapers/` 里的图片同步到 `/var/lib/sddm-wallpapers/`（`0755`，greeter 可读）。同步用 staging + 原子替换；**源目录为空或不存在时保留旧副本**并正常退出
+- 随后 `sddm-wallpaper-pick` 从副本目录随机选一张，原子替换 `/run/sddm-wallpaper/current`，主题的 `Background` 指向这个符号链接（主题本身只支持单张图，且 `theme.conf.user` 在只读 store 里，所以只能换它指向的文件）
+- 边界：同一次 boot 内**注销回登录界面不会换**（greeter 已加载图片）；多显示器是**同一张图**；加图/删图无需 rebuild，但**下一次开机**才生效
+
+排查：
+
+```bash
+systemctl status sddm-wallpaper-sync sddm-wallpaper-pick
+readlink -f /run/sddm-wallpaper/current     # 本次选中的图
+ls /var/lib/sddm-wallpapers                 # 同步出来的副本
+```
+
 ### 如何使用日夜主题切换？
 
 统一主题支持自动日夜主题切换：

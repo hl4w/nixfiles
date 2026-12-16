@@ -44,6 +44,7 @@ usage() {
     echo "选项:"
     echo "  -h, --help          显示此帮助信息"
     echo "  -y, --yes           非交互式模式，自动确认所有提示"
+    echo "  -f, --force-reformat 跳过清盘确认，并追加更彻底的 GPT 残留清除（不忽略复检失败）"
     echo "  -e, --crypto        使用 LUKS2 加密（默认不加密）"
     echo "  -r, --repo-url      指定配置仓库 URL"
     echo "  -T, --host-type     指定主机类型: desktop/laptop/server"
@@ -53,6 +54,10 @@ usage() {
     echo "说明:"
     echo "  未指定 -T/-W/-S 时，在交互终端中会提示选择（直接回车使用默认值）；"
     echo "  使用 -y 或 stdin 非终端时按默认值 desktop/niri/noctalia 处理。"
+    echo
+    echo "  -y 只决定「是否询问」，-f 只决定「清盘前是否再确认 / 是否加强清除」，两者独立；"
+    echo "  无论是否 -f，清理后都会复检该盘：仍有挂载 / swap / 文件系统签名残留时，"
+    echo "  脚本会列出占用者并报错退出，不会带着残留继续分区。"
     echo
     echo "示例:"
     echo "  $0 -y /dev/nvme0n1 my-desktop john"
@@ -132,6 +137,7 @@ prompt_choice() {
 
 # 默认值
 NON_INTERACTIVE=false
+FORCE_REFORMAT=false
 USE_ENCRYPTION=false
 REPO_URL="https://gitee.com/hl4w/nixfiles.git"
 HOST_TYPE=""
@@ -146,6 +152,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         -y|--yes)
             NON_INTERACTIVE=true
+            shift
+            ;;
+        -f|--force-reformat)
+            FORCE_REFORMAT=true
             shift
             ;;
         -e|--crypto)
@@ -236,7 +246,11 @@ fi
 echo
 
 # 确认操作
-if ! confirm "此操作将清除 $DISK 上的所有数据！继续?"; then
+# -f/--force-reformat：显式声明「我知道盘上有东西，直接清」→ 跳过这一步确认。
+# 即使跳过确认，下面的「清理结果复检」仍然执行，异常时照样报错退出。
+if [ "$FORCE_REFORMAT" = true ]; then
+    warn "已指定 --force-reformat：跳过清盘确认，直接清空 $DISK"
+elif ! confirm "此操作将清除 $DISK 上的所有数据！继续?"; then
     info "操作已取消"
     exit 0
 fi
@@ -273,7 +287,64 @@ timeout 3 partx -d "$DISK" 2>/dev/null || true
 timeout 3 blockdev --rereadpt "$DISK" 2>/dev/null || true
 # 3. 再 wipefs 清所有文件系统签名（ext4/vfat/LVM2_member/LUKS...）
 timeout 10 wipefs -af "$DISK" 2>/dev/null || true
+# 4. --force-reformat 时额外清备份 GPT 头：上次安装中断后 backup header 残留，
+#    会让后面的 mklabel/mkpart 报 "unable to inform the kernel" 或直接失败
+if [ "$FORCE_REFORMAT" = true ] && command -v sgdisk >/dev/null 2>&1; then
+    info "强制清除残留 GPT（含备份头）..."
+    timeout 10 sgdisk --zap-all "$DISK" >/dev/null 2>&1 || true
+fi
 sync
+
+# =============================================
+# 清理结果复检（必须在分区之前）
+# 上面的清理命令全部是 best-effort（|| true）：如果盘上仍有挂载 / swap / 文件系统签名，
+# 继续往下跑只会在 parted / mkfs 处报 "device or resource busy"，
+# 而那时盘已经被擦了一半，用户很难判断处在什么状态。
+# 所以这里显式复检，失败时打印占用者并退出。
+# 注意：-f 不会跳过这一步 —— 它只影响「清盘前确认」和「清除强度」。
+# =============================================
+verify_disk_clean() {
+    local problems=() mps sw sig
+
+    # 1. 该盘（含所有分区）不能有挂载点
+    mps="$(timeout 5 lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^[[:space:]]*$' || true)"
+    if [ -n "$mps" ]; then
+        problems+=("仍有分区处于挂载状态: $(echo "$mps" | tr '\n' ' ')")
+    fi
+
+    # 2. 该盘上不能有活动 swap
+    sw="$(timeout 5 swapon --show=NAME --noheadings 2>/dev/null | grep -F "$DISK" || true)"
+    if [ -n "$sw" ]; then
+        problems+=("仍有活动 swap: $(echo "$sw" | tr '\n' ' ')")
+    fi
+
+    # 3. 不能残留文件系统 / 分区表签名（wipefs -n = 只探测不修改）
+    sig="$(timeout 10 wipefs -n "$DISK" 2>/dev/null | grep -E '^/dev/' || true)"
+    if [ -n "$sig" ]; then
+        problems+=("仍检测到文件系统/分区表签名:"$'\n'"$(echo "$sig" | sed 's/^/      /')")
+    fi
+
+    if [ ${#problems[@]} -gt 0 ]; then
+        echo >&2
+        echo -e "${RED}[ERROR]${NC} 磁盘清理不彻底，已停止（尚未做任何分区操作）：" >&2
+        local p
+        for p in "${problems[@]}"; do
+            echo "  - $p" >&2
+        done
+        echo >&2
+        echo "可能的占用者：" >&2
+        timeout 5 fuser -vm "$DISK" 2>&1 | sed 's/^/  /' >&2 || true
+        echo >&2
+        echo "处理办法：" >&2
+        echo "  1) 退出占用该盘的 shell / 文件管理器（cwd 在 /mnt 下也会导致 umount 失败）" >&2
+        echo "  2) 手动清理后重跑：sudo umount -R /mnt; sudo swapoff -a; sudo wipefs -af $DISK" >&2
+        echo "  3) 确认盘上没有需要保留的数据时，加 -f 让脚本做更强的清理" >&2
+        error "磁盘 $DISK 复检未通过"
+    fi
+    info "复检通过：$DISK 上无挂载、无 swap、无残留签名"
+}
+
+verify_disk_clean
 
 # =============================================
 # 创建 GPT 分区表 —— parted + 暴力内核刷新
@@ -317,7 +388,7 @@ parted -s "$DISK" -- unit MiB mkpart ESP fat32 1MiB "${EFI_SIZE_MIB}MiB"
 parted -s "$DISK" -- set 1 esp on
 
 info "创建数据分区..."
-parted -s "$DISK" -- unit MiB mkpart primary "${EFI_SIZE_MIB}MiB}" 100%
+parted -s "$DISK" -- unit MiB mkpart primary "${EFI_SIZE_MIB}MiB" 100%
 
 # parted 可能报 "unable to inform the kernel of the change" —— 不要紧，
 # 磁盘上的 GPT 已经改了。现在强制让内核跟上：

@@ -44,6 +44,7 @@ usage() {
     echo "Options:"
     echo "  -h, --help          Show this help message"
     echo "  -y, --yes           Non-interactive mode, auto-confirm all prompts"
+    echo "  -f, --force-reformat Skip the wipe confirmation and zap leftover GPT headers (does NOT skip the post-cleanup re-check)"
     echo "  -e, --crypto        Use LUKS2 encryption (off by default)"
     echo "  -r, --repo-url      Specify config repository URL"
     echo "  -T, --host-type     Specify host type: desktop/laptop/server"
@@ -53,6 +54,11 @@ usage() {
     echo "Notes:"
     echo "  If -T/-W/-S are omitted, an interactive terminal will prompt for them (Enter = default)."
     echo "  With -y or non-TTY stdin, the defaults desktop/niri/noctalia are used."
+    echo ""
+    echo "  -y only controls whether prompts are asked; -f only controls the pre-wipe confirmation"
+    echo "  and how hard the wipe is. They are independent. Either way the disk is re-checked after"
+    echo "  cleanup: any leftover mount / swap / filesystem signature aborts the run and lists the"
+    echo "  processes holding the device, instead of failing later inside parted/mkfs."
     echo ""
     echo "Examples:"
     echo "  $0 -y /dev/nvme0n1 my-desktop john"
@@ -133,6 +139,7 @@ prompt_choice() {
 
 # Defaults
 NON_INTERACTIVE=false
+FORCE_REFORMAT=false
 USE_ENCRYPTION=false
 REPO_URL="https://gitee.com/hl4w/nixfiles.git"
 HOST_TYPE=""
@@ -147,6 +154,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         -y|--yes)
             NON_INTERACTIVE=true
+            shift
+            ;;
+        -f|--force-reformat)
+            FORCE_REFORMAT=true
             shift
             ;;
         -e|--crypto)
@@ -238,7 +249,11 @@ fi
 echo
 
 # Confirm operation
-if ! confirm "This operation will erase ALL DATA on $DISK! Continue?"; then
+# -f/--force-reformat: explicit "I know the disk has data, wipe it" → skips this confirmation.
+# The post-cleanup re-check below still runs and still aborts on leftovers.
+if [ "$FORCE_REFORMAT" = true ]; then
+    warn "--force-reformat given: skipping the wipe confirmation and clearing $DISK directly"
+elif ! confirm "This operation will erase ALL DATA on $DISK! Continue?"; then
     info "Operation cancelled"
     exit 0
 fi
@@ -274,7 +289,65 @@ timeout 3 partx -d "$DISK" 2>/dev/null || true
 timeout 3 blockdev --rereadpt "$DISK" 2>/dev/null || true
 # 3. Then wipefs for all filesystem signatures (ext4/vfat/LVM2_member/LUKS...)
 timeout 10 wipefs -af "$DISK" 2>/dev/null || true
+# 4. With --force-reformat, also zap the backup GPT header: a leftover backup header from an
+#    interrupted install makes the following mklabel/mkpart fail or report
+#    "unable to inform the kernel".
+if [ "$FORCE_REFORMAT" = true ] && command -v sgdisk >/dev/null 2>&1; then
+    info "Force-clearing leftover GPT (including backup header)..."
+    timeout 10 sgdisk --zap-all "$DISK" >/dev/null 2>&1 || true
+fi
 sync
+
+# =============================================
+# Post-cleanup re-check (must run before partitioning)
+# Every cleanup command above is best-effort (|| true): if the disk still has a mount, an active
+# swap or a filesystem signature, continuing only fails later inside parted/mkfs with
+# "device or resource busy" — at which point the disk is already half-wiped and the user cannot
+# tell what state it is in. So verify explicitly here and abort with the actual holders.
+# Note: -f does NOT skip this step; it only affects the pre-wipe confirmation and wipe strength.
+# =============================================
+verify_disk_clean() {
+    local problems=() mps sw sig
+
+    # 1. No mount point on the disk or any of its partitions
+    mps="$(timeout 5 lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^[[:space:]]*$' || true)"
+    if [ -n "$mps" ]; then
+        problems+=("partition(s) still mounted: $(echo "$mps" | tr '\n' ' ')")
+    fi
+
+    # 2. No active swap on the disk
+    sw="$(timeout 5 swapon --show=NAME --noheadings 2>/dev/null | grep -F "$DISK" || true)"
+    if [ -n "$sw" ]; then
+        problems+=("active swap remains: $(echo "$sw" | tr '\n' ' ')")
+    fi
+
+    # 3. No leftover filesystem / partition-table signatures (wipefs -n = probe only)
+    sig="$(timeout 10 wipefs -n "$DISK" 2>/dev/null | grep -E '^/dev/' || true)"
+    if [ -n "$sig" ]; then
+        problems+=("filesystem/partition-table signature(s) still present:"$'\n'"$(echo "$sig" | sed 's/^/      /')")
+    fi
+
+    if [ ${#problems[@]} -gt 0 ]; then
+        echo >&2
+        echo -e "${RED}[ERROR]${NC} Disk cleanup incomplete, aborting (no partitioning has been done yet):" >&2
+        local p
+        for p in "${problems[@]}"; do
+            echo "  - $p" >&2
+        done
+        echo >&2
+        echo "Possible holders:" >&2
+        timeout 5 fuser -vm "$DISK" 2>&1 | sed 's/^/  /' >&2 || true
+        echo >&2
+        echo "How to fix:" >&2
+        echo "  1) Close whatever holds the disk (a shell or file manager with cwd under /mnt also blocks umount)" >&2
+        echo "  2) Clean manually and re-run: sudo umount -R /mnt; sudo swapoff -a; sudo wipefs -af $DISK" >&2
+        echo "  3) If nothing on the disk needs to be kept, add -f to let the script wipe harder" >&2
+        error "Re-check failed for $DISK"
+    fi
+    info "Re-check passed: no mounts, no swap and no leftover signatures on $DISK"
+}
+
+verify_disk_clean
 
 # =============================================
 # Create GPT partition table — parted + forced kernel refresh

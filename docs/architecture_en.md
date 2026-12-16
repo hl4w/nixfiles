@@ -34,9 +34,9 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   │   ├── nvidia.nix
 │   │   ├── qemu-guest-agent.nix # QEMU Guest Agent (mkDefault true, auto-detected)
 │   │   ├── disk-auto.nix        # ⭐ Demo disk auto-detection — reads DMI + /dev at eval time, picks disk-qemu/disk-sata/disk-vmware-nvme
-│   │   ├── disk-qemu.nix       # QEMU/KVM/Proxmox virtio → /dev/vda1/vda2/vda3
-│   │   ├── disk-sata.nix # VMware SATA (vmw_pvscsi) → /dev/sda1/sda2/sda3
-│   │   ├── disk-vmware-nvme.nix # VMware NVMe (vmware-nvme) → /dev/nvme0n1p1/p2/p3
+│   │   ├── disk-qemu.nix       # QEMU/KVM/Proxmox virtio → fileSystems by label (see module header)
+│   │   ├── disk-sata.nix # VMware/VirtualBox SATA (vmw_pvscsi/ahci) → same
+│   │   ├── disk-vmware-nvme.nix # VMware NVMe (vmware-nvme) → same
 │   │   └── sound.nix       # Audio configuration
 │   ├── desktops/         # Desktop environment configurations (NixOS system-level)
 │   │   ├── desktop.nix    # Desktop configuration module (dynamic WM/shell selection)
@@ -487,6 +487,11 @@ The configuration uses `pywal` to extract colors from wallpaper and apply them t
   - Project: `wallpapers/`
   - User: `~/Pictures/Wallpapers/` (automatically synced from project; also Noctalia's `wallpaper.directory`)
   - Default: `default.jpg` (Chinese-style majestic landscape dark theme)
+  - **Random SDDM login background** (with `desktop.sddm.rotateBackground = true`):
+    - Source = `~/Pictures/Wallpapers/`; the home directory stays **0700**, so the greeter cannot traverse it
+    - At boot `sddm-wallpaper-sync` (root) copies the images to `/var/lib/sddm-wallpapers/` (0755, readable by the greeter): staging plus atomic swap, keeping the previous copy when the source is empty or missing
+    - `sddm-wallpaper-pick` then picks one at random and atomically replaces `/run/sddm-wallpaper/current`; the theme's `Background` points at that symlink (`theme.conf.user` lives in the read-only store, so only the target file can change)
+    - Limits: one new image per **boot**; logging out back to the greeter in the same boot does not change it; all monitors show the same image
 
 - **Auto Watcher**:
   - A background service (`wallpaper-watcher`) monitors wallpaper changes

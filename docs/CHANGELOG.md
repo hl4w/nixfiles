@@ -6,6 +6,32 @@
 
 > 约定：版本号不变时，每次提交均以**当日日期**开一个新的小节，当日所有改动聚合在该节下，便于按日期追踪未发布版本的变更。
 
+### 2026-12-16
+
+#### 功能改进
+- **焦点跟随鼠标**（niri + Hyprland 双侧）：`home/common/niri-config.nix` 新增 `focusFollowsMouse` / `focusFollowsMouseMaxScroll` 参数，按条件生成 `input { focus-follows-mouse max-scroll-amount="…" }`（**不写 `outputs-only`**，锁定的 niri 版本无此字段）；`home/common/niri.nix` 暴露 `niri.focusFollowsMouse`（默认 `false`）/ `niri.focusFollowsMouseMaxScroll`（默认 `"0%"`）；`home/common/hyprland.nix` 新增 `hyprland.followMouse`（int，默认 `0`）映射到 `input.follow_mouse`。两侧语义不同（niri 是布尔开关，Hyprland 是 0/1/2/3 四档），故意不合并成同一个 option
+- **nemo 鼠标侧键导航**（`home/common/apps.nix` + `modules/desktops/desktop.nix`）：`dconf.settings."org/nemo/preferences".mouse-use-extra-buttons = true`，系统层 `programs.dconf.enable = true`。niri 不消费未绑定的 `MouseBack`/`MouseForward`，`BTN_SIDE`/`BTN_EXTRA` 直达应用
+- **install.sh 生成配置后的即时验证**（`scripts/install.sh` / `install_en.sh`）：验证块从 `nix flake check` 改为单主机 `nix eval … system.build.toplevel.drvPath`，加 `timeout 120s`、`< /dev/null`、`--option accept-flake-config true`、`--no-write-lock-file`；stderr 直通终端（便于看出是在下载还是卡死），**超时（124/137）与失败分开提示**，两者都不阻断安装。全仓库体检降级为可选确认项并加 `--no-build`（避免在 Live ISO 上拉 niri/Hyprland 闭包）
+- **foot 终端配置**（`home/common/foot.nix`）：HM `programs.foot.settings`，JetBrainsMono Nerd Font size=14、`pad=8x8`、beam 光标不闪烁、`colors-dark` 调色板由 `desktop.accentHex` 派生。注意光标颜色写在 `[colors-dark]` 的 `cursor` 键，`[cursor]` 段没有 `color` 选项
+
+#### 重构
+- **flake checks 拆分到 `lib/checks/`**（`default.nix` / `niri.nix` / `hyprland.nix`）：不再用硬编码参数副本，直接读 Home Manager 的真实输出（`xdg.configFile."niri/config.kdl"` / `"hypr/hyprland.lua"`），支持 `.text` / `.source` 与多用户；niri 走 `niri validate`，Hyprland 主路径 `Hyprland --verify-config`（0.47+ 自带 schema 解析），回退 `luac -p`（仅 Lua 语法，**带 WARN 且不失败**）。删除 `lib/niri-check-args.nix`，`flake.nix` 的 checks 输出缩为一行
+- **`lib/checks` 非桌面主机防御**（`lib/checks/default.nix`）：改用 `nixosConfigurations.<host>.options.desktop.windowManager.isDefined` 探测（`isDefined` 不强制求值），未定义时 `lib.warn` 并跳过该主机的桌面配置校验。修掉「server 主机（不 import `modules/desktops/desktop.nix`）会让整个 `nix flake check` 失败」的潜伏问题
+- **`desktop.windowManager` / `desktop.shell` 改为必填**（`modules/desktops/desktop.nix`）：取消默认值，改为 `assertions` 里用 `options.*.isDefined` 检查（**只读 options，不读 config**，否则未定义时会先抛原生错），漏写时输出中文可读报错并给出取值示例。install.sh / 模板 / demo / check-combos 均显式赋值，不受影响
+- **Makefile 移除 `switch-home`**：本仓库不导出 `homeConfigurations`，`home-manager switch --flake .#user@host` 必错；「只更新用户环境」与 `switch` 是同一条命令，故删除该目标与 `USER` 变量，`HOST` 默认值由 `desktop`（仓库并无此主机）改为 `demo`
+
+#### Bug 修复
+- **initrd 挂根失败进 emergency**（`modules/hardware/disk-{qemu,sata,vmware-nvme}.nix`）：三个 disk 模块原先硬编码 `1=root / 2=/boot / 3=swap`，与 `setup-disk.sh` 实际创建的 `1=ESP(vfat) / 2=root(ext4)` **完全相反**。装完系统后在新克隆里 rebuild 时，占位版 `hardware-configuration.nix` 不含 `fileSystems`，这层 `mkDefault` 猜测值直接生效，导致 `/` 指向 ESP、`/boot` 指向根分区 → stage-1 挂载失败。现统一改为 `by-label`（`/dev/disk/by-label/nixos`、`/dev/disk/by-label/BOOT`，与 setup-disk 的 `mkfs` 卷标一致，且与 vda/sda/nvme 无关），并删除指向不存在分区的 `swapDevices`；`disk-auto.nix` 增加「`/` 的 fsType 不能是 vfat」断言，这类配置从此在 rebuild 期就会报错
+- **Noctalia 配色写入路径修正**：4.7.6 的配置目录是 `$XDG_CONFIG_HOME/noctalia/`（不是 `quickshell/noctalia/`），`wallpaper-color.sh` / `wallpaper-watcher` 改为原子写 `colors.json`（16 个 MD3 `m*` 键），由 Noctalia 的 FileView + watchChanges 热重载
+- **Hyprland 侧补齐会话启动项**：fcitx5 以 `-d` 自启、polkit agent 通过 `hl.on("hyprland.start")` 启动；niri 侧因忽略 XDG autostart，改用 `spawn-at-startup "fcitx5" "-d"`
+- **setup-disk.sh 卡在「创建数据分区」**（`scripts/setup-disk.sh`）：`parted … mkpart primary "${EFI_SIZE_MIB}MiB}" 100%` 多了一个 `}`，展开成 `512MiB}` 让 parted 解析失败；配合 `set -euo pipefail`，脚本每次都停在「擦除已完成、ESP 已建好、数据分区未建」这个中间点，重跑必然重复同一失败，对外表现为「磁盘被清空后无法重新格式化」。英文版 `setup-disk_en.sh` 无此拼写错误，中英行为此前不一致
+- **setup-disk 清理结果复检**（`scripts/setup-disk.sh` / `setup-disk_en.sh`）：清理后新增 `verify_disk_clean()`，校验目标盘「无挂载点、无活动 swap、`wipefs -n` 无残留签名」；不满足时打印 `fuser -vm` 的实际占用者并明确报错退出，不再带着残留继续走到 parted/mkfs 才报 `device or resource busy`（那时盘已被擦了一半）
+- **新增 `-f, --force-reformat`**（`scripts/setup-disk.sh` / `setup-disk_en.sh`）：语义是「明确知道盘上有数据，直接清」——跳过清盘确认，并额外执行 `sgdisk --zap-all` 清掉备份 GPT 头（上次安装中断后 backup header 残留会让后续 `mklabel`/`mkpart` 失败）。与 `-y` 相互独立（`-y` 只管是否询问），且**不会跳过复检**
+
+#### 文档
+- **桌面选项必填化同步**（`architecture` / `faq` / `README` / `templates/host-template` / `hl4w-install/index*.html` 中英）：去掉「默认 hyprland / 默认 dms」表述，改为「必填（无默认值）」，示例值统一为 `niri` / `noctalia`；`hl4w-install` 的 `-W` / `-S` 参数表也一并把默认值改为 niri / noctalia
+- **architecture 中英**：目录树与 checks 章节反映 `lib/checks/` 拆分、`Hyprland --verify-config` 主路径与 `luac` 回退的边界；disk 模块描述由 `/dev/vda1/vda2/vda3` 改为 by-label
+
 ### 2026-12-15
 
 #### 功能改进

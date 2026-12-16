@@ -401,6 +401,22 @@ Checklist:
 - Watcher service is running: `systemctl --user status wallpaper-watcher`
 - Manual regeneration: run `wal -R`
 
+### Why doesn't the SDDM background change on every login?
+
+It changes **once per boot** (requires `desktop.sddm.rotateBackground = true` on the host):
+
+- The home directory stays `0700`, so the sddm user cannot traverse it. At boot, `sddm-wallpaper-sync` (root) first copies the images from `~/Pictures/Wallpapers/` to `/var/lib/sddm-wallpapers/` (`0755`, readable by the greeter). The copy uses a staging directory plus an atomic swap; if the source directory is missing or contains no images, the previous copy is kept and the unit exits successfully
+- Then `sddm-wallpaper-pick` picks one file at random and atomically replaces the `/run/sddm-wallpaper/current` symlink, which is what the theme's `Background` points at (the theme only supports a single image, and `theme.conf.user` lives in the read-only store, so swapping the file it points at is the only option)
+- Limits: within the same boot, logging out back to the greeter does **not** change it (the image is already loaded); multiple monitors show the **same** image; adding or removing images needs no rebuild but only takes effect on the **next boot**
+
+Troubleshooting:
+
+```bash
+systemctl status sddm-wallpaper-sync sddm-wallpaper-pick
+readlink -f /run/sddm-wallpaper/current     # the image picked for this boot
+ls /var/lib/sddm-wallpapers                 # the synchronized copy
+```
+
 ### How do I use the day/night theme switching?
 
 The unified theme supports automatic day/night switching:

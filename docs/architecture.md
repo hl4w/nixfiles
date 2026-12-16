@@ -34,9 +34,9 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │   │   ├── nvidia.nix
 │   │   ├── qemu-guest-agent.nix # QEMU Guest Agent（mkDefault true，hypervisor 自动探测）
 │   │   ├── disk-auto.nix        # ⭐ demo 主机磁盘自动探测 — 求值期读 DMI + /dev 选 disk-qemu/disk-sata/disk-vmware-nvme
-│   │   ├── disk-qemu.nix       # QEMU/KVM/Proxmox virtio → /dev/vda1/vda2/vda3
-│   │   ├── disk-sata.nix # VMware SATA (vmw_pvscsi) → /dev/sda1/sda2/sda3
-│   │   ├── disk-vmware-nvme.nix # VMware NVMe (vmware-nvme) → /dev/nvme0n1p1/p2/p3
+│   │   ├── disk-qemu.nix       # QEMU/KVM/Proxmox virtio → fileSystems 用 by-label（详见模块头注释）
+│   │   ├── disk-sata.nix # VMware/VirtualBox SATA (vmw_pvscsi/ahci) → 同上
+│   │   ├── disk-vmware-nvme.nix # VMware NVMe (vmware-nvme) → 同上
 │   │   └── sound.nix       # 音频配置
 │   ├── desktops/         # 桌面环境配置（NixOS 系统级）
 │   │   ├── desktop.nix    # 桌面配置模块（动态选择窗口管理器和 shell，内联 windowManager/shell option 定义）
@@ -486,6 +486,11 @@ nixConfig = {
   - 项目: `wallpapers/`
   - 用户: `~/Pictures/Wallpapers/`（从项目自动同步；同时也是 Noctalia 的 `wallpaper.directory`）
   - 默认: `default.jpg`（中国风雄伟山河深色调）
+  - **SDDM 登录背景随机**（`desktop.sddm.rotateBackground = true`）:
+    - 源 = `~/Pictures/Wallpapers/`；家目录**保持 0700**，greeter 无法遍历
+    - 开机时 `sddm-wallpaper-sync`（root）把图片同步到 `/var/lib/sddm-wallpapers/`（0755，greeter 可读）：staging + 原子替换，源为空/不存在时保留旧副本
+    - `sddm-wallpaper-pick` 从中随机选一张，原子替换 `/run/sddm-wallpaper/current`；主题 `Background` 指向该链接（`theme.conf.user` 在只读 store 里，只能换指向的文件）
+    - 边界：每次**开机**换一张；同一 boot 内注销回登录界面不换；多显示器同一张图
 
 - **自动监听器**:
   - 后台服务 (`wallpaper-watcher`) 监控壁纸变化

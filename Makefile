@@ -1,17 +1,16 @@
-# 用户配置变量
-# 运行 install.sh 后请将 USER 替换为实际用户名，或通过 make USER=<name> 传递
-USER ?= youruser
-HOST ?= desktop
+# 本仓库只导出 nixosConfigurations，不导出 homeConfigurations ——
+# Home Manager 配置内嵌在每台主机的 nixosConfiguration 里，
+# 所以「只更新用户环境」和「更新整个系统」是同一条命令，只有 switch 一个入口。
 
-.PHONY: all build switch-home switch update clean setup-direnv
+# 默认主机：仓库自带的 demo（VM 示例）。用 make HOST=<name> 覆盖。
+HOST ?= demo
+
+.PHONY: all build switch update clean setup-direnv
 
 all: build
 
 build:
 	nix build .#nixosConfigurations.$(HOST).config.system.build.toplevel
-
-switch-home:
-	home-manager switch --flake .#$(USER)@$(HOST)
 
 switch:
 	sudo nixos-rebuild switch --flake .#$(HOST)
