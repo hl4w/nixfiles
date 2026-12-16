@@ -14,6 +14,8 @@
 #   cornerRadius            — 窗口圆角半径（window-rule geometry-corner-radius）；0 = 直角
 #   focusRingWidth          — 聚焦环宽度（layout.focus-ring.width）
 #   borderWidth             — 常驻边框宽度（layout.border.width）
+#   focusFollowsMouse       — 悬停即聚焦（input.focus-follows-mouse）
+#   focusFollowsMouseMaxScroll — 允许为聚焦而滚动视口的最大比例（"0%" = 只聚焦已可见窗口）
 { lib
 , accentHex
 , inactiveHex
@@ -25,6 +27,8 @@
 , cornerRadius ? 8.0
 , focusRingWidth ? 1.0
 , borderWidth ? 1.0
+, focusFollowsMouse ? false
+, focusFollowsMouseMaxScroll ? "0%"
 }:
 
 let
@@ -110,6 +114,16 @@ in
       tap
       natural-scroll
     }
+
+    // 悬停即聚焦：鼠标移到窗口上就把键盘焦点切过去，不需要先点一下。
+    // max-scroll-amount 限制"为聚焦而横向滚动视口"的幅度：
+    //   "0%"（默认）= 只聚焦当前已可见的窗口，鼠标蹭到屏幕边缘不会把视口拉走；
+    //   "10%"      = 允许小幅滚动后再聚焦。
+    // 注意：niri 的 outputs-only 参数是 "next release" 才有的字段，
+    //       本仓库锁定的版本没有它，写进去会让 niri validate 报未知字段。
+    ${lib.optionalString focusFollowsMouse ''
+      focus-follows-mouse max-scroll-amount="${focusFollowsMouseMaxScroll}"
+    ''}
   }
 
   // ===== 杂项 =====

@@ -116,6 +116,10 @@ in
       in
       lib.concatMap pywalAssertions users ++ lib.concatMap editorAssertions users;
 
+    # dconf：Home Manager 的 dconf.settings（例如 nemo 的鼠标侧键开关）需要
+    # 系统层启用 dconf 服务，否则 GSettings 没有后端，那些配置不会落地。
+    programs.dconf.enable = true;
+
     # ==================== 键盘布局（唯一来源） ====================
     # 桌面侧不再各自写键盘布局：
     #   - SDDM Wayland greeter / niri 读取 XKB_DEFAULT_*（由本模块的值导出）

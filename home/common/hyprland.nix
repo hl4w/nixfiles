@@ -108,6 +108,26 @@ in
       default = defaultPolkitAgent;
       description = "polkit 认证代理的可执行路径（会话启动时 exec）；null = Hyprland 不启动它";
     };
+
+    followMouse = lib.mkOption {
+      type = lib.types.int;
+      default = 0;
+      description = ''
+        焦点是否跟随鼠标（映射到 input.follow_mouse）。取值语义按 Hyprland 官方
+        文档（Variables → input → follow_mouse）：
+          0 = 关闭（默认，保持既有主机行为不变）
+          1 = 全量跟随：鼠标移入窗口即聚焦，最常用
+          2 = 松散跟随
+          3 = 严格跟随（仅在窗口内容上生效）
+        2/3 的细节描述在官方文档不同版本间措辞略有调整，以文档为准。
+
+        与 niri.focusFollowsMouse 的差异（故意不合并成一个 option）：
+        niri 是布尔开关 + 独立的 focusFollowsMouseMaxScroll（控制"为聚焦而滚动
+        视口的幅度"）；Hyprland 用 0~3 这一组语义不同的档位，没有等价的
+        max-scroll 概念。强行统一会丢失信息。
+      '';
+      example = 1;
+    };
   };
 
   wayland.windowManager.hyprland = {
@@ -146,6 +166,9 @@ in
             tap_to_click = true;
             drag_lock = true;
           };
+          # 焦点跟随鼠标：0 = 关（默认）。语义与 niri 的布尔开关不同，
+          # 取值 0~3 见 options.hyprland.followMouse 的描述。
+          follow_mouse = config.hyprland.followMouse;
           sensitivity = 0;
         };
 

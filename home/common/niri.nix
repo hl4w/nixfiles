@@ -30,7 +30,8 @@ let
     accentHex = osConfig.desktop.accentHex;
     inactiveHex = osConfig.desktop.inactiveHex;
     apps = cfg.apps;
-    inherit (cfg) polkitAgent outputName outputScale cornerRadius focusRingWidth borderWidth;
+    inherit (cfg) polkitAgent outputName outputScale cornerRadius focusRingWidth borderWidth
+      focusFollowsMouse focusFollowsMouseMaxScroll;
     inherit imeArgs;
   };
 
@@ -124,6 +125,31 @@ in
       type = lib.types.float;
       default = 1.0;
       description = "常驻边框宽度（px），所有窗口始终可见";
+    };
+
+    focusFollowsMouse = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        鼠标悬停即切换焦点（生成 input { focus-follows-mouse …; }）。
+        开启后不需要先点击，键盘输入直接进入鼠标下的窗口；多显示器时
+        output 也会跟着鼠标切换。默认关闭，保持既有主机行为不变。
+
+        niri 的语义只有「开/关」，"为聚焦而滚动视口"的幅度由
+        focusFollowsMouseMaxScroll 单独控制 —— 与 Hyprland 的
+        followMouse（0~3 档位）不是同一套模型，两者不做合并。
+      '';
+      example = true;
+    };
+
+    focusFollowsMouseMaxScroll = lib.mkOption {
+      type = lib.types.str;
+      default = "0%";
+      description = ''
+        允许"为聚焦而滚动视口"的最大比例，仅在 focusFollowsMouse = true 时生效。
+        "0%"（默认）= 只聚焦当前已可见的窗口；"10%" = 允许小幅滚动后再聚焦。
+      '';
+      example = "10%";
     };
   };
 

@@ -41,6 +41,17 @@
   # 名字不一致时用 `niri msg outputs` 查；不匹配的 output 块会被 niri 忽略
   niri.outputName = "Virtual-1";
 
+  # 悬停即聚焦：鼠标移到窗口上，键盘输入直接进该窗口，不需要先点一下。
+  # 默认值是 false（见 home/common/niri.nix），这里显式打开；关掉只需删掉本行。
+  # max-scroll-amount 保持默认 "0%"，即只聚焦已可见窗口，鼠标蹭到边缘不会拉走视口。
+  niri.focusFollowsMouse = true;
+
+  # Hyprland 侧没有对应行：demo 的 desktop.windowManager = "niri"，wm.nix 不会
+  # import home/common/hyprland.nix，因此 hyprland.followMouse 这个 option 并不存在，
+  # 写在这里会直接报 "option does not exist"。
+  # 将来第一台 hyprland 主机（或临时把 demo 切成 hyprland）照抄这一行即可：
+  #   hyprland.followMouse = 1;
+
   # Demo 最小应用集：终端 + 启动器 + 文件管理器 + 浏览器 + 编辑器
   # foot 不在这里列 —— home/common/foot.nix 的 programs.foot.enable 已经装它了
   # 仍不装 vlc / keepassxc / evince / loupe（完整 ~1.5GB+ closure）
