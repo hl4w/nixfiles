@@ -140,32 +140,23 @@
     # 部署: sudo nixos-rebuild switch --flake .#<hostname>
     # 新增主机: mkdir -p hosts/<host> && install.sh -U <user> -H <host> ...
     #
-    # `nix flake check` 会对所有 nixosConfigurations 做 evaluate + build 验证
-    # （等价于对每个主机跑 nixosSystem 的 config.system.build.toplevel），
-    # 下面的 checks 再额外跑一次 niri 配置语法校验。
+    # `nix flake check` 会对所有 nixosConfigurations 做求值验证，
+    # 并额外构建下面的 checks（实现见 lib/checks/）。
     # ============================================================
-    # checks：niri 配置校验
-    # KDL 文本由 home/common/niri-config.nix 生成；这里用 lib/niri-check-args.nix
-    # 里那套「demo 实际取值」的参数生成同一份文本，再交给 niri validate。
-    # 注意: 参数是 demo 值的副本（方案 A），与 Home Manager 侧没有编译期联动 ——
-    #       demo 改了取值，要同步改 lib/niri-check-args.nix。
+    # checks：按主机生成（实现见 lib/checks/）
+    #
+    # 每台 niri 主机产出 checks.<system>.<host>-niri-config —— 对它 Home Manager
+    # 真实写出的 ~/.config/niri/config.kdl 跑 `niri validate`（文本取自
+    # nixosConfigurations，不再是参数副本）。hyprland 主机不产出 niri check；
+    # 一台 niri 主机都没有时 checks.<system> 是空 attrset，属正常情况。
+    #
+    # 影响面: 部署路径（nixos-rebuild / nixos-install / nix build .#nixosConfigurations）
+    #         只读 nixosConfigurations，不读 checks，行为不变。
     # ============================================================
-    checks = lib.genAttrs [ "x86_64-linux" ] (system: let
-      pkgs = nixpkgs.legacyPackages.${system};
-
-      # 参数集中在 lib/niri-check-args.nix（含与 demo 实际配置的逐项对应说明），
-      # 这里不再自带一份硬编码；生成器本身仍是 home/common/niri-config.nix
-      niriConfig = import ./home/common/niri-config.nix (
-        { inherit lib; } // import ./lib/niri-check-args.nix { inherit pkgs; }
-      );
-    in {
-      niri-config = pkgs.runCommand "niri-config-validate" {
-        nativeBuildInputs = [ pkgs.niri ];
-      } ''
-        niri validate --config ${pkgs.writeText "config.kdl" niriConfig}
-        touch $out
-      '';
-    });
+    checks = import ./lib/checks {
+      inherit lib hostNames;
+      nixosConfigurations = nixosConfs;
+    };
 
     nixosConfigurations = nixosConfs;
   };

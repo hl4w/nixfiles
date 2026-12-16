@@ -1,4 +1,19 @@
-{ pkgs, config, ... }:
+{ pkgs, lib, osConfig, config, ... }:
+
+let
+  # pywal 取色链路开关（系统层 desktop.wallpaperColor.enable）
+  # demo 主机设 false：不装 pywal，shell 不生成 wp-* alias、starship 配色回退静态值
+  wpEnabled = osConfig.desktop.wallpaperColor.enable;
+
+  # wp-* alias 共用的脚本（从仓库 scripts/ 读取，不走 pkgs.wallpaper-color）
+  wpScript = pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh);
+
+  # starship 配色：pywal 开启时读 colors.sh 的 $colorN 环境变量（运行时由 pywal export）；
+  # 关闭时回退静态 Catppuccin Mocha 色系（starship 直接写 #hex 生效）
+  # accentHex / inactiveHex 来自系统层 theme-options（跨层同源）
+  accent = osConfig.desktop.accentHex;   # 默认 #3584e4（NixOS blue）
+  inactive = osConfig.desktop.inactiveHex;  # 默认 #3d3d3d
+in
 
 {
   # 复制项目壁纸目录到用户目录（~/.wallpapers → ~/Pictures/Wallpapers，
@@ -13,17 +28,20 @@
       export PATH="$HOME/.local/bin:$PATH"
       export EDITOR="nvim"
       export VISUAL="nvim"
-      
+
       # pywal 颜色初始化 - 从壁纸提取的配色
+      # 关掉 wallpaperColor 时 pywal 不装、colors.sh 不存在 —— if 自然跳过
       if [ -f "$HOME/.cache/wal/colors.sh" ]; then
           source "$HOME/.cache/wal/colors.sh"
       fi
-      
-      # 壁纸取色命令别名
-      alias wp-color='${pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh)}'
-      alias wp-random='${pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh)} -d'
-      alias wp-apply='${pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh)} -a'
-      alias wp-list='${pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh)} -l'
+      ${lib.optionalString wpEnabled ''
+
+      # 壁纸取色命令别名（受 wallpaperColor 开关 gating）
+      alias wp-color='${wpScript}'
+      alias wp-random='${wpScript} -d'
+      alias wp-apply='${wpScript} -a'
+      alias wp-list='${wpScript} -l'
+      ''}
     '';
   };
 
@@ -40,17 +58,19 @@
       export PATH="$HOME/.local/bin:$PATH"
       export EDITOR="nvim"
       export VISUAL="nvim"
-      
+
       # pywal 颜色初始化 - 从壁纸提取的配色
       if [ -f "$HOME/.cache/wal/colors.sh" ]; then
           source "$HOME/.cache/wal/colors.sh"
       fi
-      
-      # 壁纸取色命令别名
-      alias wp-color='${pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh)}'
-      alias wp-random='${pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh)} -d'
-      alias wp-apply='${pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh)} -a'
-      alias wp-list='${pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh)} -l'
+      ${lib.optionalString wpEnabled ''
+
+      # 壁纸取色命令别名（受 wallpaperColor 开关 gating）
+      alias wp-color='${wpScript}'
+      alias wp-random='${wpScript} -d'
+      alias wp-apply='${wpScript} -a'
+      alias wp-list='${wpScript} -l'
+      ''}
 
       # 首次打开终端时展示系统信息（fastfetch）
       # 用 XDG_RUNTIME_DIR 下的标记文件判断：该目录按登录会话创建、
@@ -70,25 +90,29 @@
     enableBashIntegration = true;
     enableZshIntegration = true;
     settings = {
-      # 使用 pywal 生成的配色（颜色会在运行时替换）
+      # pywal colors.sh export 16 个变量 $color1..$color16（取色板）。
+      # 关掉 wallpaperColor 时 pywal 不跑、$color* 变量不存在 —— starship
+      # 读不到会渲染空字符串。两档在求值期就分叉：
+      #   开启 → `($color2)` 运行时读 pywal export 的环境变量
+      #   关闭 → 直接写 #hex 静态颜色（Catppuccin Mocha + accentHex）
+      # character 块：成功/失败符号颜色
       character = {
-        success_symbol = "[➜]($color2)";
-        error_symbol = "[✗]($color1)";
+        success_symbol = if wpEnabled then "[➜]($color2)" else "[➜](${accent})";
+        error_symbol   = if wpEnabled then "[✗]($color1)" else "[✗](#f38ba8)";
       };
       git_branch = {
         symbol = " ";
-        style = "bold $color4";
+        style  = if wpEnabled then "bold $color4" else "bold ${accent}";
       };
       git_status = {
-        staged = "[✓]($color2)";
-        # Starship 的 git_status 没有 unstaged 键，工作区改动用 modified
-        modified = "[✗]($color1)";
+        staged  = if wpEnabled then "[✓]($color2)" else "[✓](#a6e3a1)";
+        modified = if wpEnabled then "[✗]($color1)" else "[✗](#f38ba8)";
       };
       directory = {
-        style = "bold $color6";
+        style = if wpEnabled then "bold $color6" else "bold #89b4fa";
       };
       package = {
-        style = "bold $color5";
+        style = if wpEnabled then "bold $color5" else "bold #cba6f7";
       };
     };
   };

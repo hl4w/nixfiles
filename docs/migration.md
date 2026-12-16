@@ -167,10 +167,9 @@ kdePackages.polkit-kde-agent-1
 | 级别 | 包 | 位置 |
 |------|------|------|
 | 系统 | git、wget、curl、tmux、zsh、tree（常装）+ nil、nixpkgs-fmt、highlight（`devTools.enable` 控制） | `modules/system/default.nix` |
-| 用户 | 基础：fastfetch、btop、eza、bat、fzf、fd、ripgrep、zoxide、starship；`devTools.enable` 追加 yazi、dust、duf、tokei、hyperfine、procs | `home/common/cli.nix` |
-| 桌面 | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、vlc、keepassxc | `home/common/apps.nix` |
+| 用户 | 基础：fastfetch、btop、eza、bat、fzf、fd、ripgrep、zoxide、starship；`devTools.enable` 追加 yazi、dust、duf、tokei、hyperfine、procs；`desktop.wallpaperColor.enable` 追加 imagemagick | `home/common/cli.nix` |
+| 桌面 | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、firefox、qutebrowser、vlc、keepassxc | `home/common/apps.nix` |
 | 开发 | clangd、clang-tools、cmake、ninja、gdb、lldb、go、gopls、python3、pyright、rustc、rust-analyzer、rustfmt、cargo | `home/common/dev-lsp.nix` |
-| 办公 | wps-office-cn、nextcloud-client | `home/common/apps.nix` |
 
 ### CLI 工具迁移
 

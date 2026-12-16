@@ -98,7 +98,10 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 │   ├── wallpaper-watcher.sh # 壁纸变化监听器
 │   └── wallpaper-watcher_en.sh # 壁纸监听器（英文版本）
 ├── lib/                  # flake 侧的公共文件（不参与 NixOS/HM 模块求值）
-│   └── niri-check-args.nix # niri-config check 用的参数集合（demo 实际取值的副本；与 demo 的逐项对应关系写在文件头）
+│   └── checks/           # 按主机生成的 checks（入口按 desktop.windowManager 分派）
+│       ├── default.nix   # 遍历自动发现的主机，按 cfg.desktop.windowManager 分派；warn 提示 hyprland 但无 hyprland.lua
+│       ├── niri.nix      # niri 主机：取 HM 真实写出的 config.kdl 跑 niri validate，结果落到 $out
+│       └── hyprland.nix  # hyprland 主机：Hyprland --verify-config（主检，0.47+）/ luac -p（语法兜底）
 ├── wallpapers/           # 壁纸图片目录
 │   ├── default.jpg       # 默认壁纸（中式深色主题）
 │   └── README.md         # 壁纸说明及完整壁纸仓库地址
@@ -173,7 +176,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `git.nix` | Git 全局配置 |
 | `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；**不再**在这里 `hl.exec_cmd` 拉桌面 Shell —— Shell 由 systemd 用户服务托管，两条启动路径会起两个实例）。`settings.on`（Lua 模式下带 `_args` 的键渲染成 `hl.on(...)`）只在 `hl.on("hyprland.start")` 里 exec polkit 认证代理与 fcitx5（分别按 `desktop.polkitAgent` / `i18n.inputMethod` 推导，与 niri 生成器同源）；`hyprland.apps.{browser,editor,powerMenu}` 设 null 则跳过对应绑定；HM 生成 `~/.config/hypr/hyprland.lua` |
 | `niri.nix` | Niri 配置入口（KDL 文本由 `niri-config.nix` 生成；Home Manager 无 wayland.windowManager.niri 模块，用 xdg.configFile 落到 `~/.config/niri/config.kdl`）。喂入配色、`niri.apps` 应用命令、polkit 代理、显示器，以及按 `i18n.inputMethod` 推导的 fcitx5 `spawn-at-startup`；桌面 Shell 交给 systemd 用户服务，不在这里 spawn |
-| `niri-config.nix` | Niri KDL 文本生成器（纯函数）：HM 用主机真实配置喂它；`flake.nix` 的 `checks.niri-config` 用 `lib/niri-check-args.nix` 里那套 demo 取值生成同一形态的文本再 `niri validate`。两份参数没有编译期联动，改 demo 取值时要同步改该文件 |
+| `niri-config.nix` | Niri KDL 文本生成器（纯函数）：HM 用主机真实配置喂它；`checks.<host>-niri-config` 校验的就是这份文本（见 `lib/checks/niri.nix`），不存在参数副本 |
 | `theme-gtk.nix` | 用户级主题（GTK/图标，无条件导入） |
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
 | `theme-niri.nix` | Niri 窗口配色（`xdg.configFile."niri/config.kdl"` 追加 `general { accent = ...; inactive_window_opacity = ... }` KDL 块，与 `niri.nix` 同一 configFile 深层合并；laptop 主机导入） |
@@ -309,7 +312,10 @@ flowchart LR
 
 - **nixosConfigurations**: 由 `builtins.readDir` 自动发现 `hosts/*` 子目录生成；仓库预置 demo 主机，用户通过 install.sh 生成新主机
 - **demo 主机 hypervisor 自动适配**: `hosts/demo/configuration.nix` import `modules/hardware/disk-auto.nix`，在 **求值期**（而非运行时）用 `builtins.readFile` 读 DMI (`/sys/class/dmi/id/*`) + `builtins.pathExists` 查 `/dev/vda` `/dev/sda` `/dev/nvme0n1`，自动选对 `disk-qemu.nix`（QEMU/KVM）/ `disk-sata.nix`（VMware SATA + VirtualBox）/ `disk-vmware-nvme.nix`（VMware NVMe）。**为什么不能 mkDefault？** NixOS fileSystems 是纯求值期静态的（不像 qemu-guest-agent 那样可以运行时 systemd 服务自动判断 hypervisor）；disk-auto.nix 等价于在运行前最后一刻做判断。Guest Additions 层（qemu-guest-agent / open-vm-tools / VirtualBox Guest Additions）统一用 mkDefault，在 `modules/services/virtualisation.nix` + `modules/hardware/qemu-guest-agent.nix` 里声明。真实机器用 `nixos-generate-config` 生成 hardware-configuration.nix 会覆盖 disk-auto.nix 的值
-- **checks**: `nix flake check` 自动对所有 `nixosConfigurations` 做 evaluate + build；另外显式定义了 `checks.<system>.niri-config` —— 用 `pkgs.runCommand` 在 `nativeBuildInputs = [ pkgs.niri ]` 下对 `home/common/niri-config.nix` 生成的 KDL 文本跑 `niri validate`，参数取自 `lib/niri-check-args.nix`（demo 实际取值的副本，需手工同步）。新增 checks 时注意 `checks` 的类型是 `attrsOf (attrsOf derivation)`，不是 nixosSystem
+- **checks**: `nix flake check` 自动对所有 `nixosConfigurations` 做 evaluate + build；另外显式定义了 `checks.<system>` attrset，由 `lib/checks/` 按主机生成 —— 入口遍历自动发现的主机，`lib.warn` 提示 hyprland 主机缺 hyprland.lua （warn 挂到 `{ }` 上强制 eval，不会静默消失）。分派规则：
+  - **niri 主机**：产出 `<host>-niri-config` —— 取该主机 HM **真实写出的** `niri/config.kdl` 文本（支持 `.text` / `.source`，仅限声明式路径），用主机自己的 `pkgs.niri` 跑 `niri validate`，校验过的 KDL 落 `$out` 便于 diff
+  - **hyprland 主机**：产出 `<host>-hyprland-config` —— 主检 `Hyprland --verify-config -c <file>`（0.47+ schema 校验），fallback `luac -p`（仅 Lua 语法，失败不阻断 check、stderr 带 WARN）。sandbox 里设 `HOME/XDG_RUNTIME_DIR/XDG_CONFIG_HOME=$TMPDIR` 避免写 store
+  - 注意类型是 `attrsOf (attrsOf derivation)`，不是 nixosSystem；部署路径不读 checks，不受影响
 
 ### 添加新主机
 
@@ -498,9 +504,8 @@ nixConfig = {
 |------|------|------|
 | 系统 | git、wget、curl、tmux、zsh、tree（常装）+ nil、nixpkgs-fmt、highlight（`devTools.enable` 控制） | `modules/system/default.nix` |
 | 用户 | 基础：fastfetch、btop、eza、bat、fzf、fd、ripgrep、zoxide、starship；`devTools.enable` 追加 yazi、dust、duf、tokei、hyperfine、procs、home-manager CLI；`desktop.wallpaperColor.enable` 追加 imagemagick | `home/common/cli.nix` |
-| 桌面 | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、vlc、keepassxc | `home/common/apps.nix` |
+| 桌面 | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、firefox、qutebrowser、vlc、keepassxc | `home/common/apps.nix` |
 | 开发 | clangd、clang-tools、cmake、ninja、gdb、lldb、go、gopls、python3、pyright、rustc、rust-analyzer、rustfmt、cargo | `home/common/dev-lsp.nix` |
-| 办公 | wps-office-cn、nextcloud-client | `home/common/apps.nix` |
 
 ### 字体配置
 
