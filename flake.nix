@@ -145,37 +145,19 @@
     # 下面的 checks 再额外跑一次 niri 配置语法校验。
     # ============================================================
     # checks：niri 配置校验
-    # KDL 文本由 home/common/niri-config.nix 生成，Home Manager 与这里共用
-    # 同一份文本 —— 校验的是实际会写到 ~/.config/niri/config.kdl 的内容。
+    # KDL 文本由 home/common/niri-config.nix 生成；这里用 lib/niri-check-args.nix
+    # 里那套「demo 实际取值」的参数生成同一份文本，再交给 niri validate。
+    # 注意: 参数是 demo 值的副本（方案 A），与 Home Manager 侧没有编译期联动 ——
+    #       demo 改了取值，要同步改 lib/niri-check-args.nix。
     # ============================================================
     checks = lib.genAttrs [ "x86_64-linux" ] (system: let
       pkgs = nixpkgs.legacyPackages.${system};
 
-      niriConfig = import ./home/common/niri-config.nix {
-        inherit lib;
-        accentHex = "#3584e4";
-        inactiveHex = "#3d3d3d";
-        # 校验用「全部 bind 都生成」的最大集合，不依赖具体主机的 null 覆盖
-        # （editor 默认 null，demo 显式设成 "foot -e nvim"）
-        apps = {
-          terminal = "foot";
-          fileManager = "nemo";
-          launcher = "rofi -show drun -replace -i";
-          browser = "firefox";
-          editor = "foot -e nvim";
-          powerMenu = "powermenu";
-        };
-        polkitAgent = "${pkgs.kdePackages.polkit-kde-agent-1}/libexec/polkit-kde-authentication-agent-1";
-        # 输入法自启同样进校验：spawn-at-startup 的 KDL 写法由 niri validate 兜底
-        imeArgs = [ "fcitx5" "-d" ];
-        # 外观项显式写死（不用生成器默认值），避免默认值以后再变动时
-        # check 校验的数值与预期脱节；当前与 niri.nix 默认值一致
-        cornerRadius = 12.0;
-        focusRingWidth = 1.0;
-        borderWidth = 1.0;
-        outputName = "Virtual-1";
-        outputScale = 1.0;
-      };
+      # 参数集中在 lib/niri-check-args.nix（含与 demo 实际配置的逐项对应说明），
+      # 这里不再自带一份硬编码；生成器本身仍是 home/common/niri-config.nix
+      niriConfig = import ./home/common/niri-config.nix (
+        { inherit lib; } // import ./lib/niri-check-args.nix { inherit pkgs; }
+      );
     in {
       niri-config = pkgs.runCommand "niri-config-validate" {
         nativeBuildInputs = [ pkgs.niri ];

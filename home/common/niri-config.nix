@@ -2,7 +2,9 @@
 #
 # 为什么单独一个文件：
 #   Home Manager 用它生成 ~/.config/niri/config.kdl，flake checks 里的
-#   niri validate 校验同一份文本。若校验的是手抄副本，等于没校验。
+#   niri validate 也校验它生成的文本（参数来自 lib/niri-check-args.nix，
+#   是 demo 取值的手工副本 —— 方案 A，需同步维护）。
+#   若校验的是另一套手抄的 KDL 副本，等于没校验。
 #
 # 参数只有标量/字符串，不引入 attrs 类型 option（原因见 theme-options.nix）：
 #   accentHex / inactiveHex — 跨层共享主色
