@@ -270,22 +270,10 @@ EOF
         mv -f "${noctalia_colors}.tmp" "$noctalia_colors"
         success "Noctalia 配色已更新"
     fi
-    
-    # 更新 DMS-Shell 配色
-    if [ -d "${HOME}/.config/dms-shell" ]; then
-        cat > "${HOME}/.config/dms-shell/colors.conf" << EOF
-# 自动生成的 pywal 配色
-[colors]
-background = $background
-foreground = $foreground
-accent = $color2
-primary = $color4
-secondary = $color5
-warning = $color3
-error = $color1
-EOF
-        success "DMS-Shell 配色已更新"
-    fi
+
+    # DMS 不写：dms-shell 并没有 ~/.config/dms-shell/colors.conf 这种约定
+    # （包内是 share/quickshell/dms，动态取色走它自己的 matugen 链路），
+    # 路径未经验证，故删除而不是继续瞎写。
 }
 
 # ============== 更新 Neovim 配置 ==============

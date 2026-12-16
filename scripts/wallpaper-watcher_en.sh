@@ -57,9 +57,10 @@ get_current_wallpaper() {
     fi
     
     # Try common config files
+    # Noctalia is not listed: it keeps its wallpaper in its own settings.json (JSON)
+    # and manages it itself, so there is nothing for this watcher to read
     local config_files=(
         "${HOME}/.config/hypr/hyprpaper.conf"
-        "${HOME}/.config/noctalia-shell/config.conf"
         "${HOME}/.config/DankMaterialShell/config.conf"
         "${HOME}/.config/sway/config"
     )
@@ -165,32 +166,42 @@ update_shell_colors() {
     
     source "${WAL_CACHE}/colors.sh"
     
-    # Update Noctalia-Shell colors
-    if [ -d "${HOME}/.config/noctalia-shell" ]; then
-        cat > "${HOME}/.config/noctalia-shell/colors.conf" << EOF
-background=$background
-foreground=$foreground
-accent=$color2
-primary=$color4
-secondary=$color5
-warning=$color3
-error=$color1
+    # Update Noctalia colors
+    # Noctalia (4.7.6 as pinned in the flake) reads $XDG_CONFIG_HOME/noctalia/colors.json:
+    # Commons/Color.qml watches it via FileView + watchChanges, so writing reloads live.
+    # The old ~/.config/noctalia-shell/colors.conf was wrong in both directory and format
+    # and never took effect.
+    local noctalia_dir="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
+    if [ -d "$noctalia_dir" ]; then
+        local noctalia_colors="$noctalia_dir/colors.json"
+        # Write to a temp file and mv: FileView is watchChanges + 200ms debounce,
+        # so overwriting in place can make it read a half-written JSON
+        cat > "${noctalia_colors}.tmp" << EOF
+{
+  "mPrimary": "$color4",
+  "mOnPrimary": "$background",
+  "mSecondary": "$color5",
+  "mOnSecondary": "$background",
+  "mTertiary": "$color6",
+  "mOnTertiary": "$background",
+  "mError": "$color1",
+  "mOnError": "$background",
+  "mSurface": "$background",
+  "mOnSurface": "$foreground",
+  "mSurfaceVariant": "$color0",
+  "mOnSurfaceVariant": "$color7",
+  "mOutline": "$color8",
+  "mShadow": "$background",
+  "mHover": "$color0",
+  "mOnHover": "$foreground"
+}
 EOF
+        mv -f "${noctalia_colors}.tmp" "$noctalia_colors"
     fi
-    
-    # Update DMS-Shell colors
-    if [ -d "${HOME}/.config/dms-shell" ]; then
-        cat > "${HOME}/.config/dms-shell/colors.conf" << EOF
-[colors]
-background = $background
-foreground = $foreground
-accent = $color2
-primary = $color4
-secondary = $color5
-warning = $color3
-error = $color1
-EOF
-    fi
+
+    # No DMS writing: dms-shell has no such ~/.config/dms-shell/colors.conf convention
+    # (the package installs share/quickshell/dms and does dynamic theming through its
+    # own matugen pipeline). The path was never verified, so it is dropped altogether.
 }
 
 # Main loop

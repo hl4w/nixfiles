@@ -43,8 +43,6 @@ in
       cursor = {
         style = "beam";
         blink = "no";   # VM 里闪烁光标晃眼，也省一点重绘
-        # 两个值：光标自身颜色、光标下文字颜色
-        color = "${accent} 1e1e2e";
       };
 
       colors-dark = {
@@ -68,6 +66,12 @@ in
         bright5 = "f5c2e7";
         bright6 = "94e2d5";
         bright7 = "a6adc8";
+
+        # 光标颜色属于**颜色段**：foot 1.27 的 [cursor] 段只有 style / blink /
+        # beam-thickness / hide-when-typing 等形状项，没有 color 键
+        # （写在 [cursor] 里会报 "not a valid option: color"）。
+        # 若某个版本仍报 cursor 键非法，删掉这一行即可，光标会回落到前景色。
+        cursor = accent;
 
         # 选中文本用统一强调色，和 niri 焦点环 / SDDM 表单底同源
         selection-foreground = "1e1e2e";

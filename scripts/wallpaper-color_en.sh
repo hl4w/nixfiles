@@ -272,22 +272,10 @@ EOF
         mv -f "${noctalia_colors}.tmp" "$noctalia_colors"
         success "Noctalia colors updated"
     fi
-    
-    # Update DMS-Shell colors
-    if [ -d "${HOME}/.config/dms-shell" ]; then
-        cat > "${HOME}/.config/dms-shell/colors.conf" << EOF
-# Auto-generated pywal colors
-[colors]
-background = $background
-foreground = $foreground
-accent = $color2
-primary = $color4
-secondary = $color5
-warning = $color3
-error = $color1
-EOF
-        success "DMS-Shell colors updated"
-    fi
+
+    # No DMS writing: dms-shell has no such ~/.config/dms-shell/colors.conf convention
+    # (the package installs share/quickshell/dms and does dynamic theming through its
+    # own matugen pipeline). The path was never verified, so it is dropped altogether.
 }
 
 # ============== Update Neovim Config ==============

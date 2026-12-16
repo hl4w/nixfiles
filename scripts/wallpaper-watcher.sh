@@ -57,9 +57,10 @@ get_current_wallpaper() {
     fi
     
     # 尝试从常见配置文件获取
+    # Noctalia 不在此列：它把壁纸存在自己的 settings.json（JSON）里，
+    # 由 shell 自己管理，这里读不到也不该读
     local config_files=(
         "${HOME}/.config/hypr/hyprpaper.conf"
-        "${HOME}/.config/noctalia-shell/config.conf"
         "${HOME}/.config/DankMaterialShell/config.conf"
         "${HOME}/.config/sway/config"
     )
@@ -164,32 +165,41 @@ update_shell_colors() {
     
     source "${WAL_CACHE}/colors.sh"
     
-    # 更新 Noctalia-Shell 配色
-    if [ -d "${HOME}/.config/noctalia-shell" ]; then
-        cat > "${HOME}/.config/noctalia-shell/colors.conf" << EOF
-background=$background
-foreground=$foreground
-accent=$color2
-primary=$color4
-secondary=$color5
-warning=$color3
-error=$color1
+    # 更新 Noctalia 配色
+    # Noctalia（flake 锁定的 4.7.6）真正读的是 $XDG_CONFIG_HOME/noctalia/colors.json：
+    # Commons/Color.qml 用 FileView + watchChanges 监听它，写入即热重载。
+    # 旧的 ~/.config/noctalia-shell/colors.conf 目录名和格式都不对，从来没生效过。
+    local noctalia_dir="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
+    if [ -d "$noctalia_dir" ]; then
+        local noctalia_colors="$noctalia_dir/colors.json"
+        # 先写临时文件再 mv：FileView 是 watchChanges + 200ms 防抖，
+        # 原地覆盖可能被读到半截 JSON
+        cat > "${noctalia_colors}.tmp" << EOF
+{
+  "mPrimary": "$color4",
+  "mOnPrimary": "$background",
+  "mSecondary": "$color5",
+  "mOnSecondary": "$background",
+  "mTertiary": "$color6",
+  "mOnTertiary": "$background",
+  "mError": "$color1",
+  "mOnError": "$background",
+  "mSurface": "$background",
+  "mOnSurface": "$foreground",
+  "mSurfaceVariant": "$color0",
+  "mOnSurfaceVariant": "$color7",
+  "mOutline": "$color8",
+  "mShadow": "$background",
+  "mHover": "$color0",
+  "mOnHover": "$foreground"
+}
 EOF
+        mv -f "${noctalia_colors}.tmp" "$noctalia_colors"
     fi
-    
-    # 更新 DMS-Shell 配色
-    if [ -d "${HOME}/.config/dms-shell" ]; then
-        cat > "${HOME}/.config/dms-shell/colors.conf" << EOF
-[colors]
-background = $background
-foreground = $foreground
-accent = $color2
-primary = $color4
-secondary = $color5
-warning = $color3
-error = $color1
-EOF
-    fi
+
+    # DMS 不写：dms-shell 并没有 ~/.config/dms-shell/colors.conf 这种约定
+    # （包内是 share/quickshell/dms，动态取色走它自己的 matugen 链路），
+    # 路径未经验证，故删除而不是继续瞎写。
 }
 
 # 主循环
