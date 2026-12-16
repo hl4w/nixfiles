@@ -921,9 +921,23 @@ fi
 #   全都不会触发。只有 toplevel 会把整棵模块树走一遍。
 #
 # 为什么用 .drvPath 而不是 nix build：
-#   只 instantiate（求值 + 生成推导图），不做 realisation（下载/编译），
-#   秒级到十几秒；而紧接着的 nixos-install / nixos-rebuild 本来就要做同一件事，
-#   等于零额外工作、只是把失败提前了。
+#   只 instantiate（求值 + 生成推导图），不做 realisation（下载/编译）。
+#
+# ── 为什么这里必须 timeout + </dev/null（实机踩过：会无限阻塞）───────────
+# 1. 首次求值要先把 flake 输入（github:nixpkgs / github:home-manager）拉到本地。
+#    setup-disk.sh 是「刚 clone 完仓库就调本脚本」，此时 nix 从未拉过这些输入；
+#    国内访问 github 不通时会卡在 TCP 重试上，表现就是「一直不动」。
+#    → timeout 给等待设上限，超时按「跳过」处理，绝不让装机死在这里。
+# 2. flake.nix 里有 nixConfig.substituters。以非 trusted user 求值时，nix 会在
+#    stdin 上问 “do you want to allow configuration setting 'substituters' …”。
+#    若 stdin 是 setup-disk.sh 继承下来的管道/TTY 且一直开着，就永远等不到回答。
+#    → </dev/null 让任何交互拿到 EOF 直接走默认值；
+#      --option accept-flake-config true 更进一步，直接不触发这个确认。
+# 3. 原来把 stderr 也一起塞进 $( … ) 是致命的：nix 的下载进度、警告、那句确认
+#    全走 stderr，被捕获后既看不见也无法回答，故障表现成「连输出都没有」。
+#    → 现在只捕获 stdout（drvPath），stderr 直通终端，进度和错误实时可见。
+EVAL_TIMEOUT="${EVAL_TIMEOUT:-120}"
+
 validate_host_config() {
     if [ ! -f "$HOST_HW" ]; then
         info "跳过 eval 验证：$HOST_HW 不存在"
@@ -933,22 +947,46 @@ validate_host_config() {
         return 0
     fi
 
-    info "eval 验证 $FLAKE_NAME（只 instantiate，不构建）..."
-    local out
-    if out=$("${NIX[@]}" eval --raw \
-        ".#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath" 2>&1); then
+    # timeout 在 NixOS 安装介质上由 coreutils 提供；万一没有就退化为不限时，
+    # 仍然保留 </dev/null（那是防阻塞的关键），并明确提示用户可以 Ctrl-C。
+    local to=()
+    if command -v timeout >/dev/null 2>&1; then
+        to=(timeout -k 5 "$EVAL_TIMEOUT")
+    else
+        warn "未找到 timeout 命令，本次 eval 不设时间上限（可 Ctrl-C 中断）"
+    fi
+
+    info "eval 验证 $FLAKE_NAME（只 instantiate；首次可能要先下载 flake 输入，最多等待 ${EVAL_TIMEOUT}s）..."
+
+    # stdout 捕获（drvPath），stderr 直通终端；stdin 隔离到 /dev/null
+    local out rc=0
+    out=$("${to[@]}" "${NIX[@]}" eval --raw --no-write-lock-file \
+        --option accept-flake-config true \
+        ".#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath" \
+        </dev/null) || rc=$?
+
+    if [ "$rc" -eq 0 ]; then
         info "✅ eval 通过: $out"
         return 0
     fi
 
-    # 不阻断的三个理由：
-    #   1. 硬件配置可能是用户按自己机器手改的，脚本无权判定它错；
-    #   2. Live ISO 的 substituters 可能不全，失败也可能只是网络 / metadata；
-    #   3. 本脚本的职责是「生成配置」，阻断会把用户卡在无法自助解决的错误上。
-    warn "❌ eval 未通过（不阻断，原文如下）:"
-    printf '%s\n' "$out" | sed 's/^/    /'
+    # 超时 ≠ 配置错误。必须分开提示，否则用户会去翻根本不存在的语法错误。
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+        warn "⏱  eval 超时（${EVAL_TIMEOUT}s）—— 已跳过，继续安装（不阻断）"
+        warn "   最常见原因：首次求值要从 github 拉 nixpkgs / home-manager 的 flake 输入，"
+        warn "   网络不通时会一直卡住（本仓库文档也记录过 github 在国内不可达）。"
+        warn "   这不是配置错误。可选后续动作："
+        warn "     nix flake metadata                       # 先把 flake 输入预取到本地"
+        warn "     nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
+        warn "   或放宽上限重跑：EVAL_TIMEOUT=600 再执行本步骤"
+        return 1
+    fi
+
+    # 非超时失败：stderr 已经在终端上原样打印过了，这里不再重复贴一份。
+    warn "❌ eval 失败（退出码 $rc，不阻断）—— 错误原文见上方 nix 输出"
     warn "   排查建议: 若刚执行过 nix flake update，先排除镜像 / metadata 问题；"
-    warn "   否则按上面的错误定位到具体模块，改完重跑上面那条 nix eval 即可。"
+    warn "   否则按上面的报错定位到具体模块，修好后重跑："
+    warn "     nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
     return 1
 }
 

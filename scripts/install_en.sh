@@ -929,10 +929,26 @@ fi
 #   never surface. Only toplevel walks the whole module tree.
 #
 # Why .drvPath instead of nix build:
-#   Instantiate only (evaluate + emit the derivation graph), no realisation
-#   (no downloads, no compiling). Seconds rather than minutes — and the
-#   nixos-install / nixos-rebuild right after does the very same work anyway,
-#   so this costs nothing extra, it only surfaces failures earlier.
+#   Instantiate only (evaluate + emit the derivation graph), no realisation.
+#
+# ── Why timeout + </dev/null are mandatory here (it hung for real) ───────────
+# 1. The first evaluation has to fetch the flake inputs (github:nixpkgs,
+#    github:home-manager) into the local store. setup-disk.sh calls this script
+#    right after cloning the repo, so nix has never fetched them; when github is
+#    unreachable it sits in TCP retries and looks like a freeze.
+#    → timeout bounds the wait and treats expiry as "skip", never blocking.
+# 2. flake.nix sets nixConfig.substituters. Evaluated as an untrusted user, nix
+#    asks on stdin "do you want to allow configuration setting 'substituters'…".
+#    If stdin is an inherited pipe/TTY that stays open, that answer never comes.
+#    → </dev/null gives any prompt an immediate EOF;
+#      --option accept-flake-config true avoids triggering the prompt at all.
+# 3. Capturing stderr inside $( … ) was the fatal part: downloads, warnings and
+#    that prompt all go to stderr, so they were invisible and unanswerable —
+#    the failure looked like "no output at all".
+#    → now only stdout (the drvPath) is captured; stderr goes straight to the
+#      terminal so progress and errors are visible live.
+EVAL_TIMEOUT="${EVAL_TIMEOUT:-120}"
+
 validate_host_config() {
     if [ ! -f "$HOST_HW" ]; then
         info "Skipping eval check: $HOST_HW does not exist"
@@ -943,25 +959,49 @@ validate_host_config() {
         return 0
     fi
 
-    info "Evaluating $FLAKE_NAME (instantiate only, no build)..."
-    local out
-    if out=$("${NIX[@]}" eval --raw \
-        ".#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath" 2>&1); then
+    # timeout comes from coreutils on the NixOS ISO; if missing, fall back to an
+    # unbounded run but keep </dev/null (that is the part that prevents blocking).
+    local to=()
+    if command -v timeout >/dev/null 2>&1; then
+        to=(timeout -k 5 "$EVAL_TIMEOUT")
+    else
+        warn "timeout command not found; running without a time limit (Ctrl-C to abort)"
+    fi
+
+    info "Evaluating $FLAKE_NAME (instantiate only; first run may fetch flake inputs, up to ${EVAL_TIMEOUT}s)..."
+
+    # stdout is captured (the drvPath), stderr goes straight to the terminal,
+    # stdin is isolated from whatever setup-disk.sh inherited.
+    local out rc=0
+    out=$("${to[@]}" "${NIX[@]}" eval --raw --no-write-lock-file \
+        --option accept-flake-config true \
+        ".#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath" \
+        </dev/null) || rc=$?
+
+    if [ "$rc" -eq 0 ]; then
         info "✅ eval OK: $out"
         return 0
     fi
 
-    # Three reasons this must not block the install:
-    #   1. the hardware config may be hand-edited for this machine — the script
-    #      is in no position to declare it wrong;
-    #   2. substituters on a live ISO may be incomplete, so the failure can be
-    #      network / metadata rather than the config;
-    #   3. this script's job is to generate config, and blocking would strand the
-    #      user on an error they cannot self-serve.
-    warn "❌ eval failed (not blocking, original output below):"
-    printf '%s\n' "$out" | sed 's/^/    /'
+    # A timeout is NOT a config error — they must be reported differently, or the
+    # user goes hunting for syntax errors that do not exist.
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+        warn "⏱  eval timed out after ${EVAL_TIMEOUT}s — skipping, install continues"
+        warn "   Most likely cause: the first evaluation is fetching nixpkgs /"
+        warn "   home-manager flake inputs from github, which hangs when unreachable"
+        warn "   (this repo's docs also record github being blocked in China)."
+        warn "   This is not a config error. Optional follow-ups:"
+        warn "     nix flake metadata                       # pre-fetch the inputs"
+        warn "     nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
+        warn "   Or raise the limit and re-run: EVAL_TIMEOUT=600"
+        return 1
+    fi
+
+    # Non-timeout failure: stderr was already printed verbatim above.
+    warn "❌ eval failed (exit code $rc, not blocking) — see the nix output above"
     warn "   If you just ran nix flake update, rule out mirror / metadata issues first;"
-    warn "   otherwise follow the error above, fix the module, and re-run that nix eval."
+    warn "   otherwise follow the error, fix the module, then re-run:"
+    warn "     nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
     return 1
 }
 

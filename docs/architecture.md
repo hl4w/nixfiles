@@ -649,7 +649,11 @@ bind = [
 
 全新安装（NixOS ISO 环境，需 root）：`setup-disk.sh` 会在挂载目标磁盘后自动把仓库克隆到 `/mnt/etc/nixos`，并以 `-y` 模式调用 `install.sh` 生成主机配置、生成硬件配置、再做**单主机 eval 验证**（只强制 `config.system.build.toplevel.drvPath`，不构建），最后 `nixos-generate-config --root /mnt` 落盘。
 
-> **单主机 eval 验证为什么是 `.drvPath`**：NixOS 的 option 求值按 option 惰性，强制一个便宜叶子（如 `config.networking.hostName`）只会求值那一个 option，`environment.systemPackages` / `boot.*` / HM 子模块里的错误全都不会触发；只有 `toplevel` 会把整棵模块树走一遍。用 `.drvPath` 而非 `nix build` 是只 instantiate、不 realisation，秒级完成，而紧接着的 `nixos-install` 本来就要做同一件事。失败只 `warn` 并转发原文，不阻断 —— 硬件配置可能缺失、Live ISO 的 substituters 也可能不全，阻断会把用户卡在无法自助解决的错误上。全仓库体检保留为可选（`nix flake check --no-build`，加 `--no-build` 是为了不去 build checks、把 niri / Hyprland 闭包拖进 Live ISO）。
+> **单主机 eval 验证为什么是 `.drvPath`**：NixOS 的 option 求值按 option 惰性，强制一个便宜叶子（如 `config.networking.hostName`）只会求值那一个 option，`environment.systemPackages` / `boot.*` / HM 子模块里的错误全都不会触发；只有 `toplevel` 会把整棵模块树走一遍。用 `.drvPath` 而非 `nix build` 是只 instantiate、不 realisation，而紧接着的 `nixos-install` 本来就要做同一件事。
+>
+> **为什么这条命令必须带 `timeout` 和 `</dev/null`**（早期版本漏了，实机会无限卡住）：首次求值要先把 `github:nixpkgs` / `github:home-manager` 拉进本地 store，`setup-disk.sh` 刚 clone 完就调用本脚本，此时 `nix` 从未拉过这些输入，github 不可达时就卡在 TCP 重试上；同时 `flake.nix` 的 `nixConfig.substituters` 在非 trusted user 下会在 stdin 上要求确认。所以：`timeout -k 5 120`（`EVAL_TIMEOUT` 可覆盖）、`</dev/null` 隔离 stdin、`--option accept-flake-config true` 直接不触发该确认、`--no-write-lock-file` 不碰锁文件。**超时按「跳过」处理并与失败分开提示**——超时不是配置错误，不能让用户去翻不存在的语法问题。失败与超时都只 `warn`，绝不阻断：硬件配置可能缺失、Live ISO 的 substituters 也可能不全。另外只捕获 stdout（drvPath），stderr 直通终端——否则下载进度和那句确认会被 `$( … )` 吞掉，故障表现成「完全没有输出」。
+>
+> 全仓库体检保留为可选（`nix flake check --no-build`，加 `--no-build` 是为了不去 build checks、把 niri / Hyprland 闭包拖进 Live ISO）。
 
 仓库 `flake.lock` 已入库（对应 v0.1.0 固定版本），无需额外锁定。用户只需检查生成的硬件配置后执行 `nixos-install`。
 
