@@ -446,8 +446,8 @@ sudo ./setup-disk.sh -c /dev/nvme0n1 my-hostname myuser</code></pre></div>
           <thead><tr><th>参数</th><th>说明</th><th>可选值 / 默认</th></tr></thead>
           <tbody>
             <tr><td><code>-T</code></td><td>主机类型</td><td><code>desktop</code>（默认）/ <code>laptop</code> / <code>server</code></td></tr>
-            <tr><td><code>-W</code></td><td>窗口管理器</td><td><code>hyprland</code>（默认）/ <code>niri</code>；server 时不启用</td></tr>
-            <tr><td><code>-S</code></td><td>桌面 Shell</td><td><code>dms</code>（默认）/ <code>noctalia</code>；server 时不启用</td></tr>
+            <tr><td><code>-W</code></td><td>窗口管理器</td><td><code>niri</code>（默认）/ <code>hyprland</code>；server 时不启用</td></tr>
+            <tr><td><code>-S</code></td><td>桌面 Shell</td><td><code>noctalia</code>（默认）/ <code>dms</code>；server 时不启用</td></tr>
             <tr><td><code>-c</code></td><td>跳过磁盘加密</td><td>布尔；默认加密</td></tr>
             <tr><td><code>-y</code></td><td>非交互模式</td><td>自动确认所有提示，CI / 自动化场景用</td></tr>
           </tbody>
@@ -611,8 +611,8 @@ sudo nixos-rebuild switch --generation &lt;number&gt;
   dayStart = 6;
   nightStart = 18;
 };
-desktop.shell = "dms";   // dms / noctalia
-desktop.windowManager = "hyprland";  // hyprland / niri
+desktop.shell = "noctalia";   // 必填: noctalia / dms
+desktop.windowManager = "niri";  // 必填: niri / hyprland
 desktop.hostType = "desktop";        // desktop / laptop / server
 desktop.polkitAgent = "kde";         // kde / hyprland</code></pre></div>
 

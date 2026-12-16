@@ -20,10 +20,10 @@ Flakes provide reproducible builds, better dependency management, and a cleaner 
 - **DMS Shell**: Lightweight desktop shell (module: `programs.dms-shell`, configured in `shell-dms.nix`)
 - **Noctalia Shell**: Modern desktop integration shell (configured in `shell-noctalia.nix`)
 
-Both are Wayland shells. Select one in the host configuration via `desktop.shell`:
+Both are Wayland shells. Select one in the host configuration via `desktop.shell` (required, no default):
 
 ```nix
-desktop.shell = "dms";     // or "noctalia"
+desktop.shell = "noctalia"; // required; or "dms"
 ```
 
 ## Installation
@@ -269,7 +269,7 @@ Both are enabled via official NixOS modules:
 
 **Noctalia Shell**: `modules/desktops/shell-noctalia.nix` uses `programs.noctalia-shell.enable = true`. Ensure `services.upower.enable = true` (required by Noctalia v4).
 
-Select which shell to use in the host configuration:
+Select which shell to use in the host configuration (required, no default):
 
 ```nix
 // hosts/<hostname>/configuration.nix

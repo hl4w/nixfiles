@@ -216,8 +216,8 @@ sudo ./setup-disk.sh -c /dev/nvme0n1 my-hostname myuser</code></pre>
           <thead><tr><th>Flag</th><th>Description</th><th>Values / default</th></tr></thead>
           <tbody>
             <tr><td><code>-T</code></td><td>Host type</td><td><code>desktop</code> (default) / <code>laptop</code> / <code>server</code></td></tr>
-            <tr><td><code>-W</code></td><td>Window manager</td><td><code>hyprland</code> (default) / <code>niri</code>; skipped on server</td></tr>
-            <tr><td><code>-S</code></td><td>Desktop shell</td><td><code>dms</code> (default) / <code>noctalia</code>; skipped on server</td></tr>
+            <tr><td><code>-W</code></td><td>Window manager</td><td><code>niri</code> (default) / <code>hyprland</code>; skipped on server</td></tr>
+            <tr><td><code>-S</code></td><td>Desktop shell</td><td><code>noctalia</code> (default) / <code>dms</code>; skipped on server</td></tr>
             <tr><td><code>-c</code></td><td>Skip disk encryption</td><td>boolean; encrypted by default</td></tr>
             <tr><td><code>-y</code></td><td>Non-interactive mode</td><td>auto-confirms all prompts; for CI / automation</td></tr>
           </tbody>
@@ -366,8 +366,8 @@ sudo nixos-rebuild switch --generation &lt;number&gt;
       <h3>Host-specific config options</h3>
       <p>Edit <code>hosts/&lt;hostname&gt;/configuration.nix</code>:</p>
       <pre><code>desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
-desktop.shell = "dms";                  // dms / noctalia
-desktop.windowManager = "hyprland";     // hyprland / niri
+desktop.shell = "noctalia";                  // required: noctalia / dms
+desktop.windowManager = "niri";     // required: niri / hyprland
 desktop.hostType = "desktop";           // desktop / laptop / server
 desktop.polkitAgent = "kde";             // kde / hyprland</code></pre>
       <h3>Add fonts</h3>

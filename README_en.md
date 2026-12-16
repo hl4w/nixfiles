@@ -129,7 +129,7 @@ cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 
 # 2. Generate host config
-./scripts/install.sh
+chmod +x scripts/install.sh && sudo ./scripts/install.sh
 
 # 3. Deploy
 sudo nixos-rebuild switch --flake .#<hostname>
@@ -140,8 +140,8 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | Category | Components | Layer | Config Location |
 |:---|:---|:---|:---|
 | Display manager | SDDM + sddm-astronaut | System | `modules/desktops/sddm.nix` |
-| Window manager | Hyprland · Niri | System (overridable per host) | `modules/desktops/hyprland.nix` / `niri.nix` · **Host** `desktop.windowManager = ...` |
-| Desktop shell | Noctalia · DMS Shell | System (overridable per host) | `modules/desktops/shell-noctalia.nix` · **Host** `desktop.shell = ...` |
+| Window manager | Niri · Hyprland (host must choose one) | System (overridable per host) | `modules/desktops/hyprland.nix` / `niri.nix` · **Host** `desktop.windowManager = ...` |
+| Desktop shell | Noctalia · DMS Shell (host must choose one) | System (overridable per host) | `modules/desktops/shell-noctalia.nix` · **Host** `desktop.shell = ...` |
 | Terminal emulator | foot · kitty · alacritty | User | `home/common/apps.nix` |
 | Shell | zsh · bash + Starship | User | `home/common/shell.nix` |
 | Editors / IDE | Neovim | User | `home/common/editor.nix` |

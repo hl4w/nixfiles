@@ -443,8 +443,8 @@ The desktop configuration module `modules/desktops/desktop.nix` supports dynamic
 - **Configuration Options**:
   ```nix
   desktop = {
-    windowManager = "hyprland";    # Options: "hyprland" or "niri"
-    shell = "dms";                 # Options: "dms" or "noctalia"
+    windowManager = "niri";        # Required (no default): "niri" or "hyprland"
+    shell = "noctalia";            # Required (no default): "noctalia" or "dms"
     enableInputMethod = true;      # Enable input method
     inputMethodEngine = "wowtype"; # Options: "wowtype" (full) or "pinyin" (minimal)
     polkitAgent = "kde";           # Options: "kde" or "hyprland"

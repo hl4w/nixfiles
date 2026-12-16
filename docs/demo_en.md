@@ -32,7 +32,7 @@ demo is a repo-prebuilt host — `hosts/demo/configuration.nix` already sets `de
 | `setup-disk.sh ... demo demo` (no extra flags) | Disk encryption only | Repo preset: niri + noctalia | ✅ Preserved |
 | `setup-disk.sh ... demo demo -W hyprland -S dms` | Disk encryption only | User-specified: hyprland + dms | ✅ Preserved (patches desktop fields only) |
 | `setup-disk.sh ... demo demo -W hyprland` | Disk encryption only | hyprland + repo shell (noctalia) | ✅ Preserved |
-| `setup-disk.sh ... demo demo -f -W hyprland -S dms` | Full interaction (desktop + password) | User-specified: hyprland + dms | ❌ Lost (full rewrite, becomes regular host defaults) |
+| `setup-disk.sh ... demo demo -f -W hyprland -S dms` | Full interaction (desktop + password) | User-specified: hyprland + dms | ❌ Lost (full rewrite, uses the combination given on the command line instead of the demo preset) |
 | `install.sh -y -H demo -U demo` (non-interactive, no desktop flags) | None | Repo preset: niri + noctalia | ✅ Preserved |
 | `install.sh -y -H demo -U demo -W hyprland -S dms` | None | Patched: hyprland + dms | ✅ Preserved |
 | `install.sh -H demo -U demo` (interactive mode) | Skips host type / WM / Shell / polkit prompts; password only (or inherits repo preset) | Repo preset: niri + noctalia | ✅ Preserved |

@@ -32,7 +32,7 @@ demo 是仓库预置主机，`hosts/demo/configuration.nix` 里已写好 `deskto
 | `setup-disk.sh ... demo demo`（无额外参数） | 仅磁盘加密密码 | 仓库预置：niri + noctalia | ✅ 保留 |
 | `setup-disk.sh ... demo demo -W hyprland -S dms` | 仅磁盘加密密码 | 用户指定：hyprland + dms | ✅ 保留（仅 patch desktop 字段） |
 | `setup-disk.sh ... demo demo -W hyprland` | 仅磁盘加密密码 | hyprland + 仓库 shell (noctalia) | ✅ 保留 |
-| `setup-disk.sh ... demo demo -f -W hyprland -S dms` | 完整交互（桌面 + 密码） | 用户指定：hyprland + dms | ❌ 丢失（全量重写，变成正式主机默认值） |
+| `setup-disk.sh ... demo demo -f -W hyprland -S dms` | 完整交互（桌面 + 密码） | 用户指定：hyprland + dms | ❌ 丢失（全量重写，改用参数指定的组合，不再保留 demo 预置） |
 | `install.sh -y -H demo -U demo`（非交互，无桌面参数） | 无 | 仓库预置：niri + noctalia | ✅ 保留 |
 | `install.sh -y -H demo -U demo -W hyprland -S dms` | 无 | patch 后：hyprland + dms | ✅ 保留 |
 | `install.sh -H demo -U demo`（交互模式） | 跳过主机类型/WM/Shell/polkit 提示，仅需密码（或沿用仓库预置密码） | 仓库预置：niri + noctalia | ✅ 保留 |

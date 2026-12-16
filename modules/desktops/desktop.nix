@@ -1,6 +1,6 @@
 # 桌面环境配置模块
 # 支持动态选择窗口管理器和桌面 shell
-{ pkgs, lib, config, ... }:
+{ pkgs, lib, config, options, ... }:
 
 let
   cfg = config.desktop;
@@ -8,16 +8,20 @@ in
 
 {
   options.desktop = {
+    # 这两个 option 故意不设默认值：必须由主机配置显式声明。
+    #   - install.sh 生成的主机配置总会写入（不依赖默认值）
+    #   - 模板 templates/host-template 里也写死
+    # 不给默认值是为了让「漏写」在 eval 期直接失败，而不是静默跑成某个组合
+    # （例如以为自己是 hyprland，实际 NixOS 侧跑了 niri）。
+    # 漏写时的报错见下方 assertions（用 options.*.isDefined 探测）。
     windowManager = lib.mkOption {
       type = lib.types.enum [ "hyprland" "niri" ];
-      default = "hyprland";
-      description = "选择窗口管理器";
+      description = "窗口管理器，必填：\"niri\" 或 \"hyprland\"（无默认值）";
     };
 
     shell = lib.mkOption {
       type = lib.types.enum [ "dms" "noctalia" ];
-      default = "dms";
-      description = "选择桌面 shell";
+      description = "桌面 shell，必填：\"noctalia\" 或 \"dms\"（无默认值）";
     };
 
     enableInputMethod = lib.mkOption {
@@ -59,6 +63,34 @@ in
     # 不读 osConfig 的 assertions，因此不会形成求值环。
     assertions =
       let
+        # ==================== 必填项（无默认值） ====================
+        # 只读 options.*.isDefined，绝不能读 config.*：option 未定义时读 config.*
+        # 会先抛 "is used but not defined"，这些友好报错就永远显示不出来。
+        # assertions 在 system.build.toplevel 最外层先求值，因此这条会优先于
+        # 各模块 mkIf 里对同一 option 的读取。
+        mandatoryAssertions = [
+          {
+            assertion = options.desktop.windowManager.isDefined;
+            message = ''
+              本主机没有设置 desktop.windowManager —— 该选项没有默认值，必须显式声明。
+              请在 hosts/你的主机名/configuration.nix 里二选一：
+
+                desktop.windowManager = "niri";       # Niri（仓库 demo 使用的组合）
+                desktop.windowManager = "hyprland";   # Hyprland
+            '';
+          }
+          {
+            assertion = options.desktop.shell.isDefined;
+            message = ''
+              本主机没有设置 desktop.shell —— 该选项没有默认值，必须显式声明。
+              请在 hosts/你的主机名/configuration.nix 里二选一：
+
+                desktop.shell = "noctalia";   # Noctalia（仓库 demo 使用的组合）
+                desktop.shell = "dms";        # DMS Shell
+            '';
+          }
+        ];
+
         hmUsers = if config ? home-manager then config.home-manager.users else { };
         users = lib.attrNames hmUsers;
 
@@ -114,7 +146,9 @@ in
             # 只检查该用户实际 import 了的 WM 模块（option 不存在时跳过）
             (lib.filter (wm: builtins.hasAttr wm (hm u)) [ "niri" "hyprland" ]));
       in
-      lib.concatMap pywalAssertions users ++ lib.concatMap editorAssertions users;
+      mandatoryAssertions
+      ++ lib.concatMap pywalAssertions users
+      ++ lib.concatMap editorAssertions users;
 
     # dconf：Home Manager 的 dconf.settings（例如 nemo 的鼠标侧键开关）需要
     # 系统层启用 dconf 服务，否则 GSettings 没有后端，那些配置不会落地。

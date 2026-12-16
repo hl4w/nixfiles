@@ -129,7 +129,7 @@ cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 
 # 2. 生成主机配置
-./scripts/install.sh
+chmod +x scripts/install.sh && sudo ./scripts/install.sh
 
 # 3. 部署
 sudo nixos-rebuild switch --flake .#<hostname>
@@ -140,8 +140,8 @@ sudo nixos-rebuild switch --flake .#<hostname>
 | 分类 | 组件 | 层级 | 配置位置 |
 |:---|:---|:---|:---|
 | 显示管理器 | SDDM + sddm-astronaut | 系统级 | `modules/desktops/sddm.nix` |
-| 窗口管理器 | Hyprland · Niri（可任选） | 系统级（主机覆盖） | `modules/desktops/hyprland.nix` / `niri.nix` · **主机** `desktop.windowManager = ...` |
-| 桌面 Shell | Noctalia · DMS Shell（可任选） | 系统级（主机覆盖） | `modules/desktops/shell-noctalia.nix` · **主机** `desktop.shell = ...` |
+| 窗口管理器 | Niri · Hyprland（主机必选其一） | 系统级（主机覆盖） | `modules/desktops/hyprland.nix` / `niri.nix` · **主机** `desktop.windowManager = ...` |
+| 桌面 Shell | Noctalia · DMS Shell（主机必选其一） | 系统级（主机覆盖） | `modules/desktops/shell-noctalia.nix` · **主机** `desktop.shell = ...` |
 | 终端模拟器 | foot · kitty · alacritty | 用户级 | `home/common/apps.nix` |
 | Shell | zsh · bash + Starship | 用户级 | `home/common/shell.nix` |
 | 编辑器 / IDE | Neovim | 用户级 | `home/common/editor.nix` |

@@ -20,10 +20,10 @@ Flakes 提供可重现的构建、更好的依赖管理，以及更清晰的 Nix
 - **DMS Shell**: 轻量级桌面 Shell（模块：`programs.dms-shell`，配置在 `shell-dms.nix`）
 - **Noctalia Shell**: 现代化桌面集成 Shell（模块：`shell-noctalia.nix`）
 
-两者均为 Wayland Shell，在主机配置中通过 `desktop.shell` 选项选择：
+两者均为 Wayland Shell，在主机配置中通过 `desktop.shell` 选项选择（必填，无默认值）：
 
 ```nix
-desktop.shell = "dms";     // 或 "noctalia"
+desktop.shell = "noctalia";  // 必填；也可 "dms"
 ```
 
 ## 安装
@@ -265,11 +265,11 @@ nix --version
 
 **Noctalia Shell**：`modules/desktops/shell-noctalia.nix` 使用 `programs.noctalia-shell.enable = true`，需额外确保 `services.upower.enable = true`（Noctalia v4 依赖）。
 
-选择哪个 Shell 在主机配置中设置：
+选择哪个 Shell 在主机配置中设置（必填，无默认值）：
 
 ```nix
 # hosts/<hostname>/configuration.nix
-desktop.shell = "dms";       // 或 "noctalia"
+desktop.shell = "noctalia";  // 必填；也可 "dms"
 ```
 
 ### 如何配置输入法（中文）？

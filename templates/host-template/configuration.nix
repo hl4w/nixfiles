@@ -88,8 +88,8 @@
   # install.sh 从命令行读取 WINDOW_MANAGER / DESKTOP_SHELL / POLKIT_AGENT 填充
   # 关键：enableInputMethod = true 必须有（否则 Fcitx5 不会自动启动）
   desktop = {
-    windowManager = "hyprland";      # hyprland / niri
-    shell = "dms";                   # dms / noctalia
+    windowManager = "niri";          # 必填: niri / hyprland（无默认值）
+    shell = "noctalia";              # 必填: noctalia / dms（无默认值）
     enableInputMethod = true;
     polkitAgent = "kde";             # kde / hyprland（install.sh 默认 kde）
   };

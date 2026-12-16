@@ -21,11 +21,21 @@ let
 
   # 单台主机 → { <check 名> = derivation; }
   # 关注点按 desktop.windowManager 分派；新增关注点只需在这里多加一行 optionalAttrs。
+  #
+  # 非桌面主机（例如 server：只 import ../common/default.nix 里的 desktop-common.nix，
+  # 不 import modules/desktops/desktop.nix）根本没有 desktop.* 这组 option。
+  # 所以必须先探测「option 是否已声明且已定义」，不能直接读 cfg.desktop.windowManager ——
+  # 直接读会在 eval 期抛 "option does not exist" / "is used but not defined"，
+  # 让整个 nix flake check 失败。
+  # isDefined 不强制 option 的值，因此对「漏写该 option」的主机同样安全。
   checksForHost = name: let
-    cfg = nixosConfigurations.${name}.config;
-    hostPkgs = nixosConfigurations.${name}.pkgs;   # 用主机自己的 niri/lua 版本
+    evaled = nixosConfigurations.${name};
+    cfg = evaled.config;
+    hostPkgs = evaled.pkgs;   # 用主机自己的 niri/lua 版本
     ctx = { inherit name cfg hostPkgs lib; };
-    wm = cfg.desktop.windowManager;
+    desktopOpts = evaled.options.desktop or { };
+    wmDefined = (desktopOpts ? windowManager) && desktopOpts.windowManager.isDefined;
+    wm = if wmDefined then cfg.desktop.windowManager else null;
     hyprlandChecks = hyprland ctx;
   in
     lib.optionalAttrs (wm == "niri") (niri ctx)
@@ -39,7 +49,12 @@ let
          xdg.configFile."hypr/hyprland.lua"（预期落盘 $XDG_CONFIG_HOME/hypr/hyprland.lua）。
          该主机因此不会产出 hyprland 配置校验；若上游改了文件名，请同步 lib/checks/hyprland.nix。''
          { }
-       else hyprlandChecks);
+       else hyprlandChecks)
+    // lib.optionalAttrs (wm == null)
+      (lib.warn ''
+        ${name}: 没有定义 desktop.windowManager（不是桌面主机，或主机配置漏写了该 option），
+        跳过该主机的桌面配置文件校验。如果它是桌面主机，请在 configuration.nix 里显式设置
+        desktop.windowManager = "niri" 或 "hyprland"。'' { });
 in
   # systems 只用于满足 checks 的「按 system 分组」约定；具体取包走 hosts 自己的 pkgs。
   # 多 arch 时要按 cfg.nixpkgs.hostPlatform.system 分组，不能沿用这里。

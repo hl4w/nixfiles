@@ -442,8 +442,8 @@ nixConfig = {
 - **配置选项**:
   ```nix
   desktop = {
-    windowManager = "hyprland";   # 可选: "hyprland" 或 "niri"
-    shell = "dms";                # 可选: "dms" 或 "noctalia"
+    windowManager = "niri";       # 必填（无默认值）: "niri" 或 "hyprland"
+    shell = "noctalia";           # 必填（无默认值）: "noctalia" 或 "dms"
     enableInputMethod = true;     # 是否启用输入法
     inputMethodEngine = "wowtype"; # 可选: "wowtype"（完整档）或 "pinyin"（最小档）
     polkitAgent = "kde";          # 可选: "kde" (polkit-kde-agent-1) 或 "hyprland" (hyprpolkitagent)
