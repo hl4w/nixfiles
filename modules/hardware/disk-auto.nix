@@ -74,6 +74,27 @@ let
       ./disk-qemu.nix;
 
 in {
-  # 让 NixOS 递归处理被选中的子模块（fileSystems + swapDevices）
+  # 让 NixOS 递归处理被选中的子模块（fileSystems）
   imports = [ diskPath ];
+
+  # ===== 构建期保险 =====
+  # 根分区被解析成 vfat，说明 fileSystems 落到了本模块选出的 disk-*.nix
+  # 猜测值上，而不是真实的硬件配置。setup-disk.sh 的布局是
+  # 「分区1=ESP(vfat) / 分区2=root(ext4)」—— 把 ESP 当根时，内核会用
+  # -t ext4 去挂一个 vfat 分区，initrd 阶段必然失败并进入 emergency mode；
+  # 又因为 quiet/splash 压制了日志，表现成「开机黑屏、进不去系统」。
+  # 与其等重启之后才发现，不如在 nixos-rebuild 求值阶段就报出来。
+  assertions = [{
+    assertion = config.fileSystems."/".fsType != "vfat";
+    message = ''
+      根分区被解析成 vfat（device = ${config.fileSystems."/".device}）。
+      这说明 fileSystems 用的是 disk-*.nix 的猜测值，而不是真实硬件配置。
+      setup-disk.sh 建的是「分区1=ESP(vfat) / 分区2=root(ext4)」，
+      拿 vfat 分区当根一定会在 initrd 阶段挂载失败并进入 emergency mode。
+
+      修法:
+        - blkid 确认 label: root 应为 ext4 + label nixos, ESP 应为 vfat + label BOOT
+        - 或为本机补一份 hardware-configuration.nix（/dev/disk/by-uuid/...）
+    '';
+  }];
 }
