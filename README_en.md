@@ -30,7 +30,8 @@ lsblk -o NAME,SIZE,MODEL,TYPE
 
 # One-shot installer (will wipe the target disk, e.g. /dev/sda)
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-chmod +x setup-disk.sh && sudo ./setup-disk.sh /dev/sda demo demo
+# curl saves it as 644 (no exec bit), so call it with sudo bash
+sudo bash setup-disk.sh /dev/sda demo demo
 ```
 
 ---

@@ -412,13 +412,14 @@ tr:hover td { background: rgba(137,180,250,0.04); }
         <p>此脚本会<strong>清空目标磁盘</strong>并创建 GPT 分区表。执行前请确认磁盘设备无误，重要数据已备份。</p>
       </div>
 
-      <h4>磁盘布局（自动创建）</h4>
+      <h4>磁盘布局（自动创建；LUKS2 层仅在加 -e 时存在）</h4>
       <div class="code-wrap"><pre><code>p1  EFI 512MiB          # systemd-boot
 p2  数据分区             # 加密时为 LUKS2 容器，非加密时为 LVM PV
     └─ VG vg
         ├─ swap LV     # 磁盘容量 10%，钳制 2–16 GiB
         └─ root LV     # 占满剩余空间 → /mnt
 /home 位于 / 下，不单独分区</code></pre></div>
+      <p>默认（不加 <code>-e</code>）：<code>p2</code> 直接作为 LVM PV，<strong>没有 LUKS2 层</strong>；加 <code>-e</code> 时 <code>p2</code> 才是 LUKS2 容器，LVM 建在解密后的映射之上。</p>
 
       <div class="step"><div class="step-num">1</div><div class="step-body">
         <strong>进入系统，下载脚本</strong>
@@ -427,20 +428,20 @@ p2  数据分区             # 加密时为 LUKS2 容器，非加密时为 LVM P
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
 # 或 GitHub
 # curl -fsSL -o setup-disk.sh https://raw.githubusercontent.com/hl4w/nixfiles/master/scripts/setup-disk.sh
-chmod +x setup-disk.sh</code></pre></div>
+# curl 得到的是 644（无可执行位），下面统一用 sudo bash 调用</code></pre></div>
       </div></div>
 
       <div class="step"><div class="step-num">2</div><div class="step-body">
         <strong>执行 setup-disk.sh</strong>
-        <p>脚本会自动分区、创建 LUKS2+LVM、格式化、挂载、克隆仓库到 <code>/mnt/etc/nixos</code> 并调用 <code>install.sh</code> 生成主机配置。</p>
+        <p>脚本会自动分区、格式化、挂载（<strong>默认不加密</strong>；加 <code>-e</code> 才创建 LUKS2 容器，LVM 布局两者相同）、克隆仓库到 <code>/mnt/etc/nixos</code> 并调用 <code>install.sh</code> 生成主机配置。</p>
         <div class="code-wrap"><pre><code># 基本用法（交互选择组件，回车使用默认值）
-sudo ./setup-disk.sh /dev/nvme0n1 my-hostname myuser
+sudo bash setup-disk.sh /dev/nvme0n1 my-hostname myuser
 
-# 或一次性指定所有组件
-sudo ./setup-disk.sh -T desktop -W hyprland -S dms /dev/nvme0n1 my-hostname myuser
+# 或一次性指定所有组件（当前默认组合即 niri + noctalia，此为例式）
+sudo bash setup-disk.sh -T desktop -W niri -S noctalia /dev/nvme0n1 my-hostname myuser
 
-# 如需跳过加密（不推荐），加 -c
-sudo ./setup-disk.sh -c /dev/nvme0n1 my-hostname myuser</code></pre></div>
+# 如需启用 LUKS2 全盘加密（默认不加密），加 -e
+sudo bash setup-disk.sh -e /dev/nvme0n1 my-hostname myuser</code></pre></div>
         <h4>参数说明</h4>
         <table>
           <thead><tr><th>参数</th><th>说明</th><th>可选值 / 默认</th></tr></thead>
@@ -448,7 +449,7 @@ sudo ./setup-disk.sh -c /dev/nvme0n1 my-hostname myuser</code></pre></div>
             <tr><td><code>-T</code></td><td>主机类型</td><td><code>desktop</code>（默认）/ <code>laptop</code> / <code>server</code></td></tr>
             <tr><td><code>-W</code></td><td>窗口管理器</td><td><code>niri</code>（默认）/ <code>hyprland</code>；server 时不启用</td></tr>
             <tr><td><code>-S</code></td><td>桌面 Shell</td><td><code>noctalia</code>（默认）/ <code>dms</code>；server 时不启用</td></tr>
-            <tr><td><code>-c</code></td><td>跳过磁盘加密</td><td>布尔；默认加密</td></tr>
+            <tr><td><code>-e</code></td><td>启用 LUKS2 全盘加密</td><td>布尔；默认不加密</td></tr>
             <tr><td><code>-y</code></td><td>非交互模式</td><td>自动确认所有提示，CI / 自动化场景用</td></tr>
           </tbody>
         </table>
@@ -492,11 +493,13 @@ cd nixfiles
       <div class="step"><div class="step-num">2</div><div class="step-body">
         <strong>运行 install.sh</strong>
         <p>交互模式会依次询问：主机名、用户名、Git 信息、主机类型、窗口管理器、桌面 Shell、polkit 代理。脚本自动生成主机配置 + 用户配置，自动检测 GPU 类型。</p>
-        <div class="code-wrap"><pre><code>chmod +x scripts/install.sh
-./scripts/install.sh
+        <div class="code-wrap"><pre><code>sudo bash ./scripts/install.sh
 
 # 或一次性传入所有参数（非交互）
-# ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W hyprland -S dms -P kde</code></pre></div>
+# sudo bash ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W niri -S noctalia -P kde
+
+# install.sh 没有 SUDO_USER 感知：sudo 运行后请把属主还给自己
+sudo chown -R "$USER" ~/nixfiles</code></pre></div>
         <div class="card card-info" style="margin-top:12px;">
           <div class="card-title">install.sh 做什么（不做什么）</div>
           <ul>

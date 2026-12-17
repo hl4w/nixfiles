@@ -19,6 +19,7 @@
 
 #### 文档
 - README 中英三种安装方式统一为「① 获取 → ② 执行 → ③ 收尾」三段结构：方式一改用 `sudo bash setup-disk.sh`（curl 产物是 644，省掉 `chmod +x`）；方式二保留 `git clone` 并补充收尾提示 `sudo chown -R "$USER" ~/nixfiles`（`install.sh` 无 `SUDO_USER` 感知、用 sudo 运行会留下 root 所有的文件，之后普通用户 `git add/commit` 会报 permission denied）；方式三编号与另外两种对齐
+- 文档全局扫平：`hl4w-install/index{,_en}.html`、`docs/demo.md`、`docs/architecture{,_en}.md`、README「快速开始」中残留的 `chmod +x` + `./脚本` 写法统一为 `sudo bash`；示例组合由 `hyprland + dms` 更新为当前默认 `niri + noctalia`；**修正 `-c` 参数错误** —— 安装页示例里 `setup-disk.sh -c`（跳过加密）在脚本中并不存在，实际为 `-e/--crypto` 启用 LUKS2（默认不加密），示例与参数表一并改正
 
 #### 说明
 - Step A 只覆盖安装侧：运行时 `fileSystems` 仍由 `modules/hardware/disk-auto.nix` / `disk-*.nix` 提供（`by-label`），`nixosConfigurations.demo` 的求值结果不变；`install.sh` 的配置生成逻辑与 `setup-disk*.sh` 均未改动

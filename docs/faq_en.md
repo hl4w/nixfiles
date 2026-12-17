@@ -58,8 +58,7 @@ cd nixfiles
 # flake.lock is committed (pinned to the v0.1.0 release), no refresh needed
 
 # Run installation script (prompts interactively for each configuration item)
-chmod +x scripts/install.sh
-./scripts/install.sh
+sudo bash ./scripts/install.sh
 ```
 
 The script will guide you through:

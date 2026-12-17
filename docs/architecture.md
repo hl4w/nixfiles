@@ -341,7 +341,10 @@ flowchart LR
 **方法 1：使用 install.sh（推荐）**
 
 ```bash
-./scripts/install.sh
+# install.sh 没有 SUDO_USER 感知：用 sudo 运行会把仓库里的文件变成 root 所有，
+# 之后普通用户 git add/commit 会报 permission denied，收尾请 chown 回来
+sudo bash ./scripts/install.sh
+sudo chown -R "$USER" ~/nixfiles
 ```
 
 脚本将引导您完成：
@@ -681,7 +684,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 # flake.lock 已入库（对应 v0.1.0 固定版本），无需额外生成
 
 # 使用安装脚本生成主机配置
-./scripts/install.sh
+sudo bash ./scripts/install.sh
 ```
 
 ### 系统更新

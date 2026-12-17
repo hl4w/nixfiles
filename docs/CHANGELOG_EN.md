@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 #### Docs
 - README (CN/EN) restructured so all three install options share a "① fetch → ② run → ③ finish" layout: Option A now uses `sudo bash setup-disk.sh` (curl saves the file as 644, so `chmod +x` is unnecessary); Option B keeps `git clone` and gains a finishing note `sudo chown -R "$USER" ~/nixfiles` (`install.sh` has no `SUDO_USER` awareness, so running it under sudo leaves root-owned files and later `git add/commit` by the normal user fails with permission denied); Option C numbering aligned with the other two
+- Docs swept: left-over `chmod +x` + `./script` invocations in `hl4w-install/index{,_en}.html`, `docs/demo.md`, `docs/architecture{,_en}.md` and the README quick start are now `sudo bash`; sample combos updated from `hyprland + dms` to the current defaults `niri + noctalia`; **fixed the bogus `-c` flag** — the install pages used `setup-disk.sh -c` ("skip encryption"), which the script does not have; the real flag is `-e/--crypto` to enable LUKS2 (unencrypted by default), and both the example and the flag table were corrected
 
 #### Notes
 - Step A covers the install side only: runtime `fileSystems` still come from `modules/hardware/disk-auto.nix` / `disk-*.nix` (`by-label`), the evaluated result of `nixosConfigurations.demo` is unchanged, and neither `install.sh` config generation nor `setup-disk*.sh` was touched

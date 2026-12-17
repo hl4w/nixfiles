@@ -342,7 +342,11 @@ The substitute is `scripts/check-combos.sh` (manual, eval-only, forces `toplevel
 **Method 1: Using install.sh (Recommended)**
 
 ```bash
-./scripts/install.sh
+# install.sh has no SUDO_USER awareness: running it with sudo leaves root-owned
+# files in the repo, after which a normal user's git add/commit fails with
+# permission denied — hand ownership back as the final step
+sudo bash ./scripts/install.sh
+sudo chown -R "$USER" ~/nixfiles
 ```
 
 The script will guide you through:
@@ -684,7 +688,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 # flake.lock is committed (pinned to the v0.1.0 release), no generation needed
 
 # Use installation script for initial host configuration
-./scripts/install.sh
+sudo bash ./scripts/install.sh
 ```
 
 ### System Updates

@@ -139,6 +139,12 @@
       };
     };
     nixosConfs = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) {} hostNames;
+
+    # 声明了 disk.device 的主机（供 diskoConfigurations 使用）。
+    # 必须放在 let 里：输出 attrset 不是 rec，兄弟属性之间不可互相引用。
+    hostsWithDisk = lib.filter
+      (n: let o = nixosConfs.${n}.options.disk or { }; in (o ? device) && o.device.isDefined)
+      hostNames;
   in {
     # ============================================================
     # NixOS 配置输出（自动发现 hosts/* 子目录）
@@ -176,11 +182,10 @@
     #   （推荐直接用 scripts/install-disk.sh <host>，内含防误清检查）
     #
     # 影响面: nixosConfigurations 的求值不读本输出，部署路径不变。
+    #
+    # hostsWithDisk 定义在上方 let 块中（输出 attrset 不是 rec，
+    # 兄弟属性之间不可互相引用，故不能写在这里）。
     # ============================================================
-    hostsWithDisk = lib.filter
-      (n: let o = nixosConfs.${n}.options.disk or { }; in (o ? device) && o.device.isDefined)
-      hostNames;
-
     diskoConfigurations =
       lib.genAttrs hostsWithDisk
         (n: import ./lib/disk-layout.nix { inherit lib; } nixosConfs.${n}.config.disk)

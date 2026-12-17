@@ -58,8 +58,7 @@ cd nixfiles
 # flake.lock 已入库（对应 v0.1.0 固定版本），无需刷新
 
 # 运行安装脚本（交互模式下依次询问各配置项）
-chmod +x scripts/install.sh
-./scripts/install.sh
+sudo bash ./scripts/install.sh
 ```
 
 脚本将引导您完成：

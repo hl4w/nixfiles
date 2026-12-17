@@ -185,32 +185,33 @@ tr:hover td { background: rgba(137,180,250,0.04); }
         <p>This script will <strong>wipe the target disk</strong> and create a GPT partition table. Double-check the device path and back up any important data before running.</p>
       </div>
 
-      <h4>Disk layout (auto-created)</h4>
+      <h4>Disk layout (auto-created; the LUKS2 layer only exists with -e)</h4>
       <pre><code>p1  EFI 512MiB          # systemd-boot
 p2  Data partition       # LUKS2 container (encrypted) or LVM PV (plain)
     └─ VG vg
         ├─ swap LV      # 10% of disk, clamped 2–16 GiB
         └─ root LV      # fills the rest → /mnt
 /home lives under / — no separate partition</code></pre>
+      <p>Default (no <code>-e</code>): <code>p2</code> is used directly as an LVM PV — <strong>there is no LUKS2 layer</strong>. With <code>-e</code>, <code>p2</code> becomes a LUKS2 container and LVM sits on top of the decrypted mapping.</p>
 
       <div class="step"><div class="step-num">1</div><div class="step-body">
         <strong>Boot into the installer, download the script</strong>
         <p>After booting the ISO, log into the terminal (root by default) and run:</p>
         <pre><code>curl -fsSL -o setup-disk.sh https://raw.githubusercontent.com/hl4w/nixfiles/master/scripts/setup-disk.sh
-chmod +x setup-disk.sh</code></pre>
+# curl saves it as 644 (no exec bit) — call it with sudo bash below</code></pre>
       </div></div>
 
       <div class="step"><div class="step-num">2</div><div class="step-body">
         <strong>Run setup-disk.sh</strong>
-        <p>The script partitions the disk, creates LUKS2+LVM, formats, mounts, clones the repo to <code>/mnt/etc/nixos</code>, and invokes <code>install.sh</code> to generate host config and hardware config.</p>
+        <p>The script partitions and formats the disk, mounts it (<strong>unencrypted by default</strong>; passing <code>-e</code> creates a LUKS2 container — the LVM layout is the same either way), clones the repo to <code>/mnt/etc/nixos</code>, and invokes <code>install.sh</code> to generate host config and hardware config.</p>
         <pre><code># Basic usage (interactive prompts for components; Enter keeps defaults)
-sudo ./setup-disk.sh /dev/nvme0n1 my-hostname myuser
+sudo bash setup-disk.sh /dev/nvme0n1 my-hostname myuser
 
-# Or specify everything in one shot
-sudo ./setup-disk.sh -T desktop -W hyprland -S dms /dev/nvme0n1 my-hostname myuser
+# Or specify everything in one shot (defaults are niri + noctalia)
+sudo bash setup-disk.sh -T desktop -W niri -S noctalia /dev/nvme0n1 my-hostname myuser
 
-# To skip disk encryption (not recommended), add -c
-sudo ./setup-disk.sh -c /dev/nvme0n1 my-hostname myuser</code></pre>
+# To enable full-disk LUKS2 encryption (off by default), add -e
+sudo bash setup-disk.sh -e /dev/nvme0n1 my-hostname myuser</code></pre>
         <h4>Flags</h4>
         <table>
           <thead><tr><th>Flag</th><th>Description</th><th>Values / default</th></tr></thead>
@@ -218,7 +219,7 @@ sudo ./setup-disk.sh -c /dev/nvme0n1 my-hostname myuser</code></pre>
             <tr><td><code>-T</code></td><td>Host type</td><td><code>desktop</code> (default) / <code>laptop</code> / <code>server</code></td></tr>
             <tr><td><code>-W</code></td><td>Window manager</td><td><code>niri</code> (default) / <code>hyprland</code>; skipped on server</td></tr>
             <tr><td><code>-S</code></td><td>Desktop shell</td><td><code>noctalia</code> (default) / <code>dms</code>; skipped on server</td></tr>
-            <tr><td><code>-c</code></td><td>Skip disk encryption</td><td>boolean; encrypted by default</td></tr>
+            <tr><td><code>-e</code></td><td>Enable full-disk LUKS2 encryption</td><td>boolean; unencrypted by default</td></tr>
             <tr><td><code>-y</code></td><td>Non-interactive mode</td><td>auto-confirms all prompts; for CI / automation</td></tr>
           </tbody>
         </table>
@@ -258,11 +259,13 @@ cd nixfiles
       <div class="step"><div class="step-num">2</div><div class="step-body">
         <strong>Run install.sh</strong>
         <p>Interactive mode asks in sequence: hostname, username, Git info, host type, window manager, desktop shell, polkit agent. Auto-detects GPU type.</p>
-        <pre><code>chmod +x scripts/install.sh
-./scripts/install.sh
+        <pre><code>sudo bash ./scripts/install.sh
 
 # Or all flags at once (non-interactive)
-# ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W hyprland -S dms -P kde</code></pre>
+# sudo bash ./scripts/install.sh -y -U myuser -H my-hostname -T desktop -W niri -S noctalia -P kde
+
+# install.sh has no SUDO_USER awareness — hand ownership back after sudo
+sudo chown -R "$USER" ~/nixfiles</code></pre>
         <div class="card card-info" style="margin-top:12px;">
           <div class="card-title">What install.sh does (does NOT do)</div>
           <ul>

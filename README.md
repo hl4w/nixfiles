@@ -30,7 +30,8 @@ lsblk -o NAME,SIZE,MODEL,TYPE
 
 # 一键装机（会清空目标磁盘，如 /dev/sda）
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-chmod +x setup-disk.sh && sudo ./setup-disk.sh /dev/sda demo demo
+# curl 得到的是 644（没有可执行位），所以用 sudo bash 调用
+sudo bash setup-disk.sh /dev/sda demo demo
 ```
 
 ---
