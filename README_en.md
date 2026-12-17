@@ -102,57 +102,123 @@ A modular configuration repository for NixOS — Hyprland / Niri and Noctalia / 
 
 ### Option A · Fresh install (recommended)
 
-Boot from the NixOS ISO, run one script for partitioning + config deployment.
+Boot from the NixOS ISO: fetch the script → one-shot partitioner → install.
+
+#### ① Fetch the script
 
 ```bash
-# 1. Confirm the target disk (check SIZE and MODEL — don't pick the USB installer!)
+# Confirm the target disk first (check SIZE and MODEL — don't pick the USB installer!)
 lsblk -o NAME,SIZE,MODEL,TYPE
 #    NAME   SIZE MODEL                 TYPE
 #    sda    64G  QEMU HARDDISK        disk   ← pick this (your target)
 #    sdb   128G  USB Flash Drive       disk   ← NOT this! (installer media)
 
-# 2. Download setup-disk.sh
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-chmod +x setup-disk.sh
+# curl saves it as 644 (no exec bit), hence the `sudo bash` invocation below
+```
 
-# 3. One-shot installer (will wipe the target disk, e.g. /dev/sda)
-sudo ./setup-disk.sh /dev/sda <hostname> <username>
+#### ② Run it
 
-# 4. Install system + reboot
+```bash
+# Wipes the target disk (e.g. /dev/sda)
+sudo bash setup-disk.sh /dev/sda <hostname> <username>
+```
+
+#### ③ Finish
+
+```bash
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
 ```
 
 ### Option B · Existing NixOS
 
+#### ① Get the repo
+
 ```bash
-# 1. Clone the repo
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
-
-# 2. Generate host config
-chmod +x scripts/install.sh && sudo ./scripts/install.sh
-
-# 3. Deploy
-sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-### Option C · disko install (install-disk.sh)
+> `git clone` is kept here (instead of a curl'd single file): this option is for
+> **long-term maintenance** on an existing system, so the repo path must stay
+> visible — you will update it with `git pull`.
+
+#### ② Run it
+
+```bash
+# Interactively generates the host config (hostname / user / type / WM / Shell)
+sudo bash ./scripts/install.sh
+```
+
+#### ③ Finish
+
+```bash
+sudo nixos-rebuild switch --flake .#<hostname>
+
+# ⚠️ install.sh has no SUDO_USER awareness and never chowns: running it with sudo
+#    makes hosts/<hostname>/, home/hosts/<hostname>.nix and .git/index owned by root,
+#    after which a normal user's git add/commit fails with permission denied.
+#    Hand ownership back as the final step:
+sudo chown -R "$USER" ~/nixfiles
+```
+
+### Option C · declarative disko install (install-disk-bootstrap.sh)
 
 For a from-ISO install where you want **declarative partitioning**: the host
 declares `disk.*` in `configuration.nix`, and disko creates / formats / mounts.
 
+Difference from Option A: `setup-disk.sh` is **script-first** (one curl'd file is
+enough to start; the repo is cloned into `/mnt/etc/nixos` only after formatting),
+while disko is **declaration-first** (a evaluable flake is required to know how to
+partition). The bootstrap therefore clones the repo to `/tmp` first.
+
+#### ① Fetch the script
+
 ```bash
-# 1. Clone the repo onto the install target (same location as Option A)
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git /mnt/etc/nixos
-cd /mnt/etc/nixos
-
-# 2. Make sure disk.device is set in hosts/<hostname>/configuration.nix
-#    Use by-id on real hardware; by-path for virtio without a serial;
-#    /dev/vda only for throwaway VMs
-
-# 3. One-shot install (wipe-safety checks included: min size / mounts /
-#    swap / wipefs / partition-name collisions)
-sudo ./scripts/install-disk.sh <hostname>
+curl -fsSL -o install-disk-bootstrap.sh \
+  https://gitee.com/hl4w/nixfiles/raw/master/scripts/install-disk-bootstrap.sh
+# curl saves it as 644 (no exec bit) — call it with bash
 ```
+
+#### ② Run it
+
+```bash
+sudo bash install-disk-bootstrap.sh <hostname>
+```
+
+The script then proceeds in this order (numbers are steps inside ②, all safe to retry):
+
+| Step | Action | On failure |
+|---|---|---|
+| 2.1 | If `hosts/<hostname>/configuration.nix` is missing: prompt for hostname/user/type/WM/Shell, generate the skeleton via `install.sh`, and write `hosts/<hostname>/disk.nix` | **Disk untouched** |
+| 2.2 | Pick a disk interactively (candidate list filters out the install medium and removable devices), write `disk.device` + `bootMode` + `swapMode` | **Disk untouched** |
+| 2.3 | `git add -A` (flakes only see tracked files) | **Disk untouched** |
+| 2.4 | Eval checks: minimum size, `by-partlabel` collisions; requires typing `ERASE <device>` | **Disk untouched** |
+| 2.5 | `disko --mode destroy,format,mount` — **the only destructive step** | Disk may be half-partitioned; just re-run (destroy starts over) |
+| 2.6 | `nixos-generate-config --root /mnt --show-hardware-config` into `hardware-configuration.nix` | `fileSystems` unaffected (they come from `disk-*.nix`); only kernel modules missing |
+| 2.7 | Copy the repo to `/mnt/etc/nixos` and run `nixos-install` | Disk is ready — re-run with `RESUME=1`, **no reformat needed** |
+| 2.8 | `reboot` | — |
+
+#### ③ Finish
+
+```bash
+sudo reboot
+```
+
+Retrying after a failure:
+
+```bash
+sudo bash install-disk-bootstrap.sh <hostname>             # normal re-run (re-partitions)
+RESUME=1 sudo bash install-disk-bootstrap.sh <hostname>    # /mnt already mounted → continue install only
+```
+
+If the repo is already at hand (e.g. an existing host such as `demo`), skip the bootstrap:
+
+```bash
+sudo bash ./scripts/install-disk.sh <hostname>
+```
+
+> The repo must live outside `/mnt` (the script refuses otherwise and explains why).
+> Scripts in the repo are 755; if the exec bit got lost: `git update-index --chmod=+x scripts/install-disk.sh`.
 
 ### Comparing the three options
 

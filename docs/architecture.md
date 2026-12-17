@@ -716,6 +716,10 @@ nix flake update
 - `scripts/install-disk.sh <host>`：选盘 → 校验配置一致 → 容量下限 /
   挂载 / swap / `wipefs` 复检 → `by-partlabel` 冲突扫描 → 装前装后
   `lsblk` 快照 → `disko --mode destroy,format,mount` → `nixos-install`
+- **两种安装入口的本质差异**：`setup-disk.sh` 是**脚本优先** —— curl 单个文件即可
+  开始，仓库在分区挂载之后才 clone 进 `/mnt/etc/nixos`；disko 是**声明优先** ——
+  必须先有可 eval 的 flake 才能得到分区方案，所以方式三由
+  `scripts/install-disk-bootstrap.sh`（clone 到 `/tmp` 后 exec 主脚本）作为入口
 - `lib/disk-layout.nix` 通过 `extraArgs` **显式写文件系统卷标**：disko 的
   filesystem 类型没有 `label` 选项，`mkfs.<format>` 也不会自动打标签，所以
   root 传 `[ "-L" "nixos" ]`、ESP 传 `[ "-n" "BOOT" ]`（vfat 用 `-n`）——

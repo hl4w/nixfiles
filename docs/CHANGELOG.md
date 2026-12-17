@@ -13,8 +13,12 @@
 - **disko 安装侧声明**（`lib/disk-layout.nix` 新增；`flake.nix` 新增 `disko` 输入与 `diskoConfigurations` 输出）：纯函数把 `disk.*` 转成 `disko.devices`，EFI 建 ESP + root、BIOS 只建 root，分区名固定 `<labelPrefix>-BOOT` / `<labelPrefix>-ROOT`；输出按 `hostNames` 遍历，只对声明了 `disk.device` 的主机产出，其余跳过并 `lib.warn`（与 `lib/checks` 处理非桌面主机的风格一致）
 - **通用安装脚本**（`scripts/install-disk.sh`，新增）：`install-disk.sh <host>` 从 eval 读取设备、列出候选盘（过滤 `TYPE≠disk` / `RM=1` / `TRAN=usb`）、校验输入与配置一致、容量下限、`/mnt` 挂载 / swap / `wipefs -n` 复检、`by-partlabel` 重名冲突扫描、装前装后 `lsblk` 快照 diff、要求输入 `ERASE <device>`，最后执行 `disko --mode destroy,format,mount` + `nixos-install`
 
+- **方式三入口修正**（`scripts/install-disk.sh` 重写 + `scripts/install-disk-bootstrap.sh` 新增）：原来把仓库 clone 到 `/mnt/etc/nixos` 再让脚本以该目录为 `FLAKE_DIR`，是鸡生蛋（该目录由 disko 格式化挂载后才存在）。现在：`FLAKE_DIR` 从 `$0` 推导仓库根；新增「仓库不能位于 `/mnt` 之下」守卫；`git add -A` 提到所有 `nix eval` 之前；缺主机配置时交互生成骨架（复用 `install.sh`）并写入 `hosts/<h>/disk.nix`；disko 之后补 `nixos-generate-config --root /mnt`、`git add` 与复制到 `/mnt/etc/nixos`；新增 `RESUME=1` 在分区完成后跳过 disko 继续安装。入口形态对齐方式一：`curl -o` + `sudo bash`
 - **文件系统卷标**（`lib/disk-layout.nix`）：disko 的 filesystem 类型没有 `label` 选项，`mkfs` 也不会自动打卷标，因此显式传 `extraArgs = [ "-L" "nixos" ]`（root）与 `[ "-n" "BOOT" ]`（ESP，vfat 用 `-n`），保证与运行时 `disk-*.nix` 的 `by-label` 匹配；否则 `install-disk.sh` 装出的系统会在 stage-1 挂根失败
 - **三种部署方式成文**（README / architecture 中英）：方式一 `setup-disk.sh`、方式二 `install.sh`、方式三 `install-disk.sh`（disko），并给出对照表（谁分区 / 谁提供 `fileSystems` / 根分区靠什么标识 / 失败如何回滚），明确方式三不影响前两者
+
+#### 文档
+- README 中英三种安装方式统一为「① 获取 → ② 执行 → ③ 收尾」三段结构：方式一改用 `sudo bash setup-disk.sh`（curl 产物是 644，省掉 `chmod +x`）；方式二保留 `git clone` 并补充收尾提示 `sudo chown -R "$USER" ~/nixfiles`（`install.sh` 无 `SUDO_USER` 感知、用 sudo 运行会留下 root 所有的文件，之后普通用户 `git add/commit` 会报 permission denied）；方式三编号与另外两种对齐
 
 #### 说明
 - Step A 只覆盖安装侧：运行时 `fileSystems` 仍由 `modules/hardware/disk-auto.nix` / `disk-*.nix` 提供（`by-label`），`nixosConfigurations.demo` 的求值结果不变；`install.sh` 的配置生成逻辑与 `setup-disk*.sh` 均未改动

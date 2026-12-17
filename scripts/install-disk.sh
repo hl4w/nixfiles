@@ -1,110 +1,195 @@
 #!/usr/bin/env bash
-# install-disk.sh <host> —— 通用安装入口（Step A）
+# install-disk.sh <host> —— 方式三：disko 声明式安装
 #
-# 定位：安装侧改用 disko 建表/格式化/挂载（声明来自 hosts/<host> 的 disk.*），
-#       运行时 fileSystems 仍由 modules/hardware/disk-*.nix 提供，本脚本不碰它们。
+# 与方式一（setup-disk.sh）的本质差异：
+#   方式一是「脚本优先」：curl 单文件即可开始，仓库在格式化挂载之后才 clone 进 /mnt/etc/nixos。
+#   方式三是「声明优先」：必须先有可 eval 的 flake（.#diskoConfigurations.<host>）
+#   才知道怎么分区，所以仓库必须先在手上 —— 因此推荐用 install-disk-bootstrap.sh 入口。
 #
 # 用法:
-#   sudo ./scripts/install-disk.sh demo
-#   FORCE=1 sudo ./scripts/install-disk.sh demo     # 磁盘有残留签名时强制继续
-#   FLAKE_DIR=/mnt/etc/nixos sudo ./scripts/install-disk.sh demo
+#   sudo bash install-disk-bootstrap.sh <host>        # 推荐：clone 到 /tmp 后自动调用本脚本
+#   sudo bash ./scripts/install-disk.sh <host>        # 仓库已在手（需在仓库内或指定 FLAKE_DIR）
+#   RESUME=1 sudo bash ./scripts/install-disk.sh <host>   # 分区已完成，跳过 disko 只继续安装
+#   FORCE=1  ...                                      # 磁盘有残留签名时强制继续
+#   FLAKE_DIR=/path/to/repo ...                       # 覆盖仓库位置
 #
-# 前置：
-#   - 目标主机配置文件里必须声明 disk.device，且与下面提示输入的盘一致
-#   - 仓库已 clone 到 $FLAKE_DIR（默认 /mnt/etc/nixos）
+# 目录约束：仓库**不能**放在目标根（默认 /mnt）之下 —— 那里会被 formatted。
 set -euo pipefail
 
-FLAKE_DIR=${FLAKE_DIR:-/mnt/etc/nixos}
+ROOT=${ROOT:-/mnt}
+FLAKE_DIR=${FLAKE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 HOST=${1:-}
 NIX=(nix --extra-experimental-features 'nix-command flakes')
 
 die() { echo "[ERROR] $*" >&2; exit 1; }
+info() { echo "[INFO] $*"; }
+warn() { echo "[WARN] $*" >&2; }
+untouched() { echo "[INFO] 尚未触碰磁盘：$*"; }
 
 usage() {
-  sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
   exit 1
 }
-[ -n "$HOST" ] || usage
-[ -d "$FLAKE_DIR" ] || die "找不到 $FLAKE_DIR（用 FLAKE_DIR=... 指定仓库路径）"
-cd "$FLAKE_DIR"
 
-# ── 1. 从配置读取期望值（配置是唯一事实来源）─────────────────────────────
-DEVICE=$("${NIX[@]}" eval --raw ".#diskoConfigurations.$HOST.disko.devices.disk.main.device") \
-  || die "主机 $HOST 没有声明 disk.device（或 diskoConfigurations 未产出）"
+[ -n "$HOST" ] || usage
+[ "$(id -u)" = 0 ] || die "需要 root（sudo bash $0 <host>）"
+[ -d "$FLAKE_DIR" ] || die "找不到仓库目录 $FLAKE_DIR（用 FLAKE_DIR=... 指定）"
+
+# 守卫：仓库不能位于目标根之下（否则会被 disko 格式化覆盖）
+REPO_REAL=$(readlink -f "$FLAKE_DIR")
+ROOT_REAL=$(readlink -f "$ROOT")
+case "$REPO_REAL/" in
+  "$ROOT_REAL"/*) die "仓库位于 $ROOT 之下（$REPO_REAL），会被格式化覆盖。请先 clone 到 /tmp 等位置。" ;;
+esac
+cd "$REPO_REAL"
+
+# ── 1. 主机配置：不存在则交互生成骨架 ────────────────────────────────
+has_disk_opt() {
+  local d
+  d=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.options.disk.device.isDefined" 2>/dev/null) || return 1
+  [ "$d" = "true" ] || return 1
+  d=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.disk.device" 2>/dev/null) || return 1
+  [ "$d" != "PLACEHOLDER" ] || return 1   # 骨架刚生成、尚未填值
+  return 0
+}
+
+if [ ! -f "hosts/$HOST/configuration.nix" ]; then
+  untouched "正在生成主机配置骨架，尚未分区"
+  read -rp  "主机名 [$HOST]: " in_host; in_host=${in_host:-$HOST}
+  read -rp  "用户名: " in_user
+  [ -n "$in_user" ] || die "用户名不能为空"
+  read -rp  "主机类型 desktop/laptop/server [desktop]: " in_type; in_type=${in_type:-desktop}
+  WM_ARGS=()
+  if [ "$in_type" != "server" ]; then
+    read -rp "窗口管理器 niri/hyprland [niri]: " in_wm;  in_wm=${in_wm:-niri}
+    read -rp "桌面 Shell noctalia/dms [noctalia]: " in_sh; in_sh=${in_sh:-noctalia}
+    WM_ARGS=(-W "$in_wm" -S "$in_sh")
+  fi
+  # 复用 install.sh 的生成逻辑（含 GPU 检测 / 类型差异），避免两份实现漂移。
+  # templates/host-template 只是手写参考，含占位符且不生成 home/hosts/<host>.nix，
+  # 单独用它无法产出一个可求值的主机。
+  [ -f scripts/install.sh ] || die "缺少 scripts/install.sh，无法生成主机配置"
+  bash scripts/install.sh -y -U "$in_user" -H "$in_host" -T "$in_type" "${WM_ARGS[@]}" \
+    || die "install.sh 生成主机配置失败"
+
+  # 磁盘模块不在 install.sh 的输出里：单独生成 disk.nix 并挂进 imports
+  cat > "hosts/$in_host/disk.nix" <<EOF
+# 由 scripts/install-disk.sh 生成：方式三（disko）的磁盘声明
+# 之后可手工修改 device / bootMode / swapMode，再重跑 disko。
+{ ... }:
+{
+  imports = [ ../../modules/hardware/disk-layout.nix ];
+
+  disk = {
+    device   = "PLACEHOLDER";
+    bootMode = "efi";
+    swapMode = "none";
+  };
+}
+EOF
+  grep -q './disk.nix' "hosts/$in_host/configuration.nix" \
+    || sed -i '0,/imports = \[/s|imports = \[|imports = [\n    ./disk.nix|' "hosts/$in_host/configuration.nix"
+  HOST=$in_host
+fi
+
+# ── 2. 磁盘参数：已有则复用，没有则最简交互 ──────────────────────────
+if has_disk_opt; then
+  DEVICE=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.disk.device")
+  info "沿用主机已声明的 disk.device = $DEVICE"
+else
+  info "开始选择磁盘（仍未触碰磁盘）"
+  for dev in /sys/block/*; do
+    d="/dev/$(basename "$dev")"; [ -b "$d" ] || continue
+    [ "$(lsblk -dno TYPE "$d")" = "disk" ] || continue
+    printf '  %-32s %-8s %s\n' "$d" "$(lsblk -dno SIZE "$d")" "$(lsblk -dno MODEL "$d" | xargs)"
+  done
+  echo "  稳定标识请参考: ls -l /dev/disk/by-id/ /dev/disk/by-path/"
+  read -rp "目标盘（推荐 /dev/disk/by-id/... 或 by-path）: " DEVICE
+  [ -b "$DEVICE" ] || die "$DEVICE 不是块设备"
+  read -rp "引导模式 efi/bios [efi]: " in_boot; in_boot=${in_boot:-efi}
+  read -rp "swap 策略 none/swapfile [none]: " in_swap; in_swap=${in_swap:-none}
+  disk_nix="hosts/$HOST/disk.nix"
+  [ -f "$disk_nix" ] || die "缺少 $disk_nix（主机配置未按方式三生成）"
+  sed -i \
+    -e "s|device   = \"PLACEHOLDER\";|device   = \"$DEVICE\";|" \
+    -e "s|bootMode = \"efi\";|bootMode = \"$in_boot\";|" \
+    -e "s|swapMode = \"none\";|swapMode = \"$in_swap\";|" \
+    "$disk_nix"
+  info "已写入 $disk_nix"
+fi
+
+# ── 3. 必须入库：flake 只读 git 跟踪的文件（任何 eval 之前）──────────
+git -C "$REPO_REAL" rev-parse --git-dir >/dev/null 2>&1 \
+  || die "$REPO_REAL 不是 git 仓库；flake 只读已跟踪文件，请改用 git clone"
+git -C "$REPO_REAL" add -A
+"${NIX[@]}" eval --raw ".#diskoConfigurations.$HOST.disko.devices.disk.main.device" >/dev/null \
+  || die "求值失败：请确认 git 已跟踪 hosts/$HOST/disk.nix 与主机配置"
+[ -n "${DEVICE:-}" ] || DEVICE=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.disk.device")
 MIN_GIB=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.disk.minSizeGiB")
 PREFIX=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.disk.labelPrefix")
 DEVICE_REAL=$(readlink -f "$DEVICE") || die "配置里的 $DEVICE 不存在"
 
-# ── 2. 候选盘（稳定标识优先 by-id → by-path → 内核名）────────────────────
-list_install_targets() {
-  local dev base type rm tran id size model
-  for dev in /sys/block/*; do
-    base=$(basename "$dev"); dev="/dev/$base"
-    [ -b "$dev" ] || continue
-    [ "$(lsblk -dno TYPE "$dev")" = "disk" ] || continue        # 跳过 rom / loop
-    [ "$(lsblk -dno RM "$dev")" = "0" ] || continue             # 跳过可移动介质
-    tran=$(lsblk -dno TRAN "$dev"); [ "$tran" = "usb" ] && continue
-    id=$(find -L /dev/disk/by-id -maxdepth 1 -samefile "$dev" 2>/dev/null \
-         | grep -vE -- '-part[0-9]+$' | grep -E '/(ata|nvme|scsi|virtio)-' | head -1)
-    [ -z "$id" ] && id=$(find -L /dev/disk/by-id -maxdepth 1 -samefile "$dev" 2>/dev/null \
-         | grep -vE -- '-part[0-9]+$' | head -1)
-    [ -z "$id" ] && id=$(find -L /dev/disk/by-path -maxdepth 1 -samefile "$dev" 2>/dev/null \
-         | grep -vE -- '-part[0-9]+$' | head -1)
-    size=$(lsblk -dno SIZE "$dev"); model=$(lsblk -dno MODEL "$dev" | xargs)
-    printf '%s\t%s\t%s\t%s\n' "${id:-$dev}" "$size" "$tran" "$model"
-  done
-}
-
-echo "== 可用磁盘（已过滤安装介质 / 可移动设备）=="
-list_install_targets
-echo
-echo "配置里为 $HOST 声明的是: $DEVICE"
-read -rp "请再输入一次目标盘（必须与配置一致）: " INPUT_DISK
-[ "$INPUT_DISK" = "$DEVICE" ] || die "与配置不一致。请先改 hosts/$HOST/configuration.nix 的 disk.device"
-
-# ── 3. 防误清检查 ────────────────────────────────────────────────────────
+# ── 4. 防误清检查（全部在触碰磁盘之前）──────────────────────────────
 SIZE_GIB=$(( $(lsblk -bno SIZE "$DEVICE_REAL") / 1024 / 1024 / 1024 ))
 [ "$SIZE_GIB" -ge "$MIN_GIB" ] || die "$DEVICE 仅 ${SIZE_GIB}G，低于下限 ${MIN_GIB}G"
-
-mountpoint -q /mnt && die "/mnt 仍处于挂载状态，先 umount -R /mnt"
 if swapon --show=NAME --noheadings | grep -Fq "$DEVICE_REAL"; then
   die "该盘仍有活动 swap，先 swapoff"
 fi
 if wipefs -n "$DEVICE_REAL" | grep -qE '^/dev/' && [ "${FORCE:-0}" != 1 ]; then
-  echo "[WARN] 磁盘上检测到残留签名："
-  wipefs -n "$DEVICE_REAL" | sed 's/^/       /'
+  echo "[WARN] 磁盘上检测到残留签名："; wipefs -n "$DEVICE_REAL" | sed 's/^/       /'
   die "确认无数据后加 FORCE=1 重跑"
 fi
-
-# 分区名冲突：同名前缀已被别的盘占用 → by-partlabel 解析会歧义
 for link in /dev/disk/by-partlabel/"$PREFIX"-*; do
   [ -e "$link" ] || continue
   pk=$(lsblk -no PKNAME "$(readlink -f "$link")" 2>/dev/null | head -1)
   [ "/dev/$pk" = "$DEVICE_REAL" ] || die "分区名冲突：$link 属于 /dev/$pk（不是 $DEVICE）"
 done
 
-echo
-echo "== 将在 $DEVICE 上创建 =="
-"${NIX[@]}" eval --json ".#diskoConfigurations.$HOST.disko.devices.disk.main.partitions" \
-  | tr ',' '\n' | grep -E '"(boot|root)"' | sed 's/^/       /' || true
-lsblk -f "$DEVICE_REAL" || true
+# ── 5. 分区 + 格式化 + 挂载 /mnt（唯一破坏性步骤）───────────────────
+if [ "${RESUME:-0}" = 1 ]; then
+  mountpoint -q "$ROOT" || die "RESUME=1 要求 $ROOT 已挂载（分区已完成）"
+  info "RESUME=1：跳过分区/格式化，直接继续安装"
+else
+  if mountpoint -q "$ROOT"; then
+    die "$ROOT 仍处于挂载状态，先 umount -R $ROOT（或分区完成后用 RESUME=1 重跑）"
+  fi
+  echo "== 将在 $DEVICE 上创建 =="
+  lsblk -f "$DEVICE_REAL" || true
+  read -rp "输入 ERASE $DEVICE 确认清空: " ans
+  [ "$ans" = "ERASE $DEVICE" ] || die "已取消（尚未触碰磁盘）"
 
-read -rp "输入 ERASE $DEVICE 确认清空: " ans
-[ "$ans" = "ERASE $DEVICE" ] || die "已取消"
-
-# ── 4. 快照（装前）→ disko → 快照（装后）────────────────────────────────
-lsblk -dpno NAME,SERIAL,SIZE | sort > /tmp/disks.before
-
-git -C "$FLAKE_DIR" add -A
-# NOTE: 这里用上游 disko CLI；flake.lock 里的 disko 输入用于 Step B 的 NixOS 模块。
-"${NIX[@]}" run github:nix-community/disko -- \
-  --mode destroy,format,mount --flake "$FLAKE_DIR#$HOST"
-
-lsblk -dpno NAME,SERIAL,SIZE | sort > /tmp/disks.after
-if ! diff -q /tmp/disks.before /tmp/disks.after >/dev/null; then
-  echo "[WARN] 磁盘清单有变化，确认只有目标盘被改动："
-  diff /tmp/disks.before /tmp/disks.after || true
+  untouched "接下来这一步会格式化磁盘"
+  lsblk -dpno NAME,SERIAL,SIZE | sort > /tmp/disks.before
+  "${NIX[@]}" run github:nix-community/disko -- \
+    --mode destroy,format,mount --flake "$REPO_REAL#$HOST"
+  lsblk -dpno NAME,SERIAL,SIZE | sort > /tmp/disks.after
+  if ! diff -q /tmp/disks.before /tmp/disks.after >/dev/null; then
+    warn "磁盘清单有变化，确认只有目标盘被改动："; diff /tmp/disks.before /tmp/disks.after || true
+  fi
 fi
 
-nixos-install --flake "$FLAKE_DIR#$HOST"
-echo "[OK] 安装完成。重启后检查: lsblk -f ; findmnt / /boot ; systemctl --failed"
+# ── 6. 硬件配置（必须在挂载之后）────────────────────────────────────
+HW="hosts/$HOST/hardware-configuration.nix"
+if nixos-generate-config --root "$ROOT" --show-hardware-config > "$HW" 2>/dev/null; then
+  info "已生成 $HW"
+else
+  warn "硬件配置生成失败，可手工重试："
+  warn "  nixos-generate-config --root $ROOT --show-hardware-config > $HW"
+fi
+git -C "$REPO_REAL" add -A
+
+# ── 7. 把仓库放进新系统，并安装 ─────────────────────────────────────
+if [ "$REPO_REAL" != "$(readlink -f "$ROOT")/etc/nixos" ]; then
+  mkdir -p "$ROOT/etc/nixos"
+  cp -a "$REPO_REAL/." "$ROOT/etc/nixos/"
+  git -C "$ROOT/etc/nixos" add -A 2>/dev/null || true
+  INSTALL_FLAKE="$ROOT/etc/nixos"
+else
+  INSTALL_FLAKE="$REPO_REAL"
+fi
+
+info "开始安装（盘已就绪；若失败可加 RESUME=1 重跑，无需重新格式化）"
+nixos-install --flake "$INSTALL_FLAKE#$HOST"
+
+info "安装完成。重启后检查：lsblk -f ; findmnt / /boot ; systemctl --failed"
+info "配置文件位于 $ROOT/etc/nixos（与方式一一致）"

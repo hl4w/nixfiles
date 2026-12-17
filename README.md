@@ -102,55 +102,120 @@ chmod +x setup-disk.sh && sudo ./setup-disk.sh /dev/sda demo demo
 
 ### 方式一 · 全新安装（推荐）
 
-从 NixOS ISO 启动，一键完成分区 + 配置部署。
+从 NixOS ISO 启动，分三步：获取脚本 → 一键装机 → 安装系统。
+
+#### ① 获取脚本
 
 ```bash
-# 1. 确认目标磁盘（看 SIZE 和 MODEL，别把 U 盘或其他盘搞错！）
+# 先确认目标磁盘（看 SIZE 和 MODEL，别把 U 盘或其他盘搞错！）
 lsblk -o NAME,SIZE,MODEL,TYPE
 #    NAME   SIZE MODEL                 TYPE
 #    sda    64G  QEMU HARDDISK        disk   ← 选这个（你的目标盘）
 #    sdb   128G  USB Flash Drive       disk   ← 这个别选！（可能是安装介质）
 
-# 2. 下载 setup-disk.sh
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-chmod +x setup-disk.sh
+# curl 得到的是 644（没有可执行位），所以下面统一用 `sudo bash` 调用
+```
 
-# 3. 一键装机（会清空目标磁盘，如 /dev/sda）
-sudo ./setup-disk.sh /dev/sda <hostname> <username>
+#### ② 执行
 
-# 4. 检查硬件配置后安装系统
+```bash
+# 会清空目标磁盘（如 /dev/sda）
+sudo bash setup-disk.sh /dev/sda <hostname> <username>
+```
+
+#### ③ 收尾
+
+```bash
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
 ```
 
 ### 方式二 · 已有 NixOS
 
+#### ① 获取仓库
+
 ```bash
-# 1. 克隆仓库
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
-
-# 2. 生成主机配置
-chmod +x scripts/install.sh && sudo ./scripts/install.sh
-
-# 3. 部署
-sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-### 方式三 · disko 安装（install-disk.sh）
+> 这里保留 `git clone`（而不是 curl 单文件）：此方式用于在已有系统上**长期维护**本仓库，
+> 仓库路径需要可见，后续要靠 `git pull` 更新。
+
+#### ② 执行
+
+```bash
+# 交互生成主机配置（hostname / 用户名 / 类型 / WM / Shell）
+sudo bash ./scripts/install.sh
+```
+
+#### ③ 收尾
+
+```bash
+sudo nixos-rebuild switch --flake .#<hostname>
+
+# ⚠️ install.sh 没有 SUDO_USER 感知、也不做 chown：用 sudo 跑会把
+#    hosts/<hostname>/、home/hosts/<hostname>.nix、.git/index 变成 root 所有，
+#    之后普通用户执行 git add/commit 会报 permission denied。收尾请把属主还给自己：
+sudo chown -R "$USER" ~/nixfiles
+```
+
+### 方式三 · disko 声明式安装（install-disk-bootstrap.sh）
 
 适用于「从 ISO 全新装机」但想要**声明式分区**的场景：主机先在
 `configuration.nix` 里声明 `disk.*`，再由 disko 建表 / 格式化 / 挂载。
 
+与方式一的差异：方式一是**脚本优先**（curl 单文件即可开始，仓库在格式化后才 clone
+进 `/mnt/etc/nixos`）；disko 是**声明优先**（必须先有可 eval 的 flake 才知道怎么分区），
+所以入口脚本会先把仓库 clone 到 `/tmp`。
+
+#### ① 获取脚本
+
 ```bash
-# 1. 克隆仓库到安装目标（与方式一相同位置）
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git /mnt/etc/nixos
-cd /mnt/etc/nixos
-
-# 2. 确认 disk.device 已写在 hosts/<hostname>/configuration.nix 里
-#    真实主机用 by-id；virtio 无序列号用 by-path；/dev/vda 仅限一次性 VM
-
-# 3. 一键安装（内含防误清检查：容量下限 / 挂载 / swap / wipefs / 分区名冲突）
-sudo ./scripts/install-disk.sh <hostname>
+curl -fsSL -o install-disk-bootstrap.sh \
+  https://gitee.com/hl4w/nixfiles/raw/master/scripts/install-disk-bootstrap.sh
+# curl 得到的是 644（没有可执行位），必须用 bash 调用
 ```
+
+#### ② 执行
+
+```bash
+sudo bash install-disk-bootstrap.sh <hostname>
+```
+
+脚本随后按顺序自动完成（编号即 ② 内部的执行顺序）：
+
+| 步骤 | 动作 | 失败后果 |
+|---|---|---|
+| 2.1 | 若 `hosts/<hostname>/configuration.nix` 不存在：交互问主机名/用户名/类型/WM/Shell，调用 `install.sh` 生成骨架，并写入 `hosts/<hostname>/disk.nix` | **尚未触碰磁盘** |
+| 2.2 | 交互选磁盘：列出候选盘（过滤安装介质/可移动设备），写入 `disk.device` + `bootMode` + `swapMode` | **尚未触碰磁盘** |
+| 2.3 | `git add -A`（flake 只读已跟踪文件） | **尚未触碰磁盘** |
+| 2.4 | eval 校验：容量下限、`by-partlabel` 重名冲突；要求输入 `ERASE <device>` | **尚未触碰磁盘** |
+| 2.5 | `disko --mode destroy,format,mount` —— **唯一破坏性步骤** | 盘可能半分区，可重跑（会重新 destroy） |
+| 2.6 | `nixos-generate-config --root /mnt --show-hardware-config` 写入 `hardware-configuration.nix` | `fileSystems` 不受影响（由 `disk-*.nix` 提供），仅内核模块项缺失 |
+| 2.7 | 把仓库复制到 `/mnt/etc/nixos` 并 `nixos-install` | 盘已就绪，加 `RESUME=1` 重跑即可，**无需重新格式化** |
+| 2.8 | `reboot` | — |
+
+#### ③ 收尾
+
+```bash
+sudo reboot
+```
+
+失败后重跑（跳过已完成的格式化）：
+
+```bash
+sudo bash install-disk-bootstrap.sh <hostname>     # 常规重跑（会重新分区）
+RESUME=1 sudo bash install-disk-bootstrap.sh <hostname>   # /mnt 已挂载 → 只继续安装
+```
+
+仓库已在手时（例如 demo 这种仓库里已有主机）可跳过 bootstrap：
+
+```bash
+sudo bash ./scripts/install-disk.sh <hostname>
+```
+
+> 仓库必须放在 `/tmp` 等位置，**不能**在 `/mnt` 之下（脚本会拒绝并说明原因）。
+> 仓库内脚本为 755，若拷贝后丢了可执行位：`git update-index --chmod=+x scripts/install-disk.sh`。
 
 ### 三种方式对照
 

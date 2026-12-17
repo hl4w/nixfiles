@@ -719,6 +719,11 @@ nix flake update
 - `scripts/install-disk.sh <host>`: pick disk → verify it matches the config →
   minimum size / mount / swap / `wipefs` re-checks → `by-partlabel` collision
   scan → `lsblk` snapshots → `disko --mode destroy,format,mount` → `nixos-install`
+- **Entry-point difference**: `setup-disk.sh` is **script-first** — a single curl'd
+  file is enough to start, and the repo is cloned into `/mnt/etc/nixos` only after
+  partitioning and mounting; disko is **declaration-first** — an evaluable flake is
+  required up front to know how to partition, so Option C's entry point is
+  `scripts/install-disk-bootstrap.sh` (clones to `/tmp`, then execs the main script)
 - `lib/disk-layout.nix` writes **filesystem labels explicitly** via `extraArgs`:
   disko's filesystem type has no `label` option and `mkfs.<format>` does not set
   one automatically, so root passes `[ "-L" "nixos" ]` and the ESP passes
