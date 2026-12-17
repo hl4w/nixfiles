@@ -443,6 +443,7 @@ desktop.unified-theme = {
 
 ```nix
 substituters = [
+  "http://10.3.2.91:8080/nixos"  // 内网缓存（优先）
   "https://mirrors.ustc.edu.cn/nix-channels/store"  // 中科大（推荐）
   "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  // 清华
   "https://mirrors.bfsu.edu.cn/nix-channels/store"  // 北外
@@ -456,12 +457,14 @@ substituters = [
 
 ```nix
 substituters = [
+  "http://10.3.2.91:8080/nixos"  // 内网缓存（优先）
   "https://mirrors.ustc.edu.cn/nix-channels/store"  // 中科大（推荐）
   "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  // 清华
   "https://mirrors.bfsu.edu.cn/nix-channels/store"  // 北外
   "https://cache.nixos.org"  // 官方（备用）
 ];
 trusted-public-keys = [
+  "nixos:l0/uVOxAA81MY6dv01PCO1lohSuKy901vygjusdtums="  // 内网缓存签名公钥
   "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
   "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
 ];
@@ -474,8 +477,8 @@ Live ISO 上首次 rebuild 前，`/etc/nix/nix.conf` 还不存在，daemon 会�
 ```bash
 sudo mkdir -p /etc/nix
 sudo tee /etc/nix/nix.conf << 'EOF'
-substituters = https://your-mirror.example.com https://mirrors.ustc.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = your-mirror-signing-key cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+substituters = http://10.3.2.91:8080/nixos https://your-mirror.example.com https://mirrors.ustc.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = nixos:l0/uVOxAA81MY6dv01PCO1lohSuKy901vygjusdtums= your-mirror-signing-key cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 EOF
 sudo nix daemon
