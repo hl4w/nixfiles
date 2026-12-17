@@ -289,7 +289,34 @@ timeout 3 partx -d "$DISK" 2>/dev/null || true
 timeout 3 blockdev --rereadpt "$DISK" 2>/dev/null || true
 # 3. Then wipefs for all filesystem signatures (ext4/vfat/LVM2_member/LUKS...)
 timeout 10 wipefs -af "$DISK" 2>/dev/null || true
-# 4. With --force-reformat, also zap the backup GPT header: a leftover backup header from an
+# 4. Wipe each partition and drop leftover LVM / LUKS metadata
+#    Key point: wipefs -a "$DISK" only touches the whole disk (the partition table),
+#    it does NOT recurse into partitions. An interrupted install leaves LVM2_member
+#    on /dev/sda2 (volume group "vg"), and pvcreate then refuses with:
+#    "Can't initialize physical volume ... without -ff".
+#    Cleaned per partition here; failures are reported, never swallowed with || true.
+#    This is independent of -f/--force-reformat: -f only skips the confirmation
+#    prompt and enables stronger wiping (sgdisk --zap-all).
+if command -v pvs >/dev/null 2>&1; then
+    for pv in $(timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
+        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$pv" 2>/dev/null | tr -d ' ')"
+        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
+            warn "Partition $pv still belongs to volume group $stale_vg — deactivating and removing"
+            timeout 10 vgchange -an "$stale_vg" || warn "vgchange -an $stale_vg failed (still trying vgremove)"
+            timeout 10 vgremove -f "$stale_vg" || error "Cannot remove leftover volume group $stale_vg: a logical volume may still be in use (see lsof /dev/$stale_vg/*)"
+        fi
+        timeout 10 pvremove -ff -y "$pv" || error "Cannot drop LVM metadata on $pv (inspect with pvs)"
+        info "Dropped LVM metadata on $pv"
+    done
+fi
+
+# wipefs each partition (covers leftover LUKS headers / stale filesystems)
+for part in $(timeout 5 lsblk -nlo NAME,TYPE "$DISK" 2>/dev/null | awk '$2 == "part" {print $1}'); do
+    if ! timeout 10 wipefs -a "/dev/$part" >/dev/null 2>&1; then
+        warn "/dev/$part has a signature that could not be wiped; the re-check below will stop the run"
+    fi
+done
+# 5. With --force-reformat, also zap the backup GPT header: a leftover backup header from an
 #    interrupted install makes the following mklabel/mkpart fail or report
 #    "unable to inform the kernel".
 if [ "$FORCE_REFORMAT" = true ] && command -v sgdisk >/dev/null 2>&1; then
@@ -322,7 +349,11 @@ verify_disk_clean() {
     fi
 
     # 3. No leftover filesystem / partition-table signatures (wipefs -n = probe only)
-    sig="$(timeout 10 wipefs -n "$DISK" 2>/dev/null | grep -E '^/dev/' || true)"
+    #    Partitions must be probed too: a whole-disk wipefs cannot see LVM2_member / LUKS
+    sig="$( { timeout 10 wipefs -n "$DISK" 2>/dev/null
+              for p in $(timeout 5 lsblk -nlo NAME,TYPE "$DISK" 2>/dev/null | awk '$2 == "part" {print $1}'); do
+                  timeout 10 wipefs -n "/dev/$p" 2>/dev/null
+              done; } | grep -E '^/dev/' || true)"
     if [ -n "$sig" ]; then
         problems+=("filesystem/partition-table signature(s) still present:"$'\n'"$(echo "$sig" | sed 's/^/      /')")
     fi
@@ -340,8 +371,9 @@ verify_disk_clean() {
         echo >&2
         echo "How to fix:" >&2
         echo "  1) Close whatever holds the disk (a shell or file manager with cwd under /mnt also blocks umount)" >&2
-        echo "  2) Clean manually and re-run: sudo umount -R /mnt; sudo swapoff -a; sudo wipefs -af $DISK" >&2
-        echo "  3) If nothing on the disk needs to be kept, add -f to let the script wipe harder" >&2
+        echo "  2) Clean manually and re-run: sudo umount -R /mnt; sudo swapoff -a; sudo vgchange -an; sudo wipefs -af $DISK" >&2
+        echo "  3) If LVM metadata remains inside a partition: sudo vgremove -f <vg>; sudo pvremove -ff -y <partition>" >&2
+        echo "  4) If nothing on the disk needs to be kept, add -f to let the script wipe harder" >&2
         error "Re-check failed for $DISK"
     fi
     info "Re-check passed: no mounts, no swap and no leftover signatures on $DISK"
@@ -486,8 +518,15 @@ if [ "$USE_ENCRYPTION" = true ]; then
     [ -n "$CRYPT_PASSWORD" ] || error "Encryption password must not be empty"
 
     info "Creating encrypted partition..."
-    printf '%s' "$CRYPT_PASSWORD" | cryptsetup luksFormat -q --type=luks2 --key-file=- "$DATA_PART"
-    printf '%s' "$CRYPT_PASSWORD" | cryptsetup luksOpen --key-file=- "$DATA_PART" cryptroot
+    # Idempotent: an interrupted run may have left a LUKS2 header on $DATA_PART
+    if cryptsetup isLuks "$DATA_PART" 2>/dev/null; then
+        warn "$DATA_PART already holds a LUKS container — wiping it before re-encrypting"
+    fi
+    timeout 10 wipefs -a "$DATA_PART" || error "Cannot wipe leftover signatures on $DATA_PART"
+    printf '%s' "$CRYPT_PASSWORD" | cryptsetup luksFormat -q --type=luks2 --key-file=- "$DATA_PART" \
+        || error "luksFormat failed: $DATA_PART"
+    printf '%s' "$CRYPT_PASSWORD" | cryptsetup luksOpen --key-file=- "$DATA_PART" cryptroot \
+        || error "luksOpen failed: $DATA_PART"
     unset CRYPT_PASSWORD CRYPT_PASSWORD_CONFIRM
 
     PV_DEV="/dev/mapper/cryptroot"
@@ -498,8 +537,23 @@ fi
 
 # Both modes use LVM: / and swap are logical volumes; /home lives under / with no separate partition
 info "Creating LVM physical volume and volume group..."
-pvcreate -y "$PV_DEV"
-vgcreate vg "$PV_DEV"
+# Idempotent pre-clean: an interrupted run leaves PV metadata / volume group "vg"
+# on $PV_DEV, and pvcreate then refuses (Can't initialize physical volume ... without -ff).
+# Unrelated to -f/--force-reformat: -f only skips confirmation and enables sgdisk --zap-all.
+if command -v pvs >/dev/null 2>&1; then
+    if timeout 10 pvs --noheadings -o pv_name 2>/dev/null | grep -Fxq "$PV_DEV"; then
+        warn "$PV_DEV still holds LVM physical volume metadata — dropping it first"
+        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$PV_DEV" 2>/dev/null | tr -d ' ')"
+        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
+            timeout 10 vgchange -an "$stale_vg" || warn "vgchange -an $stale_vg failed (still trying vgremove)"
+            timeout 10 vgremove -f "$stale_vg" || error "Cannot remove leftover volume group $stale_vg: a logical volume may still be in use"
+        fi
+        timeout 10 pvremove -ff -y "$PV_DEV" || error "Cannot drop LVM metadata on $PV_DEV (inspect with pvs)"
+    fi
+fi
+
+pvcreate -y "$PV_DEV" || error "pvcreate failed: $PV_DEV (if it mentions 'without -ff', a volume group is still attached)"
+vgcreate vg "$PV_DEV" || error "vgcreate failed: $PV_DEV"
 
 # Swap size scales with the disk: 10% of capacity, clamped to 2GiB-16GiB
 PV_SIZE_BYTES="$(blockdev --getsize64 "$PV_DEV")"

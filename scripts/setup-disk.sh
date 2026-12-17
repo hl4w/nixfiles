@@ -287,7 +287,32 @@ timeout 3 partx -d "$DISK" 2>/dev/null || true
 timeout 3 blockdev --rereadpt "$DISK" 2>/dev/null || true
 # 3. 再 wipefs 清所有文件系统签名（ext4/vfat/LVM2_member/LUKS...）
 timeout 10 wipefs -af "$DISK" 2>/dev/null || true
-# 4. --force-reformat 时额外清备份 GPT 头：上次安装中断后 backup header 残留，
+# 4. 逐分区擦除 + 摘除残留 LVM / LUKS 元数据
+#    关键：wipefs -a "$DISK" 只处理整盘（分区表自身），不会递归进分区。
+#    上次安装中断后 /dev/sda2 上仍留着 LVM2_member（卷组 vg），
+#    pvcreate 会因"属于已存在的卷组"而拒绝：Can't initialize ... without -ff。
+#    这里按分区清理；失败明确报错，不用 || true 吞掉。
+#    本段与 -f/--force-reformat 无关：残留 PV 属于必须清理的中间状态，不是用户数据。
+if command -v pvs >/dev/null 2>&1; then
+    for pv in $(timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
+        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$pv" 2>/dev/null | tr -d ' ')"
+        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
+            warn "分区 $pv 仍属于卷组 $stale_vg，先停用并删除"
+            timeout 10 vgchange -an "$stale_vg" || warn "vgchange -an $stale_vg 失败（继续尝试 vgremove）"
+            timeout 10 vgremove -f "$stale_vg" || error "无法删除残留卷组 $stale_vg：可能有进程占用其逻辑卷（见 lsof /dev/$stale_vg/*）"
+        fi
+        timeout 10 pvremove -ff -y "$pv" || error "无法摘除 $pv 上的 LVM 元数据（用 pvs 查看残留状态）"
+        info "已摘除 $pv 上的 LVM 元数据"
+    done
+fi
+
+# 逐分区 wipefs（覆盖残留 LUKS 容器头 / 旧文件系统）
+for part in $(timeout 5 lsblk -nlo NAME,TYPE "$DISK" 2>/dev/null | awk '$2 == "part" {print $1}'); do
+    if ! timeout 10 wipefs -a "/dev/$part" >/dev/null 2>&1; then
+        warn "/dev/$part 上有签名但擦除失败，后续复检会拦截"
+    fi
+done
+# 5. --force-reformat 时额外清备份 GPT 头：上次安装中断后 backup header 残留，
 #    会让后面的 mklabel/mkpart 报 "unable to inform the kernel" 或直接失败
 if [ "$FORCE_REFORMAT" = true ] && command -v sgdisk >/dev/null 2>&1; then
     info "强制清除残留 GPT（含备份头）..."
@@ -319,7 +344,11 @@ verify_disk_clean() {
     fi
 
     # 3. 不能残留文件系统 / 分区表签名（wipefs -n = 只探测不修改）
-    sig="$(timeout 10 wipefs -n "$DISK" 2>/dev/null | grep -E '^/dev/' || true)"
+    #    必须连分区一起探测：整盘 wipefs 看不到分区内的 LVM2_member / LUKS
+    sig="$( { timeout 10 wipefs -n "$DISK" 2>/dev/null
+              for p in $(timeout 5 lsblk -nlo NAME,TYPE "$DISK" 2>/dev/null | awk '$2 == "part" {print $1}'); do
+                  timeout 10 wipefs -n "/dev/$p" 2>/dev/null
+              done; } | grep -E '^/dev/' || true)"
     if [ -n "$sig" ]; then
         problems+=("仍检测到文件系统/分区表签名:"$'\n'"$(echo "$sig" | sed 's/^/      /')")
     fi
@@ -337,8 +366,9 @@ verify_disk_clean() {
         echo >&2
         echo "处理办法：" >&2
         echo "  1) 退出占用该盘的 shell / 文件管理器（cwd 在 /mnt 下也会导致 umount 失败）" >&2
-        echo "  2) 手动清理后重跑：sudo umount -R /mnt; sudo swapoff -a; sudo wipefs -af $DISK" >&2
-        echo "  3) 确认盘上没有需要保留的数据时，加 -f 让脚本做更强的清理" >&2
+        echo "  2) 手动清理后重跑：sudo umount -R /mnt; sudo swapoff -a; sudo vgchange -an; sudo wipefs -af $DISK" >&2
+        echo "  3) 分区内仍有 LVM 残留时：sudo vgremove -f <vg名>; sudo pvremove -ff -y <分区>" >&2
+        echo "  4) 确认盘上没有需要保留的数据时，加 -f 让脚本做更强的清理" >&2
         error "磁盘 $DISK 复检未通过"
     fi
     info "复检通过：$DISK 上无挂载、无 swap、无残留签名"
@@ -480,8 +510,15 @@ if [ "$USE_ENCRYPTION" = true ]; then
     [ -n "$CRYPT_PASSWORD" ] || error "加密密码不能为空"
 
     info "创建加密分区..."
-    printf '%s' "$CRYPT_PASSWORD" | cryptsetup luksFormat -q --type=luks2 --key-file=- "$DATA_PART"
-    printf '%s' "$CRYPT_PASSWORD" | cryptsetup luksOpen --key-file=- "$DATA_PART" cryptroot
+    # 幂等：上次中断可能在 $DATA_PART 上留下 LUKS2 头，先明确擦除再加密
+    if cryptsetup isLuks "$DATA_PART" 2>/dev/null; then
+        warn "$DATA_PART 上残留 LUKS 容器，先擦除后再重新加密"
+    fi
+    timeout 10 wipefs -a "$DATA_PART" || error "无法擦除 $DATA_PART 上的残留签名"
+    printf '%s' "$CRYPT_PASSWORD" | cryptsetup luksFormat -q --type=luks2 --key-file=- "$DATA_PART" \
+        || error "luksFormat 失败: $DATA_PART"
+    printf '%s' "$CRYPT_PASSWORD" | cryptsetup luksOpen --key-file=- "$DATA_PART" cryptroot \
+        || error "luksOpen 失败: $DATA_PART"
     unset CRYPT_PASSWORD CRYPT_PASSWORD_CONFIRM
 
     PV_DEV="/dev/mapper/cryptroot"
@@ -492,8 +529,24 @@ fi
 
 # 两种模式统一使用 LVM：/ 与 swap 均为逻辑卷，/home 位于 / 下，不再划分独立分区
 info "创建 LVM 物理卷与卷组..."
-pvcreate -y "$PV_DEV"
-vgcreate vg "$PV_DEV"
+
+# 幂等预清理：上次安装中断会在 $PV_DEV 上留下 PV 元数据 / 卷组 vg，
+# pvcreate 会拒绝覆盖（Can't initialize physical volume ... without -ff）。
+# 与 -f/--force-reformat 无关：-f 只影响「清盘前确认」和「清除强度（sgdisk --zap-all）」。
+if command -v pvs >/dev/null 2>&1; then
+    if timeout 10 pvs --noheadings -o pv_name 2>/dev/null | grep -Fxq "$PV_DEV"; then
+        warn "$PV_DEV 上仍有 LVM 物理卷元数据，先摘除"
+        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$PV_DEV" 2>/dev/null | tr -d ' ')"
+        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
+            timeout 10 vgchange -an "$stale_vg" || warn "vgchange -an $stale_vg 失败（继续尝试 vgremove）"
+            timeout 10 vgremove -f "$stale_vg" || error "无法删除残留卷组 $stale_vg：可能有进程占用其逻辑卷"
+        fi
+        timeout 10 pvremove -ff -y "$PV_DEV" || error "无法摘除 $PV_DEV 上的 LVM 元数据（用 pvs 查看残留状态）"
+    fi
+fi
+
+pvcreate -y "$PV_DEV" || error "pvcreate 失败: $PV_DEV（若提示 without -ff，说明还有未摘除的卷组）"
+vgcreate vg "$PV_DEV" || error "vgcreate 失败: $PV_DEV"
 
 # swap 大小随磁盘容量调整：取磁盘容量的 10%，限制在 2GiB~16GiB
 PV_SIZE_BYTES="$(blockdev --getsize64 "$PV_DEV")"
