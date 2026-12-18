@@ -789,17 +789,16 @@ success "分区和挂载完成！"
 NIX_CONF="/etc/nix/nix.conf"
 info "写入 Live ISO 的 Nix 缓存配置（内网缓存优先）..."
 mkdir -p /etc/nix 2>/dev/null || true
-# Live ISO 根文件系统是只读 squashfs，/etc/nix 也跟着只读。
-# 在上面挂一个 tmpfs 提供可写层——不影响根文件系统其他部分，
-# 也比 remount,rw / 安全。tmpfs 默认 50% 内存够用（nix.conf 几 KB）。
-if ! touch /etc/nix/.setup-disk-write-test 2>/dev/null; then
-    warn "/etc/nix 只读，挂 tmpfs 提供可写层"
+# Live ISO 的 overlayfs 行为：/etc/nix 目录可写（touch 新文件能过），
+# 但 squashfs 带下来的已有文件 nix.conf 是只读的——覆盖它会失败。
+# 先 unlink 掉已有的（rm -f 在 overlayfs 上只是在 upper 层打 whiteout），
+# 再写新的，就不会触发"只读文件"问题。
+if [ -e "$NIX_CONF" ] && ! rm -f "$NIX_CONF" 2>/dev/null; then
+    # rm 也失败——这个挂载点完全不允许修改，挂 tmpfs 兜底
+    warn "无法删除已有的 $NIX_CONF，挂 tmpfs 提供可写层"
     mount -t tmpfs tmpfs /etc/nix 2>/dev/null \
         || error "无法让 /etc/nix 变得可写——请检查 Live ISO 是否以可写模式启动"
-    touch /etc/nix/.setup-disk-write-test 2>/dev/null \
-        || warn "tmpfs 挂载后仍不可写（异常，继续尝试）"
 fi
-rm -f /etc/nix/.setup-disk-write-test 2>/dev/null || true
 
 # 覆盖式写入：Live ISO 的 nix.conf 是默认模板，没有自定义 substituters。
 # 内网 cache Priority=10 比官方默认高，自动优先命中。
