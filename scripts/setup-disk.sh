@@ -383,7 +383,6 @@ timeout 10 swapoff -a 2>/dev/null || true
 umount_or_die /mnt
 
 if command -v findmnt >/dev/null 2>&1; then
-    local mp src_dev
     # findmnt -no TARGET 列出所有挂载点；sort -u 去重
     for mp in $(timeout 5 findmnt -no TARGET 2>/dev/null | sort -u); do
         [ -z "$mp" ] && continue
@@ -404,7 +403,6 @@ fi
 # 修复：同样扫所有挂载点 + 所有 swap，按设备链过滤。
 local_residual=false
 if command -v findmnt >/dev/null 2>&1; then
-    local mp src_dev
     for mp in $(timeout 5 findmnt -no TARGET 2>/dev/null | sort -u); do
         [ -z "$mp" ] && continue
         src_dev="$(timeout 5 findmnt -no SOURCE "$mp" 2>/dev/null)"
