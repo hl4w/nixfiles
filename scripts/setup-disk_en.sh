@@ -462,7 +462,7 @@ fi
 
 # ── Step 4: deactivate every LVM volume group; fail fast, no downgrade
 if command -v vgchange >/dev/null 2>&1; then
-    for stale_vg in $(timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' '); do
+    for stale_vg in $(timeout 10 vgs --noheadings -o vg_name 2>/dev/null | awk '{print $1}'); do
         deactivate_vg_or_die "$stale_vg"
     done
 fi
@@ -494,8 +494,8 @@ timeout 10 wipefs -af "$DISK" 2>/dev/null || true
 #    prompt and enables stronger wiping (sgdisk --zap-all).
 if command -v pvs >/dev/null 2>&1; then
     for pv in $(timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
-        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$pv" 2>/dev/null | tr -d ' ')"
-        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
+        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$pv" 2>/dev/null | awk '{print $1}')"
+        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$stale_vg"; then
             warn "Partition $pv still belongs to volume group $stale_vg — deactivating and removing"
             timeout 10 vgchange -an "$stale_vg" || error "Cannot deactivate leftover volume group $stale_vg (unmount its logical volumes, then re-run)"
             timeout 10 vgremove -f "$stale_vg" || error "Cannot remove leftover volume group $stale_vg: a logical volume may still be in use (see lsof /dev/$stale_vg/*)"
@@ -736,10 +736,11 @@ info "Creating LVM physical volume and volume group..."
 # on $PV_DEV, and pvcreate then refuses (Can't initialize physical volume ... without -ff).
 # Unrelated to -f/--force-reformat: -f only skips confirmation and enables sgdisk --zap-all.
 if command -v pvs >/dev/null 2>&1; then
-    if timeout 10 pvs --noheadings -o pv_name 2>/dev/null | grep -Fxq "$PV_DEV"; then
+    # pvs --noheadings outputs leading spaces; awk '{print $1}' trims safely
+    if timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$PV_DEV"; then
         warn "$PV_DEV still holds LVM physical volume metadata — dropping it first"
-        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$PV_DEV" 2>/dev/null | tr -d ' ')"
-        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
+        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$PV_DEV" 2>/dev/null | awk '{print $1}')"
+        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$stale_vg"; then
             timeout 10 vgchange -an "$stale_vg" || error "Cannot deactivate volume group $stale_vg (unmount its logical volumes, then re-run)"
             timeout 10 vgremove -f "$stale_vg" || error "Cannot remove leftover volume group $stale_vg: a logical volume may still be in use"
         fi

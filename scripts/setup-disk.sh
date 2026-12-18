@@ -453,7 +453,7 @@ fi
 
 # ── 第四步：停用所有 LVM 卷组；失败立即停，不降级 ────────────────────
 if command -v vgchange >/dev/null 2>&1; then
-    for stale_vg in $(timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' '); do
+    for stale_vg in $(timeout 10 vgs --noheadings -o vg_name 2>/dev/null | awk '{print $1}'); do
         deactivate_vg_or_die "$stale_vg"
     done
 fi
@@ -483,8 +483,8 @@ timeout 10 wipefs -af "$DISK" 2>/dev/null || true
 #    本段与 -f/--force-reformat 无关：残留 PV 属于必须清理的中间状态，不是用户数据。
 if command -v pvs >/dev/null 2>&1; then
     for pv in $(timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
-        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$pv" 2>/dev/null | tr -d ' ')"
-        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
+        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$pv" 2>/dev/null | awk '{print $1}')"
+        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$stale_vg"; then
             warn "分区 $pv 仍属于卷组 $stale_vg，先停用并删除"
             timeout 10 vgchange -an "$stale_vg" || error "无法停用残留的卷组 $stale_vg（先手工 umount 其逻辑卷后重跑）"
             timeout 10 vgremove -f "$stale_vg" || error "无法删除残留卷组 $stale_vg：可能有进程占用其逻辑卷（见 lsof /dev/$stale_vg/*）"
@@ -722,10 +722,11 @@ info "创建 LVM 物理卷与卷组..."
 # pvcreate 会拒绝覆盖（Can't initialize physical volume ... without -ff）。
 # 与 -f/--force-reformat 无关：-f 只影响「清盘前确认」和「清除强度（sgdisk --zap-all）」。
 if command -v pvs >/dev/null 2>&1; then
-    if timeout 10 pvs --noheadings -o pv_name 2>/dev/null | grep -Fxq "$PV_DEV"; then
+    # pvs --noheadings 输出带前导空格，必须 awk '{print $1}' trim 后再比
+    if timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$PV_DEV"; then
         warn "$PV_DEV 上仍有 LVM 物理卷元数据，先摘除"
-        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$PV_DEV" 2>/dev/null | tr -d ' ')"
-        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
+        stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$PV_DEV" 2>/dev/null | awk '{print $1}')"
+        if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$stale_vg"; then
             timeout 10 vgchange -an "$stale_vg" || error "无法停用卷组 $stale_vg（先手工 umount 其逻辑卷后重跑）"
             timeout 10 vgremove -f "$stale_vg" || error "无法删除残留卷组 $stale_vg：可能有进程占用其逻辑卷"
         fi
