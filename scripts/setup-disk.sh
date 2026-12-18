@@ -394,8 +394,9 @@ timeout 10 swapoff -a 2>/dev/null || true
 umount_or_die /mnt
 
 if command -v findmnt >/dev/null 2>&1; then
-    # findmnt -no TARGET 列出所有挂载点；sort -u 去重
-    for mp in $(timeout 5 findmnt -no TARGET 2>/dev/null | sort -u); do
+    # findmnt -lno TARGET：-l 强制列表模式（不输出树形 ├─└─ 前缀），
+    # -n 不要表头。没有 -l 时 NixOS ISO 上会返回 "├─/dev" 这种脏字符串。
+    for mp in $(timeout 5 findmnt -lno TARGET 2>/dev/null | sort -u); do
         [ -z "$mp" ] && continue
         # 跳过虚拟挂载点（cgroup、tmpfs 等）——findmnt 对它们的 source 不是 /dev/xxx
         src_dev="$(timeout 5 findmnt -no SOURCE "$mp" 2>/dev/null)"
@@ -414,7 +415,7 @@ fi
 # 修复：同样扫所有挂载点 + 所有 swap，按设备链过滤。
 local_residual=false
 if command -v findmnt >/dev/null 2>&1; then
-    for mp in $(timeout 5 findmnt -no TARGET 2>/dev/null | sort -u); do
+    for mp in $(timeout 5 findmnt -lno TARGET 2>/dev/null | sort -u); do
         [ -z "$mp" ] && continue
         src_dev="$(timeout 5 findmnt -no SOURCE "$mp" 2>/dev/null)"
         [ -z "$src_dev" ] && continue

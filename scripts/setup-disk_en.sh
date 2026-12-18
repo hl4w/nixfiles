@@ -400,8 +400,10 @@ timeout 10 swapoff -a 2>/dev/null || true
 umount_or_die /mnt
 
 if command -v findmnt >/dev/null 2>&1; then
-    # findmnt -no TARGET lists every mountpoint; sort -u de-duplicates
-    for mp in $(timeout 5 findmnt -no TARGET 2>/dev/null | sort -u); do
+    # findmnt -lno TARGET: -l forces list mode (no tree prefixes like ├─└─),
+    # -n omits the header. Without -l the NixOS ISO was returning dirty strings
+    # like "├─/dev" that then fail findmnt -no SOURCE <mp> lookups.
+    for mp in $(timeout 5 findmnt -lno TARGET 2>/dev/null | sort -u); do
         [ -z "$mp" ] && continue
         # Skip virtual mounts (cgroup, tmpfs ...) — their source is not /dev/xxx
         src_dev="$(timeout 5 findmnt -no SOURCE "$mp" 2>/dev/null)"
@@ -420,7 +422,7 @@ fi
 # Fix: walk all mountpoints + all swap entries, filter by ancestry.
 local_residual=false
 if command -v findmnt >/dev/null 2>&1; then
-    for mp in $(timeout 5 findmnt -no TARGET 2>/dev/null | sort -u); do
+    for mp in $(timeout 5 findmnt -lno TARGET 2>/dev/null | sort -u); do
         [ -z "$mp" ] && continue
         src_dev="$(timeout 5 findmnt -no SOURCE "$mp" 2>/dev/null)"
         [ -z "$src_dev" ] && continue
