@@ -592,6 +592,38 @@ swapon "$SWAP_DEV"
 
 success "Partition and mount complete!"
 
+# =============================================
+# Inject Nix daemon config into the Live ISO
+# ---------------------------------------------
+# The Live ISO ships with a bare /etc/nix/nix.conf that only enables
+# cache.nixos.org. nixos-install inherits the running daemon's config,
+# so we must inject substituters / trusted-public-keys / experimental-features
+# BEFORE pulling packages.
+#
+# The final installed system's nix.conf is handled by
+# modules/system/default.nix (nix.settings.substituters) after the first
+# nixos-rebuild — setup-disk.sh does NOT need to write /mnt/etc/nix/nix.conf.
+# =============================================
+NIX_CONF="/etc/nix/nix.conf"
+info "Writing Nix cache config into Live ISO (内网缓存优先 / Mirror-first)..."
+mkdir -p /etc/nix
+
+# Overwrite: Live ISO's nix.conf is the upstream template with no custom substituters.
+# The in-network cache has Priority=10 (higher than upstream), so it wins automatically.
+cat > "$NIX_CONF" << 'NIXEOF'
+# --- gitea-nixfiles setup-disk_en.sh injected cache config ---
+substituters = http://10.3.2.91:8080/nixos https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = nixos:l0/uVOxAA81MY6dv01PCO1lohSuKy901vygjusdtums= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+experimental-features = nix-command flakes
+NIXEOF
+
+# Restart the daemon so it reloads the new config (nix-daemon is already running on Live ISO)
+if command -v systemctl &> /dev/null && systemctl is-active --quiet nix-daemon 2>/dev/null; then
+    systemctl restart nix-daemon 2>/dev/null \
+        || warn "nix-daemon restart failed (harmless; new config is picked up on next fetch)"
+fi
+info "Nix cache config applied: $NIX_CONF"
+
 # Install git (the installer media usually ships it already)
 if ! command -v git &> /dev/null; then
     info "Installing git..."
@@ -720,7 +752,5 @@ info "     - If using encryption, ensure luks config is correct"
 info "  2. Install the system:"
 info "       cd /mnt/etc/nixos"
 info "       sudo nixos-install --flake .#$TARGET_HOSTNAME"
-info "     If you see experimental Nix feature 'nix-command' is disabled, use:"
-info "       sudo NIX_CONFIG='experimental-features = nix-command flakes' nixos-install --flake .#$TARGET_HOSTNAME"
 info "  3. Reboot system: reboot"
 info "=========================================="

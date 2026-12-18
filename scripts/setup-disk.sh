@@ -585,6 +585,38 @@ swapon "$SWAP_DEV"
 
 success "分区和挂载完成！"
 
+# =============================================
+# 写入 Live ISO 的 nix daemon 配置
+# ---------------------------------------------
+# Live ISO 自带的 /etc/nix/nix.conf 可能只有官方源 cache.nixos.org，
+# 内网缓存和国内镜像未启用。nixos-install 继承当前 daemon 配置，
+# 所以必须在拉包前把 substituters / trusted-public-keys /
+# experimental-features 写进 Live ISO 的 nix.conf。
+#
+# 目标机 /mnt/etc/nixos 的配置由 modules/system/default.nix 里的
+# nix.settings.substituters 接管（首次 nixos-rebuild 后自动生效），
+# 不需要 setup-disk.sh 额外写 /mnt 下的 nix.conf。
+# =============================================
+NIX_CONF="/etc/nix/nix.conf"
+info "写入 Live ISO 的 Nix 缓存配置（内网缓存优先）..."
+mkdir -p /etc/nix
+
+# 覆盖式写入：Live ISO 的 nix.conf 是默认模板，没有自定义 substituters。
+# 内网 cache Priority=10 比官方默认高，自动优先命中。
+cat > "$NIX_CONF" << 'NIXEOF'
+# --- gitea-nixfiles setup-disk.sh 注入的缓存配置 ---
+substituters = http://10.3.2.91:8080/nixos https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = nixos:l0/uVOxAA81MY6dv01PCO1lohSuKy901vygjusdtums= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+experimental-features = nix-command flakes
+NIXEOF
+
+# 重启 daemon 让它读新配置（Live ISO 里 nix-daemon 已经在跑）
+if command -v systemctl &> /dev/null && systemctl is-active --quiet nix-daemon 2>/dev/null; then
+    systemctl restart nix-daemon 2>/dev/null \
+        || warn "nix-daemon 重启失败（不影响，下次拉包自动读取新配置）"
+fi
+info "Nix 缓存配置已生效: $NIX_CONF"
+
 # 安装 git（安装介质通常已自带）
 if ! command -v git &> /dev/null; then
     info "安装 git..."
@@ -711,7 +743,5 @@ info "     - 如果使用加密，确保 luks 配置正确"
 info "  2. 安装系统:"
 info "       cd /mnt/etc/nixos"
 info "       sudo nixos-install --flake .#$TARGET_HOSTNAME"
-info "     如提示 experimental Nix feature 'nix-command' is disabled，改用:"
-info "       sudo NIX_CONFIG='experimental-features = nix-command flakes' nixos-install --flake .#$TARGET_HOSTNAME"
 info "  3. 重启系统: reboot"
 info "=========================================="
