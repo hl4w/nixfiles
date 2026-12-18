@@ -309,14 +309,26 @@ is_under_disk() {
 
 # Unmount $1 and verify the result; abort with diagnostics if still busy
 umount_or_die() {
-    local target="$1" i
-    findmnt -R "$target" >/dev/null 2>&1 || return 0   # nothing mounted here
+    local target="$1" i rc
+    # findmnt -R can hang indefinitely on stale mounts or a wedged kernel — always timeout.
+    # On a healthy system findmnt returns non-zero instantly when nothing is mounted,
+    # so timeout never fires; when it does fire (rc 124), treat conservatively as "mounted"
+    # and let the umount retry loop run rather than silently skipping.
+    timeout 5 findmnt -R "$target" >/dev/null 2>&1 || {
+        rc=$?
+        if [ "$rc" -eq 124 ]; then
+            warn "findmnt -R $target timed out (kernel may be wedged); attempting umount anyway"
+        else
+            return 0   # clean "nothing mounted" case, exit code ≠ 124
+        fi
+    }
     for i in 1 2 3; do
         timeout 10 umount -R "$target" 2>/dev/null && break
         timeout 5 umount -R -l "$target" 2>/dev/null && break
         sleep 1
     done
-    if findmnt -R "$target" >/dev/null 2>&1; then
+    # Same timeout on post-verify
+    if timeout 5 findmnt -R "$target" >/dev/null 2>&1; then
         report_busy "$target"
         echo "  How to fix:" >&2
         echo "    1) Exit the processes holding it — a shell whose cwd is under $target counts too" >&2
@@ -343,7 +355,7 @@ deactivate_vg_or_die() {
         [ -b "$lv" ] || continue
         echo >&2
         echo "    Checking $lv ..." >&2
-        if findmnt -S "$lv" >/dev/null 2>&1; then
+        if timeout 5 findmnt -S "$lv" >/dev/null 2>&1; then
             echo "      Mounted at: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
         else
             echo "      No mountpoint, but may have a process holding it open directly" >&2

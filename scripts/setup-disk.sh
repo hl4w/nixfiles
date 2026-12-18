@@ -307,14 +307,25 @@ is_under_disk() {
 
 # 卸载 $1 并验证结果；仍被占用则打印占用者并退出（此时尚未做任何擦除）
 umount_or_die() {
-    local target="$1" i
-    findmnt -R "$target" >/dev/null 2>&1 || return 0   # 本来就没有挂载
+    local target="$1" i rc
+    # findmnt -R 可能在 stale mount / 内核状态异常时无限期 hang —— 必须加 timeout。
+    # 正常情况 findmnt 瞬间返回非 0（没挂载），timeout 不会介入；
+    # timeout 超时时保守地当成"有挂载"处理，让后续 umount 重试循环跑起来。
+    timeout 5 findmnt -R "$target" >/dev/null 2>&1 || {
+        rc=$?
+        if [ "$rc" -eq 124 ]; then
+            warn "findmnt -R $target 超时（内核状态可能异常），仍尝试卸载"
+        else
+            return 0   # 正常的"本来就没挂载"，退出码 ≠ 124
+        fi
+    }
     for i in 1 2 3; do
         timeout 10 umount -R "$target" 2>/dev/null && break
         timeout 5 umount -R -l "$target" 2>/dev/null && break
         sleep 1
     done
-    if findmnt -R "$target" >/dev/null 2>&1; then
+    # 复验同样加 timeout
+    if timeout 5 findmnt -R "$target" >/dev/null 2>&1; then
         report_busy "$target"
         echo "  处理办法：" >&2
         echo "    1) 退出占用进程 —— 注意 shell 的 cwd 在 $target 下也会导致 busy" >&2
@@ -341,7 +352,7 @@ deactivate_vg_or_die() {
         [ -b "$lv" ] || continue
         echo >&2
         echo "    检查 $lv ..." >&2
-        if findmnt -S "$lv" >/dev/null 2>&1; then
+        if timeout 5 findmnt -S "$lv" >/dev/null 2>&1; then
             echo "      挂载于: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
         else
             echo "      无挂载点，但可能被进程直接打开" >&2
