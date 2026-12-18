@@ -263,11 +263,28 @@ fi
 info "Cleaning existing mounts, LVM and LUKS devices..."
 # Print who holds a device / mountpoint, so failures are actionable
 report_busy() {
-    local what="$1"
+    local what="$1" child child_path mp
     echo >&2
     echo "Busy-resource diagnostics: $what" >&2
     echo "  findmnt -R $what:" >&2
     timeout 5 findmnt -R "$what" 2>&1 | sed 's/^/    /' >&2 || true
+    # When $what is not a mountpoint itself (e.g. an LVM volume-group path like /dev/vg),
+    # findmnt -R will produce no output — walk child devices of that node and check each
+    if [ -b "$what" ] || [ -d "$what" ]; then
+        local any_child=false
+        for child in $(timeout 5 lsblk -sno NAME "$what" 2>/dev/null); do
+            child_path="/dev/$child"
+            [ -b "$child_path" ] || continue
+            mp="$(timeout 5 findmnt -no TARGET -S "$child_path" 2>/dev/null)"
+            if [ -n "$mp" ]; then
+                any_child=true
+                echo "    $child_path is mounted at: $mp" >&2
+            fi
+        done
+        if [ "$any_child" = true ]; then
+            echo "  ($what has child devices still mounted — see above)" >&2
+        fi
+    fi
     echo "  fuser -vm $what:" >&2
     timeout 5 fuser -vm "$what" 2>&1 | sed 's/^/    /' >&2 || true
     if command -v lsof >/dev/null 2>&1; then
@@ -277,6 +294,17 @@ report_busy() {
         echo "  lsof: not installed (the NixOS ISO may not ship it)" >&2
     fi
     echo >&2
+}
+
+# Check whether device $1 (e.g. /dev/vg/root or /dev/mapper/cryptroot)
+# ultimately sits on top of $2 (the target disk, e.g. /dev/sda) by walking
+# the block-device ancestry. Mounts of dm/LVM/LUKS children never show up
+# in a plain `lsblk $DISK`, but their ancestry chain always contains the disk.
+# Usage: is_under_disk /dev/vg/root /dev/sda → returns 0 (yes) or 1 (no)
+is_under_disk() {
+    local dev="$1" disk="$2" disk_base
+    disk_base="$(basename "$disk")"
+    timeout 5 lsblk -sno NAME "$dev" 2>/dev/null | grep -Fq "$disk_base"
 }
 
 # Unmount $1 and verify the result; abort with diagnostics if still busy
@@ -300,46 +328,122 @@ umount_or_die() {
 
 # Deactivate a volume group; on failure abort with diagnostics — never fall back to vgremove
 deactivate_vg_or_die() {
-    local vg="$1"
-    if timeout 15 vgchange -an "$vg" 2>/dev/null; then
+    local vg="$1" lv
+    # Keep stderr — vgchange's own message (e.g. "one or more logical volumes are open")
+    # is exactly what users need; the "Terminated" line from timeout is acceptable noise.
+    if timeout 15 vgchange -an "$vg"; then
         return 0
     fi
     echo >&2
     echo "Cannot deactivate volume group $vg — one of its logical volumes is still mounted or open:" >&2
-    timeout 5 vgs -o vg_name,lv_name,lv_attr 2>&1 | sed 's/^/    /' >&2 || true
-    local lv
+    echo "  Current VG state:" >&2
+    timeout 5 vgs -o vg_name,vg_attr,lv_name,lv_attr 2>&1 | sed 's/^/    /' >&2 || true
+    echo "  Per-LV details:" >&2
     for lv in /dev/"$vg"/* /dev/mapper/"$vg"-*; do
         [ -b "$lv" ] || continue
+        echo >&2
+        echo "    Checking $lv ..." >&2
         if findmnt -S "$lv" >/dev/null 2>&1; then
-            echo "    $lv is still mounted at: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
+            echo "      Mounted at: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
+        else
+            echo "      No mountpoint, but may have a process holding it open directly" >&2
         fi
+        timeout 5 fuser -vm "$lv" 2>&1 | sed 's/^/      fuser: /' >&2 || true
     done
     report_busy "/dev/$vg"
-    echo "  How to fix: sudo umount -R <mountpoint above>, then re-run this script" >&2
+    echo >&2
+    echo "  How to fix (run in another terminal or the Live ISO shell):" >&2
+    echo "    sudo umount -R /dev/$vg/*      # unmount every logical volume first" >&2
+    echo "    sudo vgchange -an $vg          # then deactivate the volume group" >&2
+    echo "    Still stuck? sudo lsof /dev/$vg/*  # see what is holding the LV open" >&2
     error "vgchange -an $vg failed: the logical volume is still in use"
 }
 
-timeout 10 swapoff -a 2>/dev/null || true
-# Unmounting must be verified: with || true, /dev/vg/root stays mounted while the script
-# proceeds to wipefs on a live filesystem and then fails mysteriously at the LVM step
-# (with half the disk already wiped).
-umount_or_die /mnt
-# Unmount any partition on the disk (NixOS ISO may auto-mount EFI etc.)
-for mp in $(timeout 5 lsblk -nlo MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^[[:space:]]*$'); do
-    umount_or_die "$mp"
-done
-# Gate: no mountpoint may remain anywhere on the disk (including dm children like /dev/vg/root)
-if timeout 5 lsblk -nlo MOUNTPOINT "$DISK" 2>/dev/null | grep -q '[^[:space:]]'; then
-    report_busy "$DISK"
-    error "$DISK still has mounted filesystems (partition table untouched, nothing wiped)"
+# ── Step 1: precisely close swap belonging to the target disk ───────
+# swapoff -a would close ALL swap on the system (including other disks'),
+# so target only swap whose ancestry chain reaches our $DISK first
+if command -v swapon >/dev/null 2>&1; then
+    local_swaps_to_close=""
+    for swdev in $(timeout 5 swapon --show=NAME --noheadings 2>/dev/null); do
+        if is_under_disk "$swdev" "$DISK"; then
+            local_swaps_to_close="$local_swaps_to_close $swdev"
+        fi
+    done
+    for swdev in $local_swaps_to_close; do
+        info "Closing associated swap: $swdev"
+        timeout 10 swapoff "$swdev" 2>/dev/null || warn "swapoff $swdev failed (it may already be offline)"
+    done
 fi
-# Deactivate all LVM volume groups (whatever they're named); fail fast, no downgrade
+# Best-effort fallback: close every swap we can (|| true is intentional)
+timeout 10 swapoff -a 2>/dev/null || true
+
+# ── Step 2: unmount everything backed by the target disk ──────────────
+# Root fix: a plain `lsblk $DISK` only lists direct partitions — mounts of
+# dm children (LVM LVs, LUKS containers) never appear there. Instead,
+# walk every mountpoint on the system and filter by ancestry chain.
+# Covers LVM LV mounted at /mnt, LUKS container mounted at /mnt, direct
+# partition mounted at /mnt — all scenarios.
+# First an explicit safeguard for /mnt (the default mountpoint left behind
+# when a previous install was interrupted)
+umount_or_die /mnt
+
+if command -v findmnt >/dev/null 2>&1; then
+    local mp src_dev
+    # findmnt -no TARGET lists every mountpoint; sort -u de-duplicates
+    for mp in $(timeout 5 findmnt -no TARGET 2>/dev/null | sort -u); do
+        [ -z "$mp" ] && continue
+        # Skip virtual mounts (cgroup, tmpfs ...) — their source is not /dev/xxx
+        src_dev="$(timeout 5 findmnt -no SOURCE "$mp" 2>/dev/null)"
+        [ -z "$src_dev" ] && continue
+        [[ "$src_dev" != /dev/* ]] && continue
+        if is_under_disk "$src_dev" "$DISK"; then
+            info "Unmounting associated mountpoint: $mp (source: $src_dev)"
+            umount_or_die "$mp"
+        fi
+    done
+fi
+
+# ── Step 3: gate — verify nothing left before we allow wiping ─────────
+# The previous gate used `lsblk -nlo MOUNTPOINT "$DISK"` — same blind spot:
+# it only sees mounts of direct partitions, completely missing dm children.
+# Fix: walk all mountpoints + all swap entries, filter by ancestry.
+local_residual=false
+if command -v findmnt >/dev/null 2>&1; then
+    local mp src_dev
+    for mp in $(timeout 5 findmnt -no TARGET 2>/dev/null | sort -u); do
+        [ -z "$mp" ] && continue
+        src_dev="$(timeout 5 findmnt -no SOURCE "$mp" 2>/dev/null)"
+        [ -z "$src_dev" ] && continue
+        [[ "$src_dev" != /dev/* ]] && continue
+        if is_under_disk "$src_dev" "$DISK"; then
+            local_residual=true
+            echo >&2
+            echo "Gate: associated mount still present: $mp (source: $src_dev)" >&2
+            report_busy "$mp"
+        fi
+    done
+fi
+if command -v swapon >/dev/null 2>&1; then
+    for swdev in $(timeout 5 swapon --show=NAME --noheadings 2>/dev/null); do
+        if is_under_disk "$swdev" "$DISK"; then
+            local_residual=true
+            echo >&2
+            echo "Gate: associated swap still active: $swdev" >&2
+            timeout 5 swapon --show=NAME,UUID 2>&1 | sed 's/^/    /' >&2
+        fi
+    done
+fi
+if [ "$local_residual" = true ]; then
+    error "$DISK still has mounted filesystems or active swap (partition table untouched, nothing wiped)"
+fi
+
+# ── Step 4: deactivate every LVM volume group; fail fast, no downgrade
 if command -v vgchange >/dev/null 2>&1; then
     for stale_vg in $(timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' '); do
         deactivate_vg_or_die "$stale_vg"
     done
 fi
-# Close all LUKS mappings (whatever they're named)
+# ── Step 5: close every LUKS mapping (whatever they're named)
 if command -v cryptsetup >/dev/null 2>&1; then
     for mapping in $(ls /dev/mapper 2>/dev/null | grep -v '^control$'); do
         timeout 3 cryptsetup luksClose "$mapping" 2>/dev/null || true
