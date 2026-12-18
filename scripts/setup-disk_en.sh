@@ -261,15 +261,83 @@ fi
 # Unmount possibly mounted partitions + clean all LVM / LUKS remnants
 # Timeout every step — stale mounts / disconnected devices can make umount hang for 2+ minutes
 info "Cleaning existing mounts, LVM and LUKS devices..."
-timeout 5 swapoff -a 2>/dev/null || true
-timeout 5 umount -R /mnt 2>/dev/null || true
+# Print who holds a device / mountpoint, so failures are actionable
+report_busy() {
+    local what="$1"
+    echo >&2
+    echo "Busy-resource diagnostics: $what" >&2
+    echo "  findmnt -R $what:" >&2
+    timeout 5 findmnt -R "$what" 2>&1 | sed 's/^/    /' >&2 || true
+    echo "  fuser -vm $what:" >&2
+    timeout 5 fuser -vm "$what" 2>&1 | sed 's/^/    /' >&2 || true
+    if command -v lsof >/dev/null 2>&1; then
+        echo "  lsof $what:" >&2
+        timeout 5 lsof "$what" 2>&1 | sed 's/^/    /' >&2 || true
+    else
+        echo "  lsof: not installed (the NixOS ISO may not ship it)" >&2
+    fi
+    echo >&2
+}
+
+# Unmount $1 and verify the result; abort with diagnostics if still busy
+umount_or_die() {
+    local target="$1" i
+    findmnt -R "$target" >/dev/null 2>&1 || return 0   # nothing mounted here
+    for i in 1 2 3; do
+        timeout 10 umount -R "$target" 2>/dev/null && break
+        timeout 5 umount -R -l "$target" 2>/dev/null && break
+        sleep 1
+    done
+    if findmnt -R "$target" >/dev/null 2>&1; then
+        report_busy "$target"
+        echo "  How to fix:" >&2
+        echo "    1) Exit the processes holding it — a shell whose cwd is under $target counts too" >&2
+        echo "    2) Once you are sure nothing is writing: sudo fuser -kvm $target" >&2
+        echo "    3) Unmount manually and re-run: sudo umount -R $target" >&2
+        error "Cannot unmount $target: still busy (partition table untouched, nothing wiped)"
+    fi
+}
+
+# Deactivate a volume group; on failure abort with diagnostics — never fall back to vgremove
+deactivate_vg_or_die() {
+    local vg="$1"
+    if timeout 15 vgchange -an "$vg" 2>/dev/null; then
+        return 0
+    fi
+    echo >&2
+    echo "Cannot deactivate volume group $vg — one of its logical volumes is still mounted or open:" >&2
+    timeout 5 vgs -o vg_name,lv_name,lv_attr 2>&1 | sed 's/^/    /' >&2 || true
+    local lv
+    for lv in /dev/"$vg"/* /dev/mapper/"$vg"-*; do
+        [ -b "$lv" ] || continue
+        if findmnt -S "$lv" >/dev/null 2>&1; then
+            echo "    $lv is still mounted at: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
+        fi
+    done
+    report_busy "/dev/$vg"
+    echo "  How to fix: sudo umount -R <mountpoint above>, then re-run this script" >&2
+    error "vgchange -an $vg failed: the logical volume is still in use"
+}
+
+timeout 10 swapoff -a 2>/dev/null || true
+# Unmounting must be verified: with || true, /dev/vg/root stays mounted while the script
+# proceeds to wipefs on a live filesystem and then fails mysteriously at the LVM step
+# (with half the disk already wiped).
+umount_or_die /mnt
 # Unmount any partition on the disk (NixOS ISO may auto-mount EFI etc.)
-for mp in $(timeout 5 lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^$'); do
-    timeout 5 umount -R "$mp" 2>/dev/null || true
+for mp in $(timeout 5 lsblk -nlo MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^[[:space:]]*$'); do
+    umount_or_die "$mp"
 done
-# Deactivate all LVM volume groups (whatever they're named)
+# Gate: no mountpoint may remain anywhere on the disk (including dm children like /dev/vg/root)
+if timeout 5 lsblk -nlo MOUNTPOINT "$DISK" 2>/dev/null | grep -q '[^[:space:]]'; then
+    report_busy "$DISK"
+    error "$DISK still has mounted filesystems (partition table untouched, nothing wiped)"
+fi
+# Deactivate all LVM volume groups (whatever they're named); fail fast, no downgrade
 if command -v vgchange >/dev/null 2>&1; then
-    timeout 5 vgchange -an 2>/dev/null || true
+    for stale_vg in $(timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' '); do
+        deactivate_vg_or_die "$stale_vg"
+    done
 fi
 # Close all LUKS mappings (whatever they're named)
 if command -v cryptsetup >/dev/null 2>&1; then
@@ -302,7 +370,7 @@ if command -v pvs >/dev/null 2>&1; then
         stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$pv" 2>/dev/null | tr -d ' ')"
         if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
             warn "Partition $pv still belongs to volume group $stale_vg — deactivating and removing"
-            timeout 10 vgchange -an "$stale_vg" || warn "vgchange -an $stale_vg failed (still trying vgremove)"
+            timeout 10 vgchange -an "$stale_vg" || error "Cannot deactivate leftover volume group $stale_vg (unmount its logical volumes, then re-run)"
             timeout 10 vgremove -f "$stale_vg" || error "Cannot remove leftover volume group $stale_vg: a logical volume may still be in use (see lsof /dev/$stale_vg/*)"
         fi
         timeout 10 pvremove -ff -y "$pv" || error "Cannot drop LVM metadata on $pv (inspect with pvs)"
@@ -545,7 +613,7 @@ if command -v pvs >/dev/null 2>&1; then
         warn "$PV_DEV still holds LVM physical volume metadata — dropping it first"
         stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$PV_DEV" 2>/dev/null | tr -d ' ')"
         if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
-            timeout 10 vgchange -an "$stale_vg" || warn "vgchange -an $stale_vg failed (still trying vgremove)"
+            timeout 10 vgchange -an "$stale_vg" || error "Cannot deactivate volume group $stale_vg (unmount its logical volumes, then re-run)"
             timeout 10 vgremove -f "$stale_vg" || error "Cannot remove leftover volume group $stale_vg: a logical volume may still be in use"
         fi
         timeout 10 pvremove -ff -y "$PV_DEV" || error "Cannot drop LVM metadata on $PV_DEV (inspect with pvs)"

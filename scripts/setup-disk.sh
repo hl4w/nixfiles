@@ -259,15 +259,82 @@ fi
 # 真实环境可能有非默认名的 VG / cryptsetup mapping，不能只清理我们自己的
 # 所有操作都加 timeout —— stale mount / 断开的设备会让 umount 卡 2 分钟
 info "清理已有挂载、LVM 和 LUKS 设备..."
-timeout 5 swapoff -a 2>/dev/null || true
-timeout 5 umount -R /mnt 2>/dev/null || true
+# 打印设备/挂载点的占用者，供失败时给出可执行线索
+report_busy() {
+    local what="$1"
+    echo >&2
+    echo "占用者诊断: $what" >&2
+    echo "  findmnt -R $what:" >&2
+    timeout 5 findmnt -R "$what" 2>&1 | sed 's/^/    /' >&2 || true
+    echo "  fuser -vm $what:" >&2
+    timeout 5 fuser -vm "$what" 2>&1 | sed 's/^/    /' >&2 || true
+    if command -v lsof >/dev/null 2>&1; then
+        echo "  lsof $what:" >&2
+        timeout 5 lsof "$what" 2>&1 | sed 's/^/    /' >&2 || true
+    else
+        echo "  lsof: 未安装（NixOS ISO 可能没有）" >&2
+    fi
+    echo >&2
+}
+
+# 卸载 $1 并验证结果；仍被占用则打印占用者并退出（此时尚未做任何擦除）
+umount_or_die() {
+    local target="$1" i
+    findmnt -R "$target" >/dev/null 2>&1 || return 0   # 本来就没有挂载
+    for i in 1 2 3; do
+        timeout 10 umount -R "$target" 2>/dev/null && break
+        timeout 5 umount -R -l "$target" 2>/dev/null && break
+        sleep 1
+    done
+    if findmnt -R "$target" >/dev/null 2>&1; then
+        report_busy "$target"
+        echo "  处理办法：" >&2
+        echo "    1) 退出占用进程 —— 注意 shell 的 cwd 在 $target 下也会导致 busy" >&2
+        echo "    2) 确认无写入后强制结束：sudo fuser -kvm $target" >&2
+        echo "    3) 手工卸载后重跑本脚本：sudo umount -R $target" >&2
+        error "无法卸载 $target：仍被占用（尚未删除分区表、尚未擦除任何签名）"
+    fi
+}
+
+# 停用卷组；失败时立即停止并给出诊断，绝不降级到 vgremove 硬来
+deactivate_vg_or_die() {
+    local vg="$1"
+    if timeout 15 vgchange -an "$vg" 2>/dev/null; then
+        return 0
+    fi
+    echo >&2
+    echo "无法停用卷组 $vg —— 通常是其逻辑卷仍被挂载或打开：" >&2
+    timeout 5 vgs -o vg_name,lv_name,lv_attr 2>&1 | sed 's/^/    /' >&2 || true
+    local lv
+    for lv in /dev/"$vg"/* /dev/mapper/"$vg"-*; do
+        [ -b "$lv" ] || continue
+        if findmnt -S "$lv" >/dev/null 2>&1; then
+            echo "    $lv 仍挂载于: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
+        fi
+    done
+    report_busy "/dev/$vg"
+    echo "  处理办法：先 sudo umount -R <上面的挂载点>，再重跑本脚本" >&2
+    error "vgchange -an $vg 失败：逻辑卷仍在使用中"
+}
+
+timeout 10 swapoff -a 2>/dev/null || true
+# 卸载必须是"验证过"的：|| true 会让 /dev/vg/root 继续挂载着往下走，
+# 结果是在活文件系统上执行 wipefs，并且在 LVM 阶段莫名失败（盘已被擦了一半）。
+umount_or_die /mnt
 # 卸载磁盘上所有分区（NixOS ISO 可能自动挂载了 EFI 等）
-for mp in $(timeout 5 lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^$'); do
-    timeout 5 umount -R "$mp" 2>/dev/null || true
+for mp in $(timeout 5 lsblk -nlo MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^[[:space:]]*$'); do
+    umount_or_die "$mp"
 done
-# 停用所有 LVM 卷组（不管叫什么名字）
+# 闸门：整盘（含 dm 子设备，如 /dev/vg/root）不得残留任何挂载点
+if timeout 5 lsblk -nlo MOUNTPOINT "$DISK" 2>/dev/null | grep -q '[^[:space:]]'; then
+    report_busy "$DISK"
+    error "磁盘 $DISK 上仍有挂载点（尚未删除分区表、尚未擦除任何签名）"
+fi
+# 停用所有 LVM 卷组（不管叫什么名字）；失败立即停，不降级
 if command -v vgchange >/dev/null 2>&1; then
-    timeout 5 vgchange -an 2>/dev/null || true
+    for stale_vg in $(timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' '); do
+        deactivate_vg_or_die "$stale_vg"
+    done
 fi
 # 关闭所有 LUKS 映射（不管叫什么名字）
 if command -v cryptsetup >/dev/null 2>&1; then
@@ -298,7 +365,7 @@ if command -v pvs >/dev/null 2>&1; then
         stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$pv" 2>/dev/null | tr -d ' ')"
         if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
             warn "分区 $pv 仍属于卷组 $stale_vg，先停用并删除"
-            timeout 10 vgchange -an "$stale_vg" || warn "vgchange -an $stale_vg 失败（继续尝试 vgremove）"
+            timeout 10 vgchange -an "$stale_vg" || error "无法停用残留的卷组 $stale_vg（先手工 umount 其逻辑卷后重跑）"
             timeout 10 vgremove -f "$stale_vg" || error "无法删除残留卷组 $stale_vg：可能有进程占用其逻辑卷（见 lsof /dev/$stale_vg/*）"
         fi
         timeout 10 pvremove -ff -y "$pv" || error "无法摘除 $pv 上的 LVM 元数据（用 pvs 查看残留状态）"
@@ -538,7 +605,7 @@ if command -v pvs >/dev/null 2>&1; then
         warn "$PV_DEV 上仍有 LVM 物理卷元数据，先摘除"
         stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$PV_DEV" 2>/dev/null | tr -d ' ')"
         if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | tr -d ' ' | grep -Fxq "$stale_vg"; then
-            timeout 10 vgchange -an "$stale_vg" || warn "vgchange -an $stale_vg 失败（继续尝试 vgremove）"
+            timeout 10 vgchange -an "$stale_vg" || error "无法停用卷组 $stale_vg（先手工 umount 其逻辑卷后重跑）"
             timeout 10 vgremove -f "$stale_vg" || error "无法删除残留卷组 $stale_vg：可能有进程占用其逻辑卷"
         fi
         timeout 10 pvremove -ff -y "$PV_DEV" || error "无法摘除 $PV_DEV 上的 LVM 元数据（用 pvs 查看残留状态）"
