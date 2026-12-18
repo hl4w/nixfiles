@@ -338,37 +338,48 @@ umount_or_die() {
     fi
 }
 
-# Deactivate a volume group; on failure abort with diagnostics — never fall back to vgremove
+# Deactivate a volume group; try plain vgchange -an first, then fall back to -an -ff.
+# -ff is safe here when an LV is "open" without being mounted — the gate above already
+# verified every mountpoint backed by $DISK is gone, so we are not tearing down a
+# live filesystem. -ff only forces past "open device" refcounts.
 deactivate_vg_or_die() {
     local vg="$1" lv
-    # Keep stderr — vgchange's own message (e.g. "one or more logical volumes are open")
-    # is exactly what users need; the "Terminated" line from timeout is acceptable noise.
     if timeout 15 vgchange -an "$vg"; then
         return 0
     fi
+    # Plain deactivate failed — print diagnostics before forcing
     echo >&2
-    echo "Cannot deactivate volume group $vg — one of its logical volumes is still mounted or open:" >&2
+    echo "vgchange -an $vg failed, diagnostics before trying forced deactivation (-ff):" >&2
     echo "  Current VG state:" >&2
     timeout 5 vgs -o vg_name,vg_attr,lv_name,lv_attr 2>&1 | sed 's/^/    /' >&2 || true
-    echo "  Per-LV details:" >&2
+    echo "  Per-LV mountpoint / open state:" >&2
     for lv in /dev/"$vg"/* /dev/mapper/"$vg"-*; do
         [ -b "$lv" ] || continue
-        echo >&2
-        echo "    Checking $lv ..." >&2
         if timeout 5 findmnt -S "$lv" >/dev/null 2>&1; then
-            echo "      Mounted at: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
+            echo "    $lv is still mounted at: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
         else
-            echo "      No mountpoint, but may have a process holding it open directly" >&2
+            echo "    $lv has no mountpoint, but LV attr carries 'o' = held open by a process" >&2
         fi
-        timeout 5 fuser -vm "$lv" 2>&1 | sed 's/^/      fuser: /' >&2 || true
     done
+    # Forced deactivation: vgchange -an -ff works on LVs that are open but unmounted.
+    # The gate above already confirmed every mountpoint backed by $DISK is gone,
+    # so this cannot tear down a live filesystem.
+    warn "Plain deactivation failed, attempting forced vgchange -an -ff"
+    if timeout 15 vgchange -an -ff "$vg"; then
+        info "Forced deactivation of $vg succeeded"
+        return 0
+    fi
+    # Even -ff failed — give up
     report_busy "/dev/$vg"
     echo >&2
-    echo "  How to fix (run in another terminal or the Live ISO shell):" >&2
-    echo "    sudo umount -R /dev/$vg/*      # unmount every logical volume first" >&2
-    echo "    sudo vgchange -an $vg          # then deactivate the volume group" >&2
-    echo "    Still stuck? sudo lsof /dev/$vg/*  # see what is holding the LV open" >&2
-    error "vgchange -an $vg failed: the logical volume is still in use"
+    echo "  Manual recovery (run from another tty or the Live ISO shell):" >&2
+    echo "    sudo umount -R /dev/$vg/*              # unmount every LV first" >&2
+    echo "    sudo vgchange -an $vg                  # try plain deactivation again" >&2
+    echo "    sudo vgchange -an -ff $vg              # then forced" >&2
+    if ! command -v fuser >/dev/null 2>&1; then
+        echo "    psmisc (fuser) is not installed on this ISO: sudo nix-env -iA nixos.psmisc" >&2
+    fi
+    error "vgchange -an and -an -ff both failed for $vg"
 }
 
 # ── Step 1: precisely close swap belonging to the target disk ───────

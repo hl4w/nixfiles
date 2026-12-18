@@ -335,37 +335,46 @@ umount_or_die() {
     fi
 }
 
-# 停用卷组；失败时立即停止并给出诊断，绝不降级到 vgremove 硬来
+# 停用卷组；先温和 vgchange -an，失败则诊断 + vgchange -an -ff 强制停用
+# -ff 在"LV 没挂载但被进程直接打开"时是安全的——上层闸门已确认所有关联挂载点
+# 都卸了，不会产生双重错误。
 deactivate_vg_or_die() {
     local vg="$1" lv
-    # 不要 2>/dev/null —— vgchange 自身的错误信息（如"one or more logical volumes are open"）
-    # 对用户定位问题非常关键；timeout 的 Terminated 提示可接受。
     if timeout 15 vgchange -an "$vg"; then
         return 0
     fi
+    # 温和停用失败，打印诊断看看是什么情况
     echo >&2
-    echo "无法停用卷组 $vg —— 通常是其逻辑卷仍被挂载或打开：" >&2
+    echo "vgchange -an $vg 失败，尝试强制停用 (-ff) 之前的诊断：" >&2
     echo "  当前 VG 状态：" >&2
     timeout 5 vgs -o vg_name,vg_attr,lv_name,lv_attr 2>&1 | sed 's/^/    /' >&2 || true
-    echo "  每个 LV 的详情：" >&2
+    echo "  每个 LV 的挂载点 / open 状态：" >&2
     for lv in /dev/"$vg"/* /dev/mapper/"$vg"-*; do
         [ -b "$lv" ] || continue
-        echo >&2
-        echo "    检查 $lv ..." >&2
         if timeout 5 findmnt -S "$lv" >/dev/null 2>&1; then
-            echo "      挂载于: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
+            echo "    $lv 仍挂载于: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
         else
-            echo "      无挂载点，但可能被进程直接打开" >&2
+            echo "    $lv 无挂载点，但 LV 属性里有 'o' 标志 = 被进程直接打开" >&2
         fi
-        timeout 5 fuser -vm "$lv" 2>&1 | sed 's/^/      fuser: /' >&2 || true
     done
+    # 强制停用：vgchange -an -ff 对"未挂载但被打开"的 LV 有效。
+    # 我们的闸门已经确认过所有关联挂载点都卸了，所以这里不会误伤活文件系统。
+    warn "温和停用失败，尝试 vgchange -an -ff 强制停用"
+    if timeout 15 vgchange -an -ff "$vg"; then
+        info "强制停用 $vg 成功"
+        return 0
+    fi
+    # -ff 也失败——真没办法了
     report_busy "/dev/$vg"
     echo >&2
-    echo "  处理办法（在其他终端或 Live ISO shell 执行）：" >&2
-    echo "    sudo umount -R /dev/$vg/*      # 先卸所有挂载的逻辑卷" >&2
-    echo "    sudo vgchange -an $vg          # 再停用卷组" >&2
-    echo "    仍不行时：sudo lsof /dev/$vg/*  # 直接看谁打开了 LV" >&2
-    error "vgchange -an $vg 失败：逻辑卷仍在使用中"
+    echo "  手工处理（在其他终端或 Live ISO shell 执行）：" >&2
+    echo "    sudo umount -R /dev/$vg/*              # 先卸所有挂载的逻辑卷" >&2
+    echo "    sudo vgchange -an $vg                  # 再试温和停用" >&2
+    echo "    sudo vgchange -an -ff $vg              # 不行再强制" >&2
+    if ! command -v fuser >/dev/null 2>&1; then
+        echo "    Live ISO 没装 psmisc(fuser)，可以：sudo nix-env -iA nixos.psmisc" >&2
+    fi
+    error "vgchange -an/-an -ff $vg 都失败"
 }
 
 # ── 第一步：精确关闭属于目标盘的 swap ─────────────────────────────
