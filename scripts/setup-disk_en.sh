@@ -802,7 +802,19 @@ success "Partition and mount complete!"
 # =============================================
 NIX_CONF="/etc/nix/nix.conf"
 info "Writing Nix cache config into Live ISO (内网缓存优先 / Mirror-first)..."
-mkdir -p /etc/nix
+mkdir -p /etc/nix 2>/dev/null || true
+# The Live ISO root is a read-only squashfs so /etc/nix follows that.
+# Mount a tmpfs on top to provide a writable layer — scoped to /etc/nix
+# only, much safer than remounting / rw. tmpfs uses at most 50% RAM,
+# plenty for a ~KB nix.conf file.
+if ! touch /etc/nix/.setup-disk-write-test 2>/dev/null; then
+    warn "/etc/nix is read-only — mounting tmpfs to make it writable"
+    mount -t tmpfs tmpfs /etc/nix 2>/dev/null \
+        || error "Cannot make /etc/nix writable — check if the Live ISO was booted in a writable mode"
+    touch /etc/nix/.setup-disk-write-test 2>/dev/null \
+        || warn "tmpfs mount did not make /etc/nix writable (unexpected, continuing anyway)"
+fi
+rm -f /etc/nix/.setup-disk-write-test 2>/dev/null || true
 
 # Overwrite: Live ISO's nix.conf is the upstream template with no custom substituters.
 # The in-network cache has Priority=10 (higher than upstream), so it wins automatically.
