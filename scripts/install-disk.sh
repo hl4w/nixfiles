@@ -96,6 +96,7 @@ if [ ! -f "hosts/$HOST/configuration.nix" ]; then
     device   = "PLACEHOLDER";
     bootMode = "efi";
     swapMode = "none";
+    # layout = "lvm";   # 可选：p2 作 PV、root 放进卷组（与 setup-disk.sh 布局一致）
   };
 }
 EOF
