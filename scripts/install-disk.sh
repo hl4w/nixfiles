@@ -75,6 +75,28 @@ if [ ! -f "hosts/$HOST/configuration.nix" ]; then
     read -rp "桌面 Shell noctalia/dms [noctalia]: " in_sh; in_sh=${in_sh:-noctalia}
     WM_ARGS=(-W "$in_wm" -S "$in_sh")
   fi
+  # 初始登录密码 —— install.sh 生成新主机配置时必须拿到；缺失会写出 password = null，
+  # nixos-install 把账号锁成 "!"（装完登录不了）。本脚本非交互，优先取环境变量。
+  if [ -n "${INITIAL_PASSWORD:-}" ]; then
+    info "使用环境变量 INITIAL_PASSWORD 作为初始登录密码"
+  elif [ -t 0 ]; then
+    while true; do
+      read -rsp "初始登录密码（必填，用于 SDDM/tty 登录）: " INITIAL_PASSWORD; echo
+      if [ -n "$INITIAL_PASSWORD" ]; then
+        read -rsp "再次确认密码: " INITIAL_PASSWORD_CONFIRM; echo
+        if [ "$INITIAL_PASSWORD" = "$INITIAL_PASSWORD_CONFIRM" ]; then
+          break
+        fi
+        warn "两次输入的密码不一致，请重试"
+        INITIAL_PASSWORD=""
+      else
+        warn "密码不能为空"
+      fi
+    done
+  else
+    die "非交互模式下必须用 INITIAL_PASSWORD=... 指定初始登录密码（全新装机不允许空密码）"
+  fi
+
   # 复用 install.sh 的生成逻辑（含 GPU 检测 / 类型差异），避免两份实现漂移。
   # templates/host-template 只是手写参考，含占位符且不生成 home/hosts/<host>.nix，
   # 单独用它无法产出一个可求值的主机。
@@ -82,6 +104,7 @@ if [ ! -f "hosts/$HOST/configuration.nix" ]; then
   # 拍到 Live ISO 自己的硬件。硬件配置改由本脚本在第 6 步用 --root 生成一次。
   [ -f scripts/install.sh ] || die "缺少 scripts/install.sh，无法生成主机配置"
   bash scripts/install.sh -y --skip-hardware -U "$in_user" -H "$in_host" -T "$in_type" "${WM_ARGS[@]}" \
+    -Q "$INITIAL_PASSWORD" \
     || die "install.sh 生成主机配置失败"
 
   # 磁盘模块不在 install.sh 的输出里：单独生成 disk.nix 并挂进 imports
@@ -197,6 +220,14 @@ if [ "$REPO_REAL" != "$(readlink -f "$ROOT")/etc/nixos" ]; then
 else
   INSTALL_FLAKE="$REPO_REAL"
 fi
+
+# 安装前硬校验：目标主机配置必须带非空密码，否则 nixos-install 生成的 /etc/shadow
+# 里是 "!"，装完无法登录。判据与 install.sh 生成后的校验一致，并额外接受手工写的
+# hashedPassword / initialPassword / initialHashedPassword（null 或缺失一律拦下）。
+INSTALL_HOST_CFG="$INSTALL_FLAKE/hosts/$HOST/configuration.nix"
+[ -f "$INSTALL_HOST_CFG" ] || die "找不到目标主机配置: $INSTALL_HOST_CFG"
+grep -qE '^[[:space:]]*(password|hashedPassword|initialPassword|initialHashedPassword)[[:space:]]*=[[:space:]]*"[^"]+"' "$INSTALL_HOST_CFG" \
+  || die "hosts/$HOST/configuration.nix 没有有效密码（password 为 null 或缺失），继续安装会得到无法登录的系统；请先编辑该文件写入密码再重跑（分区已完成可用 RESUME=1）"
 
 info "开始安装（盘已就绪；若失败可加 RESUME=1 重跑，无需重新格式化）"
 nixos-install --flake "$INSTALL_FLAKE#$HOST"

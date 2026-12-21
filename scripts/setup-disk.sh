@@ -870,16 +870,19 @@ fi
 # =============================================
 
 # 检测目标主机 configuration.nix 是否有预置密码（非 null、非空）
-# 输出预置密码值；无预置密码或 password=null 则静默返回
+# 契约：找到 → 输出密码并返回 0；未找到（文件不存在 / 无 password 行 / password=null）
+#       → 不输出并返回 1。调用方只能依赖返回码：新建主机的配置文件此时还不存在，
+#       若被误判成「有预置密码」，密码交互会被跳过，最终写出 password = null。
 detect_preset_password() {
     local cfg="hosts/${TARGET_HOSTNAME}/configuration.nix"
-    [ ! -f "$cfg" ] && return
+    [ -f "$cfg" ] || return 1
     local line
-    line=$(grep -E '^\s*password\s*=' "$cfg" | head -1)
-    [ -z "$line" ] && return
+    line=$(grep -E '^[[:space:]]*password[[:space:]]*=' "$cfg" | head -1) || true
+    [ -n "$line" ] || return 1
     local pwd
-    pwd=$(echo "$line" | sed -n 's/.*password\s*=\s*"\([^"]*\)".*/\1/p')
-    [ -n "$pwd" ] && echo "$pwd"
+    pwd=$(printf '%s\n' "$line" | sed -n 's/.*password[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p')
+    [ -n "$pwd" ] || return 1
+    printf '%s\n' "$pwd"
 }
 
 PRESET_PASSWORD=""

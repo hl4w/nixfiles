@@ -310,16 +310,19 @@ if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
 fi
 
 # 检测目标主机 configuration.nix 是否有预置密码（非 null、非空）
-# 输出预置密码值；无预置密码或 password=null 则静默返回
+# 契约：找到 → 输出密码并返回 0；未找到（文件不存在 / 无 password 行 / password=null）
+#       → 不输出并返回 1。调用方只能依赖返回码，绝不能把「空输出」当成「有预置密码」：
+#       否则新建主机会被误判成预置主机，跳过必填密码，最终写出 password = null。
 detect_preset_password() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
-    [ ! -f "$cfg" ] && return
+    [ -f "$cfg" ] || return 1
     local line
-    line=$(grep -E '^\s*password\s*=' "$cfg" | head -1)
-    [ -z "$line" ] && return
+    line=$(grep -E '^[[:space:]]*password[[:space:]]*=' "$cfg" | head -1) || true
+    [ -n "$line" ] || return 1
     local pwd
-    pwd=$(echo "$line" | sed -n 's/.*password\s*=\s*"\([^"]*\)".*/\1/p')
-    [ -n "$pwd" ] && echo "$pwd"
+    pwd=$(printf '%s\n' "$line" | sed -n 's/.*password[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p')
+    [ -n "$pwd" ] || return 1
+    printf '%s\n' "$pwd"
 }
 
 # 初始登录密码
@@ -698,6 +701,18 @@ else
     info "跳过配置生成（使用现有 hosts/$HOSTNAME/）"
 fi
 
+# 已有配置不会被重写（SKIP_CONFIG_GEN=true）→ 本次指定的密码没有落点，必须显式拒绝。
+# 静默丢弃的后果是 shadow 里没有密码，装完账号被锁成 "!"（登录不了），且安装阶段毫无提示。
+# 唯一放行：配置里的预置密码与本次密码一致（demo 等预置主机）。
+# 选择报错而不是替用户写进已有配置：本脚本的契约是「绝不修改已跟踪文件」，
+# 且配置有行级/块级两种写法，sed 插入容易静默错位。
+if [ "$SKIP_CONFIG_GEN" = "true" ]; then
+    EXISTING_PASSWORD="$(detect_preset_password || true)"
+    if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
+        error "主机 $HOSTNAME 的配置已存在且未被重写，本次指定的密码无法写入 hosts/$HOSTNAME/configuration.nix；请用 -f/--force 重写配置，或直接编辑该文件，或安装完成后再执行 passwd"
+    fi
+fi
+
 # 预置主机 + 用户显式传了桌面参数 → patch 现有 configuration.nix 中的 desktop 字段
 # 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false 等精简配置）
 if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
@@ -715,6 +730,10 @@ fi
 # =============================================
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
 host_config_write_files
+# 硬校验：刚生成的配置必须带非空密码。缺了它 nixos-install 会把账号锁成 "!"，
+# 表现为「装完登录不了」，而安装阶段完全无声 —— 必须在这里拦住。
+grep -qE '^[[:space:]]*password[[:space:]]*=[[:space:]]*"[^"]+"' "hosts/$HOSTNAME/configuration.nix" \
+    || error "生成的 hosts/$HOSTNAME/configuration.nix 没有有效密码，已中止（否则装完无法登录）"
 fi  # SKIP_CONFIG_GEN — 跳过 configuration.nix + home 配置生成
 
 # =============================================

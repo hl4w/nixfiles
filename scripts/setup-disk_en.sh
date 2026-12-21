@@ -888,16 +888,20 @@ fi
 # =============================================
 
 # Detect whether the target host configuration.nix has a preset password (non-null, non-empty)
-# Echoes the preset value if found; silently returns otherwise
+# Contract: found → echo the value and return 0; not found (no file / no password line /
+# password=null) → echo nothing and return 1. Callers must rely on the status only: a new
+# host has no config file yet, and mistaking that for "preset password found" skips the
+# password prompt and ends up writing password = null.
 detect_preset_password() {
     local cfg="hosts/${TARGET_HOSTNAME}/configuration.nix"
-    [ ! -f "$cfg" ] && return
+    [ -f "$cfg" ] || return 1
     local line
-    line=$(grep -E '^\s*password\s*=' "$cfg" | head -1)
-    [ -z "$line" ] && return
+    line=$(grep -E '^[[:space:]]*password[[:space:]]*=' "$cfg" | head -1) || true
+    [ -n "$line" ] || return 1
     local pwd
-    pwd=$(echo "$line" | sed -n 's/.*password\s*=\s*"\([^"]*\)".*/\1/p')
-    [ -n "$pwd" ] && echo "$pwd"
+    pwd=$(printf '%s\n' "$line" | sed -n 's/.*password[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p')
+    [ -n "$pwd" ] || return 1
+    printf '%s\n' "$pwd"
 }
 
 PRESET_PASSWORD=""

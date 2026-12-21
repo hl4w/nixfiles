@@ -285,16 +285,21 @@ if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
 fi
 
 # Check whether the target host configuration.nix has a preset password (non-null, non-empty)
-# Outputs the preset password value; silently returns if none or password=null
+# Contract: found → echo the value and return 0; not found (no file / no password line /
+# password=null) → echo nothing and return 1. Callers must rely on the status only — an
+# empty output must never be treated as "preset password found", otherwise a brand-new
+# host is mistaken for a pre-built one, the mandatory password is skipped and the
+# generated config ends up with password = null.
 detect_preset_password() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
-    [ ! -f "$cfg" ] && return
+    [ -f "$cfg" ] || return 1
     local line
-    line=$(grep -E '^\s*password\s*=' "$cfg" | head -1)
-    [ -z "$line" ] && return
+    line=$(grep -E '^[[:space:]]*password[[:space:]]*=' "$cfg" | head -1) || true
+    [ -n "$line" ] || return 1
     local pwd
-    pwd=$(echo "$line" | sed -n 's/.*password\s*=\s*"\([^"]*\)".*/\1/p')
-    [ -n "$pwd" ] && echo "$pwd"
+    pwd=$(printf '%s\n' "$line" | sed -n 's/.*password[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p')
+    [ -n "$pwd" ] || return 1
+    printf '%s\n' "$pwd"
 }
 
 # Initial login password
@@ -716,11 +721,29 @@ else
     info "Skipping config generation (using existing hosts/$HOSTNAME/)"
 fi
 
+# The existing config is not rewritten (SKIP_CONFIG_GEN=true) → the password given in this
+# run has nowhere to go. Refuse explicitly instead of dropping it silently: a dropped
+# password leaves the account locked to "!" in shadow and the install stage stays silent.
+# Allowed only when the preset password in the config equals the password given here
+# (pre-built hosts such as demo). Erroring beats writing into an existing config because
+# this script must never modify tracked files, and the config has two possible syntaxes.
+if [ "$SKIP_CONFIG_GEN" = "true" ]; then
+    EXISTING_PASSWORD="$(detect_preset_password || true)"
+    if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
+        error "Host $HOSTNAME already has a configuration that will not be rewritten, so the password given here cannot reach hosts/$HOSTNAME/configuration.nix; rerun with -f/--force, edit that file directly, or run passwd after installation"
+    fi
+fi
+
 # =============================================
 # Generate host configuration.nix
 # =============================================
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
 host_config_write_files
+# Hard check: the freshly generated config must carry a non-empty password. Without it
+# nixos-install locks the account to "!", which only shows up as "cannot log in after
+# installation" — stop here instead.
+grep -qE '^[[:space:]]*password[[:space:]]*=[[:space:]]*"[^"]+"' "hosts/$HOSTNAME/configuration.nix" \
+    || error "Generated hosts/$HOSTNAME/configuration.nix has no valid password, aborting (otherwise the installed system cannot log in)"
 fi  # SKIP_CONFIG_GEN — skip configuration.nix + home config generation
 
 # =============================================
