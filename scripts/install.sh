@@ -103,6 +103,7 @@ usage() {
     echo "  -S, --shell         指定桌面 Shell: dms/noctalia (仅桌面/笔记本)"
     echo "  -P, --polkit-agent  指定 polkit 代理: kde/hyprland (仅桌面/笔记本，默认 kde)"
     echo "  -N, --name          指定 flake 配置名称（默认使用主机名）"
+    echo "  --skip-hardware     跳过 hardware-configuration.nix 生成（由调用方稍后自行生成）"
     echo
     echo "示例:"
     echo "  $0 -y -U john -H my-desktop -Q secret -T desktop -W niri -S noctalia"
@@ -124,6 +125,10 @@ POLKIT_AGENT=""
 NON_INTERACTIVE="false"
 # 笔记本电源管理开关，默认关闭，由主机类型分支置为 true（避免未初始化变量）
 POWER_MANAGEMENT="false"
+# 跳过硬件配置生成：install-disk.sh 在分区**之前**调用本脚本，
+# 那时目标根还没挂载，探测出来的是 Live ISO 自己的硬件（必然是错的）。
+# 由调用方在 disko 挂载完成后用 --root 生成。
+SKIP_HARDWARE_CONFIG="false"
 
 # 解析命令行参数
 while [[ $# -gt 0 ]]; do
@@ -189,6 +194,10 @@ while [[ $# -gt 0 ]]; do
             FLAKE_NAME="$2"
             shift 2
             ;;
+        --skip-hardware)
+            SKIP_HARDWARE_CONFIG="true"
+            shift
+            ;;
         *)
             error "未知选项: $1"
             ;;
@@ -217,6 +226,13 @@ info "工作目录: $REPO_ROOT"
 if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then
     error "仓库结构不完整（缺少 flake.nix / hosts / home）: $REPO_ROOT"
 fi
+
+# 共享的主机配置生成实现 —— 与 install-disk.sh 共用同一份，
+# 避免「两个入口各自维护一份 configuration.nix 模板」的漂移。
+HOST_CONFIG_LIB="$SCRIPT_DIR/lib/host-config.sh"
+[ -f "$HOST_CONFIG_LIB" ] || error "缺少共享库: $HOST_CONFIG_LIB"
+# shellcheck source=lib/host-config.sh
+source "$HOST_CONFIG_LIB"
 
 # 非交互模式：缺失的必需参数直接报错，绝不进入阻塞式输入
 if [ "$NON_INTERACTIVE" = "true" ]; then
@@ -698,155 +714,7 @@ fi
 # 生成主机 configuration.nix
 # =============================================
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
-info "生成主机 configuration.nix..."
-cat > "hosts/$HOSTNAME/configuration.nix" << EOF
-{ pkgs, ... }:
-
-{
-  imports = [
-    ../common/default.nix
-    # hardware-configuration.nix 由 nixos-generate-config 生成（install.sh 自动尝试），
-    # 包含每台机器独有的硬件信息: fileSystems、swap、网卡、显卡、固件加载等
-    # 若未自动生成，请手动执行: sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix
-    ./hardware-configuration.nix
-EOF
-
-case $HOST_TYPE_NAME in
-    desktop)
-        echo "    ../../modules/desktops/desktop.nix" >> "hosts/$HOSTNAME/configuration.nix"
-        ;;
-    laptop)
-        echo "    ../../modules/desktops/desktop.nix" >> "hosts/$HOSTNAME/configuration.nix"
-        echo "    ../../modules/hardware/bluetooth.nix" >> "hosts/$HOSTNAME/configuration.nix"
-        POWER_MANAGEMENT=true
-        ;;
-    server)
-        ;;
-esac
-
-# 添加 NVIDIA 模块导入
-if [ "$GPU_TYPE" = "nvidia" ]; then
-    echo "$GPU_IMPORTS" >> "hosts/$HOSTNAME/configuration.nix"
-fi
-
-cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
-  ];
-
-  networking.hostName = "$HOSTNAME";
-
-  # 用户声明（install.sh 直接写入目标配置，不再 sed flake.nix）
-  users.users.$USERNAME_ESC = {
-    isNormalUser = true;
-    extraGroups = [ "wheel" "networkmanager" "video" "audio" ];
-    # Docker 用户组按需加（启用 Docker daemon 时需要）:
-    #   extraGroups = [ ... "docker" ];
-    shell = pkgs.zsh;
-EOF
-
-# 密码行：仅在非空时写入
-# 新建主机一定有密码（上面已强制）；更新主机可能跳过（保留 shadow 中已有密码）
-if [ -n "$INITIAL_PASSWORD" ]; then
-    cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
-    # 初始密码 —— 仅 nixos-install 时写入 shadow；nixos-rebuild 不会覆盖已改密码
-    # 首次登录后请运行 passwd 修改
-    password = "$INITIAL_PASSWORD_ESC";
-EOF
-else
-    # 更新主机跳过密码字段 —— 显式写 null 表示"不管理此选项"，
-    # NixOS rebuild 不会去 shadow 里清除已存在的密码
-    echo '    # 密码字段跳过（更新模式） —— 使用 shadow 中已有密码' >> "hosts/$HOSTNAME/configuration.nix"
-    echo '    password = null;' >> "hosts/$HOSTNAME/configuration.nix"
-fi
-
-cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
-  };
-
-  # Home Manager 用户绑定（install.sh 直接写入目标配置，不再依赖 flake.nix 占位符）
-  home-manager.users.$USERNAME_ESC = import ../../home/hosts/$HOSTNAME.nix;
-EOF
-
-# 添加 GPU 内核参数
-if [ -n "$GPU_KERNEL_PARAMS" ]; then
-    echo "$GPU_KERNEL_PARAMS" >> "hosts/$HOSTNAME/configuration.nix"
-fi
-
-# 添加桌面配置选项（仅桌面/笔记本）
-if [ "$HOST_TYPE_NAME" != "server" ]; then
-    cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
-
-  # 桌面配置
-  desktop = {
-    windowManager = "$WINDOW_MANAGER";
-    shell = "$DESKTOP_SHELL";
-    enableInputMethod = true;
-    polkitAgent = "${POLKIT_AGENT:-kde}";
-  };
-EOF
-fi
-
-if [ "$POWER_MANAGEMENT" = true ]; then
-    cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
-
-  powerManagement = {
-    enable = true;
-    cpuFreqGovernor = "powersave";
-  };
-EOF
-fi
-
-if [ "$HOST_TYPE_NAME" = "server" ]; then
-    cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
-
-  services.openssh.enable = true;
-EOF
-fi
-
-echo "}" >> "hosts/$HOSTNAME/configuration.nix"
-
-# =============================================
-# 创建用户 Home Manager 配置
-# =============================================
-info "创建用户 Home Manager 配置..."
-mkdir -p "home/hosts"
-
-# 检查是否已存在主机用户配置
-if [ -f "home/hosts/$HOSTNAME.nix" ]; then
-    warn "用户配置 $HOSTNAME.nix 已存在，将更新"
-fi
-
-cat > "home/hosts/$HOSTNAME.nix" << EOF
-{ pkgs, config, inputs, ... }:
-
-{
-  imports = [
-    ../common/default.nix
-EOF
-
-if [ "$HOST_TYPE_NAME" != "server" ]; then
-    echo "    ../common/apps.nix" >> "home/hosts/$HOSTNAME.nix"
-    # 导入用户级主题基础块（GTK/XDG 图标，无条件）
-    echo "    ../common/theme-gtk.nix" >> "home/hosts/$HOSTNAME.nix"
-    # WM 的 HM 配置不再按 $WINDOW_MANAGER 分支写出：
-    # home/common/wm.nix 从 osConfig.desktop.windowManager 派生
-    # niri+theme-niri 或 hyprland+theme-hyprland 的 import。
-    # 这样「用哪个 WM」只剩一个事实来源 —— 下面 configuration.nix 里的 option，
-    # 不会出现「option 说 niri、HM 却 import 了 hyprland.nix」这种静默不一致。
-    echo "    ../common/wm.nix" >> "home/hosts/$HOSTNAME.nix"
-fi
-
-echo "  ];" >> "home/hosts/$HOSTNAME.nix"
-
-# Git 覆盖默认值（home/common/git.nix 用了 mkDefault）
-# 不在 home/common/git.nix 上 sed 修改，改为在主机级文件里覆盖
-cat >> "home/hosts/$HOSTNAME.nix" << GITEOF
-
-  # Git 覆盖默认值
-  programs.git.settings.user.name = "${GIT_USERNAME_ESC}";
-  programs.git.settings.user.email = "${GIT_EMAIL_ESC}";
-GITEOF
-
-echo "}" >> "home/hosts/$HOSTNAME.nix"
-
+host_config_write_files
 fi  # SKIP_CONFIG_GEN — 跳过 configuration.nix + home 配置生成
 
 # =============================================
@@ -855,48 +723,17 @@ fi  # SKIP_CONFIG_GEN — 跳过 configuration.nix + home 配置生成
 # flake.nix 已自动发现主机（builtins.readDir），无需 install.sh 修改
 # =============================================
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
-    git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix"
-    if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
-        git_track "hosts/$HOSTNAME/hardware-configuration.nix"
-    fi
+    host_config_git_track
 fi
 
 # =============================================
 # 生成硬件配置
 # =============================================
 echo
-if confirm "是否立即生成硬件配置？(需要 sudo 权限)"; then
-    info "生成硬件配置..."
-    if command -v nixos-generate-config &> /dev/null; then
-        # 安装介质场景下目标系统根目录挂载在 /mnt，
-        # 必须传入 --root /mnt 才能探测到正确的挂载点与 UUID
-        GEN_ARGS=(--show-hardware-config)
-        if [ -d /mnt/etc ] && mountpoint -q /mnt 2>/dev/null; then
-            GEN_ARGS=(--root /mnt --show-hardware-config)
-        fi
-
-        if sudo nixos-generate-config "${GEN_ARGS[@]}" > "hosts/$HOSTNAME/hardware-configuration.nix"; then
-            info "硬件配置已生成: hosts/$HOSTNAME/hardware-configuration.nix"
-            info "建议检查并编辑硬件配置文件，确保磁盘 UUID 和挂载点正确"
-            # 硬件配置包含私有硬件信息，由用户自行决定是否入库
-            if confirm "是否将硬件配置加入 Git 索引？（硬件配置包含每台机器私有信息，通常需要手动编辑后再提交）"; then
-                git_track "hosts/$HOSTNAME/hardware-configuration.nix"
-            fi
-        else
-            warn "自动生成硬件配置失败，请手动运行: sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix"
-        fi
-    else
-        warn "nixos-generate-config 命令不可用（可能不在 NixOS 安装介质中）"
-        info "请在 NixOS 安装介质中运行以下命令生成硬件配置:"
-        info "  sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix"
-        warn "硬件配置未生成，后续需要手动处理"
-    fi
+if [ "$SKIP_HARDWARE_CONFIG" = "true" ]; then
+    info "跳过硬件配置生成（--skip-hardware，由调用方在挂载后生成）"
 else
-    info "跳过自动生成硬件配置"
-    warn "⚠️  硬件配置文件尚未创建!"
-    info "请在 NixOS 安装介质中手动生成:"
-    info "  sudo nixos-generate-config --show-hardware-config > hosts/$HOSTNAME/hardware-configuration.nix"
-    info "  git add hosts/$HOSTNAME/hardware-configuration.nix   # Nix 只读取已跟踪文件"
+    host_config_generate_hardware
 fi
 
 # =============================================

@@ -25,6 +25,10 @@ die() { echo "[ERROR] $*" >&2; exit 1; }
 info() { echo "[INFO] $*"; }
 warn() { echo "[WARN] $*" >&2; }
 untouched() { echo "[INFO] 尚未触碰磁盘：$*"; }
+# 共享库 host-config.sh 的调用约定（见文件头注释）：
+# 这两个函数在 install.sh 里有完整实现，本脚本只需要最小版本。
+git_track() { git -C "$REPO_REAL" add -- "$@" 2>/dev/null || true; }
+confirm() { return 0; }   # 本脚本全程非交互，确认一律视为同意
 
 usage() {
   sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
@@ -42,6 +46,12 @@ case "$REPO_REAL/" in
   "$ROOT_REAL"/*) die "仓库位于 $ROOT 之下（$REPO_REAL），会被格式化覆盖。请先 clone 到 /tmp 等位置。" ;;
 esac
 cd "$REPO_REAL"
+
+# 共享的主机配置生成实现（与 install.sh 同一份，避免模板漂移）
+HOST_CONFIG_LIB="$REPO_REAL/scripts/lib/host-config.sh"
+[ -f "$HOST_CONFIG_LIB" ] || die "缺少共享库: $HOST_CONFIG_LIB"
+# shellcheck source=lib/host-config.sh
+source "$HOST_CONFIG_LIB"
 
 # ── 1. 主机配置：不存在则交互生成骨架 ────────────────────────────────
 has_disk_opt() {
@@ -68,8 +78,10 @@ if [ ! -f "hosts/$HOST/configuration.nix" ]; then
   # 复用 install.sh 的生成逻辑（含 GPU 检测 / 类型差异），避免两份实现漂移。
   # templates/host-template 只是手写参考，含占位符且不生成 home/hosts/<host>.nix，
   # 单独用它无法产出一个可求值的主机。
+  # --skip-hardware：此刻尚未分区、目标根未挂载，install.sh 里的硬件探测只会
+  # 拍到 Live ISO 自己的硬件。硬件配置改由本脚本在第 6 步用 --root 生成一次。
   [ -f scripts/install.sh ] || die "缺少 scripts/install.sh，无法生成主机配置"
-  bash scripts/install.sh -y -U "$in_user" -H "$in_host" -T "$in_type" "${WM_ARGS[@]}" \
+  bash scripts/install.sh -y --skip-hardware -U "$in_user" -H "$in_host" -T "$in_type" "${WM_ARGS[@]}" \
     || die "install.sh 生成主机配置失败"
 
   # 磁盘模块不在 install.sh 的输出里：单独生成 disk.nix 并挂进 imports
@@ -169,13 +181,10 @@ else
 fi
 
 # ── 6. 硬件配置（必须在挂载之后）────────────────────────────────────
-HW="hosts/$HOST/hardware-configuration.nix"
-if nixos-generate-config --root "$ROOT" --show-hardware-config > "$HW" 2>/dev/null; then
-  info "已生成 $HW"
-else
-  warn "硬件配置生成失败，可手工重试："
-  warn "  nixos-generate-config --root $ROOT --show-hardware-config > $HW"
-fi
+# 与 install.sh 共用同一份实现（scripts/lib/host-config.sh）。
+# 显式传 $ROOT：确保探测的是目标系统，而不是 Live ISO 自己。
+HOSTNAME="$HOST"
+host_config_generate_hardware "$ROOT" true
 git -C "$REPO_REAL" add -A
 
 # ── 7. 把仓库放进新系统，并安装 ─────────────────────────────────────
