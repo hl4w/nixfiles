@@ -155,6 +155,20 @@ in
   // ===== 窗口圆角 =====
   // 全窗口生效的 window-rule（详见文件头 cornerRadius 参数）
   ${cornerBlock}
+  // ===== 窗口背景模糊 =====
+  // niri 26.04 起支持 background-effect（flake 锁定的 nixpkgs 即 26.04）。
+  // 不写 match = 所有窗口生效；模糊范围是窗口几何区域背后，
+  // 跟随上面 window-rule 的 geometry-corner-radius（12px 圆角）。
+  // xray 保持默认（开）：只采样壁纸并复用缓存，几乎不增加 GPU 开销；
+  // 代价是模糊的是壁纸而非下层窗口内容，且窗口不透明时完全看不到效果
+  // （终端靠 foot 的 colors alpha 半透明，见 home/common/foot.nix）。
+  // 注意：这不是"整屏壁纸模糊"，窗口之间的 gaps 与无窗口区域仍然清晰。
+  window-rule {
+    background-effect {
+      blur true
+    }
+  }
+
   // ===== 窗口规则 =====
   // 设置类/对话框类窗口平铺没有意义，默认浮动
   window-rule {

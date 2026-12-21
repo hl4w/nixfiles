@@ -61,6 +61,11 @@ in
         background = "1e1e2e";
         foreground = "cdd6f4";
 
+        # 半透明背景：让 niri 的 background-effect blur（window-rule，见
+        # home/common/niri-config.nix）在终端背后可见。只影响背景色，
+        # 文字仍不透明；0.92 是"能看出模糊但读代码不吃力"的折中。
+        alpha = "0.92";
+
         regular0 = "45475a";
         regular1 = "f38ba8";
         regular2 = "a6e3a1";
