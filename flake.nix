@@ -60,12 +60,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # disko：声明式磁盘布局（Step A 仅用于安装侧：diskoConfigurations）
-    # inputs.nixpkgs.follows = "nixpkgs" 避免 lock 里出现第二份 nixpkgs
-    disko = {
-      url = "github:nix-community/disko";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # 注：disko CLI 已从 nixpkgs 26.05 包获取（pkgs/by-name/di/disko，v1.13.0），
+    # 不再作为 flake input 引入。避免 float 版 github:disko 与 lock 版 nixpkgs 不一致。
+    # 用法见 L183 注释。
   };
 
   # ============================================================
@@ -181,7 +178,7 @@
     # 与 lib/checks 对非桌面主机的处理风格一致（跳过而不是报错）。
     #
     # 用法:
-    #   nix run github:nix-community/disko -- --mode destroy,format,mount --flake .#<host>
+    #   nix run nixpkgs#disko.devShells.default -- --mode destroy,format,mount --flake .#<host>
     #   （推荐直接用 scripts/install-disk.sh <host>，内含防误清检查）
     #
     # 影响面: nixosConfigurations 的求值不读本输出，部署路径不变。

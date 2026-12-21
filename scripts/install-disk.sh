@@ -160,7 +160,7 @@ else
 
   untouched "接下来这一步会格式化磁盘"
   lsblk -dpno NAME,SERIAL,SIZE | sort > /tmp/disks.before
-  "${NIX[@]}" run github:nix-community/disko -- \
+  "${NIX[@]}" run nixpkgs#disko.devShells.default -- \
     --mode destroy,format,mount --flake "$REPO_REAL#$HOST"
   lsblk -dpno NAME,SERIAL,SIZE | sort > /tmp/disks.after
   if ! diff -q /tmp/disks.before /tmp/disks.after >/dev/null; then
