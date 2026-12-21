@@ -237,41 +237,65 @@ in
       description = "Synchronize user wallpapers to a greeter-readable directory";
       wantedBy = [ "display-manager.service" ];
       before = [ "sddm-wallpaper-pick.service" ];
-      after = [ "local-fs.target" ];
+      # 等 home-manager 激活创建 ~/Pictures/Wallpapers 后再同步（否则首次开机
+      # 会看到源目录不存在）；该 unit 不存在时 systemd 只忽略这条顺序约束。
+      after = [ "local-fs.target" "home-manager-${desktopUser}.service" ];
       path = [ pkgs.coreutils pkgs.findutils pkgs.rsync ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
         ExecStart = pkgs.writeShellScript "sddm-wallpaper-sync" ''
-          set -euo pipefail
+          set -uo pipefail
           src=${lib.escapeShellArg sddmCfg.rotateBackgroundSourceDir}
           dst=${lib.escapeShellArg sddmCfg.rotateBackgroundDir}
 
-          # 源不存在 / 源里没有图片：保留上一次的副本，正常退出（绝不阻断开机）
+          # 源不存在（含首次开机 HM 还没激活）：保留上一次的副本，正常退出（绝不阻断开机）
           if [ ! -d "$src" ]; then
             echo "源目录不存在，保留旧副本: $src"
             exit 0
           fi
-          count=$(find "$src" -maxdepth 1 -type f \
+
+          # staging + 原子替换：中途失败时旧副本仍完整可用，不会出现半套图片。
+          # -L 解引用：源目录里的图片是 home.file 建出来的 store 符号链接，
+          # 拷成真实文件后 greeter 不再依赖符号链接链，chmod 也才真正有意义。
+          # --exclude='*/' 不递归子目录，与 pick 端的 -maxdepth 1 保持一致。
+          rm -rf "$dst.new"
+          mkdir -p "$dst.new"
+          if ! rsync -aL --delete --exclude='*/' \
+              --include='*.jpg' --include='*.jpeg' --include='*.png' --include='*.webp' \
+              --exclude='*' \
+              "$src/" "$dst.new/"; then
+            rm -rf "$dst.new"
+            echo "同步失败，保留旧副本: $dst"
+            exit 0
+          fi
+
+          # 判定必须放在拷贝之后：源侧条目是符号链接，-type f 在源目录上恒为 0。
+          count=$(find "$dst.new" -maxdepth 1 -type f \
             \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | wc -l)
+          count=''${count:-0}
           if [ "$count" -eq 0 ]; then
+            rm -rf "$dst.new"
             echo "源目录没有图片，保留旧副本: $src"
             exit 0
           fi
 
-          # staging + 原子替换：中途失败时旧副本仍完整可用，不会出现半套图片。
-          # -a 保留符号链接（仓库 wallpapers/ 那条 home.file 建的就是 store 符号链接，
-          # store 全局可读，greeter 直接跟随即可，不需要把字节复制出来）。
-          # --exclude='*/' 不递归子目录，与 pick 端的 -maxdepth 1 保持一致。
-          rm -rf "$dst.new" "$dst.old"
-          mkdir -p "$dst.new"
-          rsync -a --delete --exclude='*/' \
-            --include='*.jpg' --include='*.jpeg' --include='*.png' --include='*.webp' \
-            --exclude='*' \
-            "$src/" "$dst.new/"
+          chmod 0755 "$dst.new"
           chmod -R a+rX "$dst.new"
-          if [ -d "$dst" ]; then mv "$dst" "$dst.old"; fi
-          mv "$dst.new" "$dst"
+          rm -rf "$dst.old"
+          # 两步 mv 之间没有空窗；任何一步失败都回滚到旧副本（set 已放宽为 -uo，
+          # 必须显式判错，否则 mv 失败会把 staging 挪进旧目录里形成嵌套）
+          if [ -d "$dst" ] && ! mv "$dst" "$dst.old"; then
+            rm -rf "$dst.new"
+            echo "无法移走旧副本，保留原样: $dst"
+            exit 0
+          fi
+          if ! mv "$dst.new" "$dst"; then
+            rm -rf "$dst"
+            if [ -d "$dst.old" ]; then mv "$dst.old" "$dst"; fi
+            echo "替换失败，已回滚旧副本: $dst"
+            exit 0
+          fi
           rm -rf "$dst.old"
           echo "已同步 $count 张图片到 $dst"
         '';
@@ -293,10 +317,17 @@ in
         ExecStart = pkgs.writeShellScript "sddm-wallpaper-pick" ''
           set -euo pipefail
           dir=${lib.escapeShellArg sddmCfg.rotateBackgroundDir}
-          mapfile -t files < <(find "$dir" -maxdepth 1 -type f \
+          fallback=${toString sddmCfg.background}
+
+          # -L：副本若仍是符号链接（旧版本遗留或用户手动放进来的链接）也能识别
+          mapfile -t files < <(find -L "$dir" -maxdepth 1 -type f \
             \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | sort)
           if [ "''${#files[@]}" -eq 0 ]; then
-            echo "没有可用图片，保留上一次的选择（首次启动则由主题自带背景兜底）"
+            # 没有可用副本：回落到静态壁纸，避免 Background 指向不存在的路径
+            # （首次开机源目录为空时，登录界面至少还有主题默认背景那张图）
+            ln -sfn -- "$fallback" /run/sddm-wallpaper/.current.tmp
+            mv -Tf /run/sddm-wallpaper/.current.tmp /run/sddm-wallpaper/current
+            echo "没有可用图片，回落到静态壁纸: $fallback"
             exit 0
           fi
           pick="''${files[RANDOM % ''${#files[@]}]}"
@@ -307,6 +338,12 @@ in
         '';
       };
     };
+
+    # 同步目标目录由 tmpfiles 保证存在且为 0755：sync 提前退出（源为空 /
+    # 首次开机 HM 还没激活）时也不会出现「目录不存在」，pick 与 greeter 始终有路径可读。
+    systemd.tmpfiles.rules = lib.mkIf rotateOn [
+      "d ${sddmCfg.rotateBackgroundDir} 0755 root root -"
+    ];
 
     # 主题包 —— 保留在 systemPackages 里，让 /run/current-system/sw/share/sddm/themes/
     # 下也有同名目录，便于 sddm-greeter-qt6 --test-mode 直接预览
