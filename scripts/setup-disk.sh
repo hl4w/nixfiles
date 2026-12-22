@@ -805,7 +805,7 @@ fi
 cat > "$NIX_CONF" << 'NIXEOF'
 # --- gitea-nixfiles setup-disk.sh 注入的缓存配置 ---
 substituters = http://10.3.2.89/nixos2605 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = nixos2605:Z6j7XFbGt5AczhhYUqSCt2SUrbqGQbbL306sej1QbKY= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+trusted-public-keys = nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 NIXEOF
 
