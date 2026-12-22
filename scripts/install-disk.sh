@@ -140,6 +140,23 @@ EOF
   HOST=$in_host
 fi
 
+# ── 1b. 占位 hardware-configuration.nix（任何 eval 的硬前提）─────────
+# hosts/<h>/configuration.nix 无条件 import ./hardware-configuration.nix，
+# 而真文件要等 disko 挂载后（第 6 步）用 --root 探测目标系统才能生成。
+# 分区前的那次探测已按方案 A 去掉（探到的是 Live ISO，内容必错），
+# 因此这里必须补一个占位，否则 nix eval 会直接报
+#   Path 'hosts/<h>/hardware-configuration.nix' does not exist in Git repository
+HOST_HW="hosts/$HOST/hardware-configuration.nix"
+if [ ! -f "$HOST_HW" ]; then
+  cat > "$HOST_HW" <<'HWEOF'
+# 占位文件：真实内容由 scripts/install-disk.sh 在 disko 挂载后生成并覆盖。
+# Placeholder: replaced with the real hardware config once disko mounts the target.
+{ }
+HWEOF
+  git add -- "$HOST_HW" 2>/dev/null || true
+  info "已写入占位 $HOST_HW（挂载后会被真实硬件配置覆盖）"
+fi
+
 # ── 2. 磁盘参数：已有则复用，没有则最简交互 ──────────────────────────
 if has_disk_opt; then
   DEVICE=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.disk.device")
