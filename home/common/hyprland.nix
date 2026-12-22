@@ -130,7 +130,7 @@ in
     };
   };
 
-  wayland.windowManager.hyprland = {
+  config.wayland.windowManager.hyprland = {
     enable = true;
     package = pkgs.hyprland;
 
