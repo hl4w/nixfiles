@@ -68,7 +68,9 @@ nix_cache_ensure_live_conf /etc/nix/nix.conf \
 # ── 1. 主机配置：不存在则交互生成骨架 ────────────────────────────────
 has_disk_opt() {
   local d
-  d=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.options.disk.device.isDefined" 2>/dev/null) || return 1
+  # isDefined 是 bool：--raw 只能取字符串，对 bool 会报
+  # "cannot coerce a boolean to a string"，必须用 --json（输出 true/false）
+  d=$("${NIX[@]}" eval --json ".#nixosConfigurations.$HOST.options.disk.device.isDefined" 2>/dev/null) || return 1
   [ "$d" = "true" ] || return 1
   d=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.disk.device" 2>/dev/null) || return 1
   [ "$d" != "PLACEHOLDER" ] || return 1   # 骨架刚生成、尚未填值
@@ -190,7 +192,9 @@ git -C "$REPO_REAL" add -A
 "${NIX[@]}" eval --raw ".#diskoConfigurations.$HOST.disko.devices.disk.main.device" >/dev/null \
   || die "求值失败：请确认 git 已跟踪 hosts/$HOST/disk.nix 与主机配置"
 [ -n "${DEVICE:-}" ] || DEVICE=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.disk.device")
-MIN_GIB=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.disk.minSizeGiB")
+# minSizeGiB 是 int：--raw 对整数会报 "cannot coerce an integer to a string"，
+# 用 --json 取（整数本身不带引号），tr 只是兜底去掉可能的引号
+MIN_GIB=$("${NIX[@]}" eval --json ".#nixosConfigurations.$HOST.config.disk.minSizeGiB" | tr -d '"')
 PREFIX=$("${NIX[@]}" eval --raw ".#nixosConfigurations.$HOST.config.disk.labelPrefix")
 DEVICE_REAL=$(readlink -f "$DEVICE") || die "配置里的 $DEVICE 不存在"
 
