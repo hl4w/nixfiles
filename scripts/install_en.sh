@@ -69,6 +69,24 @@ error() {
     exit 1
 }
 
+# ── Weak-network hardening + optional input override ────────────────
+# 1) Relax download timeouts: a flake input (e.g. wowtype's github tarball)
+#    almost always fails on a weak network with the default 15s connect
+#    timeout, showing up as 5 retries followed by an eval error.
+NIX+=(--option connect-timeout 60 --option download-attempts 5)
+
+# 2) WOWTYPE_SRC=/path: replace the `wowtype` flake input with local sources.
+#    Flake inputs are cached by narHash -- curling the tar.gz to disk does NOT
+#    make nix use it; only --override-input path: does (common for offline or
+#    intranet installs). The directory must be the wowtype repo root.
+if [ -n "${WOWTYPE_SRC:-}" ]; then
+    if [ ! -f "$WOWTYPE_SRC/flake.nix" ]; then
+        error "WOWTYPE_SRC=$WOWTYPE_SRC is not a wowtype source root (no flake.nix)"
+    fi
+    info "Using local wowtype sources to override the flake input: $WOWTYPE_SRC"
+    NIX+=(--override-input wowtype "path:$WOWTYPE_SRC")
+fi
+
 # Stage generated/modified files into the Git index
 # This repository is a Git repo, and Nix only sees tracked files for git-type flakes.
 # Untracked files fail with: Path '...' in the repository is not tracked by Git

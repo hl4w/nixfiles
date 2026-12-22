@@ -131,6 +131,17 @@ sudo bash setup-disk.sh /dev/sda <hostname> <username>
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
 ```
 
+> **Weak networks / intranets**: the `wowtype` input comes from a github tarball and
+> can stall the eval check. Prepare the WowType sources and point at them
+> (`sudo env` is needed because `sudo` resets the environment):
+>
+> ```bash
+> sudo env WOWTYPE_SRC=/path/to/WowType bash setup-disk.sh /dev/sda <hostname> <username>
+> ```
+>
+> The script carries `--override-input` into the printed `nixos-install` command, so
+> neither stage goes back to github.
+
 ### Option B · Existing NixOS
 
 #### ① Get the repo

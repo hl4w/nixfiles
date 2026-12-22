@@ -934,7 +934,13 @@ fi
 
 # Run install script (array arguments, no eval injection risk)
 info "Running install script..."
-chmod +x scripts/install.sh
+if [ -n "${WOWTYPE_SRC:-}" ]; then
+    info "WOWTYPE_SRC is set: overriding the wowtype input with local sources ($WOWTYPE_SRC)"
+else
+    info "The wowtype input will be fetched from github; on weak networks / intranets use WOWTYPE_SRC=/path"
+fi
+# 英文入口必须调用英文安装脚本（此前误调 install.sh，会得到中文交互）
+chmod +x scripts/install_en.sh
 
 INSTALL_ARGS=(-y -H "$TARGET_HOSTNAME" -U "$TARGET_USERNAME")
 if [ -n "$HOST_TYPE" ]; then
@@ -951,7 +957,7 @@ if [ -n "$INITIAL_PASSWORD" ]; then
     INSTALL_ARGS+=(-Q "$INITIAL_PASSWORD")
 fi
 
-./scripts/install.sh "${INSTALL_ARGS[@]}"
+./scripts/install_en.sh "${INSTALL_ARGS[@]}"
 
 success "Installation configuration complete!"
 info "=========================================="
@@ -961,8 +967,15 @@ info "Next steps (run from /mnt/etc/nixos):"
 info "  1. Review hosts/$TARGET_HOSTNAME/hardware-configuration.nix"
 info "     - Confirm disk UUIDs and mount points are correct"
 info "     - If using encryption, ensure luks config is correct"
+# If WOWTYPE_SRC overrode the flake input here, nixos-install must repeat the
+# same override, otherwise it re-downloads the tarball from github and stalls
+# again on weak networks / intranets.
+INSTALL_NEXT_ARGS=""
+if [ -n "${WOWTYPE_SRC:-}" ]; then
+    INSTALL_NEXT_ARGS=" --override-input wowtype path:$WOWTYPE_SRC"
+fi
 info "  2. Install the system:"
 info "       cd /mnt/etc/nixos"
-info "       sudo nixos-install --flake .#$TARGET_HOSTNAME"
+info "       sudo nixos-install --flake .#$TARGET_HOSTNAME$INSTALL_NEXT_ARGS"
 info "  3. Reboot system: reboot"
 info "=========================================="

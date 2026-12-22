@@ -15,6 +15,9 @@
 - **文档同步**：README 中英删除方式三章节，对照表从三列改两列；architecture 中英把 disko 章节改为「不使用 disko」的说明并保留 `disk.*` 的职责边界
 
 #### 功能改进
+- **弱网加固**（`install.sh` / `install_en.sh` 的 `NIX` 数组）：统一加 `--option connect-timeout 60 --option download-attempts 5`。默认 15s 连接超时下，`wowtype` 的 github tarball 在弱网必然重试 5 次后失败，表现为 eval 阶段报错
+- **`WOWTYPE_SRC=/path` 离线覆盖**（`install{,_en}.sh` + `setup-disk{,_en}.sh`）：用 `--override-input wowtype path:$WOWTYPE_SRC` 替代 flake 输入。flake 输入的缓存键是 `narHash`，curl 下来的 tar.gz 不会被识别，只有 `--override-input` 能让预下载真正生效。`setup-disk.sh` 会把同一覆盖写进收尾的 `nixos-install` 提示，两阶段都不再访问 github；文档注明需 `sudo env WOWTYPE_SRC=...`（`sudo` 默认清空环境变量）
+- **修正 `setup-disk_en.sh` 调用错脚本**：原为 `./scripts/install.sh`（会给出中文交互），改为 `./scripts/install_en.sh`
 - **安装期内网缓存**（`scripts/lib/nix-cache{,_en}.sh` 新增；`scripts/install-disk.sh` 接入）：方式三此前既不写 `/etc/nix/nix.conf`，`nixos-install` 也不带任何 `--option`，因此 **全程只走 `cache.nixos.org`**，内网缓存完全没被用上。现在在**首次 nix 下载之前**注入内网缓存、国内镜像与签名公钥并重启 daemon，`nix eval` / `nix run nixpkgs#disko` / `nixos-install` 一并生效；写入失败直接致命，避免静默退化成极慢路径。库内实现沿用 overlayfs 的 `rm -f`（whiteout）+ tmpfs 兜底，绕开 Live ISO 根只读导致的 `Read-only file system`
 - **flake nixConfig 改追加语义**（`flake.nix`）：`substituters` → `extra-substituters`，并新增 `extra-trusted-public-keys`。覆盖语义会静默丢掉用户自建的缓存（公司内部 cache、其他 cachix），追加语义只在其后叠加。注释同时写明：这两项仅在 `accept-flake-config` 为真时生效，安装期真正决定下载源的是 `/etc/nix/nix.conf`
 - **取值来源三处对齐**：`flake.nix` 的 `nixConfig.extra-*`、`scripts/lib/nix-cache.sh`、`scripts/setup-disk{,_en}.sh` 的内联实现 —— 后者在 clone 仓库**之前**就要写配置，此时 `scripts/lib/` 尚不存在，无法 source，故保留内联并注明必须同步

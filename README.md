@@ -131,6 +131,15 @@ sudo bash setup-disk.sh /dev/sda <hostname> <username>
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
 ```
 
+> **弱网 / 内网**：`wowtype` 输入来自 github tarball，超时会卡在 eval 验证。
+> 先把 WowType 源码备好，用本地路径覆盖（`sudo env` 是因为 `sudo` 默认清空环境变量）：
+>
+> ```bash
+> sudo env WOWTYPE_SRC=/path/to/WowType bash setup-disk.sh /dev/sda <hostname> <username>
+> ```
+>
+> 脚本会把 `--override-input` 一并带到收尾的 `nixos-install` 提示里，两阶段都不会再去 github。
+
 ### 方式二 · 已有 NixOS
 
 #### ① 获取仓库

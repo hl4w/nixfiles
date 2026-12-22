@@ -915,6 +915,11 @@ fi
 
 # 运行安装脚本（使用数组传参，避免 eval 注入）
 info "运行安装脚本..."
+if [ -n "${WOWTYPE_SRC:-}" ]; then
+    info "WOWTYPE_SRC 已启用：用本地源码覆盖 wowtype 输入（$WOWTYPE_SRC）"
+else
+    info "wowtype 输入将从 github 拉取；弱网/内网可用 WOWTYPE_SRC=/path 覆盖"
+fi
 chmod +x scripts/install.sh
 
 INSTALL_ARGS=(-y -H "$TARGET_HOSTNAME" -U "$TARGET_USERNAME")
@@ -942,8 +947,14 @@ info "下一步操作（在 /mnt/etc/nixos 下执行）:"
 info "  1. 检查 hosts/$TARGET_HOSTNAME/hardware-configuration.nix"
 info "     - 确认磁盘 UUID 和挂载点正确"
 info "     - 如果使用加密，确保 luks 配置正确"
+# 若本次用 WOWTYPE_SRC 覆盖了 flake 输入，后续 nixos-install 必须带同样的覆盖，
+# 否则它会重新去 github 拉 tarball（弱网/内网场景会再次卡住）。
+INSTALL_NEXT_ARGS=""
+if [ -n "${WOWTYPE_SRC:-}" ]; then
+    INSTALL_NEXT_ARGS=" --override-input wowtype path:$WOWTYPE_SRC"
+fi
 info "  2. 安装系统:"
 info "       cd /mnt/etc/nixos"
-info "       sudo nixos-install --flake .#$TARGET_HOSTNAME"
+info "       sudo nixos-install --flake .#$TARGET_HOSTNAME$INSTALL_NEXT_ARGS"
 info "  3. 重启系统: reboot"
 info "=========================================="

@@ -64,6 +64,23 @@ error() {
     exit 1
 }
 
+# ── 弱网加固 + 可选输入覆盖 ─────────────────────────────────────────
+# 1) 放宽下载超时：flake 输入（如 wowtype 的 github tarball）在弱网下
+#    默认 15s 连接超时几乎必然失败，表现为 eval 阶段重试 5 次后报错。
+NIX+=(--option connect-timeout 60 --option download-attempts 5)
+
+# 2) WOWTYPE_SRC=/path：用本地源码替代 flake input `wowtype`。
+#    flake 输入的缓存键是 narHash —— 用 curl 把 tar.gz 拉到本地，nix 并不认；
+#    只有 --override-input path: 才能让"预下载"真正生效（内网/离线装机常用）。
+#    要求目录是 wowtype 仓库根（含 flake.nix）。
+if [ -n "${WOWTYPE_SRC:-}" ]; then
+    if [ ! -f "$WOWTYPE_SRC/flake.nix" ]; then
+        error "WOWTYPE_SRC=$WOWTYPE_SRC 不是 wowtype 源码根目录（缺少 flake.nix）"
+    fi
+    info "使用本地 wowtype 源码覆盖 flake 输入: $WOWTYPE_SRC"
+    NIX+=(--override-input wowtype "path:$WOWTYPE_SRC")
+fi
+
 # 把生成/修改的文件加入 Git 索引
 # 本仓库是 Git 仓库，Nix 对 git 类型的 flake 只读取「已跟踪」的文件，
 # 未经 git add 的新文件会直接报: Path '...' in the repository is not tracked by Git
