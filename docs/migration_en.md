@@ -310,7 +310,7 @@ Add Chinese mirrors for faster binary downloads:
 ```nix
 nixConfig = {
   substituters = [
-    "http://10.3.2.91:8080/nixos"
+    "http://10.3.2.89/nixos2605"
     "https://mirrors.ustc.edu.cn/nix-channels/store"
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
     "https://mirrors.bfsu.edu.cn/nix-channels/store"

@@ -221,7 +221,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 ### 全局配置 (nixConfig + outputs)
 
 - **二进制缓存源**（优先级从高到低）:
-  - 内网缓存（优先）: `http://10.3.2.91:8080/nixos`
+  - 内网缓存（优先）: `http://10.3.2.89/nixos2605`
   - 中科大镜像（推荐）: `https://mirrors.ustc.edu.cn/nix-channels/store`
   - 清华镜像: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
   - 北外镜像: `https://mirrors.bfsu.edu.cn/nix-channels/store`
@@ -381,7 +381,7 @@ sudo chown -R "$USER" ~/nixfiles
 ```nix
 nixConfig = {
   substituters = [
-    "http://10.3.2.91:8080/nixos"  # 内网缓存（优先）
+    "http://10.3.2.89/nixos2605"  # 内网缓存（优先）
     "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大（推荐）
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华
     "https://mirrors.bfsu.edu.cn/nix-channels/store"  # 北外

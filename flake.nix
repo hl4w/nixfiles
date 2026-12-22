@@ -29,7 +29,7 @@
   nixConfig = {
     # 二进制缓存源（内网缓存优先，国内镜像加速，官方源作为兜底）
     substituters = [
-      "http://10.3.2.91:8080/nixos"
+      "http://10.3.2.89/nixos2605"
       "https://mirrors.ustc.edu.cn/nix-channels/store"
       "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
       "https://mirrors.bfsu.edu.cn/nix-channels/store"
@@ -73,14 +73,14 @@
 
     # 缓存配置 —— outputs 内的模块（modules/system/default.nix）需要消费
     substituters = [
-      "http://10.3.2.91:8080/nixos"
+      "http://10.3.2.89/nixos2605"
       "https://mirrors.ustc.edu.cn/nix-channels/store"
       "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
       "https://mirrors.bfsu.edu.cn/nix-channels/store"
       "https://cache.nixos.org"
     ];
     trusted-public-keys = [
-      "nixos:l0/uVOxAA81MY6dv01PCO1lohSuKy901vygjusdtums="
+      "nixos2605:Z6j7XFbGt5AczhhYUqSCt2SUrbqGQbbL306sej1QbKY="
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
     ];
