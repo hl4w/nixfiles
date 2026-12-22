@@ -33,19 +33,12 @@
   # /etc/nix/nix.conf。本块只是"别人手动 nixos-install --flake 且带
   # accept-flake-config 时"的兜底 —— 不传该开关时这两项会被忽略。
   nixConfig = {
-    # 二进制缓存源（内网缓存优先，国内镜像加速，官方源作为兜底）
+    # 二进制缓存源（国内镜像加速，官方源作为兜底）
     extra-substituters = [
-      "http://10.3.2.89/nixos2605"
       "https://mirrors.ustc.edu.cn/nix-channels/store"
       "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
       "https://mirrors.bfsu.edu.cn/nix-channels/store"
       "https://cache.nixos.org"
-    ];
-
-    # 内网缓存签名公钥。只在 accept-flake-config 为真时才会被接受；
-    # 正式路径仍是 /etc/nix/nix.conf（见上）。
-    extra-trusted-public-keys = [
-      "nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4="
     ];
 
     # 实验性功能（flakes + nix-command 是必需的）
@@ -81,14 +74,12 @@
 
     # 缓存配置 —— outputs 内的模块（modules/system/default.nix）需要消费
     substituters = [
-      "http://10.3.2.89/nixos2605"
       "https://mirrors.ustc.edu.cn/nix-channels/store"
       "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
       "https://mirrors.bfsu.edu.cn/nix-channels/store"
       "https://cache.nixos.org"
     ];
     trusted-public-keys = [
-      "nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4="
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
     ];

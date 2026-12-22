@@ -778,7 +778,7 @@ success "分区和挂载完成！"
 # 写入 Live ISO 的 nix daemon 配置
 # ---------------------------------------------
 # Live ISO 自带的 /etc/nix/nix.conf 可能只有官方源 cache.nixos.org，
-# 内网缓存和国内镜像未启用。nixos-install 继承当前 daemon 配置，
+# 国内镜像未启用。nixos-install 继承当前 daemon 配置，
 # 所以必须在拉包前把 substituters / trusted-public-keys /
 # experimental-features 写进 Live ISO 的 nix.conf。
 #
@@ -787,7 +787,7 @@ success "分区和挂载完成！"
 # 不需要 setup-disk.sh 额外写 /mnt 下的 nix.conf。
 # =============================================
 NIX_CONF="/etc/nix/nix.conf"
-info "写入 Live ISO 的 Nix 缓存配置（内网缓存优先）..."
+info "写入 Live ISO 的 Nix 缓存配置（国内镜像优先）..."
 mkdir -p /etc/nix 2>/dev/null || true
 # Live ISO 的 overlayfs 行为：/etc/nix 目录可写（touch 新文件能过），
 # 但 squashfs 带下来的已有文件 nix.conf 是只读的——覆盖它会失败。
@@ -801,11 +801,11 @@ if [ -e "$NIX_CONF" ] && ! rm -f "$NIX_CONF" 2>/dev/null; then
 fi
 
 # 覆盖式写入：Live ISO 的 nix.conf 是默认模板，没有自定义 substituters。
-# 内网 cache Priority=10 比官方默认高，自动优先命中。
+# 国内镜像优先，官方源作为兜底。
 cat > "$NIX_CONF" << 'NIXEOF'
 # --- gitea-nixfiles setup-disk.sh 注入的缓存配置 ---
-substituters = http://10.3.2.89/nixos2605 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+substituters = https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 NIXEOF
 

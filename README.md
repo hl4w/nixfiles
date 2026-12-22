@@ -42,7 +42,7 @@ sudo bash setup-disk.sh /dev/sda demo demo
 
 - **双窗口管理器** — Hyprland / Niri，窗口管理快捷键完全一致。
 - **双桌面 Shell** — Noctalia / DMS Shell，与窗口管理器自由组合。
-- **一键装机** — `setup-disk.sh` 完成分区、格式化挂载、自动注入 Live ISO 的 Nix 缓存配置（内网缓存 + 国内镜像）、调用 install.sh 生成主机配置。
+- **一键装机** — `setup-disk.sh` 完成分区、格式化挂载、自动注入 Live ISO 的 Nix 缓存配置（国内镜像 + 官方源）、调用 install.sh 生成主机配置。
 - **新增主机** — 零 `flake.nix` 改动，使用 `builtins.readDir` 自动发现主机配置，生成 `nixosConfigurations`。
 - **中文开箱即用** — 内置 Fcitx5 + WowType 输入法，并配置 Noto CJK / 思源等字体。
 - **主题统一** — 可覆盖。

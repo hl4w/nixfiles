@@ -42,7 +42,7 @@ A modular configuration repository for NixOS — Hyprland / Niri and Noctalia / 
 
 - **Two window managers** — Hyprland / Niri; all keybinds are identical.
 - **Two desktop shells** — Noctalia / DMS Shell, freely combinable with either window manager.
-- **One-shot installer** — `setup-disk.sh` handles partitioning, formatting and mounting, auto-injects Live ISO Nix cache config (in-network + CN mirrors), then invokes install.sh for host configs.
+- **One-shot installer** — `setup-disk.sh` handles partitioning, formatting and mounting, auto-injects Live ISO Nix cache config (CN mirrors + official cache), then invokes install.sh for host configs.
 - **New hosts** — zero `flake.nix` edits; `builtins.readDir` auto-discovers host configs and generates `nixosConfigurations`.
 - **CN-friendly out of the box** — built-in Fcitx5 + WowType input method, with Noto CJK / Source Han fonts configured.
 - **Unified theming** — overridable.

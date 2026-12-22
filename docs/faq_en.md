@@ -447,7 +447,6 @@ Mirrors are configured in both `flake.nix` (nixConfig) and `modules/system/defau
 
 ```nix
 substituters = [
-  "http://10.3.2.89/nixos2605"  // LAN cache (highest priority)
   "https://mirrors.ustc.edu.cn/nix-channels/store"  // USTC (recommended)
   "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  // Tsinghua
   "https://mirrors.bfsu.edu.cn/nix-channels/store"  // BFSU
@@ -461,14 +460,12 @@ On first rebuild, the daemon pulls binaries from `nixConfig.substituters` in pri
 
 ```nix
 substituters = [
-  "http://10.3.2.89/nixos2605"  // LAN cache (highest priority)
   "https://mirrors.ustc.edu.cn/nix-channels/store"  // USTC (recommended)
   "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  // Tsinghua
   "https://mirrors.bfsu.edu.cn/nix-channels/store"  // BFSU
   "https://cache.nixos.org"  // Official (fallback)
 ];
 trusted-public-keys = [
-  "nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4="  // LAN cache signing key
   "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
   "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
 ];
@@ -481,8 +478,8 @@ If rebuild is very slow (e.g. WowType and other GitHub packages), write `/etc/ni
 ```bash
 sudo mkdir -p /etc/nix
 sudo tee /etc/nix/nix.conf << 'EOF'
-substituters = http://10.3.2.89/nixos2605 https://your-mirror.example.com https://mirrors.ustc.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4= your-mirror-signing-key cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+substituters = https://your-mirror.example.com https://mirrors.ustc.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = your-mirror-signing-key cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 EOF
 sudo nix daemon

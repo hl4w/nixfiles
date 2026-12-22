@@ -222,7 +222,6 @@ The repository is structured around **two orthogonal dimensions** — window man
 ### Global Configuration (nixConfig + outputs)
 
 - **Binary Cache Substituters** (priority from highest to lowest):
-  - LAN cache (highest priority): `http://10.3.2.89/nixos2605`
   - USTC mirror (recommended): `https://mirrors.ustc.edu.cn/nix-channels/store`
   - Tsinghua mirror: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
   - BFSU mirror: `https://mirrors.bfsu.edu.cn/nix-channels/store`
@@ -384,14 +383,10 @@ Binary packages are downloaded from Chinese mirrors for faster speeds:
 nixConfig = {
   # Append semantics: never overrides the user's own caches
   extra-substituters = [
-    "http://10.3.2.89/nixos2605"  # LAN cache (highest priority)
     "https://mirrors.ustc.edu.cn/nix-channels/store"  # USTC (recommended)
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # Tsinghua
     "https://mirrors.bfsu.edu.cn/nix-channels/store"  # BFSU
     "https://cache.nixos.org"  # Official (fallback)
-  ];
-  extra-trusted-public-keys = [
-    "nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4="
   ];
 };
 ```

@@ -801,7 +801,7 @@ success "Partition and mount complete!"
 # nixos-rebuild — setup-disk.sh does NOT need to write /mnt/etc/nix/nix.conf.
 # =============================================
 NIX_CONF="/etc/nix/nix.conf"
-info "Writing Nix cache config into Live ISO (内网缓存优先 / Mirror-first)..."
+info "Writing Nix cache config into Live ISO (Mirror-first)..."
 mkdir -p /etc/nix 2>/dev/null || true
 # NixOS Live ISO uses overlayfs: the directory /etc/nix is writable (creating new
 # files works — touch passes), but files that come from the underlying squashfs image
@@ -817,11 +817,11 @@ if [ -e "$NIX_CONF" ] && ! rm -f "$NIX_CONF" 2>/dev/null; then
 fi
 
 # Overwrite: Live ISO's nix.conf is the upstream template with no custom substituters.
-# The in-network cache has Priority=10 (higher than upstream), so it wins automatically.
+# Chinese mirrors are tried first, with the official cache as fallback.
 cat > "$NIX_CONF" << 'NIXEOF'
 # --- gitea-nixfiles setup-disk_en.sh injected cache config ---
-substituters = http://10.3.2.89/nixos2605 https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+substituters = https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 NIXEOF
 

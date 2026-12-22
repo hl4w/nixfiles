@@ -52,14 +52,12 @@
       settings = {
         # 二进制缓存源（从 flake 继承；这里的 fallback 仅在不经 flake 引用本模块时生效）
         substituters = if nixSubstituters != null then nixSubstituters else [
-          "http://10.3.2.89/nixos2605"  # 内网缓存
           "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大镜像
           "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华镜像
           "https://cache.nixos.org"  # 官方源
         ];
         # 信任的公钥（从 flake 继承；fallback 同上）
         trusted-public-keys = if nixTrustedPublicKeys != null then nixTrustedPublicKeys else [
-          "nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4="  # 内网缓存签名公钥
           "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
           "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
         ];
