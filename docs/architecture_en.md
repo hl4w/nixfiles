@@ -382,15 +382,23 @@ Binary packages are downloaded from Chinese mirrors for faster speeds:
 
 ```nix
 nixConfig = {
-  substituters = [
+  # Append semantics: never overrides the user's own caches
+  extra-substituters = [
     "http://10.3.2.89/nixos2605"  # LAN cache (highest priority)
     "https://mirrors.ustc.edu.cn/nix-channels/store"  # USTC (recommended)
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # Tsinghua
     "https://mirrors.bfsu.edu.cn/nix-channels/store"  # BFSU
     "https://cache.nixos.org"  # Official (fallback)
   ];
+  extra-trusted-public-keys = [
+    "nixos2605:Z6j7XFbGt5AczhhYUqSCt2SUrbqGQbbL306sej1QbKY="
+  ];
 };
 ```
+
+> A flake's `nixConfig` only takes effect with `accept-flake-config = true` (or an
+> interactive confirmation). During installation the substituters actually come from
+> `/etc/nix/nix.conf`, written by `scripts/lib/nix-cache.sh`.
 
 ### Wallpaper Auto-color System
 

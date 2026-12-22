@@ -24,18 +24,30 @@
   # trusted-public-keys 的下发路径:
   #   1) outputs 的 specialArgs 注入 nixTrustedPublicKeys
   #   2) modules/system/default.nix 的 nix.settings.trusted-public-keys 消费
-  #   3) 首次 rebuild 前 scripts/*.sh 写 /etc/nix/nix.conf 让 Live ISO daemon 生效
-  # 所以 nixConfig 只写 substituters 和 experimental-features（非 restricted）。
+  #   3) 首次 rebuild 前 scripts/lib/nix-cache.sh 写 /etc/nix/nix.conf 让 daemon 生效
+  #
+  # 这里用 extra-*（追加语义）而不是 substituters（覆盖语义）：
+  #   - 追加：保留用户自己配置的缓存（公司内部 cache、其他 cachix），只在其后叠加
+  #   - 覆盖：会静默丢掉用户的缓存，只留下面这几项
+  # 缓存在安装期的实际生效路径是 (3)，不在 nixConfig：决定下载源的是 daemon 的
+  # /etc/nix/nix.conf。本块只是"别人手动 nixos-install --flake 且带
+  # accept-flake-config 时"的兜底 —— 不传该开关时这两项会被忽略。
   nixConfig = {
     # 二进制缓存源（内网缓存优先，国内镜像加速，官方源作为兜底）
-    substituters = [
+    extra-substituters = [
       "http://10.3.2.89/nixos2605"
       "https://mirrors.ustc.edu.cn/nix-channels/store"
       "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
       "https://mirrors.bfsu.edu.cn/nix-channels/store"
       "https://cache.nixos.org"
     ];
-    
+
+    # 内网缓存签名公钥。只在 accept-flake-config 为真时才会被接受；
+    # 正式路径仍是 /etc/nix/nix.conf（见上）。
+    extra-trusted-public-keys = [
+      "nixos2605:Z6j7XFbGt5AczhhYUqSCt2SUrbqGQbbL306sej1QbKY="
+    ];
+
     # 实验性功能（flakes + nix-command 是必需的）
     experimental-features = [ "nix-command" "flakes" ];
   };

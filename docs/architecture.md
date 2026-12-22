@@ -380,15 +380,22 @@ sudo chown -R "$USER" ~/nixfiles
 
 ```nix
 nixConfig = {
-  substituters = [
+  # 追加语义：不覆盖用户已有缓存
+  extra-substituters = [
     "http://10.3.2.89/nixos2605"  # 内网缓存（优先）
     "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大（推荐）
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华
     "https://mirrors.bfsu.edu.cn/nix-channels/store"  # 北外
     "https://cache.nixos.org"  # 官方（备用）
   ];
+  extra-trusted-public-keys = [
+    "nixos2605:Z6j7XFbGt5AczhhYUqSCt2SUrbqGQbbL306sej1QbKY="
+  ];
 };
 ```
+
+> flake 的 `nixConfig` 只在 `accept-flake-config = true`（或交互确认）时生效。
+> 安装期真正决定下载源的是 `scripts/lib/nix-cache.sh` 写进 `/etc/nix/nix.conf` 的那份配置。
 
 ### 壁纸自动取色系统
 

@@ -19,7 +19,7 @@ set -euo pipefail
 ROOT=${ROOT:-/mnt}
 FLAKE_DIR=${FLAKE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 HOST=${1:-}
-NIX=(nix --extra-experimental-features 'nix-command flakes')
+NIX=(nix --extra-experimental-features 'nix-command flakes' --option accept-flake-config true)
 
 die() { echo "[ERROR] $*" >&2; exit 1; }
 info() { echo "[INFO] $*"; }
@@ -52,6 +52,18 @@ HOST_CONFIG_LIB="$REPO_REAL/scripts/lib/host-config.sh"
 [ -f "$HOST_CONFIG_LIB" ] || die "缺少共享库: $HOST_CONFIG_LIB"
 # shellcheck source=lib/host-config.sh
 source "$HOST_CONFIG_LIB"
+
+# ── 0. 内网缓存：必须在任何 nix 下载之前生效 ────────────────────────
+# 后面 `nix eval` / `nix run nixpkgs#disko` / `nixos-install` 全走本机
+# nix-daemon，而 daemon 只读 /etc/nix/nix.conf。不写这份配置就要从
+# cache.nixos.org 拉整个 nixpkgs + disko，慢到像卡死。
+# 写不进去是致命的：静默退化会让后面每一步都慢得无法排查。
+NIX_CACHE_LIB="$REPO_REAL/scripts/lib/nix-cache.sh"
+[ -f "$NIX_CACHE_LIB" ] || die "缺少共享库: $NIX_CACHE_LIB"
+# shellcheck source=lib/nix-cache.sh
+source "$NIX_CACHE_LIB"
+nix_cache_ensure_live_conf /etc/nix/nix.conf \
+  || die "写入 /etc/nix/nix.conf 失败；继续会退化成只用官方源，安装会极慢。请检查 Live ISO 是否可写"
 
 # ── 1. 主机配置：不存在则交互生成骨架 ────────────────────────────────
 has_disk_opt() {
@@ -230,7 +242,10 @@ grep -qE '^[[:space:]]*(password|hashedPassword|initialPassword|initialHashedPas
   || die "hosts/$HOST/configuration.nix 没有有效密码（password 为 null 或缺失），继续安装会得到无法登录的系统；请先编辑该文件写入密码再重跑（分区已完成可用 RESUME=1）"
 
 info "开始安装（盘已就绪；若失败可加 RESUME=1 重跑，无需重新格式化）"
-nixos-install --flake "$INSTALL_FLAKE#$HOST"
+# accept-flake-config：flake 的 nixConfig（extra-substituters / extra-trusted-public-keys）
+# 只在接受 flake 配置时生效；不加这个开关，非交互场景下 nix 可能卡在
+# "do you want to allow configuration setting" 的确认上（install.sh 里同样处理）。
+nixos-install --flake "$INSTALL_FLAKE#$HOST" --option accept-flake-config true
 
 info "安装完成。重启后检查：lsblk -f ; findmnt / /boot ; systemctl --failed"
 info "配置文件位于 $ROOT/etc/nixos（与方式一一致）"

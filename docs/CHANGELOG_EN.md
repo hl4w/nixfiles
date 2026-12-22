@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > Convention: when the version number stays the same, each commit opens a new section with the current date. All changes made on the same day are grouped under that section, so commits can be traced back to their day even before the next release is cut.
 
+### 2026-12-22
+
+#### Features
+- **Install-time LAN cache** (`scripts/lib/nix-cache{,_en}.sh` new; wired into `scripts/install-disk.sh`): Option C previously neither wrote `/etc/nix/nix.conf` nor passed any `--option` to `nixos-install`, so **every download went to `cache.nixos.org`** and the LAN cache was never used. The config is now injected **before the first nix download** (LAN cache, Chinese mirrors, signing key) and the daemon is restarted, covering `nix eval` / `nix run nixpkgs#disko` / `nixos-install`. A failed write is fatal, so the install cannot silently degrade into the very slow path. The library reuses the overlayfs `rm -f` (whiteout) + tmpfs fallback to work around the read-only Live ISO root (`Read-only file system`)
+- **flake nixConfig switched to append semantics** (`flake.nix`): `substituters` → `extra-substituters`, plus a new `extra-trusted-public-keys`. Replace semantics silently discard a user's own caches (corporate cache, other cachix caches); append semantics only adds ours after theirs. The comment also states that both settings only apply with `accept-flake-config`, and that during installation the substituters actually come from `/etc/nix/nix.conf`
+- **Value sources kept in sync in three places**: `flake.nix` `nixConfig.extra-*`, `scripts/lib/nix-cache.sh`, and the inline copy in `scripts/setup-disk{,_en}.sh`. The latter writes the config **before** cloning the repo, when `scripts/lib/` does not exist yet and cannot be sourced, so it stays inline with an explicit "must stay in sync" note
+
+#### Docs
+- `docs/architecture{,_en}.md` `nixConfig` samples updated to `extra-substituters` + `extra-trusted-public-keys`, with a note that flake config requires `accept-flake-config` and that installs actually use `/etc/nix/nix.conf`
+
 ### 2026-12-17
 
 #### Features
