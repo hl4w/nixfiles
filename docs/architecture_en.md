@@ -391,7 +391,7 @@ nixConfig = {
     "https://cache.nixos.org"  # Official (fallback)
   ];
   extra-trusted-public-keys = [
-    "nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4="
+    "nixos2605:Z6j7XFbGt5AczhhYUqSCt2SUrbqGQbbL306sej1QbKY="
   ];
 };
 ```

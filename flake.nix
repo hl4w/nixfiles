@@ -45,7 +45,7 @@
     # 内网缓存签名公钥。只在 accept-flake-config 为真时才会被接受；
     # 正式路径仍是 /etc/nix/nix.conf（见上）。
     extra-trusted-public-keys = [
-      "nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4="
+      "nixos2605:Z6j7XFbGt5AczhhYUqSCt2SUrbqGQbbL306sej1QbKY="
     ];
 
     # 实验性功能（flakes + nix-command 是必需的）
@@ -88,7 +88,7 @@
       "https://cache.nixos.org"
     ];
     trusted-public-keys = [
-      "nixos2605:yX4Q8BLG0CiQnnMuS6er2RAhYwNkZk5M8MXembSsmD4="
+      "nixos2605:Z6j7XFbGt5AczhhYUqSCt2SUrbqGQbbL306sej1QbKY="
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
     ];
