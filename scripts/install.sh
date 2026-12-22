@@ -103,7 +103,6 @@ usage() {
     echo "  -S, --shell         指定桌面 Shell: dms/noctalia (仅桌面/笔记本)"
     echo "  -P, --polkit-agent  指定 polkit 代理: kde/hyprland (仅桌面/笔记本，默认 kde)"
     echo "  -N, --name          指定 flake 配置名称（默认使用主机名）"
-    echo "  --skip-hardware     跳过 hardware-configuration.nix 生成（由调用方稍后自行生成）"
     echo
     echo "示例:"
     echo "  $0 -y -U john -H my-desktop -Q secret -T desktop -W niri -S noctalia"
@@ -125,10 +124,6 @@ POLKIT_AGENT=""
 NON_INTERACTIVE="false"
 # 笔记本电源管理开关，默认关闭，由主机类型分支置为 true（避免未初始化变量）
 POWER_MANAGEMENT="false"
-# 跳过硬件配置生成：install-disk.sh 在分区**之前**调用本脚本，
-# 那时目标根还没挂载，探测出来的是 Live ISO 自己的硬件（必然是错的）。
-# 由调用方在 disko 挂载完成后用 --root 生成。
-SKIP_HARDWARE_CONFIG="false"
 
 # 解析命令行参数
 while [[ $# -gt 0 ]]; do
@@ -194,10 +189,6 @@ while [[ $# -gt 0 ]]; do
             FLAKE_NAME="$2"
             shift 2
             ;;
-        --skip-hardware)
-            SKIP_HARDWARE_CONFIG="true"
-            shift
-            ;;
         *)
             error "未知选项: $1"
             ;;
@@ -227,8 +218,8 @@ if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then
     error "仓库结构不完整（缺少 flake.nix / hosts / home）: $REPO_ROOT"
 fi
 
-# 共享的主机配置生成实现 —— 与 install-disk.sh 共用同一份，
-# 避免「两个入口各自维护一份 configuration.nix 模板」的漂移。
+# 共享的主机配置生成实现 —— 模板集中在 scripts/lib/host-config.sh，
+# 中英两个入口共用，避免各自维护一份 configuration.nix 模板造成漂移。
 HOST_CONFIG_LIB="$SCRIPT_DIR/lib/host-config.sh"
 [ -f "$HOST_CONFIG_LIB" ] || error "缺少共享库: $HOST_CONFIG_LIB"
 # shellcheck source=lib/host-config.sh
@@ -749,11 +740,7 @@ fi
 # 生成硬件配置
 # =============================================
 echo
-if [ "$SKIP_HARDWARE_CONFIG" = "true" ]; then
-    info "跳过硬件配置生成（--skip-hardware，由调用方在挂载后生成）"
-else
-    host_config_generate_hardware
-fi
+host_config_generate_hardware
 
 # =============================================
 # 验证配置

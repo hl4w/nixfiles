@@ -71,10 +71,6 @@
       url = "github:Gloridust/WowType/release";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # 注：disko CLI 已从 nixpkgs 26.05 包获取（pkgs/by-name/di/disko，v1.13.0），
-    # 不再作为 flake input 引入。避免 float 版 github:disko 与 lock 版 nixpkgs 不一致。
-    # 用法见 L183 注释。
   };
 
   # ============================================================
@@ -151,12 +147,6 @@
       };
     };
     nixosConfs = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) {} hostNames;
-
-    # 声明了 disk.device 的主机（供 diskoConfigurations 使用）。
-    # 必须放在 let 里：输出 attrset 不是 rec，兄弟属性之间不可互相引用。
-    hostsWithDisk = lib.filter
-      (n: let o = nixosConfs.${n}.options.disk or { }; in (o ? device) && o.device.isDefined)
-      hostNames;
   in {
     # ============================================================
     # NixOS 配置输出（自动发现 hosts/* 子目录）
@@ -182,30 +172,6 @@
       inherit lib hostNames;
       nixosConfigurations = nixosConfs;
     };
-
-    # ============================================================
-    # disko 磁盘声明（Step A：仅安装侧使用）
-    #
-    # 只对"声明了 disk.device"的主机产出；其余主机跳过并 warn ——
-    # 与 lib/checks 对非桌面主机的处理风格一致（跳过而不是报错）。
-    #
-    # 用法:
-    #   nix shell nixpkgs#disko -c disko --mode destroy,format,mount --flake .#<host>
-    #   （推荐直接用 scripts/install-disk.sh <host>，内含防误清检查）
-    #
-    # 影响面: nixosConfigurations 的求值不读本输出，部署路径不变。
-    #
-    # hostsWithDisk 定义在上方 let 块中（输出 attrset 不是 rec，
-    # 兄弟属性之间不可互相引用，故不能写在这里）。
-    # ============================================================
-    diskoConfigurations =
-      lib.genAttrs hostsWithDisk
-        (n: import ./lib/disk-layout.nix { inherit lib; } nixosConfs.${n}.config.disk)
-      // lib.optionalAttrs (hostNames != hostsWithDisk)
-        (lib.warn ''
-          diskoConfigurations: 以下主机未声明 disk.device，已跳过磁盘声明：
-          ${lib.concatStringsSep ", " (lib.subtractLists hostsWithDisk hostNames)}
-        '' { });
 
     nixosConfigurations = nixosConfs;
   };

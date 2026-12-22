@@ -714,36 +714,20 @@ nix flake update
 ./scripts/update.sh
 ```
 
-### 磁盘安装声明（disko，Step A）
+### 磁盘安装声明
 
 - `modules/hardware/disk-layout.nix`：与桌面**无关**的 `disk.*` option
   （`device` / `espSize` / `rootFsType` / `swapMode` / `swapSize` /
-  `bootMode` / `labelPrefix` / `minSizeGiB` / `encrypted`），并以 `mkDefault`
+  `bootMode` / `labelPrefix` / `encrypted`），并以 `mkDefault`
   派生引导（efi → systemd-boot，bios → grub）与 swapfile 配置
-- `lib/disk-layout.nix`：纯函数，把 `disk.*` 转成 `disko.devices`
-  （EFI 建 `<prefix>-BOOT` + `<prefix>-ROOT`；BIOS 只建 `<prefix>-ROOT`）
-- `flake.nix`：新增 `disko` 输入与 `diskoConfigurations` 输出，按
-  `hostNames` 遍历；未声明 `disk.device` 的主机跳过并 `lib.warn`
-  （与 `lib/checks` 处理非桌面主机的风格一致）
-- `scripts/install-disk.sh <host>`：选盘 → 校验配置一致 → 容量下限 /
-  挂载 / swap / `wipefs` 复检 → `by-partlabel` 冲突扫描 → 装前装后
-  `lsblk` 快照 → `disko --mode destroy,format,mount` → `nixos-install`
-- **两种安装入口的本质差异**：`setup-disk.sh` 是**脚本优先** —— curl 单个文件即可
-  开始，仓库在分区挂载之后才 clone 进 `/mnt/etc/nixos`；disko 是**声明优先** ——
-  必须先有可 eval 的 flake 才能得到分区方案，所以方式三由
-  `scripts/install-disk-bootstrap.sh`（clone 到 `/tmp` 后 exec 主脚本）作为入口
-- `lib/disk-layout.nix` 通过 `extraArgs` **显式写文件系统卷标**：disko 的
-  filesystem 类型没有 `label` 选项，`mkfs.<format>` 也不会自动打标签，所以
-  root 传 `[ "-L" "nixos" ]`、ESP 传 `[ "-n" "BOOT" ]`（vfat 用 `-n`）——
-  这是与运行时 `by-label` 匹配的前提
-- 三种部署方式的边界：方式一/二 由 `install.sh` 生成的
-  `hardware-configuration.nix` 提供 `fileSystems`（`by-uuid`，**普通优先级**，
-  压过 `disk-*.nix` 的 `mkDefault`）；方式三 用 disko 建盘，运行时仍是
-  `disk-*.nix` 的 `by-label`；`diskoConfigurations` 不被任何运行时路径消费
-- **Step A 的边界**：只覆盖安装侧。运行时 `fileSystems` 仍来自
-  `modules/hardware/disk-auto.nix` / `disk-*.nix`（`by-label`），
-  `nixosConfigurations.<host>` 的求值不读 `diskoConfigurations`，
-  部署路径（`nixos-rebuild` / `nixos-install`）不受影响
+- 分区本身由 `scripts/setup-disk.sh` 负责（`parted` + LVM + `mkfs`），
+  本模块**不参与分区**，只决定引导方式与 swap
+- 运行时 `fileSystems` 仍来自 `modules/hardware/disk-auto.nix` / `disk-*.nix`
+  （`by-label`）；`setup-disk.sh` 生成的 `hardware-configuration.nix` 用
+  `by-uuid`（普通优先级，压过 `mkDefault`），两者不冲突
+- **不使用 disko**：曾评估过 disko 声明式安装（`diskoConfigurations` +
+  `install-disk.sh`），因在真机上反复卡在 LVM/残留/`getFlake` 求值问题而移除，
+  安装路径统一收敛到脚本式 `setup-disk.sh`
 
 ### 验证与回滚
 

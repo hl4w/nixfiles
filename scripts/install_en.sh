@@ -108,7 +108,6 @@ usage() {
     echo "  -S, --shell         Specify desktop shell: dms/noctalia (desktop/laptop only)"
     echo "  -P, --polkit-agent  Specify polkit agent: kde/hyprland (desktop/laptop only, default kde)"
     echo "  -N, --name          Specify flake configuration name (default: hostname)"
-    echo "  --skip-hardware     Skip hardware-configuration.nix generation (caller generates it later)"
     echo
     echo "Examples:"
     echo "  $0 -y -U john -H my-desktop -N my-desktop-config -T desktop -W niri -S noctalia -P kde"
@@ -130,10 +129,6 @@ POLKIT_AGENT=""
 NON_INTERACTIVE="false"
 # Laptop power management flag, defaults to false so it is never uninitialized
 POWER_MANAGEMENT="false"
-# Skip hardware config generation: install-disk.sh calls this script BEFORE
-# partitioning, when the target root is not mounted yet — probing would describe
-# the Live ISO hardware (always wrong). The caller generates it later with --root.
-SKIP_HARDWARE_CONFIG="false"
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -199,10 +194,6 @@ while [[ $# -gt 0 ]]; do
             FLAKE_NAME="$2"
             shift 2
             ;;
-        --skip-hardware)
-            SKIP_HARDWARE_CONFIG="true"
-            shift
-            ;;
         *)
             error "Unknown option: $1"
             ;;
@@ -232,8 +223,8 @@ if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then
     error "Incomplete repository layout (missing flake.nix / hosts / home): $REPO_ROOT"
 fi
 
-# Shared host-config generation implementation — the same file install-disk.sh uses,
-# so the two entry points cannot drift on the configuration.nix template.
+# Shared host-config generation implementation — the templates live in
+# scripts/lib/host-config_en.sh so the two entry points cannot drift.
 HOST_CONFIG_LIB="$SCRIPT_DIR/lib/host-config_en.sh"
 [ -f "$HOST_CONFIG_LIB" ] || error "Missing shared library: $HOST_CONFIG_LIB"
 # shellcheck source=lib/host-config_en.sh
@@ -759,11 +750,7 @@ fi
 # Generate hardware configuration
 # =============================================
 echo
-if [ "$SKIP_HARDWARE_CONFIG" = "true" ]; then
-    info "Skipping hardware config generation (--skip-hardware; caller generates it after mounting)"
-else
-    host_config_generate_hardware
-fi
+host_config_generate_hardware
 
 # =============================================
 # Verify configuration

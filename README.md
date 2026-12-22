@@ -160,84 +160,24 @@ sudo nixos-rebuild switch --flake .#<hostname>
 sudo chown -R "$USER" ~/nixfiles
 ```
 
-### 方式三 · disko 声明式安装（install-disk-bootstrap.sh）
+### 两种方式对照
 
-适用于「从 ISO 全新装机」但想要**声明式分区**的场景：主机先在
-`configuration.nix` 里声明 `disk.*`，再由 disko 建表 / 格式化 / 挂载。
+| | 方式一 `setup-disk.sh` | 方式二 `install.sh` |
+|:---|:---|:---|
+| 使用脚本 | `scripts/setup-disk.sh` | `scripts/install.sh` |
+| 适用场景 | ISO 全新装机 | 已有 NixOS 内重建 / 换组合 |
+| 分区由谁创建 | 脚本内 `parted` + LVM + `mkfs` | 不涉及（已有系统） |
+| `fileSystems` 由谁提供 | `install.sh` 生成的 `hardware-configuration.nix` | 同左 |
+| 根分区靠什么标识 | `by-uuid`（装机时探测，普通优先级） | `by-uuid` |
+| 失败回滚 | 重跑脚本（`-f` 可强制） | `nixos-rebuild switch --rollback` |
 
-与方式一的差异：方式一是**脚本优先**（curl 单文件即可开始，仓库在格式化后才 clone
-进 `/mnt/etc/nixos`）；disko 是**声明优先**（必须先有可 eval 的 flake 才知道怎么分区），
-所以入口脚本会先把仓库 clone 到 `/tmp`。
+两种方式共用同一份 `hosts/<hostname>/configuration.nix`，切换方式只需换脚本，不必改配置。
 
-#### ① 获取脚本
-
-```bash
-curl -fsSL -o install-disk-bootstrap.sh \
-  https://gitee.com/hl4w/nixfiles/raw/master/scripts/install-disk-bootstrap.sh
-# curl 得到的是 644（没有可执行位），必须用 bash 调用
-```
-
-#### ② 执行
-
-```bash
-sudo bash install-disk-bootstrap.sh <hostname>
-```
-
-脚本随后按顺序自动完成（编号即 ② 内部的执行顺序）：
-
-| 步骤 | 动作 | 失败后果 |
-|---|---|---|
-| 2.1 | 若 `hosts/<hostname>/configuration.nix` 不存在：交互问主机名/用户名/类型/WM/Shell，调用 `install.sh` 生成骨架，并写入 `hosts/<hostname>/disk.nix` | **尚未触碰磁盘** |
-| 2.2 | 交互选磁盘：列出候选盘（过滤安装介质/可移动设备），写入 `disk.device` + `bootMode` + `swapMode` | **尚未触碰磁盘** |
-| 2.3 | `git add -A`（flake 只读已跟踪文件） | **尚未触碰磁盘** |
-| 2.4 | eval 校验：容量下限、`by-partlabel` 重名冲突；要求输入 `ERASE <device>` | **尚未触碰磁盘** |
-| 2.5 | `disko --mode destroy,format,mount` —— **唯一破坏性步骤** | 盘可能半分区，可重跑（会重新 destroy） |
-| 2.6 | `nixos-generate-config --root /mnt --show-hardware-config` 写入 `hardware-configuration.nix` | `fileSystems` 不受影响（由 `disk-*.nix` 提供），仅内核模块项缺失 |
-| 2.7 | 把仓库复制到 `/mnt/etc/nixos` 并 `nixos-install` | 盘已就绪，加 `RESUME=1` 重跑即可，**无需重新格式化** |
-| 2.8 | `reboot` | — |
-
-#### ③ 收尾
-
-```bash
-sudo reboot
-```
-
-失败后重跑（跳过已完成的格式化）：
-
-```bash
-sudo bash install-disk-bootstrap.sh <hostname>     # 常规重跑（会重新分区）
-RESUME=1 sudo bash install-disk-bootstrap.sh <hostname>   # /mnt 已挂载 → 只继续安装
-```
-
-仓库已在手时（例如 demo 这种仓库里已有主机）可跳过 bootstrap：
-
-```bash
-sudo bash ./scripts/install-disk.sh <hostname>
-```
-
-> 仓库必须放在 `/tmp` 等位置，**不能**在 `/mnt` 之下（脚本会拒绝并说明原因）。
-> 仓库内脚本为 755，若拷贝后丢了可执行位：`git update-index --chmod=+x scripts/install-disk.sh`。
-
-### 三种方式对照
-
-| | 方式一 `setup-disk.sh` | 方式二 `install.sh` | 方式三 `install-disk.sh` |
-|:---|:---|:---|:---|
-| 使用脚本 | `scripts/setup-disk.sh` | `scripts/install.sh` | `scripts/install-disk.sh` |
-| 适用场景 | ISO 全新装机 | 已有 NixOS 内重建 / 换组合 | ISO 全新装机（声明式分区） |
-| 分区由谁创建 | 脚本内 `parted` + `mkfs` | 不涉及（已有系统） | `disko --mode destroy,format,mount` |
-| `fileSystems` 由谁提供 | `install.sh` 生成的 `hardware-configuration.nix` | 同左 | `modules/hardware/disk-*.nix` |
-| 根分区靠什么标识 | `by-uuid`（装机时探测，普通优先级） | `by-uuid` | `by-label/nixos`（disko 用 `extraArgs = [ "-L" "nixos" ]` 写入） |
-| 失败回滚 | 重跑脚本（`-f` 可强制） | `nixos-rebuild switch --rollback` | `nixos-rebuild boot` + 启动菜单选旧代，或重跑脚本 |
-
-**方式三不影响方式一 / 方式二**：
-
-- `diskoConfigurations` 是**旁路输出**，`nixosConfigurations` 从不读它 → 部署路径不变；
-- `setup-disk.sh` 仍会生成 `hardware-configuration.nix`，其 `fileSystems` 是**普通优先级**，
-  压过 `disk-*.nix` 的 `mkDefault` → 方式一装出的系统仍靠 `by-uuid` 找根；
-- 三种方式共用同一份 `hosts/<hostname>/configuration.nix`，切换方式只需换脚本，不必改配置。
+分区完全由安装脚本负责；`modules/hardware/disk-layout.nix` 里的 `disk.*` 只用于派生
+引导方式（efi → systemd-boot，bios → grub）与 swapfile，**不参与分区**：
 
 ```nix
-# 方式三：真实主机请用 by-id（型号+序列号可读）；virtio 无序列号时用 by-path
+# 真实主机请用 by-id（型号+序列号可读）；virtio 无序列号时用 by-path
 disk.device = "/dev/disk/by-id/ata-<型号>_<序列号>";
 ```
 

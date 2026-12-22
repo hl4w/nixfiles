@@ -8,6 +8,12 @@
 
 ### 2026-12-22
 
+#### 移除
+- **移除 disko 安装路线**（删除 `lib/disk-layout.nix`、`scripts/install-disk.sh`、`scripts/install-disk-bootstrap.sh`、`scripts/lib/nix-cache{,_en}.sh`；`flake.nix` 去掉 `diskoConfigurations` 输出与 `hostsWithDisk`）：disko 声明式安装在真机上反复卡在 LVM/残留清理与 `builtins.getFlake` 求值（`unexpected end-of-file`），且该链路此前**从未完整跑通过一遍**。安装路径收敛为脚本式 `setup-disk.sh`，只保留一条分区实现
+- **`disk.*` 回到运行时职责**（`modules/hardware/disk-layout.nix`）：删除仅为 disko 服务的 `layout` / `vgName` / `lvSwapName` / `lvRootName` / `minSizeGiB` 与 LVM swap 派生，只保留 `device` / `espSize` / `rootFsType` / `swapMode`（`none`/`swapfile`）/ `swapSize` / `bootMode` / `labelPrefix` / `encrypted`，用途明确为「派生引导与 swapfile」
+- **`install.sh` / `install_en.sh` 去掉 `--skip-hardware`**：该开关只服务「分区前不探测硬件」的 disko 流程，唯一消费者消失后连同帮助文本一并移除
+- **文档同步**：README 中英删除方式三章节，对照表从三列改两列；architecture 中英把 disko 章节改为「不使用 disko」的说明并保留 `disk.*` 的职责边界
+
 #### 功能改进
 - **安装期内网缓存**（`scripts/lib/nix-cache{,_en}.sh` 新增；`scripts/install-disk.sh` 接入）：方式三此前既不写 `/etc/nix/nix.conf`，`nixos-install` 也不带任何 `--option`，因此 **全程只走 `cache.nixos.org`**，内网缓存完全没被用上。现在在**首次 nix 下载之前**注入内网缓存、国内镜像与签名公钥并重启 daemon，`nix eval` / `nix run nixpkgs#disko` / `nixos-install` 一并生效；写入失败直接致命，避免静默退化成极慢路径。库内实现沿用 overlayfs 的 `rm -f`（whiteout）+ tmpfs 兜底，绕开 Live ISO 根只读导致的 `Read-only file system`
 - **flake nixConfig 改追加语义**（`flake.nix`）：`substituters` → `extra-substituters`，并新增 `extra-trusted-public-keys`。覆盖语义会静默丢掉用户自建的缓存（公司内部 cache、其他 cachix），追加语义只在其后叠加。注释同时写明：这两项仅在 `accept-flake-config` 为真时生效，安装期真正决定下载源的是 `/etc/nix/nix.conf`

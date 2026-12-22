@@ -3,14 +3,14 @@
 # (configuration.nix + home/hosts/<host>.nix + hardware-configuration.nix)
 #
 # Why this exists:
-#   Both install.sh (route 1/2: script-first) and install-disk.sh (route 3: disko
-#   declaration-first) need to write the host configuration and generate
-#   hardware-configuration.nix. Before extraction install-disk.sh shelled out to
-#   `bash scripts/install.sh -y` just to reuse that logic, which made install.sh
-#   probe the *Live ISO* for hardware BEFORE partitioning (writing a wrong
-#   hardware-configuration.nix), only to overwrite it after disko mounted the
-#   target with --root. Now both entry points share one implementation and can
-#   pass --root explicitly, so hardware config is generated exactly once.
+#   In install.sh, "write the host configuration" and "generate
+#   hardware-configuration.nix" are pure template / pure command logic with no
+#   relation to argument parsing, GPU detection or password prompts. Extracting
+#   them keeps a single copy of the templates, so a change no longer has to be
+#   made twice (Chinese and English scripts).
+#   host_config_generate_hardware accepts an explicit --root, so the hardware
+#   config can be generated against an already-mounted target root (the
+#   scripts/setup-disk.sh flow).
 #
 # Contract (this file only defines functions, it performs no actions):
 #   Callers must define info / warn / confirm / git_track beforehand and set the
@@ -205,7 +205,7 @@ host_config_generate_hardware() {
     local root="${1:-}" assume_yes="${2:-false}"
     local -a GEN_ARGS
     local -a SUDO=()
-    # install-disk.sh already runs as root, where sudo is optional
+    # No sudo needed when already root (Live ISO / setup-disk flow)
     [ "$(id -u)" = 0 ] || SUDO=(sudo)
 
     echo

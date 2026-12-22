@@ -2,12 +2,11 @@
 # 共享库：主机配置生成（configuration.nix + home/hosts/<host>.nix + hardware-configuration.nix）
 #
 # 为什么抽出来：
-#   install.sh（方式一/二：脚本优先）与 install-disk.sh（方式三：disko 声明优先）
-#   都需要「写宿主机配置」和「生成 hardware-configuration.nix」。
-#   抽之前 install-disk.sh 是 bash 子进程调 install.sh -y 借道生成配置，
-#   结果 install.sh 在分区**之前**先按 Live ISO 自己探测了一次硬件（写出一份错的
-#   hardware-configuration.nix），disko 挂载完又用 --root 覆盖了一遍。
-#   现在两个入口共用同一份实现，并允许显式传 --root，硬件配置只生成一次。
+#   install.sh 里「写宿主机配置」与「生成 hardware-configuration.nix」是两段
+#   纯模板/纯命令逻辑，与参数解析、GPU 检测、密码交互无关；抽成函数后
+#   模板只有一份，改动不再需要在中英两个脚本里各改一遍。
+#   host_config_generate_hardware 支持显式传 --root，便于在已挂载的目标根
+#   （scripts/setup-disk.sh 的流程）上生成硬件配置。
 #
 # 约定（本文件只定义函数，不执行任何动作）：
 #   调用方必须先定义 info / warn / confirm / git_track，
@@ -200,7 +199,7 @@ host_config_generate_hardware() {
     local root="${1:-}" assume_yes="${2:-false}"
     local -a GEN_ARGS
     local -a SUDO=()
-    # install-disk.sh 本身以 root 运行，此时 sudo 可有可无
+    # 以 root 运行时（Live ISO / setup-disk 流程）无需 sudo
     [ "$(id -u)" = 0 ] || SUDO=(sudo)
 
     echo
