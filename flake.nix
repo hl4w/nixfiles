@@ -190,7 +190,7 @@
     # 与 lib/checks 对非桌面主机的处理风格一致（跳过而不是报错）。
     #
     # 用法:
-    #   nix run nixpkgs#disko.devShells.default -- --mode destroy,format,mount --flake .#<host>
+    #   nix shell nixpkgs#disko -c disko --mode destroy,format,mount --flake .#<host>
     #   （推荐直接用 scripts/install-disk.sh <host>，内含防误清检查）
     #
     # 影响面: nixosConfigurations 的求值不读本输出，部署路径不变。

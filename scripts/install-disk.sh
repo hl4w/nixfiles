@@ -54,7 +54,7 @@ HOST_CONFIG_LIB="$REPO_REAL/scripts/lib/host-config.sh"
 source "$HOST_CONFIG_LIB"
 
 # ── 0. 内网缓存：必须在任何 nix 下载之前生效 ────────────────────────
-# 后面 `nix eval` / `nix run nixpkgs#disko` / `nixos-install` 全走本机
+# 后面 `nix eval` / `nix shell nixpkgs#disko` / `nixos-install` 全走本机
 # nix-daemon，而 daemon 只读 /etc/nix/nix.conf。不写这份配置就要从
 # cache.nixos.org 拉整个 nixpkgs + disko，慢到像卡死。
 # 写不进去是致命的：静默退化会让后面每一步都慢得无法排查。
@@ -229,8 +229,10 @@ else
 
   untouched "接下来这一步会格式化磁盘"
   lsblk -dpno NAME,SERIAL,SIZE | sort > /tmp/disks.before
-  "${NIX[@]}" run nixpkgs#disko.devShells.default -- \
-    --mode destroy,format,mount --flake "$REPO_REAL#$HOST"
+  # nixpkgs 提供的是 disko 包，不是 devShell：
+  #   nix run nixpkgs#disko.devShells.default  →  does not provide attribute ...
+  # 用 `nix shell ... -c disko` 显式调用二进制，不依赖 meta.mainProgram。
+  "${NIX[@]}" shell nixpkgs#disko -c disko --mode destroy,format,mount --flake "$REPO_REAL#$HOST"
   lsblk -dpno NAME,SERIAL,SIZE | sort > /tmp/disks.after
   if ! diff -q /tmp/disks.before /tmp/disks.after >/dev/null; then
     warn "磁盘清单有变化，确认只有目标盘被改动："; diff /tmp/disks.before /tmp/disks.after || true
