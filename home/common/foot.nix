@@ -20,13 +20,18 @@
 { osConfig, config, lib, pkgs, ... }:
 
 let
+  # server 主机不 import modules/desktops/desktop.nix，osConfig 里就没有 desktop.*
+  # （accentHex / wallpaperPath 定义在 modules/desktops/theme-options.nix）。
+  # 用 ? 判断让本模块在 server 上整体失效，而不是 eval 失败。
+  hasDesktop = osConfig ? desktop;
+
   # foot.ini 的颜色写法是不带 # 的十六进制，accentHex 是 "#3584e4" 这种形式
   accent = builtins.replaceStrings [ "#" ] [ "" ] osConfig.desktop.accentHex;
 
   # pywal 模板输出路径（wal -t -o foot 的产物）
   walFootIni = "${config.home.homeDirectory}/.cache/wal/colors-foot.ini";
 in
-{
+lib.mkIf hasDesktop {
   programs.foot = {
     enable = true;
 

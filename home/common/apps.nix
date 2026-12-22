@@ -12,7 +12,6 @@
   home.packages = with pkgs; [
     alacritty
     kitty
-    foot
     rofi
     nemo-with-extensions      # Nemo 文件管理器 + 常用扩展（fileroller/gtkhash/media-columns/renamer 等）
     evince                    # PDF 阅读器

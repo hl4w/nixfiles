@@ -13,6 +13,7 @@
     ./editor.nix
     ./cli.nix
     ./git.nix
+    ./foot.nix             # foot 终端配置（含 foot 包本身；配色跟 desktop.accentHex）
     ./dev-lsp.nix
     ./pywal.nix
     ./wallpaper-watcher.nix
