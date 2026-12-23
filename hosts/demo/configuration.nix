@@ -25,7 +25,9 @@
 #       → 只装 Noto CJK 无衬线 + Emoji + Nerd Font，跳过衬线 / 思源 / 文泉驿 / 多款编程字体
 #   - documentation.enable = false
 #       → 不装 man 页与 NixOS 手册，关闭 command-not-found 数据库
-#   - home.packages 精简为 rofi + nemo + firefox + neovim
+#   - boot.plymouth.enable = false → 不装启动动画（VM 启动本来就快）
+#   - 不装图形文件管理器（nemo），niri 的 Mod+E 不生成绑定
+#   - home.packages 精简为 rofi + firefox + neovim
 #
 # 体验者升级到正式主机时：install.sh 生成的配置默认 inputMethodEngine = "wowtype"，
 # devTools / wallpaperColor 全开，Docker 按需显式 true
@@ -102,6 +104,9 @@
   documentation.enable = false;                                # 不装 man 页与 NixOS 手册
   documentation.nixos.enable = false;
   programs.command-not-found.enable = false;                   # 不建 command-not-found 数据库
+
+  # Demo 第 2 档精简（去掉可选组件）
+  boot.plymouth.enable = lib.mkForce false;                    # VM 启动本就快，不装启动动画
 
   # Demo 组合: Niri + Noctalia Shell
   desktop.windowManager = "niri";

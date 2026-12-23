@@ -35,6 +35,8 @@
   niri.apps = {
     browser = "firefox";
     editor = "foot -e nvim";
+    # 不装图形文件管理器：Mod+E 不生成绑定（null 时 appBind 跳过该行），文件浏览用终端
+    fileManager = null;
   };
 
   # VM 的显示连接器（QEMU virtio-gpu / VMware SVGA 均为 Virtual-1）
@@ -52,12 +54,11 @@
   # 将来第一台 hyprland 主机（或临时把 demo 切成 hyprland）照抄这一行即可：
   #   hyprland.followMouse = 1;
 
-  # Demo 最小应用集：终端 + 启动器 + 文件管理器 + 浏览器 + 编辑器
+  # Demo 最小应用集：终端 + 启动器 + 浏览器 + 编辑器
   # foot 不在这里列 —— home/common/foot.nix 的 programs.foot.enable 已经装它了
   # 仍不装 vlc / keepassxc / evince / loupe（完整 ~1.5GB+ closure）
   home.packages = with pkgs; [
     rofi      # 启动器 / 窗口切换
-    nemo      # 文件管理器
     firefox   # Mod+B（未做任何 profile 预配置，保持上游默认）
     neovim    # Mod+C（裸包，不带 treesitter/LSP 插件集）
   ];

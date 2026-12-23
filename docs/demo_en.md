@@ -1,6 +1,6 @@
 # Demo Slim Host Test Guide
 
-The repo ships a **demo** slim preset (SDDM + Niri + Noctalia Shell; Chinese input uses the minimal fcitx5 pinyin tier, with no development toolchain, Docker, wallpaper color-extraction chain, system firmware, full font set, or local documentation — ideal for a quick VM trial). `modules/hardware/disk-auto.nix` **auto-detects the hypervisor at evaluation time**: it reads the DMI data and `/dev` device paths, then selects the matching disk module.
+The repo ships a **demo** slim preset (SDDM + Niri + Noctalia Shell; Chinese input uses the minimal fcitx5 pinyin tier, with no development toolchain, Docker, wallpaper color-extraction chain, system firmware, full font set, local documentation, boot splash, or graphical file manager — ideal for a quick VM trial). `modules/hardware/disk-auto.nix` **auto-detects the hypervisor at evaluation time**: it reads the DMI data and `/dev` device paths, then selects the matching disk module.
 
 ## Supported Hypervisors
 
