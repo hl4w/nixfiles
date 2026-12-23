@@ -22,7 +22,7 @@
 </div>
 
 > [!TIP]
-> **最快上手**：从 NixOS ISO 启动，一键完成分区 + 配置部署。常见虚机都能跑，详见 [Demo 完整步骤](docs/demo.md)。
+> **最快上手**：从 NixOS ISO 启动，一键完成分区与配置部署；常见虚拟机均可运行，详见 [Demo 完整步骤](docs/demo.md)。
 
 ```bash
 # 先确认目标磁盘（看 SIZE 和模型，千万别选错！）
@@ -38,14 +38,14 @@ sudo bash setup-disk.sh /dev/sda demo demo
 
 ## 核心特性
 
-基于 NixOS 的模块化配置仓库，Hyprland / Niri 与 Noctalia / DMS Shell 正交解耦，支持四种组合自由搭配。
+基于 NixOS 的模块化配置仓库：Hyprland / Niri 与 Noctalia / DMS Shell 两个维度彼此正交，四种组合均可自由搭配。
 
-- **双窗口管理器** — Hyprland / Niri，窗口管理快捷键完全一致。
-- **双桌面 Shell** — Noctalia / DMS Shell，与窗口管理器自由组合。
-- **一键装机** — `setup-disk.sh` 完成分区、格式化挂载、自动注入 Live ISO 的 Nix 缓存配置（国内镜像 + 官方源）、调用 install.sh 生成主机配置。
-- **新增主机** — 零 `flake.nix` 改动，使用 `builtins.readDir` 自动发现主机配置，生成 `nixosConfigurations`。
-- **中文开箱即用** — 内置 Fcitx5 + WowType 输入法，并配置 Noto CJK / 思源等字体。
-- **主题统一** — 可覆盖。
+- **双窗口管理器** — Hyprland / Niri，两者快捷键完全一致。
+- **双桌面 Shell** — Noctalia / DMS Shell，可与任一窗口管理器自由组合。
+- **一键装机** — `setup-disk.sh` 负责分区、格式化与挂载，自动注入 Live ISO 的 Nix 缓存配置（国内镜像 + 官方源），再调用 install.sh 生成主机配置。
+- **新增主机** — 无需改动 `flake.nix`：由 `builtins.readDir` 自动发现主机配置并生成 `nixosConfigurations`。
+- **中文开箱即用** — 内置 Fcitx5 + WowType 输入法，并预置 Noto CJK / 思源等字体。
+- **主题统一** — 可在主机层覆盖。
 
 [(完整特性列表)](docs/architecture.md)
 
@@ -54,29 +54,29 @@ sudo bash setup-disk.sh /dev/sda demo demo
 ```text
 .
 ├── hosts/               # 主机配置（系统级，NixOS 原生选项）
-│   ├── demo/            # 预置精简版（Niri + SDDM + Noctalia，无开发工具/Docker）
+│   ├── demo/            # 预置精简版（SDDM + Niri + Noctalia，无开发工具/Docker）
 │   └── <host>/          # 新主机（install.sh 生成）
 ├── modules/             # 可复用系统模块
 │   ├── desktops/        # hyprland / niri / sddm / unified-theme / theme-options
 │   ├── hardware/        # nvidia / sound / disk-auto / qemu-guest-agent
 │   ├── services/        # virtualisation / network / security
-│   └── system/          # fonts / Lix
+│   └── system/          # default（系统基础）/ fonts / Lix
 ├── home/                # Home Manager 用户配置（用户级，HM 专属选项）
-│   ├── common/          # hyprland / niri / theme-hyprland / gtk / rofi / shell ...
+│   ├── common/          # hyprland / niri / foot / theme-hyprland / gtk / rofi / shell ...
 │   └── hosts/           # 主机特定用户配置（install.sh 生成）
 ├── scripts/             # 安装与维护脚本（中英文各一套）
 ├── flake.nix            # 入口：builtins.readDir 自动发现 hosts/*
 └── flake.lock           # 已入库的依赖锁定
 ```
 
-**配置层级**：`hosts/` 和 `modules/` 只使用 NixOS 原生选项；`home/` 只使用 Home Manager 选项，严格分离。
+**配置层级**：`hosts/` 与 `modules/` 只使用 NixOS 原生选项，`home/` 只使用 Home Manager 选项，两者严格分离。
 
 [(完整目录树 + 模块说明)](docs/architecture.md)
 
 ## 桌面环境
 
 > [!NOTE]
-> 欢迎贡献你的 Hyprland / Niri 桌面截图，请放在 `.gite/assets/screenshots/` 下。
+> 欢迎贡献 Hyprland / Niri 桌面截图，放到 `.gite/assets/screenshots/` 即可。
 
 | 窗口管理器 × Shell | 截图 |
 |:---|:---|
@@ -91,19 +91,19 @@ sudo bash setup-disk.sh /dev/sda demo demo
 
 | 主机 | 架构 | 类型 | 说明 |
 |:---|:---|:---|:---|
-| 💻 Demo | `x86_64-linux` | VM 精简版 | NixOS + Hyprland + SDDM + Noctalia |
-| 🖥️ Desktop | `x86_64-linux` | 台式机 | 占位，install.sh 生成 |
-| 💾 Laptop | `x86_64-linux` | 笔记本 | 占位，install.sh 生成 |
-| 🗄️ Server | `x86_64-linux` | 服务器 | 占位，install.sh 生成 |
+| 💻 Demo | `x86_64-linux` | VM 精简版 | NixOS + SDDM + Niri + Noctalia |
+| 🖥️ Desktop | `x86_64-linux` | 台式机 | 占位项，由 install.sh 生成 |
+| 💾 Laptop | `x86_64-linux` | 笔记本 | 占位项，由 install.sh 生成 |
+| 🗄️ Server | `x86_64-linux` | 服务器 | 占位项，由 install.sh 生成 |
 
 ## 快速安装
 
 > [!IMPORTANT]
-> 本仓库面向 NixOS，需要基础的 Nix / NixOS 概念，建议先阅读 [NixOS 手册](https://nixos.org/manual/nixos/stable/)。
+> 本仓库面向 NixOS，需要具备 Nix / NixOS 的基础概念；建议先阅读 [NixOS 手册](https://nixos.org/manual/nixos/stable/)。
 
 ### 方式一 · 全新安装（推荐）
 
-从 NixOS ISO 启动，分三步：获取脚本 → 一键装机 → 安装系统。
+从 NixOS ISO 启动，按三步进行：获取脚本 → 执行装机 → 安装系统。
 
 #### ① 获取脚本
 
@@ -131,14 +131,14 @@ sudo bash setup-disk.sh /dev/sda <hostname> <username>
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
 ```
 
-> **弱网 / 内网**：`wowtype` 输入来自 github tarball，超时会卡在 eval 验证。
-> 先把 WowType 源码备好，用本地路径覆盖（`sudo env` 是因为 `sudo` 默认清空环境变量）：
+> **弱网 / 内网环境**：`wowtype` 输入来自 GitHub tarball，超时会导致 eval 验证卡住。
+> 请先准备好 WowType 源码，再用本地路径覆盖（`sudo` 默认清空环境变量，因此需要 `sudo env`）：
 >
 > ```bash
 > sudo env WOWTYPE_SRC=/path/to/WowType bash setup-disk.sh /dev/sda <hostname> <username>
 > ```
 >
-> 脚本会把 `--override-input` 一并带到收尾的 `nixos-install` 提示里，两阶段都不会再去 github。
+> 脚本会把 `--override-input` 一并写入收尾的 `nixos-install` 提示，两个阶段都不再访问 GitHub。
 
 ### 方式二 · 已有 NixOS
 
@@ -148,8 +148,8 @@ cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
 ```
 
-> 这里保留 `git clone`（而不是 curl 单文件）：此方式用于在已有系统上**长期维护**本仓库，
-> 仓库路径需要可见，后续要靠 `git pull` 更新。
+> 此处保留 `git clone` 而非 curl 单文件：该方式用于在已有系统上**长期维护**本仓库，
+> 需要保留可见的仓库路径，后续通过 `git pull` 更新。
 
 #### ② 执行
 
@@ -180,9 +180,9 @@ sudo chown -R "$USER" ~/nixfiles
 | 根分区靠什么标识 | `by-uuid`（装机时探测，普通优先级） | `by-uuid` |
 | 失败回滚 | 重跑脚本（`-f` 可强制） | `nixos-rebuild switch --rollback` |
 
-两种方式共用同一份 `hosts/<hostname>/configuration.nix`，切换方式只需换脚本，不必改配置。
+两种方式共用同一份 `hosts/<hostname>/configuration.nix`；切换方式只需换脚本，无需改动配置。
 
-分区完全由安装脚本负责；`modules/hardware/disk-layout.nix` 里的 `disk.*` 只用于派生
+分区完全由安装脚本负责。`modules/hardware/disk-layout.nix` 中的 `disk.*` 仅用于派生
 引导方式（efi → systemd-boot，bios → grub）与 swapfile，**不参与分区**：
 
 ```nix
@@ -211,7 +211,7 @@ disk.device = "/dev/disk/by-id/ata-<型号>_<序列号>";
 | 字体 | Noto Sans / Serif CJK · JetBrains Mono | 系统级 | `modules/system/fonts.nix` |
 | 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 | 安装时 | `setup-disk.sh -e` |
 
-> **层级说明**：系统级包进 `modules/**.nix` 的 `system.packages`，所有用户共享；用户级包进 `home/common/*.nix` 的 `home.packages`，跟随当前用户的 Home Manager 配置。mkDefault = false 的条目（Docker、NVIDIA）不改模块文件，只在你自己主机的 `configuration.nix` 里 override。
+> **层级说明**：系统级包写入 `modules/**.nix` 的 `system.packages`，由所有用户共享；用户级包写入 `home/common/*.nix` 的 `home.packages`，随当前用户的 Home Manager 配置生效。标记为 `mkDefault = false` 的条目（Docker、NVIDIA）无需修改模块文件，只在主机自己的 `configuration.nix` 中覆盖即可。
 
 ## 文档导航
 
@@ -227,11 +227,11 @@ disk.device = "/dev/disk/by-id/ata-<型号>_<序列号>";
 
 ## 参与贡献
 
-欢迎提交 issue 或 PR。贡献前请先阅读项目架构文档，确保理解系统层 / 用户层的严格边界。
+欢迎提交 Issue 或 PR。贡献前请先阅读架构文档，理解系统层与用户层的严格边界。
 
-- **提交 Issue**：仓库内 `.gitea/ISSUE_TEMPLATE/` 提供 Bug 报告、功能请求、使用问题三种模板，Gitea 会自动弹出选择器。安装 / 配置类问题请先查阅 [FAQ](docs/faq.md) 再提 Issue
-- **提交 PR**：commit 必须遵循 Conventional Commits 规范（`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`）
+- **提交 Issue**：`.gitea/ISSUE_TEMPLATE/` 提供 Bug 报告、功能请求、使用问题三种模板，新建 Issue 时 Gitea 会自动弹出选择器。安装与配置类问题请先查阅 [FAQ](docs/faq.md) 再提交
+- **提交 PR**：commit 需遵循 Conventional Commits 规范（`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`）
 
 ## 许可证
 
-本项目基于 **GNU General Public License v3.0**。详见 [LICENSE](./LICENSE)。
+本项目采用 **GNU General Public License v3.0** 许可，详见 [LICENSE](./LICENSE)。

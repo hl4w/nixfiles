@@ -17,7 +17,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   │   ├── default.nix        # 默认导入配置
 │   │   ├── desktop-common.nix # 桌面通用配置（用户组等）
 │   │   └── hardware-common.nix # 硬件通用配置（GPU、音频基础）
-│   ├── demo/             # 预置 demo 精简版主机（全新 clone 可直接构建，Niri + SDDM + Noctalia Shell；输入法用 fcitx5 pinyin 最小档，无开发工具包/Docker/Pywal 取色链路）
+│   ├── demo/             # 预置 demo 精简版主机（全新 clone 可直接构建，SDDM + Niri + Noctalia Shell；输入法用 fcitx5 pinyin 最小档，无开发工具包/Docker/Pywal 取色链路）
 │   │   ├── configuration.nix  # import disk-auto.nix — 自动探测 VMware/QEMU/KVM 磁盘布局
 │   │   └── hardware-configuration.nix  # demo 硬件快照（由 setup-disk.sh 首次安装时 nixos-generate-config 生成）
 │   └── <host>/           # 新主机目录（install.sh 生成或手动创建）
