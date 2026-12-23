@@ -1,8 +1,8 @@
 # 系统级公共配置模块
-# 包含所有主机类型共享的基础系统配置
+# 汇总所有主机类型共享的基础系统配置
 #
-# 注意: 由于本文件同时声明 options 和 config，所有配置项必须收进显式 config 属性，
-#       imports 仍然放在顶层（imports 不能出现在 config 里）。
+# 本文件同时声明 options 和 config，因此所有配置项必须收进显式 config 属性；
+# imports 仍放在顶层（imports 不能出现在 config 里）。
 { pkgs, lib, config, nixSubstituters ? null, nixTrustedPublicKeys ? null, ... }:
 
 {
@@ -70,7 +70,7 @@
         dates = "weekly";                      # 每周执行一次
         options = "--delete-older-than 7d";    # 删除 7 天前的旧版本
       };
-      # 保留最近 3 个系统版本
+      # 保留最近 3 个系统版本（并开启 keep-derivations / keep-outputs）
       extraOptions = ''
         keep-derivations = true
         keep-outputs = true
@@ -99,9 +99,9 @@
     i18n = {
       defaultLocale = "zh_CN.UTF-8";    # 默认语言：中文
       # NixOS 24.11+ 已移除 i18n.locales，改用 extraLocales
-      # 注意: 每个条目必须是 "locale/charmap" 格式（如 "en_US.UTF-8/UTF-8"），
-      #       裸写 "en_US.UTF-8" 会导致 glibc-locales 构建失败：
-      #       "Error: unsupported locales detected: en_US.UTF-8 ..."
+      # 每个条目必须是 "locale/charmap" 格式（如 "en_US.UTF-8/UTF-8"）；
+      # 裸写 "en_US.UTF-8" 会导致 glibc-locales 构建失败：
+      #   "Error: unsupported locales detected: en_US.UTF-8 ..."
       extraLocales = [                  # 额外构建的语言环境
         "zh_CN.UTF-8/UTF-8"
         "en_US.UTF-8/UTF-8"
@@ -113,8 +113,8 @@
       font = "Lat2-Terminus16";         # 控制台字体（英文）
       # 控制台键盘布局不再单独定义，统一从 services.xserver.xkb 派生
       # （唯一来源：modules/desktops/desktop.nix）。
-      # 注意: ckbcomp 生成的 keymap 对多布局（如 "us,cn"）不一定被 loadkeys 接受，
-      #       真要多布局 tty 时再改回显式 console.keyMap。
+      # ckbcomp 生成的 keymap 对多布局（如 "us,cn"）不一定被 loadkeys 接受；
+      # 真要多布局 tty 时再改回显式 console.keyMap。
       useXkbConfig = true;
     };
 

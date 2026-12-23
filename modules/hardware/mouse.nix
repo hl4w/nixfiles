@@ -1,6 +1,6 @@
 # 鼠标配置模块
 # Wayland 环境下的鼠标设置
-# 
+#
 # 在 Wayland 环境中，鼠标配置由窗口管理器（Hyprland/Niri）直接管理：
 # - Hyprland: 在 hyprland.nix 中配置 binds
 # - Niri: 在 niri.nix 中配置 mousebindings

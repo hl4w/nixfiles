@@ -2,8 +2,8 @@
 # Simple Desktop Display Manager - 现代化 Qt 显示管理器
 # 仅支持 Wayland 显示服务器，使用 Xwayland 兼容 X 应用
 #
-# 注意：此文件专门用于 SDDM 配置
-# 未来如需添加其他显示管理器（如 LightDM、GDM），请创建独立模块：
+# 本文件只负责 SDDM 配置。
+# 未来如需添加其他显示管理器（LightDM、GDM 等），请另建独立模块：
 # - lightdm.nix
 # - gdm.nix
 #
@@ -41,9 +41,10 @@ let
   # 两者都是「覆盖」语义：conf.user 只覆盖显式给出的键，其余键沿用变体自带的
   # astronaut.conf / black_hole.conf 等，不需要 sed 或 patch 原文件。
   #
-  # 注意: SDDM 选项里没有 themeConfig（那是包参数，不是 services.displayManager.sddm 的
-  #       option），26.05 的 sddm 模块只有 enable/package/theme/settings/extraPackages/
-  #       enableHidpi/autoNumlock/wayland.*/autoLogin.*。
+  # SDDM 的 option 里没有 themeConfig（那是包参数，不是
+  # services.displayManager.sddm 的 option）：26.05 的 sddm 模块只有
+  # enable/package/theme/settings/extraPackages/enableHidpi/autoNumlock/
+  # wayland.*/autoLogin.*。
   sddmTheme = pkgs.sddm-astronaut.override {
     embeddedTheme = sddmCfg.variant;
     themeConfig = {
@@ -175,15 +176,15 @@ in
     };
   };
 
-  # 注意: 顶层已经出现 options，配置项必须全部收进显式 config 属性，
-  #       否则模块系统会报 "has an unsupported attribute 'environment'"
+  # 顶层已经出现 options，因此所有配置项必须收进显式 config 属性，
+  # 否则模块系统会报 "has an unsupported attribute 'environment'"
   config = {
     # 禁用完整的 X11 服务器（使用 Xwayland 兼容 X 应用）
     services.xserver.enable = false;
 
     # 启用显示管理器
-    # 注意: NixOS 选项路径为 services.displayManager（驼峰命名）
-    #       display-manager 含连字符，不是合法的 Nix 标识符，会导致解析错误
+    # NixOS 的选项路径是 services.displayManager（驼峰命名）；
+    # display-manager 含连字符，不是合法的 Nix 标识符，会导致解析错误
     services.displayManager = {
       enable = true;
       # 默认会话根据窗口管理器选择动态设置
@@ -195,8 +196,8 @@ in
     };
 
     # SDDM 配置 - Simple Desktop Display Manager
-    # 注意: SDDM 选项路径为 services.displayManager.sddm，
-    #       services.sddm 在 NixOS 中不存在，会导致求值失败
+    # SDDM 的选项路径是 services.displayManager.sddm；
+    # services.sddm 在 NixOS 中不存在，会导致求值失败
     services.displayManager.sddm = {
       enable = true;                    # 启用 SDDM
       wayland.enable = true;            # 以 Wayland 方式运行 greeter

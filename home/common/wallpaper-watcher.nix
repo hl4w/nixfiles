@@ -26,6 +26,6 @@
     };
   };
 
-  # 注意: Home Manager 的 systemd.user.services.<name>.enable = true 已由
-  #  Install.WantedBy 自动处理，无需额外声明 systemd.user.enable
+  # Home Manager 的 systemd.user.services.<name>.enable = true 已由
+  # Install.WantedBy 自动处理，无需额外声明 systemd.user.enable
 }

@@ -9,14 +9,14 @@
 #   desktop.wallpaperPath — 默认壁纸（登录界面背景）
 #   desktop.wallpaperColor.enable — 壁纸取色链路（pywal/imagemagick/python3）
 #
-# 注意: 这里**没有** desktop.theme 选项（历史文档曾这样写，属漂移）。
-#       配色只由上面三个标量 + 各层模块自己的默认值决定。
+# 这里没有 desktop.theme 选项（历史文档曾这样写，属于文档漂移）。
+# 配色只由上面三个标量 + 各层模块自己的默认值决定。
 #
 # 类型说明: 这三个都是 types.str / types.path 这类标量类型，不要改成 attrs。
 #   历史上把配色做成 lib.types.attrs 时，26.05 的 merge 会对子 key 递归调用
-#   filterAttrsByKey → 把字符串传给 head() 崩溃:
+#   filterAttrsByKey → 把字符串传给 head() 导致崩溃:
 #     "expected a list but found a string: '#3584e4'"
-#   标量类型不走 attrs merge 路径，不会触发该问题，所以可以安全地做成 option。
+#   标量类型不走 attrs merge 路径，不会触发该问题，因此可以安全地做成 option。
 { lib, ... }:
 
 {

@@ -76,7 +76,7 @@
       -- （将在 v3.0.0 移除），改用 Neovim 0.11+ 内置的
       -- vim.lsp.config / vim.lsp.enable。server 的默认 cmd/root_dir
       -- 仍由 runtimepath 上的 nvim-lspconfig 插件提供。
-      -- 注：omnifunc 由 Neovim 在 LspAttach 时自动设置，on_attach 样板已删除。
+      -- omnifunc 由 Neovim 在 LspAttach 时自动设置，on_attach 样板已移除。
       vim.lsp.config('nil_ls', {
         settings = {
           ['nil'] = {

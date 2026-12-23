@@ -1,7 +1,7 @@
 # 主机公共配置模块
-# 包含所有主机类型共享的基础配置
+# 汇总所有主机类型共享的基础配置
 # 用户声明（users.users.<name> + home-manager.users.<name>）已下沉到每台主机自己的
-# configuration.nix 里——仓库不再硬编码任何用户名，由 install.sh 生成新主机时写入
+# configuration.nix —— 仓库不再硬编码任何用户名，由 install.sh 生成新主机时写入
 { pkgs, ... }:
 
 {

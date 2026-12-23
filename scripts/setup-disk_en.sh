@@ -222,9 +222,9 @@ if [ -n "$DESKTOP_SHELL" ]; then
     validate_choice "Desktop shell" "$DESKTOP_SHELL" dms noctalia
 fi
 
-# Note: HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL interactive prompts are deferred until after repo clone
-# —— only after cloning can we check whether hosts/$TARGET_HOSTNAME exists as a prebuilt host (e.g. 'demo')
-# Prebuilt hosts skip these prompts entirely
+# HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL prompts are deferred until the repo is cloned:
+# only then can we check whether hosts/$TARGET_HOSTNAME is a prebuilt host (e.g. 'demo').
+# Prebuilt hosts skip these prompts entirely.
 
 # Show configuration summary
 info "=========================================="
@@ -248,9 +248,10 @@ if [ -n "$DESKTOP_SHELL" ]; then
 fi
 echo
 
-# Confirm operation
-# -f/--force-reformat: explicit "I know the disk has data, wipe it" → skips this confirmation.
-# The post-cleanup re-check below still runs and still aborts on leftovers.
+# Wipe confirmation
+# -f/--force-reformat means "the disk holds data, wipe it" and skips this confirmation.
+# Skipping it does not affect the post-cleanup re-check below, which still runs and
+# still aborts on leftovers.
 if [ "$FORCE_REFORMAT" = true ]; then
     warn "--force-reformat given: skipping the wipe confirmation and clearing $DISK directly"
 elif ! confirm "This operation will erase ALL DATA on $DISK! Continue?"; then
@@ -258,8 +259,9 @@ elif ! confirm "This operation will erase ALL DATA on $DISK! Continue?"; then
     exit 0
 fi
 
-# Unmount possibly mounted partitions + clean all LVM / LUKS remnants
-# Timeout every step — stale mounts / disconnected devices can make umount hang for 2+ minutes
+# Unmount any mounted partitions and clean up every LVM / LUKS remnant
+# Wrap every step in timeout: stale mounts / disconnected devices can make umount
+# hang for 2+ minutes
 info "Cleaning existing mounts, LVM and LUKS devices..."
 # Print who holds a device / mountpoint, so failures are actionable
 report_busy() {
@@ -269,7 +271,7 @@ report_busy() {
     echo "  findmnt -R $what:" >&2
     timeout 5 findmnt -R "$what" 2>&1 | sed 's/^/    /' >&2 || true
     # When $what is not a mountpoint itself (e.g. an LVM volume-group path like /dev/vg),
-    # findmnt -R will produce no output — walk child devices of that node and check each
+    # findmnt -R prints nothing, so walk every child device of that node and check each
     if [ -b "$what" ] || [ -d "$what" ]; then
         local any_child=false
         for child in $(timeout 5 lsblk -sno NAME "$what" 2>/dev/null); do
@@ -296,10 +298,10 @@ report_busy() {
     echo >&2
 }
 
-# Check whether device $1 (e.g. /dev/vg/root or /dev/mapper/cryptroot)
-# ultimately sits on top of $2 (the target disk, e.g. /dev/sda) by walking
-# the block-device ancestry. Mounts of dm/LVM/LUKS children never show up
-# in a plain `lsblk $DISK`, but their ancestry chain always contains the disk.
+# Walk the block-device ancestry of $1 (e.g. /dev/vg/root or /dev/mapper/cryptroot)
+# to decide whether it sits on top of $2 (the target disk, e.g. /dev/sda).
+# Mounts of dm/LVM/LUKS children never show up in a plain `lsblk $DISK` output,
+# but their ancestry chain always contains the target disk.
 # Usage: is_under_disk /dev/vg/root /dev/sda → returns 0 (yes) or 1 (no)
 is_under_disk() {
     local dev="$1" disk="$2" disk_base
@@ -401,13 +403,13 @@ fi
 timeout 10 swapoff -a 2>/dev/null || true
 
 # ── Step 2: unmount everything backed by the target disk ──────────────
-# Root fix: a plain `lsblk $DISK` only lists direct partitions — mounts of
-# dm children (LVM LVs, LUKS containers) never appear there. Instead,
-# walk every mountpoint on the system and filter by ancestry chain.
-# Covers LVM LV mounted at /mnt, LUKS container mounted at /mnt, direct
-# partition mounted at /mnt — all scenarios.
-# First an explicit safeguard for /mnt (the default mountpoint left behind
-# when a previous install was interrupted)
+# A plain `lsblk $DISK` only lists direct partitions: mounts of dm children
+# (LVM LVs, LUKS containers) never appear there. So instead walk every
+# mountpoint on the system and filter by ancestry chain.
+# Covers an LVM LV mounted at /mnt, a LUKS container mounted at /mnt and a
+# direct partition mounted at /mnt — every scenario.
+# Start with an explicit safeguard for /mnt (the default mountpoint left
+# behind by an interrupted install).
 umount_or_die /mnt
 
 if command -v findmnt >/dev/null 2>&1; then
@@ -473,9 +475,10 @@ if command -v cryptsetup >/dev/null 2>&1; then
     done
 fi
 
-# Wipe old partition table and filesystem signatures
-# Order matters: dd first (wipes GPT header before udev re-reads), then partx to
-# force kernel to drop old partition nodes, then wipefs for filesystem signatures
+# Wipe the old partition table and filesystem signatures
+# Order matters: dd first (zeroes the GPT header before udev re-reads it), then
+# partx to force the kernel to drop old partition nodes, then wipefs for
+# filesystem signatures
 info "Wiping old partition table and filesystem signatures..."
 # 1. dd first — wipe GPT header (1 MiB covers protective MBR + GPT header + start of GPT array)
 timeout 5 dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
@@ -485,11 +488,12 @@ timeout 3 blockdev --rereadpt "$DISK" 2>/dev/null || true
 # 3. Then wipefs for all filesystem signatures (ext4/vfat/LVM2_member/LUKS...)
 timeout 10 wipefs -af "$DISK" 2>/dev/null || true
 # 4. Wipe each partition and drop leftover LVM / LUKS metadata
-#    Key point: wipefs -a "$DISK" only touches the whole disk (the partition table),
-#    it does NOT recurse into partitions. An interrupted install leaves LVM2_member
-#    on /dev/sda2 (volume group "vg"), and pvcreate then refuses with:
+#    wipefs -a "$DISK" only touches the whole disk (the partition table) and does
+#    NOT recurse into partitions. An interrupted install leaves LVM2_member on
+#    /dev/sda2 (volume group "vg"), and pvcreate then refuses with:
 #    "Can't initialize physical volume ... without -ff".
-#    Cleaned per partition here; failures are reported, never swallowed with || true.
+#    So each partition is cleaned here and failures are reported, never swallowed
+#    with || true.
 #    This is independent of -f/--force-reformat: -f only skips the confirmation
 #    prompt and enables stronger wiping (sgdisk --zap-all).
 if command -v pvs >/dev/null 2>&1; then
@@ -511,9 +515,9 @@ for part in $(timeout 5 lsblk -nlo NAME,TYPE "$DISK" 2>/dev/null | awk '$2 == "p
         warn "/dev/$part has a signature that could not be wiped; the re-check below will stop the run"
     fi
 done
-# 5. With --force-reformat, also zap the backup GPT header: a leftover backup header from an
-#    interrupted install makes the following mklabel/mkpart fail or report
-#    "unable to inform the kernel".
+# 5. With --force-reformat, also zap the backup GPT header: a backup header left by an
+#    interrupted install makes the following mklabel/mkpart report
+#    "unable to inform the kernel" or fail outright.
 if [ "$FORCE_REFORMAT" = true ] && command -v sgdisk >/dev/null 2>&1; then
     info "Force-clearing leftover GPT (including backup header)..."
     timeout 10 sgdisk --zap-all "$DISK" >/dev/null 2>&1 || true
@@ -522,11 +526,13 @@ sync
 
 # =============================================
 # Post-cleanup re-check (must run before partitioning)
-# Every cleanup command above is best-effort (|| true): if the disk still has a mount, an active
-# swap or a filesystem signature, continuing only fails later inside parted/mkfs with
-# "device or resource busy" — at which point the disk is already half-wiped and the user cannot
-# tell what state it is in. So verify explicitly here and abort with the actual holders.
-# Note: -f does NOT skip this step; it only affects the pre-wipe confirmation and wipe strength.
+# Every cleanup command above is best-effort (|| true): if a mount, an active
+# swap or a filesystem signature is left on the disk, the run only fails later
+# inside parted/mkfs with "device or resource busy" — by then the disk is
+# half-wiped and the user cannot tell what state it is in. Hence the explicit
+# check here, which aborts and names the holders.
+# -f does NOT skip this step; it only affects the pre-wipe confirmation and
+# wipe strength.
 # =============================================
 verify_disk_clean() {
     local problems=() mps sw sig
@@ -580,20 +586,20 @@ verify_disk_clean
 # Create GPT partition table — parted + forced kernel refresh
 #
 # parted may print "unable to inform the kernel of the change, probably
-# because it/they are in use" after mklabel/mkpart. This is ONLY a warning!
-# parted already wrote the GPT to disk successfully; the ioctl request was
-# rejected by the kernel because it still considers old partitions "in use".
+# because it/they are in use" after mklabel/mkpart, but this is a warning only:
+# parted already wrote the GPT to disk; the kernel merely rejected the ioctl.
 # The real problem is that the kernel keeps the stale partition table cached,
-# so subsequent steps can't find /dev/sda1.
+# so subsequent steps cannot find /dev/sda1.
 #
-# Solution: after parted runs (warning is OK), FORCE the kernel to drop old
-# partition nodes and re-read the on-disk GPT using four layers of brute force:
-#   1. partprobe                normal path (may succeed now)
-#   2. Loop /sys/block/xxx/xxxY   remove every old partition node explicitly
-#   3. partprobe + blockdev     tell kernel to re-read GPT
-#   4. udevadm settle + sleep   wait for /dev nodes to appear
+# Solution: after parted runs (warning or not), force the kernel to drop the old
+# partition nodes and re-read the on-disk GPT in this order:
+#   1. partprobe                try the normal path first
+#   2. partx -d                 remove /sys/block/xxx/xxxY (all partition numbers)
+#                               and delete each partition node as a supplement
+#   3. partprobe + blockdev --rereadpt  make the kernel re-read the GPT
+#   4. udevadm settle           wait for udev to create the device nodes
 #
-# EFI partition size auto-scales with disk capacity:
+# EFI partition size scales with disk capacity:
 #   ≥ 10 GiB → 512 MiB | 2-10 GiB → 256 MiB | 512 MiB-2 GiB → 128 MiB | < 512 MiB → 32 MiB
 # =============================================
 
@@ -622,8 +628,8 @@ parted -s "$DISK" -- set 1 esp on
 info "Creating data partition..."
 parted -s "$DISK" -- unit MiB mkpart primary "${EFI_SIZE_MIB}MiB" 100%
 
-# parted may warn about kernel refusal — that's fine, GPT was written to disk.
-# Now FORCE the kernel to catch up:
+# parted may warn that the kernel refused the change, which is fine: the GPT is
+# already on disk. Now force the kernel to catch up:
 info "Forcing kernel partition-table refresh..."
 
 # First try: partprobe (may work if kernel state is clean enough now)
@@ -882,7 +888,7 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
 fi
 
 # =============================================
-# User login password —— independent from disk encryption
+# User login password: independent of the disk encryption password
 # Priority: env var INITIAL_PASSWORD > preset password (hosts/$HOSTNAME/configuration.nix) > interactive prompt
 # Pre-built hosts like 'demo' ship with password = "demo" in the repo, no interactive input needed
 # =============================================
@@ -939,7 +945,8 @@ if [ -n "${WOWTYPE_SRC:-}" ]; then
 else
     info "The wowtype input will be fetched from github; on weak networks / intranets use WOWTYPE_SRC=/path"
 fi
-# 英文入口必须调用英文安装脚本（此前误调 install.sh，会得到中文交互）
+# The English entry point must call the English installer: pointing it at
+# install.sh here used to yield Chinese prompts
 chmod +x scripts/install_en.sh
 
 INSTALL_ARGS=(-y -H "$TARGET_HOSTNAME" -U "$TARGET_USERNAME")

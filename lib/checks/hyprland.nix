@@ -1,20 +1,20 @@
-# hyprland 关注点：校验该主机 Home Manager 真正会写出的 hyprland.lua
+# hyprland 关注点：校验该主机 Home Manager 实际会写出的 hyprland.lua
 #
 # 校验器选择（有据可查）:
 #   - 首选 `Hyprland --verify-config -c <file>`：0.47 起提供的「不启动、只验配置」
 #     开关，走 Hyprland 自己的解析器，能发现关键字 / dispatcher 写错 —— 与
 #     `niri validate` 同级。
-#   - 降级 `luac -p`：只在构建沙箱里跑不起 Hyprland 时才用，**只能证明是合法 Lua**，
-#     抓不到「合法 Lua、非法配置」（例如 hl.option 里选项名拼错、API 已删除）。
+#   - 降级 `luac -p`：只在构建沙箱里跑不起 Hyprland 时使用，**只能证明是合法 Lua**，
+#     抓不到「合法 Lua、非法配置」（例如 hl.option 里选项名拼错、API 已被删除）。
 #
-# 语义（重要，别误解）: 降级分支会让 check 变绿，所以「本 check 通过」≠
-#   「Hyprland 配置一定正确」。降级时会打醒目的 WARN，请勿把它当作
+# 语义（容易被误解）: 降级分支会让 check 变绿，因此「本 check 通过」不等于
+#   「Hyprland 配置一定正确」。降级时会输出醒目的 WARN，不要把它当作
 #   niri validate 的对等物。
 #
 # 能力上界: 即便走 --verify-config 也只覆盖 schema 级。显示器名、GPU 能力、
 #   插件加载结果、exec-once 里的命令是否存在、bind 键位冲突这些运行时问题都抓不到，
-#   需要在真实会话里用 `hyprctl configerrors`（官方 wiki: 列出当前配置解析错误）
-#   或重载来验证。
+#   需要在真实会话里用 `hyprctl configerrors`（官方 wiki：列出当前配置解析错误）
+#   查询，或重载配置后再观察。
 { name
 , cfg
 , hostPkgs
@@ -25,7 +25,7 @@ let
   # 与 niri.nix 同构：HM 用户名不固定（mkHost 不声明用户），按属性存在性枚举；
   # enable = false 的条目 HM 不会落盘，跳过。
   # 路径依据: Hyprland 0.55 起官方配置格式为 Lua（$XDG_CONFIG_HOME/hypr/hyprland.lua，
-  # 存在时忽略同目录 hyprland.conf），见 home/common/hyprland.nix 头注释。
+  # 该文件存在时忽略同目录的 hyprland.conf），见 home/common/hyprland.nix 头注释。
   users = lib.filterAttrs
     (_: u:
       u.xdg.configFile ? "hypr/hyprland.lua"
@@ -33,7 +33,7 @@ let
     cfg.home-manager.users;
 
   # 支持两种声明方式（.text 是本项目现状，HM 的 Lua 渲染结果直接给 text）；
-  # 约束: 只支持声明式路径，运行时才生成的文件在 eval 期读不到。
+  # 约束: 只支持声明式路径，运行时才生成的文件在求值期读不到。
   luaText = user: let
     f = cfg.home-manager.users.${user}.xdg.configFile."hypr/hyprland.lua";
   in

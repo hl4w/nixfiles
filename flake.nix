@@ -1,35 +1,35 @@
 # HL4W NixOS 配置 Flake 文件
-# 项目入口文件，定义输入和输出配置
+# 项目入口文件，定义输入源与输出配置
 # Version: v0.1.0
 #
-# 重要: Nix flake evaluator 要求 flake.nix 顶层表达式必须是纯 attrset { ... }，
-#       不能是 `let ... in { ... }`（这在标准 Nix 语义下合法，但 flake 解析器拒绝）。
-#       因此 substituters / trusted-public-keys 在 outputs 的 inner let 中重新定义。
+# flake.nix 的顶层表达式必须是纯 attrset { ... }：`let ... in { ... }` 在标准 Nix
+# 语义下合法，但会被 flake 解析器拒绝。
+# 因此 substituters / trusted-public-keys 要在 outputs 的内层 let 中重新定义。
 #
 # 社区版分发说明:
-#   - 主机自动发现: flake.nix 通过 builtins.readDir ./hosts 枚举所有子目录，
+#   - 主机自动发现: 本文件用 builtins.readDir ./hosts 枚举所有子目录，
 #     新建 hosts/<host>/configuration.nix 后自动出现在 nixosConfigurations 里，
 #     不需要再改本文件。
-#   - 用户名下沉: 不再在 flake.nix 声明全局 USERNAME，每台主机的 configuration.nix
-#     自己写 home-manager.users.<用户名> 和 users.users.<用户名>。
+#   - 用户名下沉: flake.nix 不再声明全局 USERNAME，每台主机在自己的
+#     configuration.nix 里写 home-manager.users.<用户名> 与 users.users.<用户名>。
 #   - install.sh 只生成新文件（hosts/<host>/ + home/hosts/<host>.nix），
-#     不再 sed 修改任何已跟踪文件。
+#     不再用 sed 修改任何已跟踪文件。
 
 {
   description = "HL4W NixOS configuration - Hyprland / Niri, declarative and reproducible";
 
-  # Nix 全局配置（缓存源 + 实验性功能）
-  # 注意: trusted-public-keys 是 restricted setting，flake 的 nixConfig 无法下发
+  # Nix 全局配置（缓存源 substituters + 实验性功能）
+  # trusted-public-keys 属 restricted setting，flake 的 nixConfig 无法下发
   # （Nix 8.x+ 会输出 "ignoring untrusted flake configuration setting" 警告）。
   # trusted-public-keys 的下发路径:
   #   1) outputs 的 specialArgs 注入 nixTrustedPublicKeys
-  #   2) modules/system/default.nix 的 nix.settings.trusted-public-keys 消费
+  #   2) modules/system/default.nix 的 nix.settings.trusted-public-keys 消费该值
   #   3) 首次 rebuild 前 scripts/lib/nix-cache.sh 写 /etc/nix/nix.conf 让 daemon 生效
   #
-  # 这里用 extra-*（追加语义）而不是 substituters（覆盖语义）：
-  #   - 追加：保留用户自己配置的缓存（公司内部 cache、其他 cachix），只在其后叠加
-  #   - 覆盖：会静默丢掉用户的缓存，只留下面这几项
-  # 缓存在安装期的实际生效路径是 (3)，不在 nixConfig：决定下载源的是 daemon 的
+  # 这里用 extra-*（追加语义）而非 substituters（覆盖语义）：
+  #   - 追加：保留用户自己配置的缓存源（公司内部 cache、其他 cachix），在其后叠加
+  #   - 覆盖：会静默丢掉用户的缓存源，只留下面这几项
+  # 缓存源在安装期真正的生效路径是 (3) 而非 nixConfig：决定下载源的是 daemon 读取的
   # /etc/nix/nix.conf。本块只是"别人手动 nixos-install --flake 且带
   # accept-flake-config 时"的兜底 —— 不传该开关时这两项会被忽略。
   nixConfig = {
@@ -72,7 +72,7 @@
   outputs = { self, nixpkgs, home-manager, ... }@inputs: let
     inherit (nixpkgs) lib;
 
-    # 缓存配置 —— outputs 内的模块（modules/system/default.nix）需要消费
+    # 缓存源 —— outputs 内的模块（modules/system/default.nix）消费这两项
     substituters = [
       "https://mirrors.ustc.edu.cn/nix-channels/store"
       "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
@@ -151,9 +151,9 @@
     # ============================================================
     # checks：按主机生成（实现见 lib/checks/）
     #
-    # 每台 niri 主机产出 checks.<system>.<host>-niri-config —— 对它 Home Manager
-    # 真实写出的 ~/.config/niri/config.kdl 跑 `niri validate`（文本取自
-    # nixosConfigurations，不再是参数副本）。hyprland 主机不产出 niri check；
+    # 每台 niri 主机产出 checks.<system>.<host>-niri-config —— 针对其 Home Manager
+    # 实际写出的 ~/.config/niri/config.kdl 跑 `niri validate`（文本取自
+    # nixosConfigurations，而非参数副本）。hyprland 主机不产出 niri check；
     # 一台 niri 主机都没有时 checks.<system> 是空 attrset，属正常情况。
     #
     # 影响面: 部署路径（nixos-rebuild / nixos-install / nix build .#nixosConfigurations）

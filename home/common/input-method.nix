@@ -5,7 +5,7 @@
 # WowType 默认引擎和 classicui 主题都用 HM 原生 settings 声明式管理，
 # 不再需要手动执行 `wowtype-config --add-to-group`（两者生成同一个文件 ~/.config/fcitx5/profile）。
 #
-# 注意: Wayland 下 fcitx5 默认用 waylandim（不是 classicui），classicui.conf 只在
+# Wayland 下 fcitx5 默认走 waylandim（不是 classicui），classicui.conf 只在
 # 用户手动在 fcitx5-configtool 里启用 classicui 时生效。主题配置保留以便随时可用。
 #
 # catppuccin-fcitx5 主题格式: catppuccin-{flavor}-{accent}

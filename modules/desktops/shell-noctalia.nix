@@ -42,7 +42,7 @@ in
     ];
 
     # 启用必需的系统服务（依据 Noctalia 官方 NixOS 文档）
-    # 注意: 不再显式设置 services.dbus.enable = true —— 26.05 里桌面环境模块
+    # 这里不再显式设置 services.dbus.enable = true —— 26.05 的桌面环境模块
     # 会自动拉取 dbus，显式设置反而可能产生 type mismatch
     powerManagement.enable = cfg.enablePowerManagement;                 # 电源管理（挂起/休眠钩子）
     # blueman 用 mkDefault：modules/hardware/bluetooth.nix 也会把同一个选项设成 true，

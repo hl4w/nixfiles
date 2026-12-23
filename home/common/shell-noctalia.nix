@@ -18,8 +18,8 @@
 #   Commons/Settings.qml: shellName = "noctalia",
 #   configDir = ($XDG_CONFIG_HOME || $HOME/.config) + "/noctalia/",
 #   settingsFile = configDir + "settings.json"
-#   注意: 更早的 4.x 用过 ~/.config/quickshell/noctalia(-shell)/，若上游再改目录，
-#         这里的播种会静默失效（只是不再生效，不影响启动）。
+#   更早的 4.x 用过 ~/.config/quickshell/noctalia(-shell)/，若上游再改目录，
+#   这里的播种会静默失效（只是不再生效，不影响启动）。
 { config, lib, osConfig, pkgs, ... }:
 
 let
@@ -40,8 +40,8 @@ in
 lib.mkIf (osConfig.desktop.shell == "noctalia") {
   # Shell 生命周期交给 systemd 用户服务（取代 niri 的 spawn-at-startup）：
   # 崩溃自动重启，并随 graphical-session.target 一起起停。
-  # 注意: 与 niri-config.nix 里「不生成 spawn-at-startup」是二选一关系，
-  #       两条启动路径同时存在会拉起两个实例。
+  # 与 niri-config.nix 里「不生成 spawn-at-startup」是二选一关系，
+  # 两条启动路径并存会拉起两个实例。
   systemd.user.services.noctalia = {
     Unit = {
       Description = "Noctalia shell";

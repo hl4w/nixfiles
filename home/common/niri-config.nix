@@ -1,6 +1,6 @@
 # Niri 配置生成器（输出 config.kdl 文本）
 #
-# 为什么单独一个文件：
+# 单独成文件的原因：
 #   Home Manager 用它生成 ~/.config/niri/config.kdl；flake 的 checks
 #   （lib/checks/niri.nix）直接取 HM 真实写出的那份文本跑 niri validate，
 #   不存在需要手工同步的参数副本。若校验的是另一套手抄 KDL，等于没校验。

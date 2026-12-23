@@ -2,9 +2,9 @@
 # 主机 configuration.nix —— 纯参考模板
 # ========================================================================
 #
-# 【重要】install.sh 不使用本文件 —— 它内联拼接生成主机配置。
+# install.sh 不使用本文件 —— 主机配置由脚本内联拼接生成。
 # 本文件仅作为"手动新建主机"时的起点（路径 B，见 README "两种新建路径"）。
-# 本文件的结构和字段**必须与 install.sh 实际输出保持一致**，
+# 本文件的结构与字段必须与 install.sh 的实际输出保持一致，
 # 否则会误导手动新建的用户遗漏关键字段。
 #
 # 两种新建主机路径：
@@ -29,7 +29,7 @@
 #   intel   → 无 GPU 相关 imports / params
 #   unknown → 同上
 #
-# 注意 WM 的 Home Manager 配置：
+# WM 的 Home Manager 配置（统一入口）：
 #   不要在 home/hosts/<host>.nix 里写 ../common/niri.nix 或 ../common/hyprland.nix，
 #   统一 import ../common/wm.nix —— 它按 desktop.windowManager 派生
 #   （niri → niri.nix + theme-niri.nix；hyprland → hyprland.nix + theme-hyprland.nix）。
@@ -75,18 +75,18 @@
 
   # ====== Home Manager 绑定 ======
   # mkHost 不再硬编码 USERNAME —— 每台主机自己声明
-  # 第二个 <your-hostname> 目录名必须和 networking.hostName 一致
+  # 下面路径里的 <your-hostname> 必须和 networking.hostName 一致
   home-manager.users.youruser = import ../../home/hosts/your-hostname.nix;
 
   # ====== 硬件内核参数（GPU 自动检测示例，install.sh 自动加）======
-  # NVIDIA (legacy proprietary: RTX < 30) —— 注意 fbdev=1 不能漏
+  # NVIDIA (legacy proprietary: RTX < 30) —— fbdev=1 不能漏
   # boot.kernelParams = [ "nvidia_drm.modeset=1" "nvidia_drm.fbdev=1" ];
   # AMD (gcn2/gcn3 + gcn4+)
   # boot.kernelParams = [ "amdgpu.si_support=1" "amdgpu.cik_support=1" ];
 
   # ====== desktop / laptop 桌面配置块（server 不写）======
   # install.sh 从命令行读取 WINDOW_MANAGER / DESKTOP_SHELL / POLKIT_AGENT 填充
-  # 关键：enableInputMethod = true 必须有（否则 Fcitx5 不会自动启动）
+  # enableInputMethod = true 必须保留（否则 Fcitx5 不会自动启动）
   desktop = {
     windowManager = "niri";          # 必填: niri / hyprland（无默认值）
     shell = "noctalia";              # 必填: noctalia / dms（无默认值）

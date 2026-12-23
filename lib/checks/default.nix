@@ -1,11 +1,11 @@
-# checks 入口：把「每台主机真实产出的东西」翻译成 checks.<system>.<name>
+# checks 入口：把「每台主机实际产出的东西」映射为 checks.<system>.<name>
 #
 # 为什么遍历主机而不是枚举「组合」:
 #   四种组合（niri|hyprland × dms|noctalia）不是配置对象，而是
 #   desktop.windowManager + desktop.shell 两个 option 的取值结果 ——
 #   主机有几个，checks 就覆盖几个，组合维度由 option 自己决定。
 #   没有对应主机时（例如只有 niri 主机却想验证 hyprland 组合），
-#   需要另外造 eval-only 变体，而不是在这里加分支。
+#   需要另外构造 eval-only 变体，而不是在这里加分支。
 #
 # 边界约束: 本文件只消费 nixosConfigurations / hostNames，不 import home/ 内部实现
 #           （否则 flake 与 home/ 形成反向依赖，home/ 一重构就会牵动 flake）。
@@ -25,7 +25,7 @@ let
   # 非桌面主机（例如 server：只 import ../common/default.nix 里的 desktop-common.nix，
   # 不 import modules/desktops/desktop.nix）根本没有 desktop.* 这组 option。
   # 所以必须先探测「option 是否已声明且已定义」，不能直接读 cfg.desktop.windowManager ——
-  # 直接读会在 eval 期抛 "option does not exist" / "is used but not defined"，
+  # 直接读会在求值期抛 "option does not exist" / "is used but not defined"，
   # 让整个 nix flake check 失败。
   # isDefined 不强制 option 的值，因此对「漏写该 option」的主机同样安全。
   checksForHost = name: let
@@ -41,8 +41,8 @@ let
     lib.optionalAttrs (wm == "niri") (niri ctx)
     // lib.optionalAttrs (wm == "hyprland")
       # 标了 hyprland 却找不到 hyprland.lua：要么主机没走 HM 的 hyprland 模块，
-      # 要么上游改了生成的文件名。这里发声，避免这个 check 静默消失。
-      # 注意 warn 附在 {} 上：foldl' 的 // 会强制它，所以 eval 期就会打印。
+      # 要么上游改了生成的文件名。这里主动发声，避免该 check 静默消失。
+      # lib.warn 挂在 {} 上：foldl' 的 // 会强制求值它，因此求值期就会打印。
       (if hyprlandChecks == { }
        then lib.warn ''
          ${name}: desktop.windowManager = "hyprland"，但没有找到 Home Manager 的

@@ -1,5 +1,5 @@
 # 硬件公共配置
-# 包含所有主机类型共享的基础硬件配置
+# 汇总所有主机类型共享的基础硬件配置
 { pkgs, lib, ... }:
 
 {
@@ -15,10 +15,10 @@
   # ============================================
   hardware.graphics.enable = true;
 
-  # 通用 2D 驱动: modesetting 几乎所有硬件都能 fallback
+  # 通用 2D 驱动: modesetting 在几乎所有硬件上都能作为 fallback
   # vmwgfx: VMware Guest Additions（Mesa svga Gallium 驱动，GL 加速）
   # virtio: QEMU/KVM 虚拟显卡
-  # 物理机有 AMD/Intel/NVIDIA 会在硬件探测后由主机级模块覆盖
+  # 物理机的 AMD/Intel/NVIDIA 由主机级模块在硬件探测后覆盖
   services.xserver.videoDrivers = lib.mkDefault [
     "vmwgfx"
     "virtio"

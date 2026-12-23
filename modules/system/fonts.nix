@@ -1,7 +1,7 @@
 # 系统字体配置模块
 # 统一管理系统级字体安装，独立于主题配色配置
 # 适用于所有主机类型（桌面、笔记本、服务器）
-# 特别优化支持 WPS Office CN 中国版
+# 针对 WPS Office CN 中国版做了专门适配
 { pkgs, lib, ... }:
 
 {
@@ -38,8 +38,8 @@
   ];
 
   # 拼写检查器（系统级安装）
-  # 使用 nuspell 替代 hunspell，更快且兼容 Hunspell 词典格式
-  # 注意：nuspell/hunspell 不支持中文，因为其分词机制基于空格和字母边界
+  # 用 nuspell 替代 hunspell，更快且兼容 Hunspell 词典格式
+  # nuspell/hunspell 不支持中文，因为其分词机制基于空格和字母边界
   # 中文拼写检查建议使用 LanguageTool 或其他专门的中文分词工具
   environment.systemPackages = with pkgs; [
     nuspell                    # Nuspell 拼写检查引擎（比 Hunspell 快 3 倍）
@@ -138,8 +138,8 @@
   };
 
   # 字体相关环境变量（针对 WPS Office CN 优化）
-  # 注意: XDG_DATA_DIRS 用列表而非字符串——NixOS 26.05 的 display-manager 模块
-  #       也定义了它为列表，列表形式会自动合并；字符串会因重复定义冲突
+  # XDG_DATA_DIRS 用列表而非字符串——NixOS 26.05 的 display-manager 模块
+  # 也把它定义为列表，列表形式会自动合并；字符串会因重复定义冲突
   environment.sessionVariables = {
     WPS_FONT_ROOT = "${pkgs.wqy_zenhei}/share/fonts";  # WPS Office 字体路径
     FONTCONFIG_PATH = "/etc/fonts/conf.d";             # FontConfig 配置路径

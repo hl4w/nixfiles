@@ -7,9 +7,9 @@
 #   hardware-configuration.nix" are pure template / pure command logic with no
 #   relation to argument parsing, GPU detection or password prompts. Extracting
 #   them keeps a single copy of the templates, so a change no longer has to be
-#   made twice (Chinese and English scripts).
-#   host_config_generate_hardware accepts an explicit --root, so the hardware
-#   config can be generated against an already-mounted target root (the
+#   made twice (once per language).
+#   host_config_generate_hardware takes an optional target root (--root), so the
+#   hardware config can be generated against an already-mounted target root (the
 #   scripts/setup-disk.sh flow).
 #
 # Contract (this file only defines functions, it performs no actions):
@@ -19,7 +19,7 @@
 #     HOST_TYPE_NAME WINDOW_MANAGER DESKTOP_SHELL POLKIT_AGENT
 #     POWER_MANAGEMENT GPU_TYPE GPU_IMPORTS GPU_KERNEL_PARAMS
 #     GIT_USERNAME_ESC GIT_EMAIL_ESC
-#   Keeping the names identical avoids a second naming scheme drifting.
+#   Keeping the names identical stops a second naming scheme from creeping in.
 
 # ------------------------------------------------------------
 # Write hosts/<host>/configuration.nix and home/hosts/<host>.nix
@@ -73,8 +73,8 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
 EOF
 
 # Password line: only written when non-empty
-# New hosts MUST have a password (enforced above); update hosts may skip
-# (preserves existing shadow entry — NixOS rebuild won't touch it)
+# New hosts always carry a password (enforced earlier); update hosts may skip it
+# (the existing shadow entry is reused — NixOS rebuild won't touch it)
 if [ -n "$INITIAL_PASSWORD" ]; then
     cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
     # Initial password — written to shadow only by nixos-install; nixos-rebuild
@@ -83,7 +83,8 @@ if [ -n "$INITIAL_PASSWORD" ]; then
 EOF
 else
     # Update mode: skip password field — explicitly write null to say
-    # "don't manage this option", so NixOS rebuild won't clear existing shadow entry
+    # "don't manage this option", so NixOS rebuild won't clear the existing
+    # shadow entry
     echo '    # Password field skipped (update mode) — using existing shadow entry' >> "hosts/$HOSTNAME/configuration.nix"
     echo '    password = null;' >> "hosts/$HOSTNAME/configuration.nix"
 fi
@@ -139,7 +140,7 @@ echo "}" >> "hosts/$HOSTNAME/configuration.nix"
 info "Creating user Home Manager configuration..."
 mkdir -p "home/hosts"
 
-# Check if host user config already exists
+# Host user config already exists → warn that it will be updated (then overwritten)
 if [ -f "home/hosts/$HOSTNAME.nix" ]; then
     warn "User configuration $HOSTNAME.nix already exists, will update"
 fi
@@ -154,12 +155,12 @@ EOF
 
 if [ "$HOST_TYPE_NAME" != "server" ]; then
     echo "    ../common/apps.nix" >> "home/hosts/$HOSTNAME.nix"
-    # Import user-level theme base block (GTK/XDG icons, unconditional)
+    # Import the user-level theme base block (GTK/XDG icons, unconditional)
     echo "    ../common/theme-gtk.nix" >> "home/hosts/$HOSTNAME.nix"
     # WM config is no longer branched on $WINDOW_MANAGER here:
     # home/common/wm.nix derives the niri+theme-niri / hyprland+theme-hyprland
-    # imports from osConfig.desktop.windowManager. That keeps a single source of
-    # truth (the option below in configuration.nix) and rules out the silent
+    # imports from osConfig.desktop.windowManager. That leaves a single source of
+    # truth (the desktop option in configuration.nix) and rules out the silent
     # "option says niri but Home Manager imported hyprland.nix" mismatch.
     echo "    ../common/wm.nix" >> "home/hosts/$HOSTNAME.nix"
 fi
@@ -167,7 +168,7 @@ fi
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"
 
 # Git overrides (home/common/git.nix uses mkDefault)
-# Instead of sed-modifying home/common/git.nix, override at host level
+# Instead of sed-modifying home/common/git.nix, override at the host level
 cat >> "home/hosts/$HOSTNAME.nix" << GITEOF
 
   # Git default overrides
@@ -180,8 +181,8 @@ echo "}" >> "home/hosts/$HOSTNAME.nix"
 
 # ------------------------------------------------------------
 # Stage the freshly generated host files in Git
-# Flakes only read tracked files; an untracked host config makes the
-# following nix eval fail with "Path ... is not tracked by Git"
+# Flakes only read tracked files; while a host config stays untracked, the
+# following nix eval fails with "Path ... is not tracked by Git"
 # ------------------------------------------------------------
 host_config_git_track() {
     git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix"
@@ -199,7 +200,7 @@ host_config_git_track() {
 #       otherwise probe the running system (Live ISO) — same as the old behaviour.
 #   $2  "true" skips every interactive confirmation (used by non-interactive entry points)
 #
-# Returns: always 0 — a generation failure only warns, matching the old logic.
+# Returns: always 0 — a failed generation only warns, matching the old logic.
 # ------------------------------------------------------------
 host_config_generate_hardware() {
     local root="${1:-}" assume_yes="${2:-false}"
@@ -220,8 +221,8 @@ host_config_generate_hardware() {
 
     info "Generating hardware configuration..."
     if command -v nixos-generate-config &> /dev/null; then
-        # In the installer the target root is mounted at /mnt,
-        # so --root /mnt is required to detect the correct mount points and UUIDs
+        # In the installer the target system's root is mounted at /mnt,
+        # so only --root /mnt detects the correct mount points and UUIDs
         GEN_ARGS=(--show-hardware-config)
         if [ -n "$root" ]; then
             GEN_ARGS=(--root "$root" --show-hardware-config)
@@ -232,7 +233,8 @@ host_config_generate_hardware() {
         if "${SUDO[@]}" nixos-generate-config "${GEN_ARGS[@]}" > "hosts/$HOSTNAME/hardware-configuration.nix"; then
             info "Hardware configuration generated: hosts/$HOSTNAME/hardware-configuration.nix"
             info "Recommended: Check and edit hardware configuration file to ensure disk UUIDs and mount points are correct"
-            # Hardware config contains private per-machine info; let user decide whether to commit
+            # Hardware config holds per-machine private info; the user decides
+            # whether to commit it
             if [ "$assume_yes" = "true" ] \
                 || confirm "Stage hardware configuration in Git? (Contains per-machine private info, usually should be reviewed before commit)"; then
                 git_track "hosts/$HOSTNAME/hardware-configuration.nix"

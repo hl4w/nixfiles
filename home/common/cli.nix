@@ -1,5 +1,5 @@
 # 用户级 CLI 工具配置模块
-# 包含用户级安装的命令行工具和相关配置
+# 声明用户级安装的命令行工具及其相关配置
 #
 # 分档（按系统层开关裁剪，宿主可关）：
 #   基础    — 搜索/文件/系统工具，任何主机都需要
@@ -41,8 +41,8 @@
 
       # Home Manager 命令行
       # 取自 flake input 而非 nixpkgs，保证与 nixosModules.home-manager 版本严格一致。
-      # 注意：本仓库把 HM 作为 NixOS 模块集成（home-manager.users.<name>），
-      # flake 未导出 homeConfigurations，所以激活/回滚应使用
+      # 本仓库把 HM 作为 NixOS 模块集成（home-manager.users.<name>），
+      # flake 未导出 homeConfigurations，因此激活 / 回滚应使用
       #   sudo nixos-rebuild switch --flake .#<hostname>
       # 而不是 home-manager switch —— 后者会报 "no homeConfigurations" 之类错误。
       inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.home-manager
@@ -69,8 +69,8 @@
     enable = true;
     enableZshIntegration = true;
     # Yazi 自身配置（写入 yazi.toml）
-    # 注意: Home Manager yazi 模块没有顶级 shell 选项，
-    #       shell 配置必须放在 settings 下（对应 yazi.toml 的 [shell] 段）
+    # Home Manager yazi 模块没有顶级 shell 选项，
+    # shell 配置必须放在 settings 下（对应 yazi.toml 的 [shell] 段）
     settings = {
       shell = {
         enableZoxideIntegration = true;  # 按 Ctrl+G 然后 z 使用 zoxide 跳转

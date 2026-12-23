@@ -3,7 +3,7 @@
 # 硬件支持: vmwgfx (VMware) + virtio (QEMU) + modesetting (fallback)
 #
 # ============== Demo 精简模式 ==============
-# Demo 目标是让体验者最快看到 Niri + Noctalia 桌面，并且中文开箱即可输入。
+# Demo 的目标是让体验者最快看到 Niri + Noctalia 桌面，并且开箱即可输入中文。
 # 砍掉的都是「非桌面必需」的重包:
 #   - desktop.inputMethodEngine = "pinyin"
 #       → 只装 fcitx5-chinese-addons 自带拼音引擎；跳过 WowType 整句模型与
@@ -26,8 +26,8 @@
 # ==============================================
 #
 # 磁盘布局（fileSystems / swapDevices）:
-#   默认用 disk-auto.nix 自动探测 —— 求值期读 /sys DMI + /dev 设备路径，
-#   自动在 disk-qemu.nix / disk-sata.nix / disk-vmware-nvme.nix 中选一个。
+#   默认由 disk-auto.nix 自动探测 —— 求值期读取 /sys DMI 与 /dev 设备路径，
+#   在 disk-qemu.nix / disk-sata.nix / disk-vmware-nvme.nix 中挑一个。
 #
 #   如需手动锁定: 注释掉 disk-auto.nix，取消注释对应模块即可:
 #     QEMU / KVM / Proxmox virtio   →  disk-qemu.nix         (/dev/vda*)
@@ -36,7 +36,7 @@
 #
 #   真实部署: 用 `sudo nixos-generate-config --show-hardware-config` 生成
 #   那台机器的 hardware-configuration.nix，它会包含 boot + fileSystems，
-#   自动覆盖本模块（后声明的模块覆盖前面的）。
+#   自动覆盖本模块的取值（后声明的模块覆盖前面的）。
 { pkgs, lib, ... }:
 
 {

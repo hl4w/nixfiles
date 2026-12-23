@@ -1,21 +1,21 @@
 # Niri 窗口管理器 - Home Manager 配置
 #
-# 注意: Home Manager release-26.05 没有 wayland.windowManager.niri 模块
-#       （modules/services/window-managers/ 目录下无 niri.nix），
-#       因此改用 xdg.configFile 直接生成 ~/.config/niri/config.kdl（KDL 格式）。
+# Home Manager release-26.05 没有 wayland.windowManager.niri 模块
+# （modules/services/window-managers/ 目录下无 niri.nix），
+# 因此改用 xdg.configFile 直接生成 ~/.config/niri/config.kdl（KDL 格式）。
 #
-# KDL 文本由 home/common/niri-config.nix 生成：HM 和 flake checks 里的
-# niri validate 校验同一份文本，避免出现「校验的是手抄副本」。
+# KDL 文本由 home/common/niri-config.nix 生成：HM 与 flake checks 里的
+# niri validate 校验同一份文本，不会出现「校验的是手抄副本」的情况。
 #
-# 系统级配置（安装包、桌面会话、portal）在 modules/desktops/niri.nix
+# 系统级配置（安装包、桌面会话、portal）在 modules/desktops/niri.nix，
 # 通过 programs.niri.enable = true 管理。
 #
-# 本文件只负责把取值喂给生成器：
+# 本文件只负责向生成器传值：
 #   - 配色：跨层共享的 desktop.accentHex / desktop.inactiveHex
-#     （types.str 标量，不经过 attrs merge，不会触发历史上的
+#     （types.str 标量，不经过 attrs merge，不会触发历史上那次
 #      "expected a list but found a string" 崩溃）
 #   - 应用命令：niri.apps，null = 生成阶段跳过对应 bind
-#     （主机按装了什么自行开关，例如没装 firefox 的主机把 browser 设 null）
+#     （主机按实际安装情况自行开关，例如没装 firefox 的主机把 browser 设 null）
 #   - polkit 代理：按 desktop.polkitAgent 推导，也可显式覆盖
 #   - 输入法：i18n.inputMethod 启用 fcitx5 时自动 spawn-at-startup
 #   - 显示器：niri.outputName / outputScale
@@ -36,7 +36,7 @@ let
   };
 
   # 输入法自启参数：与 NixOS 层 i18n.inputMethod 同源，不额外加开关。
-  # niri 不跑 XDG autostart，没有这一行 fcitx5 不会起来（Ctrl+Space 无效）。
+  # niri 不跑 XDG autostart，缺了这一行 fcitx5 不会启动（Ctrl+Space 无效）。
   imeArgs =
     if osConfig.i18n.inputMethod.enable && osConfig.i18n.inputMethod.type == "fcitx5"
     then [ "fcitx5" "-d" ]
@@ -156,7 +156,7 @@ in
   config = {
     xdg.configFile."niri/config.kdl".text = kdl;
 
-    # screenshot-path 指向 ~/Pictures/Screenshots，niri 不会自动建目录
+    # screenshot-path 指向 ~/Pictures/Screenshots，niri 不会自动创建该目录
     home.activation.niriScreenshotDir =
       lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         mkdir -p "$HOME/Pictures/Screenshots"

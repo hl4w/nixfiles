@@ -23,32 +23,36 @@ set -e
 #
 # 1. This script is the **sole implementation** of "new host generation".
 #    - Generates hosts/<hostname>/configuration.nix + home/hosts/<hostname>.nix
-#      via inline heredoc concatenation.
-#    - GPU auto-detection + host type diffs (desktop/laptop/server imports /
+#      through inline heredoc concatenation.
+#    - GPU auto-detection and host type diffs (desktop/laptop/server imports /
 #      powerManagement / desktop block) are all hardcoded here. The repo's
 #      templates/host-template/configuration.nix is **pure reference
-#      documentation** (for hand-crafting hosts). This script does NOT read
-#      or depend on it.
-#    - If you ever change type-diff logic, you must **manually sync** the
-#      comment blocks in templates/host-template/configuration.nix —
-#      otherwise the template becomes stale and misleads manual users.
+#      documentation** (for people creating a host by hand); this script
+#      neither reads nor depends on it.
+#    - When you change type-diff logic, you must **manually sync** the comment
+#      blocks in templates/host-template/configuration.nix — a stale template
+#      misleads anyone creating a host by hand.
 #
 # 2. This script **never modifies tracked files**.
 #    - Only writes hosts/$HOSTNAME/configuration.nix (new directory)
 #    - Only writes home/hosts/$HOSTNAME.nix (new file)
-#    - Never sed/flock/git checkout tracked files (flake.nix / hosts/common /
-#      home/common / modules, etc.)
-#    - flake.nix auto-discovers via builtins.readDir ./hosts — zero edits needed
+#    - Never runs sed / flock / git checkout on tracked files (flake.nix /
+#      hosts/common / home/common / modules, etc.)
+#    - flake.nix auto-discovers new hosts via builtins.readDir ./hosts, so no
+#      edit is needed
 #
-# 3. git_track only adds the two freshly generated paths (plus optional
-#    hardware-configuration.nix). Never `git add .`, never add flake.nix.
+# 3. git_track only adds the two freshly generated paths (plus the optional
+#    hardware-configuration.nix). It never runs `git add .` and never adds
+#    flake.nix.
 # =============================================
 
 # Explicitly enable flakes / nix-command
 # The installer ISO (or a system that has not enabled flakes yet) usually lacks
-# these experimental features in nix.conf, so `nix flake` / `nixos-install --flake`
-# fails with: experimental Nix feature 'nix-command' is disabled
-# All nix invocations in this script go through this array, independent of nix.conf
+# these experimental features in nix.conf, so `nix flake` and
+# `nixos-install --flake` fail with this error:
+#   experimental Nix feature 'nix-command' is disabled
+# Every nix invocation in this script goes through this array, so the target's
+# nix.conf does not matter
 NIX=(nix --extra-experimental-features "nix-command flakes")
 
 RED='\033[0;31m'
@@ -76,9 +80,10 @@ error() {
 NIX+=(--option connect-timeout 60 --option download-attempts 5)
 
 # 2) WOWTYPE_SRC=/path: replace the `wowtype` flake input with local sources.
-#    Flake inputs are cached by narHash -- curling the tar.gz to disk does NOT
+#    Flake inputs are keyed by narHash -- curling the tar.gz to disk does NOT
 #    make nix use it; only --override-input path: does (common for offline or
-#    intranet installs). The directory must be the wowtype repo root.
+#    intranet installs). The directory must be the wowtype repo root (it holds
+#    flake.nix).
 if [ -n "${WOWTYPE_SRC:-}" ]; then
     if [ ! -f "$WOWTYPE_SRC/flake.nix" ]; then
         error "WOWTYPE_SRC=$WOWTYPE_SRC is not a wowtype source root (no flake.nix)"
@@ -225,9 +230,10 @@ echo
 
 # Pre-flight: cd into the repository root
 # Every path used below (flake.nix, hosts/, home/, modules/) is relative to the
-# repository root. Running from another directory (e.g. sudo /path/to/scripts/install_en.sh)
-# writes host config to the wrong place and fails the flake.nix host-entry insertion,
-# which ultimately surfaces as "does not provide attribute 'nixosConfigurations.<host>'"
+# repository root. Running from another directory (e.g. sudo
+# /path/to/scripts/install_en.sh) writes host config to the wrong place and
+# makes host-entry insertion fail, which ultimately surfaces as
+# "does not provide attribute 'nixosConfigurations.<host>'"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null 2>&1 && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 if [ -z "$REPO_ROOT" ] || [ ! -d "$REPO_ROOT" ]; then
@@ -241,8 +247,9 @@ if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then
     error "Incomplete repository layout (missing flake.nix / hosts / home): $REPO_ROOT"
 fi
 
-# Shared host-config generation implementation — the templates live in
-# scripts/lib/host-config_en.sh so the two entry points cannot drift.
+# Shared host-config generation code — templates live in
+# scripts/lib/host-config_en.sh, shared by both entry points so the two cannot
+# drift apart.
 HOST_CONFIG_LIB="$SCRIPT_DIR/lib/host-config_en.sh"
 [ -f "$HOST_CONFIG_LIB" ] || error "Missing shared library: $HOST_CONFIG_LIB"
 # shellcheck source=lib/host-config_en.sh
@@ -255,7 +262,10 @@ if [ "$NON_INTERACTIVE" = "true" ]; then
     [ -n "$FLAKE_NAME" ] || FLAKE_NAME="$HOSTNAME"
     [ -n "$GIT_USERNAME" ] || GIT_USERNAME="$USERNAME"
     [ -n "$GIT_EMAIL" ] || GIT_EMAIL="$USERNAME@example.com"
-    # Pre-built host (repository already has hosts/$HOSTNAME, no -f): skip host-type/wm/shell
+    # Pre-built host (e.g. demo): desktop.windowManager/shell are already
+    # written in the repo. In -y mode SKIP_CONFIG_GEN=true, so
+    # HOST_TYPE_NAME/WM/SHELL/POLKIT are unused and need not be passed via the
+    # CLI; explicit -T/-W/-S values are still honoured (the -f overwrite case).
     if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ]; then
         [ -n "$HOST_TYPE_NAME" ] || HOST_TYPE_NAME="desktop"
         [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
@@ -273,10 +283,14 @@ else
     echo
 fi
 
-# Determine whether this is a new host creation or an update of an existing host
-# - New: hosts/$HOSTNAME/configuration.nix does not exist → password is required
-# - Update: file already exists → password is optional (nixos-rebuild won't overwrite shadow)
-# - Pre-built: file exists with password = "..." non-null → reuse preset, skip prompts
+# Determine whether this creates a new host or updates an existing one
+# - New: hosts/$HOSTNAME/configuration.nix is missing → a password is mandatory
+#   (an empty password means no login)
+# - Update: the file exists (the user runs install_en.sh to upgrade an existing
+#   system) → the password is optional; nixos-rebuild never overwrites the
+#   password field already present in /etc/shadow
+# - Pre-built: the file exists and carries a non-empty password = "..." →
+#   reuse the preset password and skip the prompt
 HOST_EXISTS=0
 if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
     HOST_EXISTS=1
@@ -293,12 +307,14 @@ if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
     PREBUILT_HOST="true"
 fi
 
-# Check whether the target host configuration.nix has a preset password (non-null, non-empty)
-# Contract: found → echo the value and return 0; not found (no file / no password line /
-# password=null) → echo nothing and return 1. Callers must rely on the status only — an
-# empty output must never be treated as "preset password found", otherwise a brand-new
-# host is mistaken for a pre-built one, the mandatory password is skipped and the
-# generated config ends up with password = null.
+# Check whether the target host configuration.nix carries a preset password
+# (non-null, non-empty)
+# Contract: found → echo the value and return 0; not found (no file / no
+# password line / password = null) → echo nothing and return 1. Callers must
+# rely on the exit status only — an empty output must never be read as "preset
+# password found", or a brand-new host is mistaken for a pre-built one, the
+# mandatory password is skipped and the generated config ends up with
+# password = null.
 detect_preset_password() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
     [ -f "$cfg" ] || return 1
@@ -312,10 +328,14 @@ detect_preset_password() {
 }
 
 # Initial login password
-# Priority: CLI -Q flag > preset password (hosts/$HOSTNAME/configuration.nix) > interactive prompt
-# - New host: empty password → error (SDDM/tty won't let you log in with an empty shadow field)
-# - Update host: empty password → write password = null (NixOS rebuild won't touch shadow)
-# - Pre-built host: password = "xxx" (non-null, non-empty) detected → auto-reuse, skip prompt
+# Priority: CLI -Q flag > preset password (hosts/$HOSTNAME/configuration.nix) >
+# interactive prompt
+# - New host: empty password → error (install_en.sh generates the config and
+#   nixos-install writes it into shadow; an empty password locks out SDDM/tty)
+# - Update host: empty password → write password = null (NixOS rebuild leaves
+#   shadow untouched)
+# - Pre-built host: a non-empty password = "xxx" is detected → reused
+#   automatically, prompt skipped
 if [ -z "$INITIAL_PASSWORD" ]; then
     if PRESET_PASSWORD=$(detect_preset_password); then
         info "Preset password found in hosts/$HOSTNAME/configuration.nix, skipping interactive prompt"
@@ -358,10 +378,11 @@ if [ -z "$USERNAME" ]; then
     fi
 fi
 
-# Linux username rule (relaxed, uppercase allowed): letters/digits/underscores/hyphens,
-# first char must be a letter or underscore
-# NixOS 26.05 uses a Perl script (update-users-groups.pl) that writes /etc/passwd directly,
-# bypassing useradd/adduser binary's USER_REGEX restriction — uppercase usernames work fine
+# Linux username rule (relaxed, uppercase allowed): letters/digits/underscores/
+# hyphens, first char must be a letter or underscore
+# NixOS 26.05 uses a Perl script (update-users-groups.pl) that writes
+# /etc/passwd directly, bypassing the USER_REGEX restriction in the
+# useradd/adduser binaries — uppercase usernames work just as well
 if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
     error "Username '$USERNAME' may only contain letters, digits, underscores and hyphens, and must start with a letter or underscore"
 fi
@@ -386,9 +407,10 @@ if [ -z "$FLAKE_NAME" ]; then
     fi
 fi
 
-# Flake configuration name validation: as a sub-key of nixosConfigurations,
-# first character must be letter/digit/underscore/hyphen,
-# subsequent characters only letters/digits/underscores/hyphens (uppercase allowed)
+# Flake configuration name validation: as a sub-key of nixosConfigurations, the
+# first character may only be a letter or digit, and the following characters
+# only letters/digits/underscores/hyphens (uppercase allowed — nix attribute
+# names fully support it)
 if ! [[ "$FLAKE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
     error "Flake name '$FLAKE_NAME' may only contain letters, digits, underscores and hyphens, and must not start with a hyphen"
 fi
@@ -570,8 +592,8 @@ USERNAME_ESC=$(_escape_nix "$USERNAME")
 GIT_USERNAME_ESC=$(_escape_nix "$GIT_USERNAME")
 GIT_EMAIL_ESC=$(_escape_nix "$GIT_EMAIL")
 
-# Password also needs escaping for double quotes and backslashes, since the Nix
-# string literal wraps it in double quotes
+# Password needs extra escaping for double quotes and backslashes, because the
+# Nix string literal wraps the value in double quotes
 _escape_nix_string() {
     local s=$1
     s=${s//\\/\\\\}   # \ → \\
@@ -730,12 +752,15 @@ else
     info "Skipping config generation (using existing hosts/$HOSTNAME/)"
 fi
 
-# The existing config is not rewritten (SKIP_CONFIG_GEN=true) → the password given in this
-# run has nowhere to go. Refuse explicitly instead of dropping it silently: a dropped
-# password leaves the account locked to "!" in shadow and the install stage stays silent.
-# Allowed only when the preset password in the config equals the password given here
-# (pre-built hosts such as demo). Erroring beats writing into an existing config because
-# this script must never modify tracked files, and the config has two possible syntaxes.
+# The existing config is not rewritten (SKIP_CONFIG_GEN=true), so the password
+# given in this run has nowhere to go. Refuse explicitly instead of dropping it
+# silently: a dropped password leaves the account locked to "!" in shadow, and
+# the install stage stays silent about it.
+# The only allowed case is a preset password in the config that equals the
+# password given here (pre-built hosts such as demo). Erroring beats writing
+# into an existing config: this script must never modify tracked files, and the
+# config has two possible syntaxes, so a sed insertion can silently land in the
+# wrong place.
 if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     EXISTING_PASSWORD="$(detect_preset_password || true)"
     if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
@@ -798,9 +823,10 @@ fi
 # ── Why timeout + </dev/null are mandatory here (it hung for real) ───────────
 # 1. The first evaluation has to fetch the flake inputs (github:nixpkgs,
 #    github:home-manager) into the local store. setup-disk.sh calls this script
-#    right after cloning the repo, so nix has never fetched them; when github is
-#    unreachable it sits in TCP retries and looks like a freeze.
-#    → timeout bounds the wait and treats expiry as "skip", never blocking.
+#    right after cloning the repo, so nix has never fetched them yet; when github
+#    is unreachable it sits in TCP retries, which looks like a freeze.
+#    → timeout bounds the wait, and an expired run counts as "skip", so the
+#      install never dies here.
 # 2. flake.nix sets nixConfig.substituters. Evaluated as an untrusted user, nix
 #    asks on stdin "do you want to allow configuration setting 'substituters'…".
 #    If stdin is an inherited pipe/TTY that stays open, that answer never comes.

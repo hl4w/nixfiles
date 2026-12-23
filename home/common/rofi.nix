@@ -11,7 +11,7 @@ let
   # rofi 没有内置 powermenu mode，`rofi -show powermenu` 会报
   # "Mode powermenu is not found"（原 hyprland.nix 的绑定即存在该问题）。
   # 这里用 -dmenu 列出选项，选中后执行对应动作。
-  # 注：仓库未配置锁屏程序（hyprlock/swaylock），因此不提供「锁屏」项。
+  # 仓库未配置锁屏程序（hyprlock / swaylock），因此不提供「锁屏」项。
   powermenu = pkgs.writeShellScriptBin "powermenu" ''
     set -eu
 

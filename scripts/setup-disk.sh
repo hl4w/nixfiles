@@ -220,8 +220,8 @@ if [ -n "$DESKTOP_SHELL" ]; then
     validate_choice "桌面 Shell" "$DESKTOP_SHELL" dms noctalia
 fi
 
-# 注意：HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL 的交互提示延后到仓库克隆后
-# —— 克隆后才能判断目标主机是否为仓库预置（如 demo），预置主机跳过交互
+# HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL 的交互提示延后到仓库克隆之后：
+# 克隆完成后才能判断目标主机是否为仓库预置（如 demo），预置主机跳过交互。
 
 # 显示配置摘要
 info "=========================================="
@@ -245,9 +245,9 @@ if [ -n "$DESKTOP_SHELL" ]; then
 fi
 echo
 
-# 确认操作
-# -f/--force-reformat：显式声明「我知道盘上有东西，直接清」→ 跳过这一步确认。
-# 即使跳过确认，下面的「清理结果复检」仍然执行，异常时照样报错退出。
+# 清盘确认
+# -f/--force-reformat 表示「已知盘上有数据，直接清空」，跳过本步确认。
+# 跳过确认不影响下面的「清理结果复检」：复检照常执行，异常时照样报错退出。
 if [ "$FORCE_REFORMAT" = true ]; then
     warn "已指定 --force-reformat：跳过清盘确认，直接清空 $DISK"
 elif ! confirm "此操作将清除 $DISK 上的所有数据！继续?"; then
@@ -255,9 +255,9 @@ elif ! confirm "此操作将清除 $DISK 上的所有数据！继续?"; then
     exit 0
 fi
 
-# 卸载可能已挂载的分区 + 清理所有 LVM / LUKS 残留
-# 真实环境可能有非默认名的 VG / cryptsetup mapping，不能只清理我们自己的
-# 所有操作都加 timeout —— stale mount / 断开的设备会让 umount 卡 2 分钟
+# 卸载已挂载的分区，并清理所有 LVM / LUKS 残留
+# 真实环境可能存在非默认名称的 VG / cryptsetup mapping，清理范围不能限于脚本自建的
+# 所有操作都加 timeout：stale mount / 断开的设备会让 umount 卡住 2 分钟
 info "清理已有挂载、LVM 和 LUKS 设备..."
 # 打印设备/挂载点的占用者，供失败时给出可执行线索
 report_busy() {
@@ -266,8 +266,8 @@ report_busy() {
     echo "占用者诊断: $what" >&2
     echo "  findmnt -R $what:" >&2
     timeout 5 findmnt -R "$what" 2>&1 | sed 's/^/    /' >&2 || true
-    # 如果 $what 本身不是挂载点（如 /dev/vg 这种 LVM 卷组路径），
-    # findmnt -R 不会有输出——再扫它下面所有子设备的挂载点
+    # $what 本身不是挂载点时（如 /dev/vg 这类 LVM 卷组路径），
+    # findmnt -R 没有输出，需再扫它名下所有子设备的挂载点
     if [ -b "$what" ] || [ -d "$what" ]; then
         local any_child=false
         for child in $(timeout 5 lsblk -sno NAME "$what" 2>/dev/null); do
@@ -294,10 +294,10 @@ report_busy() {
     echo >&2
 }
 
-# 检查 $1（设备路径，如 /dev/vg/root 或 /dev/mapper/cryptroot）的底层设备链
+# 沿底层设备链判断 $1（设备路径，如 /dev/vg/root 或 /dev/mapper/cryptroot）
 # 是否包含 $2（目标盘，如 /dev/sda）。
-# dm/LVM/LUKS/BTRFS 子设备的挂载点不会被简单的 `lsblk $DISK` 列出，
-# 但它们的设备链向上追溯最终会包含目标盘。
+# dm/LVM/LUKS/BTRFS 子设备的挂载点不会出现在简单的 `lsblk $DISK` 输出中，
+# 但向上追溯它们的设备链，最终必然包含目标盘。
 # 用法: is_under_disk /dev/vg/root /dev/sda → 返回 0（是）或 1（否）
 is_under_disk() {
     local dev="$1" disk="$2" disk_base
@@ -308,9 +308,9 @@ is_under_disk() {
 # 卸载 $1 并验证结果；仍被占用则打印占用者并退出（此时尚未做任何擦除）
 umount_or_die() {
     local target="$1" i rc
-    # findmnt -R 可能在 stale mount / 内核状态异常时无限期 hang —— 必须加 timeout。
-    # 正常情况 findmnt 瞬间返回非 0（没挂载），timeout 不会介入；
-    # timeout 超时时保守地当成"有挂载"处理，让后续 umount 重试循环跑起来。
+    # stale mount / 内核状态异常时 findmnt -R 会无限期 hang，因此必须加 timeout。
+    # 正常情况 findmnt 瞬间返回非 0（没有挂载），timeout 不会介入；
+    # timeout 超时则保守地按"有挂载"处理，让后续 umount 重试循环跑起来。
     timeout 5 findmnt -R "$target" >/dev/null 2>&1 || {
         rc=$?
         if [ "$rc" -eq 124 ]; then
@@ -335,15 +335,15 @@ umount_or_die() {
     fi
 }
 
-# 停用卷组；先温和 vgchange -an，失败则诊断 + vgchange -an -ff 强制停用
-# -ff 在"LV 没挂载但被进程直接打开"时是安全的——上层闸门已确认所有关联挂载点
-# 都卸了，不会产生双重错误。
+# 停用卷组：先尝试温和的 vgchange -an，失败则打印诊断并改用 vgchange -an -ff 强制停用
+# "LV 未挂载但被进程直接打开"的场景适合用 -ff：上层闸门已确认所有关联挂载点
+# 全部卸载，不会产生双重错误。
 deactivate_vg_or_die() {
     local vg="$1" lv
     if timeout 15 vgchange -an "$vg"; then
         return 0
     fi
-    # 温和停用失败，打印诊断看看是什么情况
+    # 温和停用失败，先打印诊断确认现场
     echo >&2
     echo "vgchange -an $vg 失败，尝试强制停用 (-ff) 之前的诊断：" >&2
     echo "  当前 VG 状态：" >&2
@@ -358,13 +358,13 @@ deactivate_vg_or_die() {
         fi
     done
     # 强制停用：vgchange -an -ff 对"未挂载但被打开"的 LV 有效。
-    # 我们的闸门已经确认过所有关联挂载点都卸了，所以这里不会误伤活文件系统。
+    # 闸门已确认所有关联挂载点全部卸载，此处不会误伤活动文件系统。
     warn "温和停用失败，尝试 vgchange -an -ff 强制停用"
     if timeout 15 vgchange -an -ff "$vg"; then
         info "强制停用 $vg 成功"
         return 0
     fi
-    # -ff 也失败——真没办法了
+    # 强制停用同样失败，已无可降级的手段
     report_busy "/dev/$vg"
     echo >&2
     echo "  手工处理（在其他终端或 Live ISO shell 执行）：" >&2
@@ -391,20 +391,20 @@ if command -v swapon >/dev/null 2>&1; then
         timeout 10 swapoff "$swdev" 2>/dev/null || warn "swapoff $swdev 失败（可能已被卸载）"
     done
 fi
-# 兜底：best-effort 关掉所有 swap（可能包括不属于我们的）
+# 兜底：best-effort 关闭全部 swap（可能含不属于目标盘的条目）
 timeout 10 swapoff -a 2>/dev/null || true
 
 # ── 第二步：卸载所有与目标盘关联的挂载点 ───────────────────────────
-# 关键修复：不能只扫 `lsblk $DISK` 的直接挂载——dm 子设备（LVM LV、LUKS 容器）
-# 的挂载点不会出现在 `lsblk /dev/sda` 输出里。必须扫所有挂载点，
-# 然后用 is_under_disk 按底层设备链过滤。
-# 这覆盖 LVM LV 挂 /mnt、LUKS 容器挂 /mnt、直接分区挂 /mnt 等所有场景。
-# 先显式兜底 /mnt（上次安装中断的默认挂载点）
+# 只扫 `lsblk $DISK` 的直接挂载并不够：dm 子设备（LVM LV、LUKS 容器）的挂载点
+# 不会出现在 `lsblk /dev/sda` 的输出里。因此改为遍历全部挂载点，
+# 再用 is_under_disk 按底层设备链过滤。
+# 覆盖 LVM LV 挂 /mnt、LUKS 容器挂 /mnt、直接分区挂 /mnt 等所有场景。
+# 先显式兜底 /mnt（上次安装中断后遗留的默认挂载点）。
 umount_or_die /mnt
 
 if command -v findmnt >/dev/null 2>&1; then
     # findmnt -lno TARGET：-l 强制列表模式（不输出树形 ├─└─ 前缀），
-    # -n 不要表头。没有 -l 时 NixOS ISO 上会返回 "├─/dev" 这种脏字符串。
+    # -n 省略表头。缺少 -l 时 NixOS ISO 会返回 "├─/dev" 这类脏字符串。
     for mp in $(timeout 5 findmnt -lno TARGET 2>/dev/null | sort -u); do
         [ -z "$mp" ] && continue
         # 跳过虚拟挂载点（cgroup、tmpfs 等）——findmnt 对它们的 source 不是 /dev/xxx
@@ -419,9 +419,9 @@ if command -v findmnt >/dev/null 2>&1; then
 fi
 
 # ── 第三步：闸门——验证已无关联挂载/swap，才允许继续 ─────────────────
-# 之前只用 `lsblk -nlo MOUNTPOINT "$DISK"` 检查——这只能看到直接挂在
-# $DISK 分区上的挂载，完全漏掉 dm 子设备（LVM/LUKS）的挂载。
-# 修复：同样扫所有挂载点 + 所有 swap，按设备链过滤。
+# 旧检查只用 `lsblk -nlo MOUNTPOINT "$DISK"`，只能看到直接挂在 $DISK 分区上的
+# 挂载，dm 子设备（LVM/LUKS）的挂载全部漏掉。
+# 现改为同样遍历所有挂载点与所有 swap，按设备链过滤。
 local_residual=false
 if command -v findmnt >/dev/null 2>&1; then
     for mp in $(timeout 5 findmnt -lno TARGET 2>/dev/null | sort -u); do
@@ -464,9 +464,9 @@ if command -v cryptsetup >/dev/null 2>&1; then
     done
 fi
 
-# 擦除旧分区表和文件系统签名
-# 注意：dd 擦前 1MiB 必须在 wipefs 之前 —— wipefs 触发 udev 读分区表，
-# 如果此时 GPT 头还在，内核可能重新识别旧分区
+# 擦除旧分区表与文件系统签名
+# 顺序要求：dd 擦除前 1MiB 必须排在 wipefs 之前——wipefs 会触发 udev 读取分区表，
+# 此时若 GPT 头仍在，内核可能重新识别出旧分区
 info "擦除旧分区表与文件系统签名..."
 # 1. dd 先擦 GPT 头（前 1MiB = protective MBR + GPT header + GPT partition array 开头）
 timeout 5 dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
@@ -475,11 +475,11 @@ timeout 3 partx -d "$DISK" 2>/dev/null || true
 timeout 3 blockdev --rereadpt "$DISK" 2>/dev/null || true
 # 3. 再 wipefs 清所有文件系统签名（ext4/vfat/LVM2_member/LUKS...）
 timeout 10 wipefs -af "$DISK" 2>/dev/null || true
-# 4. 逐分区擦除 + 摘除残留 LVM / LUKS 元数据
-#    关键：wipefs -a "$DISK" 只处理整盘（分区表自身），不会递归进分区。
+# 4. 逐分区擦除，并摘除残留的 LVM / LUKS 元数据
+#    wipefs -a "$DISK" 只处理整盘（即分区表自身），不会递归进入分区。
 #    上次安装中断后 /dev/sda2 上仍留着 LVM2_member（卷组 vg），
-#    pvcreate 会因"属于已存在的卷组"而拒绝：Can't initialize ... without -ff。
-#    这里按分区清理；失败明确报错，不用 || true 吞掉。
+#    pvcreate 会因"该盘属于已存在的卷组"而拒绝：Can't initialize ... without -ff。
+#    因此此处按分区逐个清理；失败时明确报错，不用 || true 吞掉。
 #    本段与 -f/--force-reformat 无关：残留 PV 属于必须清理的中间状态，不是用户数据。
 if command -v pvs >/dev/null 2>&1; then
     for pv in $(timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
@@ -500,8 +500,8 @@ for part in $(timeout 5 lsblk -nlo NAME,TYPE "$DISK" 2>/dev/null | awk '$2 == "p
         warn "/dev/$part 上有签名但擦除失败，后续复检会拦截"
     fi
 done
-# 5. --force-reformat 时额外清备份 GPT 头：上次安装中断后 backup header 残留，
-#    会让后面的 mklabel/mkpart 报 "unable to inform the kernel" 或直接失败
+# 5. --force-reformat 时额外清除备份 GPT 头：上次安装中断遗留的 backup header
+#    会让后续 mklabel/mkpart 报 "unable to inform the kernel" 或直接失败
 if [ "$FORCE_REFORMAT" = true ] && command -v sgdisk >/dev/null 2>&1; then
     info "强制清除残留 GPT（含备份头）..."
     timeout 10 sgdisk --zap-all "$DISK" >/dev/null 2>&1 || true
@@ -509,12 +509,12 @@ fi
 sync
 
 # =============================================
-# 清理结果复检（必须在分区之前）
-# 上面的清理命令全部是 best-effort（|| true）：如果盘上仍有挂载 / swap / 文件系统签名，
-# 继续往下跑只会在 parted / mkfs 处报 "device or resource busy"，
-# 而那时盘已经被擦了一半，用户很难判断处在什么状态。
-# 所以这里显式复检，失败时打印占用者并退出。
-# 注意：-f 不会跳过这一步 —— 它只影响「清盘前确认」和「清除强度」。
+# 清理结果复检（必须在分区之前执行）
+# 上面的清理命令全部是 best-effort（|| true）：盘上若仍有挂载 / swap / 文件系统
+# 签名，继续往下跑只会在 parted / mkfs 处报 "device or resource busy"，
+# 而那时磁盘已擦了一半，用户很难判断处于什么状态。
+# 因此在此显式复检，失败时打印占用者并退出。
+# -f 不会跳过这一步：它只影响「清盘前确认」与「清除强度」。
 # =============================================
 verify_disk_clean() {
     local problems=() mps sw sig
@@ -565,21 +565,21 @@ verify_disk_clean() {
 verify_disk_clean
 
 # =============================================
-# 创建 GPT 分区表 —— parted + 暴力内核刷新
+# 创建 GPT 分区表：parted + 强制内核刷新
 #
 # parted 在 mklabel/mkpart 时会打印 "unable to inform the kernel of the
-# change, probably because it/they are in use" —— 但这只是警告！
-# parted 实际上已经成功写入了磁盘上的 GPT，只是内核拒绝了 ioctl 请求。
-# 真正的问题是：警告后内核仍缓存着旧分区表，后续脚本找不到 /dev/sda1。
+# change, probably because it/they are in use"，但这只是警告：
+# parted 已成功把 GPT 写入磁盘，仅内核拒绝了 ioctl 请求。
+# 真正的麻烦在于内核仍缓存旧分区表，后续步骤因此找不到 /dev/sda1。
 #
-# 解法：parted 跑完（带警告也没关系）后，用三重暴力手段强制内核丢弃
+# 处理方式：parted 执行完毕（带警告也不影响）后，按以下顺序强制内核丢弃
 # 旧分区节点并重新读取：
-#   1. partx -d   删除 /sys/block/xxx/xxxY（Y=所有分区号）
-#   2. partprobe  让内核读新 GPT
-#   3. blockdev --rereadpt 再保险一次
-#   4. udevadm settle 等 udev 创建设备节点
+#   1. partprobe  先正常尝试一次
+#   2. partx -d   删除 /sys/block/xxx/xxxY（Y=所有分区号），并逐分区补删
+#   3. partprobe + blockdev --rereadpt 让内核重新读取 GPT
+#   4. udevadm settle 等待 udev 创建设备节点
 #
-# EFI 分区大小根据磁盘容量动态调整：
+# EFI 分区大小按磁盘容量分档：
 #   ≥ 10GiB → 512MiB | 2-10GiB → 256MiB | 512MiB-2GiB → 128MiB | < 512MiB → 32MiB
 # =============================================
 
@@ -608,26 +608,26 @@ parted -s "$DISK" -- set 1 esp on
 info "创建数据分区..."
 parted -s "$DISK" -- unit MiB mkpart primary "${EFI_SIZE_MIB}MiB" 100%
 
-# parted 可能报 "unable to inform the kernel of the change" —— 不要紧，
-# 磁盘上的 GPT 已经改了。现在强制让内核跟上：
+# parted 可能报 "unable to inform the kernel of the change"，可以忽略：
+# 磁盘上的 GPT 已经改好，接下来强制内核同步：
 info "刷新内核分区表（强制）..."
 
 # 先让 partprobe 处理一次（如果内核还能接受）
 partprobe "$DISK" 2>/dev/null || true
 
-# 暴力：partx 删除内核缓存的所有旧分区
+# 强制删除内核缓存的全部旧分区
 # partx -d "$DISK" = 删除整个磁盘的所有分区映射
-# 然后循环删每个分区号以防万一
+# 再按分区号逐个删除，作为补充
 SYSFS_BLOCK="/sys/block/$(basename "$DISK")"
 partx -d "$DISK" 2>/dev/null || true
 for p in "$SYSFS_BLOCK"/$(basename "$DISK")*; do
     [ -d "$p" ] || continue
     pnum="${p##*}"                      # sda1 → 1
-    # 先尝试 partx（最兼容）
+    # 优先用 partx（兼容性最好）
     partx -d -p "$pnum" "$DISK" 2>/dev/null || true
-    # 再尝试 sysfs 单分区节点（echo 0 → 内核忽略此分区）
-    # 用 group command 包装：重定向本身也会被 2>/dev/null 吞掉，
-    # 避免 QEMU live ISO / 新内核里 sysfs 节点虽显示可写但内核拒绝写入的 Permission denied
+    # 再写 sysfs 单分区节点（echo 0 → 内核忽略此分区）
+    # 用 group command 包装：重定向自身报错也会被 2>/dev/null 吞掉，
+    # 避免 QEMU live ISO / 新内核对 sysfs 显示可写却拒绝写入时冒出 Permission denied
     { [ -w "$p/partition" ] && echo 0 > "$p/partition"; } 2>/dev/null || true
 done
 
@@ -719,8 +719,8 @@ fi
 info "创建 LVM 物理卷与卷组..."
 
 # 幂等预清理：上次安装中断会在 $PV_DEV 上留下 PV 元数据 / 卷组 vg，
-# pvcreate 会拒绝覆盖（Can't initialize physical volume ... without -ff）。
-# 与 -f/--force-reformat 无关：-f 只影响「清盘前确认」和「清除强度（sgdisk --zap-all）」。
+# 导致 pvcreate 拒绝覆盖（Can't initialize physical volume ... without -ff）。
+# 与 -f/--force-reformat 无关：-f 只影响「清盘前确认」与「清除强度（sgdisk --zap-all）」。
 if command -v pvs >/dev/null 2>&1; then
     # pvs --noheadings 输出带前导空格，必须 awk '{print $1}' trim 后再比
     if timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$PV_DEV"; then
@@ -777,22 +777,22 @@ success "分区和挂载完成！"
 # =============================================
 # 写入 Live ISO 的 nix daemon 配置
 # ---------------------------------------------
-# Live ISO 自带的 /etc/nix/nix.conf 可能只有官方源 cache.nixos.org，
-# 国内镜像未启用。nixos-install 继承当前 daemon 配置，
-# 所以必须在拉包前把 substituters / trusted-public-keys /
-# experimental-features 写进 Live ISO 的 nix.conf。
+# Live ISO 自带的 /etc/nix/nix.conf 通常只启用官方源 cache.nixos.org，
+# 国内镜像并未启用。nixos-install 继承运行中 daemon 的配置，
+# 因此必须在拉取软件包之前，把 substituters / trusted-public-keys /
+# experimental-features 写入 Live ISO 的 nix.conf。
 #
-# 目标机 /mnt/etc/nixos 的配置由 modules/system/default.nix 里的
+# 目标机 /mnt/etc/nixos 的配置由 modules/system/default.nix 中的
 # nix.settings.substituters 接管（首次 nixos-rebuild 后自动生效），
-# 不需要 setup-disk.sh 额外写 /mnt 下的 nix.conf。
+# setup-disk.sh 无需额外写入 /mnt 下的 nix.conf。
 # =============================================
 NIX_CONF="/etc/nix/nix.conf"
 info "写入 Live ISO 的 Nix 缓存配置（国内镜像优先）..."
 mkdir -p /etc/nix 2>/dev/null || true
-# Live ISO 的 overlayfs 行为：/etc/nix 目录可写（touch 新文件能过），
-# 但 squashfs 带下来的已有文件 nix.conf 是只读的——覆盖它会失败。
-# 先 unlink 掉已有的（rm -f 在 overlayfs 上只是在 upper 层打 whiteout），
-# 再写新的，就不会触发"只读文件"问题。
+# Live ISO 的 overlayfs 特性：/etc/nix 目录可写（新建文件能成功），
+# 但由 squashfs 带下来的已有文件 nix.conf 为只读，直接覆盖会失败。
+# 先 unlink 掉已有文件（rm -f 在 overlayfs 上只是在 upper 层打 whiteout），
+# 再写入新文件，即可避开"只读文件"问题。
 if [ -e "$NIX_CONF" ] && ! rm -f "$NIX_CONF" 2>/dev/null; then
     # rm 也失败——这个挂载点完全不允许修改，挂 tmpfs 兜底
     warn "无法删除已有的 $NIX_CONF，挂 tmpfs 提供可写层"
@@ -835,10 +835,10 @@ else
 fi
 
 # =============================================
-# 仓库预置主机检测 —— 跳过 HOST_TYPE/WM/SHELL 交互
-# 克隆后才能检查 hosts/$TARGET_HOSTNAME 是否存在
-# 预置主机（如 demo）仓库已写好 desktop.windowManager/shell，无需 setup-disk.sh 传参
-# 若用户显式通过 -T/-W/-S 传入，则按用户指定值传递
+# 仓库预置主机检测：命中则跳过 HOST_TYPE/WM/SHELL 交互
+# 克隆完成后才能检查 hosts/$TARGET_HOSTNAME 是否存在
+# 预置主机（如 demo）已在仓库中写好 desktop.windowManager/shell，无需 setup-disk.sh 传参
+# 用户显式传入 -T/-W/-S 时，仍按用户指定的值传递
 # =============================================
 SKIP_PRESET_HOST_PROMPTS="false"
 if [ -f "hosts/${TARGET_HOSTNAME}/configuration.nix" ]; then
@@ -864,15 +864,15 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
 fi
 
 # =============================================
-# 用户登录密码 —— 与磁盘加密密码独立
-# 优先级：环境变量 INITIAL_PASSWORD > 预置密码（hosts/$HOSTNAME/configuration.nix）> 交互提示
-# Demo 等预置主机仓库里已写好 password = "demo"，无需交互输入
+# 用户登录密码：与磁盘加密密码相互独立
+# 取值优先级：环境变量 INITIAL_PASSWORD > 预置密码（hosts/$HOSTNAME/configuration.nix）> 交互提示
+# Demo 等预置主机的仓库配置已写好 password = "demo"，无需交互输入
 # =============================================
 
-# 检测目标主机 configuration.nix 是否有预置密码（非 null、非空）
+# 检测目标主机 configuration.nix 是否带预置密码（非 null、非空）
 # 契约：找到 → 输出密码并返回 0；未找到（文件不存在 / 无 password 行 / password=null）
-#       → 不输出并返回 1。调用方只能依赖返回码：新建主机的配置文件此时还不存在，
-#       若被误判成「有预置密码」，密码交互会被跳过，最终写出 password = null。
+#       → 不输出并返回 1。调用方只能依赖返回码：新建主机的配置文件此时尚不存在，
+#       一旦误判为「有预置密码」，密码交互会被跳过，最终写出 password = null。
 detect_preset_password() {
     local cfg="hosts/${TARGET_HOSTNAME}/configuration.nix"
     [ -f "$cfg" ] || return 1

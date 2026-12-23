@@ -7,9 +7,8 @@
 #   GTK 主题是所有图形主机都需要的基础配置，不依赖 WM 模块是否加载
 #   所以无条件写入，不做任何 config 条件化判断
 #
-# 注意：Home Manager 没有 xdg.iconTheme 选项（xdg 模块只管 base
-#   directories 和 session variables），图标主题统一由 gtk.iconTheme
-#   设置，已包含 Papirus-Dark
+# Home Manager 没有 xdg.iconTheme 选项（xdg 模块只管 base directories 和
+#   session variables），图标主题统一由 gtk.iconTheme 设置，已包含 Papirus-Dark
 #
 # HM 26.05+: gtk.gtk4.theme 不再默认镜像 gtk.theme，需显式设置
 # WM 特定主题配色在 theme-hyprland.nix / theme-niri.nix，由主机 imports 决定

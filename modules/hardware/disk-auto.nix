@@ -1,12 +1,12 @@
 # 自动探测 hypervisor 并选择正确的磁盘布局
 #
 # 探测策略（Nix 求值期，builtins 系列纯函数 + 内核已挂载的 /sys /dev）：
-#   1. 读 DMI 信息 —— hypervisor 厂商名/产品名都会留明文标记
+#   1. 读 DMI 信息 —— hypervisor 的厂商名/产品名都会留下明文标记
 #      /sys/class/dmi/id/sys_vendor + /sys/class/dmi/id/product_name
 #        VMware     → "VMware, Inc." / "VMware Virtual Platform" / ...
 #        VirtualBox → "VirtualBox" / "Oracle" / "innotek GmbH"
 #        QEMU/KVM   → "QEMU" / "KVM" / "Bochs" (KVM 宿主机模拟 QEMU)
-#   2. 设备路径交叉验证 —— DMI 可能不准（某些平台桥接了 DMI）
+#   2. 设备路径交叉验证 —— DMI 可能与实际不符（某些平台桥接了 DMI）
 #        /dev/vda 存在      → QEMU virtio
 #        /dev/sda 存在      → VMware SATA / VirtualBox SATA / 通用 SATA
 #        /dev/nvme0n1 存在  → VMware NVMe / 真实物理机 NVMe

@@ -22,7 +22,7 @@
 let
   # server 主机不 import modules/desktops/desktop.nix，osConfig 里就没有 desktop.*
   # （accentHex / wallpaperPath 定义在 modules/desktops/theme-options.nix）。
-  # 用 ? 判断让本模块在 server 上整体失效，而不是 eval 失败。
+  # 这里用 ? 判断，让本模块在 server 主机上整体失效，而不是让求值直接失败。
   hasDesktop = osConfig ? desktop;
 
   # foot.ini 的颜色写法是不带 # 的十六进制，accentHex 是 "#3584e4" 这种形式
@@ -99,7 +99,7 @@ lib.mkIf hasDesktop {
         # pywal 模板里也会有 cursor 键，届时会以 pywal 的为准覆盖。
         cursor = "1e1e2e ${accent}";
 
-        # 选中文本用统一强调色，和 niri 焦点环 / SDDM 表单底同源
+        # 选中文本用统一强调色，与 niri 焦点环 / SDDM 表单底同源
         selection-foreground = "1e1e2e";
         selection-background = accent;
       };

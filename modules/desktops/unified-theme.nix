@@ -1,11 +1,11 @@
 # 统一主题配置模块（NixOS 系统级）
 # 提供 Qt、SDDM、环境变量、壁纸目录等系统级主题配置
 #
-# 注意: GTK 主题、XDG 图标主题、Hyprland/Niri 窗口配色等用户级配置
-#       由 Home Manager 模块管理（见 home/common/theme-gtk.nix、
-#       theme-hyprland.nix、theme-niri.nix）。
-#       因为 gtk、xdg.iconTheme、wayland.windowManager.* 是 Home Manager 选项，
-#       在 NixOS 系统层不存在。
+# GTK 主题、XDG 图标主题、Hyprland/Niri 窗口配色等用户级配置
+# 由 Home Manager 模块管理（见 home/common/theme-gtk.nix、
+# theme-hyprland.nix、theme-niri.nix）。
+# 因为 gtk、xdg.iconTheme、wayland.windowManager.* 是 Home Manager 选项，
+# 在 NixOS 系统层不存在。
 #
 # 本文件的职责分工：
 #   - option 定义: 拆到 ./theme-options.nix（纯 option，两层共享）
@@ -25,8 +25,8 @@
     currentDesktopManager = config.desktop.windowManager;
   in {
     # ==================== 环境变量 ====================
-    # 注意: GTK_THEME / QT_STYLE_OVERRIDE / XDG_ICON_THEME 由 Home Manager 用户级配置管理，
-    #       此处不再重复设置，避免环境变量覆盖 HM 的 gtk/xdg.iconTheme 模块配置
+    # GTK_THEME / QT_STYLE_OVERRIDE / XDG_ICON_THEME 由 Home Manager 用户级配置管理；
+    # 此处不再重复设置，避免环境变量覆盖 HM 的 gtk/xdg.iconTheme 模块配置
     environment.sessionVariables = {
       WAL_CACHE_DIR = "$HOME/.cache/wal";
       # WALLPAPER_DIR 是用户可浏览的壁纸目录（wallpapers/ 的副本，放在
@@ -62,8 +62,8 @@
     };
 
     # ==================== Qt 主题配置（NixOS 系统级） ====================
-    # 注意: NixOS qt 模块仅支持 enable/platformTheme/style
-    #       iconTheme/font 由环境变量和 Trolltech.conf 处理
+    # NixOS qt 模块仅支持 enable/platformTheme/style；
+    # iconTheme/font 由环境变量和 Trolltech.conf 处理
     qt = {
       enable = true;
       style = "adwaita-dark";
@@ -73,9 +73,10 @@
     };
 
     # ==================== SDDM 登录界面 ====================
-    # SDDM 的启用与主题（theme = "sddm-astronaut-theme"，使用 pkgs.sddm-astronaut + extraPackages 注入 QtMultimedia）由 modules/desktops/sddm.nix 统一配置。
-    # 注意: services.displayManager.sddm 在 26.05 中只有 enable/package/theme/settings/
-    #       wayland 等选项，不存在 greeterEnvironment、displayServer、themePackages。
+    # SDDM 的启用与主题（theme = "sddm-astronaut-theme"，用 pkgs.sddm-astronaut
+    # 配合 extraPackages 注入 QtMultimedia）统一在 modules/desktops/sddm.nix 配置。
+    # services.displayManager.sddm 在 26.05 中只有 enable/package/theme/settings/
+    # wayland 等选项，不存在 greeterEnvironment、displayServer、themePackages。
 
     # ==================== 系统级 GTK/Qt 配置文件（/etc/skel） ====================
     # 这些是用户首次登录时的骨架默认值（~/.config 还没生成时生效）

@@ -1,10 +1,11 @@
 # Hyprland 窗口管理器 - Home Manager 配置
 #
 # 使用 Home Manager 的 wayland.windowManager.hyprland 模块
-# 管理 Hyprland 的用户级配置（settings / 窗口规则 / 按键绑定）
+# 托管 Hyprland 的用户级配置（settings / 窗口规则 / 按键绑定）
 #
-# Hyprland 0.55 起官方配置格式为 Lua（$XDG_CONFIG_HOME/hypr/hyprland.lua），
-# 存在该文件时会忽略同目录的 hyprland.conf；hyprlang 仅保留 1-2 个 release 的兼容期。
+# Hyprland 0.55 起官方配置格式为 Lua（$XDG_CONFIG_HOME/hypr/hyprland.lua）：
+# 该文件存在时会忽略同目录的 hyprland.conf，hyprlang 只保留 1-2 个 release 的
+# 兼容期。
 # Home Manager release-26.05 的 hyprland 模块原生支持 configType = "lua"：
 #   - 生成 $XDG_CONFIG_HOME/hypr/hyprland.lua
 #   - 生成 $XDG_CONFIG_HOME/hypr/.luarc.json（指向包的 Lua stubs，便于编辑器补全）
@@ -16,8 +17,8 @@
 #   _var            → 生成 Lua 局部变量，而非函数调用
 #   mkLuaInline     → 原样输出 Lua 表达式
 #
-# 系统级配置（安装包、桌面会话）在 modules/desktops/hyprland.nix
-# 通过 programs.hyprland.enable = true 管理
+# 系统级配置（安装包、桌面会话）在 modules/desktops/hyprland.nix，
+# 通过 programs.hyprland.enable = true 管理。
 { pkgs, lib, osConfig, config, ... }:
 
 let
@@ -39,8 +40,9 @@ let
 
   hyprCfg = config.hyprland;
 
-  # 输入法自启参数：与 NixOS 层 i18n.inputMethod 同源，逻辑与 home/common/niri.nix 一致。
-  # Hyprland 不跑 XDG autostart，没有这条 fcitx5 不会起来（Wayland 原生应用里 Ctrl+Space 无效）。
+  # 输入法自启参数：与 NixOS 层 i18n.inputMethod 同源，逻辑同 home/common/niri.nix。
+  # Hyprland 不跑 XDG autostart，缺了这一条 fcitx5 不会启动（Wayland 原生应用里
+  # Ctrl+Space 无效）。
   imeArgs =
     if osConfig.i18n.inputMethod.enable && osConfig.i18n.inputMethod.type == "fcitx5" then
       [ "fcitx5" "-d" ]
@@ -54,7 +56,7 @@ let
     else
       "${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent";
 
-  # 会话启动项（等价于 niri 生成器里的 spawn-at-startup）：polkit 代理 + 输入法
+  # 会话启动项（对应 niri 生成器里的 spawn-at-startup）：polkit 代理 + 输入法
   startupCmds =
     lib.optional (hyprCfg.polkitAgent != null) hyprCfg.polkitAgent
     ++ lib.optional (imeArgs != null) (lib.concatStringsSep " " imeArgs);
@@ -137,14 +139,14 @@ in
     # Hyprland 0.55+ 官方配置格式
     configType = "lua";
 
-    # 桌面 Shell 不再在这里 exec：noctalia / dms 都由各自的 systemd user
-    # service 托管（graphical-session.target），两条启动路径同时存在会拉起两个实例。
-    # 需要 exec 的只有 polkit 认证代理与 fcitx5 —— 见 settings.on（文件末尾）。
+    # 桌面 Shell 不在此处 exec：noctalia / dms 都由各自的 systemd 用户服务
+    # 托管（graphical-session.target），两条启动路径并存会拉起两个实例。
+    # 需要 exec 的只有 polkit 认证代理与 fcitx5，见文件末尾的 settings.on。
 
     settings = {
       # ── 全局配置（一次 hl.config({...}) 调用）──────────────────────────────
-      # 注意：theme-hyprland.nix 会向同一 attrset 追加 general.col / decoration，
-      #       Home Manager 会自动做深层 attrset 合并，此处无需（也不应）重复声明。
+      # theme-hyprland.nix 会向同一 attrset 追加 general.col / decoration；
+      # Home Manager 会自动做深层 attrset 合并，此处无需（也不应）重复声明。
       config = {
         general = {
           layout = "master";
@@ -157,7 +159,7 @@ in
         input = {
           # 键盘布局不在本文件定义：唯一来源是 services.xserver.xkb
           # （modules/desktops/desktop.nix）。Hyprland 不读 XKB_DEFAULT_* 环境变量，
-          # 所以这里从 osConfig 引用同一组值，避免出现第二份定义。
+          # 所以这里直接引用 osConfig 里的同一组值，避免出现第二份定义。
           kb_layout = osConfig.services.xserver.xkb.layout;
           kb_variant = osConfig.services.xserver.xkb.variant;
           kb_options = osConfig.services.xserver.xkb.options;
@@ -276,7 +278,7 @@ in
     }
     # ── 会话自启（hyprland.start 回调 ≈ hyprlang 的 exec-once）
     # 只放 polkit 认证代理与输入法：桌面 Shell 仍由各自的 systemd 用户服务托管，
-    # 这里再 exec 一次会起两个实例。
+    # 这里再次 exec 会拉起两个实例。
     // lib.optionalAttrs (startupCmds != [ ]) {
       on._args = [
         "hyprland.start"

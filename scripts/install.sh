@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Author: Silas Zhang (2026)
 # shellcheck shell=bash
-# NixOS compatibility: /usr/bin/env may not exist in installer environment
+# NixOS 兼容性：安装环境中可能没有 /usr/bin/env，不能只依赖 shebang 定位 bash
 if [ -z "$BASH_VERSION" ]; then
     if [ -x /run/current-system/sw/bin/bash ]; then
         exec /run/current-system/sw/bin/bash "$0" "$@"
@@ -18,32 +18,35 @@ fi
 set -e
 
 # =============================================
-# install.sh 设计契约（重要，修改脚本前请读）
+# install.sh 设计契约（修改本脚本前请先读）
 # =============================================
 #
 # 1. 本脚本是仓库"新主机生成"的**唯一实现**。
-#    - 内联拼接生成 hosts/<hostname>/configuration.nix + home/hosts/<hostname>.nix
-#    - GPU 自动检测、类型差异（desktop/laptop/server 的 import / powerManagement / desktop 块）
-#      全部硬编码在本脚本里。仓库 templates/host-template/configuration.nix
-#      只是**纯参考文档**（给手动新建主机的用户看），本脚本不读它、不依赖它。
-#    - 如果某天你改了类型差异的逻辑，必须**同时手动同步** templates/host-template/
-#      configuration.nix 的注释块——否则模板会过时误导手动用户。
+#    - 通过内联拼接生成 hosts/<hostname>/configuration.nix 与
+#      home/hosts/<hostname>.nix
+#    - GPU 自动检测与类型差异（desktop/laptop/server 的 import /
+#      powerManagement / desktop 块）全部硬编码在本脚本中。仓库里的
+#      templates/host-template/configuration.nix 只是**纯参考文档**
+#      （供手动新建主机的用户阅读），本脚本既不读取也不依赖它。
+#    - 一旦改动类型差异逻辑，必须**同时手动同步** templates/host-template/
+#      configuration.nix 的注释块，否则模板会过时并误导手动新建主机的用户。
 #
 # 2. 本脚本**绝不修改已跟踪文件**。
 #    - 只写 hosts/$HOSTNAME/configuration.nix（新建目录）
 #    - 只写 home/hosts/$HOSTNAME.nix（新建文件）
-#    - 绝不 sed/flock/git checkout 已跟踪文件（flake.nix / hosts/common / home/common / modules 等）
-#    - flake.nix 通过 builtins.readDir ./hosts 自动发现新主机——零改动
+#    - 不对已跟踪文件（flake.nix / hosts/common / home/common / modules 等）
+#      执行 sed / flock / git checkout
+#    - flake.nix 通过 builtins.readDir ./hosts 自动发现新主机，无需任何改动
 #
-# 3. git_track 只 add 新生成的两个路径（再加可选的 hardware-configuration.nix）。
-#    不 `git add .`，不 add flake.nix。
+# 3. git_track 只 add 新生成的两个路径（外加可选的
+#    hardware-configuration.nix），不调用 `git add .`，也不 add flake.nix。
 # =============================================
 
 # 显式启用 flakes / nix-command
-# 安装介质（ISO）或尚未启用 flakes 的系统，nix.conf 里通常没有这两个实验性特性，
-# 直接执行 nix flake / nixos-install --flake 会报:
+# 安装介质（ISO）或尚未启用 flakes 的系统，nix.conf 里通常不含这两个实验性
+# 特性，直接执行 nix flake / nixos-install --flake 会报:
 #   experimental Nix feature 'nix-command' is disabled
-# 脚本内所有 nix 调用统一走该数组，不依赖目标环境的 nix.conf
+# 脚本内所有 nix 调用统一经由该数组，不依赖目标环境的 nix.conf
 NIX=(nix --extra-experimental-features "nix-command flakes")
 
 RED='\033[0;31m'
@@ -66,13 +69,13 @@ error() {
 
 # ── 弱网加固 + 可选输入覆盖 ─────────────────────────────────────────
 # 1) 放宽下载超时：flake 输入（如 wowtype 的 github tarball）在弱网下
-#    默认 15s 连接超时几乎必然失败，表现为 eval 阶段重试 5 次后报错。
+#    用默认 15s 连接超时几乎必然失败，表现为 eval 阶段重试 5 次后报错。
 NIX+=(--option connect-timeout 60 --option download-attempts 5)
 
 # 2) WOWTYPE_SRC=/path：用本地源码替代 flake input `wowtype`。
-#    flake 输入的缓存键是 narHash —— 用 curl 把 tar.gz 拉到本地，nix 并不认；
-#    只有 --override-input path: 才能让"预下载"真正生效（内网/离线装机常用）。
-#    要求目录是 wowtype 仓库根（含 flake.nix）。
+#    flake 输入以 narHash 为缓存键 —— 用 curl 把 tar.gz 拉到本地，nix 并不认；
+#    只有 --override-input path: 能让"预下载"真正生效（内网/离线装机常用）。
+#    该目录必须是 wowtype 仓库根（含 flake.nix）。
 if [ -n "${WOWTYPE_SRC:-}" ]; then
     if [ ! -f "$WOWTYPE_SRC/flake.nix" ]; then
         error "WOWTYPE_SRC=$WOWTYPE_SRC 不是 wowtype 源码根目录（缺少 flake.nix）"
@@ -218,9 +221,9 @@ info "=========================================="
 echo
 
 # 前置定位：切换到仓库根目录
-# 脚本内所有路径（flake.nix、hosts/、home/、modules/）均相对仓库根目录；
+# 脚本内所有路径（flake.nix、hosts/、home/、modules/）都以仓库根目录为基准；
 # 若在其他目录执行（例如 sudo /path/to/scripts/install.sh），
-# 会把主机配置写到错误位置，并在插入条目时失败，
+# 会把主机配置写到错误位置，并在插入主机条目时失败，
 # 最终表现为 flake does not provide attribute 'nixosConfigurations.<host>'
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null 2>&1 && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
@@ -236,7 +239,7 @@ if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then
 fi
 
 # 共享的主机配置生成实现 —— 模板集中在 scripts/lib/host-config.sh，
-# 中英两个入口共用，避免各自维护一份 configuration.nix 模板造成漂移。
+# 由中英两个入口共用同一份，避免各自维护 configuration.nix 模板造成漂移。
 HOST_CONFIG_LIB="$SCRIPT_DIR/lib/host-config.sh"
 [ -f "$HOST_CONFIG_LIB" ] || error "缺少共享库: $HOST_CONFIG_LIB"
 # shellcheck source=lib/host-config.sh
@@ -249,9 +252,10 @@ if [ "$NON_INTERACTIVE" = "true" ]; then
     [ -n "$FLAKE_NAME" ] || FLAKE_NAME="$HOSTNAME"
     [ -n "$GIT_USERNAME" ] || GIT_USERNAME="$USERNAME"
     [ -n "$GIT_EMAIL" ] || GIT_EMAIL="$USERNAME@example.com"
-    # 预置主机（如 demo）仓库已写好 desktop.windowManager/shell，
+    # 预置主机（如 demo）的 desktop.windowManager/shell 已在仓库里写好；
     # -y 模式下 SKIP_CONFIG_GEN=true，HOST_TYPE_NAME/WM/SHELL/POLKIT 不会被用到，
-    # 无需强制通过 CLI 传递；若用户显式传了 -T/-W/-S 则仍会被使用（-f 覆盖场景）
+    # 因此无需强制通过 CLI 传入；用户显式传了 -T/-W/-S 时，这些值仍会被采用
+    # （-f 覆盖场景）。
     if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ]; then
         [ -n "$HOST_TYPE_NAME" ] || HOST_TYPE_NAME="desktop"
         [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
@@ -277,9 +281,9 @@ if [ -z "$USERNAME" ]; then
     fi
 fi
 
-# Linux 用户名规则（放宽，允许大写）: 字母/数字/下划线/连字符，首字符必须是字母或下划线
+# Linux 用户名规则（已放宽，允许大写）: 字母/数字/下划线/连字符，首字符必须是字母或下划线
 # NixOS 26.05 用 Perl 脚本 update-users-groups.pl 直接写 /etc/passwd，
-# 不走 useradd / adduser 二进制的 USER_REGEX 限制，所以大写用户名可以正常工作
+# 不走 useradd / adduser 二进制里的 USER_REGEX 限制，因此大写用户名同样可用
 if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
     error "用户名 '$USERNAME' 只能包含字母、数字、下划线和连字符，且首字符必须是字母或下划线"
 fi
@@ -291,16 +295,16 @@ if [ -z "$HOSTNAME" ]; then
     fi
 fi
 
-# 主机名校验（放宽 RFC 952，允许大写字母: 内核和 hostnamectl 实际接受大写 hostname）
+# 主机名校验（放宽 RFC 952，允许大写字母: 内核与 hostnamectl 都接受大写 hostname）
 if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
     error "主机名 '$HOSTNAME' 只能包含字母、数字和连字符"
 fi
 
 # 判断是新建主机还是更新现有主机
 # - 新建: hosts/$HOSTNAME/configuration.nix 不存在 → 密码必须设置（空密码 = 无法登录）
-# - 更新: 文件已存在（用户在已有系统上跑 install.sh 做配置升级）→ 密码可选
-#         NixOS nixos-rebuild 不会覆盖 /etc/shadow 中已存在的密码字段
-# - 预置: 文件已存在且包含 password = "..." 非空 → 沿用预置密码，跳过交互
+# - 更新: 文件已存在（用户在已有系统上执行 install.sh 做配置升级）→ 密码可选；
+#         nixos-rebuild 不会覆盖 /etc/shadow 中已存在的密码字段
+# - 预置: 文件已存在且含非空的 password = "..." → 沿用预置密码，跳过交互
 HOST_EXISTS=0
 if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
     HOST_EXISTS=1
@@ -317,10 +321,11 @@ if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
     PREBUILT_HOST="true"
 fi
 
-# 检测目标主机 configuration.nix 是否有预置密码（非 null、非空）
-# 契约：找到 → 输出密码并返回 0；未找到（文件不存在 / 无 password 行 / password=null）
-#       → 不输出并返回 1。调用方只能依赖返回码，绝不能把「空输出」当成「有预置密码」：
-#       否则新建主机会被误判成预置主机，跳过必填密码，最终写出 password = null。
+# 检测目标主机 configuration.nix 是否带预置密码（非 null、非空）
+# 契约：找到 → 输出密码并返回 0；未找到（文件不存在 / 无 password 行 /
+#       password = null）→ 不输出并返回 1。调用方只能依赖返回码，绝不能把
+#       「空输出」当成「有预置密码」：否则新建主机会被误判为预置主机，
+#       跳过必填密码，最终写出 password = null。
 detect_preset_password() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
     [ -f "$cfg" ] || return 1
@@ -335,8 +340,8 @@ detect_preset_password() {
 
 # 初始登录密码
 # 优先级：命令行 -Q > 预置密码（hosts/$HOSTNAME/configuration.nix）> 交互提示
-# - 新建主机: 密码为空 → error（install.sh 负责生成配置 + nixos-install 写入 shadow，
-#   空密码会导致 SDDM/tty 全部无法登录）
+# - 新建主机: 密码为空 → error（install.sh 负责生成配置并交给 nixos-install
+#   写入 shadow，空密码会导致 SDDM/tty 全部无法登录）
 # - 更新主机: 密码为空 → 配置里写 password = null（NixOS rebuild 不碰 shadow）
 # - 预置主机: 检测到 password = "xxx"（非 null 非空）→ 自动沿用，跳过交互
 if [ -z "$INITIAL_PASSWORD" ]; then
@@ -382,8 +387,8 @@ if [ -z "$FLAKE_NAME" ]; then
     fi
 fi
 
-# Flake 配置名校验: 作为 nixosConfigurations 的子键，首字符必须是字母/数字/下划线/连字符，
-# 后续只能是字母/数字/下划线/连字符（允许大写，nix 属性名完全支持大写）
+# Flake 配置名校验: 作为 nixosConfigurations 的子键，首字符只能是字母或数字，
+# 后续字符只能是字母/数字/下划线/连字符（允许大写，nix 属性名完全支持大写）
 if ! [[ "$FLAKE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
     error "Flake 配置名 '$FLAKE_NAME' 只能包含字母、数字、下划线和连字符，且首字符不能是连字符"
 fi
@@ -565,7 +570,7 @@ USERNAME_ESC=$(_escape_nix "$USERNAME")
 GIT_USERNAME_ESC=$(_escape_nix "$GIT_USERNAME")
 GIT_EMAIL_ESC=$(_escape_nix "$GIT_EMAIL")
 
-# 密码需要转义双引号和反斜杠，因为在 Nix 字符串字面量里用双引号包裹
+# 密码需额外转义双引号与反斜杠：该值在 Nix 字符串字面量里由双引号包裹
 _escape_nix_string() {
     local s=$1
     s=${s//\\/\\\\}   # \ → \\
@@ -618,17 +623,17 @@ echo "------------------------------------------"
 
 # =============================================
 # Patch 预置主机的 desktop 配置
-# 场景：仓库已有 hosts/$HOSTNAME/configuration.nix（如 demo），
-# 但用户显式通过 CLI 传了 -W/-S/-P 想改桌面组合。
-# 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false 等精简配置），
-# 只 patch windowManager / shell / polkitAgent 这几个字段。
+# 场景：仓库已有 hosts/$HOSTNAME/configuration.nix（如 demo），而用户显式通过
+# CLI 传了 -W/-S/-P 想改桌面组合。
+# 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false
+# 等精简配置），只 patch windowManager / shell / polkitAgent 这几个字段。
 #
 # 兼容两种 Nix 写法:
 #   格式 A（demo 用）: desktop.windowManager = "niri";   ← 行级 . 访问
 #   格式 B（install.sh 生成）: desktop = { windowManager = "..."; shell = "..."; };  ← 块级
 #
-# 安全保障: windowManager 仅 hyprland/niri，shell 仅 dms/noctalia，polkitAgent 仅 kde/hyprland，
-# 这些值不含 sed 特殊字符（/ & 换行）。
+# 安全保障: windowManager 仅 hyprland/niri，shell 仅 dms/noctalia，
+# polkitAgent 仅 kde/hyprland，这些值都不含 sed 特殊字符（/ & 换行）。
 # =============================================
 patch_desktop_options() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
@@ -675,7 +680,7 @@ patch_desktop_options() {
 # =============================================
 # 创建主机配置目录
 # 关键语义:
-#   默认主机目录已存在 → 保留现有配置（比如仓库里预装的 demo 精简版）
+#   默认行为：主机目录已存在 → 保留现有配置（例如仓库预装的 demo 精简版）
 #   只有显式传 -f/--force 才会覆盖重写
 #   -y 非交互模式下也遵循这个默认（安全优先）
 # =============================================
@@ -710,9 +715,10 @@ else
 fi
 
 # 已有配置不会被重写（SKIP_CONFIG_GEN=true）→ 本次指定的密码没有落点，必须显式拒绝。
-# 静默丢弃的后果是 shadow 里没有密码，装完账号被锁成 "!"（登录不了），且安装阶段毫无提示。
-# 唯一放行：配置里的预置密码与本次密码一致（demo 等预置主机）。
-# 选择报错而不是替用户写进已有配置：本脚本的契约是「绝不修改已跟踪文件」，
+# 静默丢弃的后果是 shadow 里没有密码，装完账号被锁成 "!"（无法登录），
+# 且安装阶段毫无提示。
+# 唯一放行条件：配置中的预置密码与本次密码一致（demo 等预置主机）。
+# 这里选择报错而不是替用户写进已有配置：本脚本的契约是「绝不修改已跟踪文件」，
 # 且配置有行级/块级两种写法，sed 插入容易静默错位。
 if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     EXISTING_PASSWORD="$(detect_preset_password || true)"
@@ -785,7 +791,7 @@ fi
 #
 # ── 为什么这里必须 timeout + </dev/null（实机踩过：会无限阻塞）───────────
 # 1. 首次求值要先把 flake 输入（github:nixpkgs / github:home-manager）拉到本地。
-#    setup-disk.sh 是「刚 clone 完仓库就调本脚本」，此时 nix 从未拉过这些输入；
+#    setup-disk.sh 在刚 clone 完仓库时就调用本脚本，此时 nix 从未拉取过这些输入；
 #    国内访问 github 不通时会卡在 TCP 重试上，表现就是「一直不动」。
 #    → timeout 给等待设上限，超时按「跳过」处理，绝不让装机死在这里。
 # 2. flake.nix 里有 nixConfig.substituters。以非 trusted user 求值时，nix 会在
