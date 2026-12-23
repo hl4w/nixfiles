@@ -1,6 +1,6 @@
 # Demo 精简版主机测试指南
 
-仓库预置了 **demo** 精简版主机（SDDM + Niri + Noctalia Shell；中文输入采用最小档的 fcitx5 pinyin，不含开发工具包、Docker 与壁纸取色链路，适合在虚拟机中快速体验）。磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读取 DMI 与 `/dev` 设备路径，自动选择匹配的磁盘模块。
+仓库预置了 **demo** 精简版主机（SDDM + Niri + Noctalia Shell；中文输入采用最小档的 fcitx5 pinyin，不含开发工具包、Docker、壁纸取色链路、系统固件、完整字体集与本地文档，适合在虚拟机中快速体验）。磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读取 DMI 与 `/dev` 设备路径，自动选择匹配的磁盘模块。
 
 ## 可直接运行的 Hypervisor
 

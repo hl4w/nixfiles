@@ -15,11 +15,17 @@
 #   - desktop.wallpaperColor.enable = false
 #       → 跳过 pywal + imagemagick + python3 取色链路（Noctalia 自带取色）
 #   - apps.nix / dev-lsp.nix / editor.nix 未 import
-#       → 无 firefox / neovim / 编译器 / LSP
+#       → 无 GUI 应用全集 / 编译器 / LSP
 #   - virtualisation.docker.enable = false → 不启 Docker daemon
 #   - desktop.noctalia.{enableBluetooth,enablePowerManagement} = false
 #       → VM 没有蓝牙适配器和电池，避免 blueman / upower / power-profiles-daemon 空转
-#   - home.packages 精简为 foot + rofi + nemo
+#   - hardware.enableRedistributableFirmware = false
+#       → 不装 linux-firmware（VM 用 virtio/vmwgfx，不需要真实硬件固件）
+#   - fonts.minimal = true
+#       → 只装 Noto CJK 无衬线 + Emoji + Nerd Font，跳过衬线 / 思源 / 文泉驿 / 多款编程字体
+#   - documentation.enable = false
+#       → 不装 man 页与 NixOS 手册，关闭 command-not-found 数据库
+#   - home.packages 精简为 rofi + nemo + firefox + neovim
 #
 # 体验者升级到正式主机时：install.sh 生成的配置默认 inputMethodEngine = "wowtype"，
 # devTools / wallpaperColor 全开，Docker 按需显式 true
@@ -89,6 +95,13 @@
   # Demo 精简开关（见文件头说明）
   devTools.enable = false;                  # 系统级 nil / nixpkgs-fmt / highlight
   desktop.wallpaperColor.enable = false;    # pywal + imagemagick + python3 取色链路
+
+  # Demo 第 1 档精简（VM 适配，几乎不损桌面体验）
+  hardware.enableRedistributableFirmware = lib.mkForce false;  # VM 不加载真实硬件固件，去掉 linux-firmware
+  fonts.minimal = true;                                        # 只装 Noto CJK 无衬线 + Emoji + Nerd Font
+  documentation.enable = false;                                # 不装 man 页与 NixOS 手册
+  documentation.nixos.enable = false;
+  programs.command-not-found.enable = false;                   # 不建 command-not-found 数据库
 
   # Demo 组合: Niri + Noctalia Shell
   desktop.windowManager = "niri";
