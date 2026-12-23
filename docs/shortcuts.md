@@ -2,15 +2,15 @@
 
 **Version: v0.1.1**
 
-本文档详细说明 Hyprland 和 Niri 窗口管理器的快捷键配置，与 `home/common/hyprland.nix` / `home/common/niri.nix` 中的实际配置一一对应。两个窗口管理器默认提供 5 个工作区。
+本文档说明 Hyprland 与 Niri 窗口管理器的快捷键配置，与 `home/common/hyprland.nix` / `home/common/niri.nix` 中的实际配置逐项对应。两个窗口管理器默认均提供 5 个工作区。
 
-> Hyprland 0.55 起配置格式为 **Lua**（Home Manager `configType = "lua"`，生成 `~/.config/hypr/hyprland.lua`），下表「Hyprland 命令」列对应 Lua dispatcher `hl.dsp.*`。
+> 自 Hyprland 0.55 起，配置格式为 **Lua**（Home Manager `configType = "lua"`，生成 `~/.config/hypr/hyprland.lua`）；下表的「Hyprland 命令」列对应 Lua dispatcher `hl.dsp.*`。
 
 ---
 
 ## Hyprland 快捷键
 
-**配置摘要**：Lua 配置格式；master 布局，gaps 5/10（内/外），边框 2px，圆角 12px，模糊与阴影启用；动画启用（windows / fade / workspaces，速度 7）；XWayland 启用。
+**配置摘要**：Lua 配置格式；master 布局，gaps 5/10（内 / 外），边框 2px，圆角 12px，启用模糊与阴影；动画启用（windows / fade / workspaces，速度 7）；XWayland 启用。
 
 ### 基础操作
 
@@ -37,10 +37,10 @@
 
 | 快捷键 | 功能 | Lua dispatcher |
 |--------|------|----------------|
-| `Super + Shift + H` | 向左缩窄 | `hl.dsp.window.resize({ x = -10, y = 0, relative = true })` |
-| `Super + Shift + J` | 向下加高 | `hl.dsp.window.resize({ x = 0, y = 10, relative = true })` |
-| `Super + Shift + K` | 向上缩矮 | `hl.dsp.window.resize({ x = 0, y = -10, relative = true })` |
-| `Super + Shift + L` | 向右加宽 | `hl.dsp.window.resize({ x = 10, y = 0, relative = true })` |
+| `Super + Shift + H` | 向左缩窄宽度 | `hl.dsp.window.resize({ x = -10, y = 0, relative = true })` |
+| `Super + Shift + J` | 向下增加高度 | `hl.dsp.window.resize({ x = 0, y = 10, relative = true })` |
+| `Super + Shift + K` | 向上缩窄高度 | `hl.dsp.window.resize({ x = 0, y = -10, relative = true })` |
+| `Super + Shift + L` | 向右增加宽度 | `hl.dsp.window.resize({ x = 10, y = 0, relative = true })` |
 
 ### 工作区操作（共 5 个）
 
@@ -71,9 +71,9 @@
 
 ## Niri 快捷键
 
-**配置摘要**：gaps 8px，focus-ring + border 各 1px（active = `desktop.accentHex`，inactive = `desktop.inactiveHex`），窗口圆角 12px（`niri.cornerRadius`，0 = 直角）。Niri 是可滚动平铺窗口管理器，不内置 workspace bar（用外部 waybar/ags）。
+**配置摘要**：gaps 8px；focus-ring 与 border 各 1px（active = `desktop.accentHex`，inactive = `desktop.inactiveHex`）；窗口圆角 12px（`niri.cornerRadius`，0 = 直角）。Niri 是可滚动平铺窗口管理器，不内置工作区栏（workspace bar），需配合外部 waybar / ags 使用。
 
-> 注意：Niri 没有 reload keybind，修改配置后需要 **登出 SDDM → 重新登录**。
+> Niri 没有 reload 快捷键，修改配置后需**登出 SDDM 再重新登录**。
 
 ### 基础操作
 
@@ -138,16 +138,16 @@
 
 ### Super 键
 
-本配置中 `Super` 键指 **Windows 键**；macOS 键盘上对应 **Command 键**。
+本配置中 `Super` 键指 **Windows 键**；在 macOS 键盘上对应 **Command 键**。
 
 ### 键盘布局
 
-- Hyprland XKB 布局设为 `us`（`settings.config.input.kb_layout = "us"`），中文输入由 Fcitx5 处理，无需单独的 CN 布局
+- Hyprland 的 XKB 布局设为 `us`（`settings.config.input.kb_layout = "us"`）；中文输入由 Fcitx5 处理，无需单独的 CN 布局
 - `Alt + Shift` 保留为布局切换组合键（`kb_options = "grp:alt_shift_toggle"`）
 
 ### 浮动窗口规则
 
-以下应用默认以浮动模式打开（Hyprland `settings.window_rule`，按 `match.class` 正则匹配）：
+下面列出默认以浮动模式打开的应用（Hyprland `settings.window_rule`，按 `match.class` 正则匹配）：
 
 | 应用 | class 正则 |
 |------|-----------|
@@ -157,24 +157,24 @@
 | Rofi | `rofi` |
 | Nemo 文件管理器 | `nemo` |
 
-合并后的规则为一条：`match.class = "^(foot|kitty|alacritty|rofi|nemo)$"`、`float = true`。
+合并后为一条规则：`match.class = "^(foot|kitty|alacritty|rofi|nemo)$"`、`float = true`。
 
 ### Rofi 启动器
 
 - **配置文件**：`home/common/rofi/config.rasi`（声明式写入 `~/.config/rofi/config.rasi`，模块为 `home/common/rofi.nix`）
-- **外观**：Catppuccin Mocha 配色，900px 宽、10px 圆角、2px 强调色边框，横向双栏（左侧输入框 + 模式切换，右侧列表 8 行），鼠标悬停即选中
-- **背景**：自动使用当前壁纸的**模糊版**——`~/.cache/blurred_wallpaper.png`（缩放 75% + `blur 50x30`，参考 gitea-nixfiles25 的 `wallpaper.sh`），文件路径写入 `~/.cache/current_wallpaper.rasi` 的 `@current-image`，由 `pywal.service`（登录时）和 `wallpaper-watcher.service`（壁纸变更时）生成；`magick` 不可用或处理失败时退回未模糊的原图，文件不存在时由 `rofi.nix` 的 activation 写入 `current-image: none` 兜底，避免 rofi 报 `Failed to import`
-- **遮罩**：壁纸铺在 window 层，mainbox 叠加 `rgba(30, 30, 46, 0.72)`、输入框与模式按钮叠加 `rgba(24, 24, 37, 0.85)` 的半透明色，兼顾壁纸观感与文字可读性
+- **外观**：Catppuccin Mocha 配色，900px 宽、10px 圆角、2px 强调色边框，横向双栏（左侧输入框与模式切换，右侧列表 8 行），鼠标悬停即选中
+- **背景**：自动使用当前壁纸的**模糊版** `~/.cache/blurred_wallpaper.png`（缩放 75% + `blur 50x30`，参考 gitea-nixfiles25 的 `wallpaper.sh`）；该路径由 `pywal.service`（登录时）与 `wallpaper-watcher.service`（壁纸变更时）写入 `~/.cache/current_wallpaper.rasi` 的 `@current-image`。`magick` 不可用或处理失败时退回未模糊的原图；文件缺失时由 `rofi.nix` 的 activation 写入 `current-image: none` 兜底，避免 rofi 报 `Failed to import`
+- **遮罩**：壁纸铺在 window 层，mainbox 叠加 `rgba(30, 30, 46, 0.72)`，输入框与模式按钮叠加 `rgba(24, 24, 37, 0.85)`，在保留壁纸观感的同时保证文字可读
 - **模组**：`drun`（桌面应用，显示 Papirus-Dark 图标）、`run`（执行命令）
-- **电源菜单**：`powermenu` 脚本（`home/common/rofi.nix` 内 `writeShellScriptBin` 生成），用 `rofi -dmenu` 提供「注销 / 重启 / 关机」。rofi 没有内置 `powermenu` mode，`rofi -show powermenu` 会报 *Mode powermenu is not found*
+- **电源菜单**：`powermenu` 脚本（由 `home/common/rofi.nix` 内的 `writeShellScriptBin` 生成）通过 `rofi -dmenu` 提供「注销 / 重启 / 关机」。rofi 没有内置的 `powermenu` 模式，执行 `rofi -show powermenu` 会报 *Mode powermenu is not found*
 
 ### 自定义快捷键
 
-如需修改快捷键，编辑对应窗口管理器的配置文件：
+如需修改快捷键，请编辑对应窗口管理器的配置文件：
 
 - **Hyprland**：`home/common/hyprland.nix`（`settings.bind` / `settings.window_rule` / `settings.config`，Lua 格式），系统级启用位于 `modules/desktops/hyprland.nix`
 - **Niri**：`home/common/niri.nix`（`xdg.configFile."niri/config.kdl"` 中的 `binds` 块），系统级启用位于 `modules/desktops/niri.nix`
 
-Hyprland 键位语法为修饰键之间用 `" + "` 连接（如 `"SUPER + SHIFT + Q"`），合法修饰键为 `SHIFT` / `CTRL` / `ALT` / `SUPER` / `MOD1`–`MOD5`。
+Hyprland 的键位语法用 `" + "` 连接各修饰键（如 `"SUPER + SHIFT + Q"`），合法修饰键为 `SHIFT` / `CTRL` / `ALT` / `SUPER` / `MOD1`–`MOD5`。
 
-修改后执行 `sudo nixos-rebuild switch --flake .#<hostname>` 生效（Home Manager 作为 NixOS 模块运行，用户配置随系统重建一并激活）。
+修改后执行 `sudo nixos-rebuild switch --flake .#<hostname>` 生效（Home Manager 以 NixOS 模块方式运行，用户配置随系统重建一并激活）。

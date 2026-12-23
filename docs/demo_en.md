@@ -1,31 +1,31 @@
 # Demo Slim Host Test Guide
 
-The repo ships a **demo** slim preset (Niri + SDDM + Noctalia Shell; Chinese input via the minimal fcitx5 pinyin tier, no dev toolchain / Docker / wallpaper-color chain — ideal for quick VM test drives). Disk layout is auto-detected at Nix eval time by `modules/hardware/disk-auto.nix` — reads DMI + `/dev` paths and picks the right disk module.
+The repo ships a **demo** slim preset (Niri + SDDM + Noctalia Shell; Chinese input uses the minimal fcitx5 pinyin tier, with no development toolchain, Docker, or wallpaper color-extraction chain — ideal for a quick VM trial). `modules/hardware/disk-auto.nix` **auto-detects the hypervisor at evaluation time**: it reads the DMI data and `/dev` device paths, then selects the matching disk module.
 
 ## Supported Hypervisors
 
 | Hypervisor | Disk Controller | Auto-selected module | Device path | Notes |
 |------------|-----------------|----------------------|-------------|-------|
-| **VMware Workstation/ESXi** | SATA (vmw_pvscsi) | `disk-sata.nix` | `/dev/sda*` | VMware default; enable "Accelerate 3D graphics" |
-| **VMware NVMe** | NVMe (vmware-nvme) | `disk-vmware-nvme.nix` | `/dev/nvme0n1p*` | Manually add NVMe controller in VM settings |
-| **VirtualBox** | SATA (AHCI) | `disk-sata.nix` | `/dev/sda*` | Default SATA; Guest Additions included (time sync, clipboard, auto-resize) |
-| **QEMU / KVM** | virtio-blk (default) | `disk-qemu.nix` | `/dev/vda*` | qemu-system-x86_64 defaults to virtio |
-| **Proxmox VE** | virtio-blk | `disk-qemu.nix` | `/dev/vda*` | Same as QEMU/KVM |
+| **VMware Workstation/ESXi** | SATA (vmw_pvscsi) | `disk-sata.nix` | `/dev/sda*` | VMware default; requires "Accelerate 3D graphics" |
+| **VMware NVMe** | NVMe (vmware-nvme) | `disk-vmware-nvme.nix` | `/dev/nvme0n1p*` | Requires manually adding an NVMe controller in the VM settings |
+| **VirtualBox** | SATA (AHCI) | `disk-sata.nix` | `/dev/sda*` | SATA by default; Guest Additions included, providing time sync, clipboard sharing, and automatic resolution adjustment |
+| **QEMU / KVM** | virtio-blk (default) | `disk-qemu.nix` | `/dev/vda*` | qemu-system-x86_64 uses virtio by default |
+| **Proxmox VE** | virtio-blk | `disk-qemu.nix` | `/dev/vda*` | Same as QEMU / KVM |
 
 ## Unsupported Scenarios
 
-Do **not** use the demo preset directly for these — run `sudo nixos-generate-config --show-hardware-config` to generate a machine-specific `hardware-configuration.nix`:
+Do **not** deploy the demo preset directly in the following cases — run `sudo nixos-generate-config --show-hardware-config` first to generate a machine-specific `hardware-configuration.nix` (this overrides the `fileSystems` set by disk-auto.nix):
 
-- **Hyper-V / Xen / bhyve** (disk controller not in the detection matrix)
-- **Bare metal** (even if detection happens to guess correctly, use nixos-generate-config for proper UUIDs and partition tables)
-- **LVM / LUKS / custom partition tables** (demo is fixed GPT + EFI + root + swap)
+- **Hyper-V / Xen / bhyve** (disk controller outside the detection matrix)
+- **Bare metal** (even when detection happens to hit the right device path, use nixos-generate-config to obtain the correct UUIDs and partition table)
+- **LVM / LUKS / custom partition tables** (demo is fixed to GPT + EFI + root + swap)
 - **ARM / aarch64 / RISC-V** (demo compiles for x86_64 only)
 
 ---
 
 ## Install Script Behavior Matrix
 
-demo is a repo-prebuilt host — `hosts/demo/configuration.nix` already sets `desktop.windowManager = "niri"`, `desktop.shell = "noctalia"`, and `password = "demo"`. Both `setup-disk.sh` and `install.sh` have special handling for prebuilt hosts; behavior varies by CLI flags:
+demo is a repo-prebuilt host: `hosts/demo/configuration.nix` already sets `desktop.windowManager = "niri"`, `desktop.shell = "noctalia"`, and `password = "demo"`. `setup-disk.sh` and `install.sh` both handle prebuilt hosts specially, and their behavior depends on the flags you pass:
 
 | Command example | Interactive prompts | Final desktop combo | Other demo slimming (enableInputMethod=false / docker=false, etc.) |
 |----------------|--------------------|---------------------|---|
@@ -40,13 +40,13 @@ demo is a repo-prebuilt host — `hosts/demo/configuration.nix` already sets `de
 
 ### Core Logic
 
-1. **setup-disk.sh**: after cloning the repo, checks whether `hosts/$TARGET_HOSTNAME/configuration.nix` exists → exists AND user did not pass `-T/-W/-S` → skip desktop prompts
-2. **install.sh**: detects prebuilt host + user passed `-W/-S/-P` → calls `patch_desktop_options()` which sed-patches desktop fields in-place instead of doing a full rewrite
-3. **Safety escape hatch**: `-f / --force` → full rewrite path, demo slimming lost (intentional: force = you know what you're doing)
+1. **setup-disk.sh**: after cloning the repo it checks whether `hosts/$TARGET_HOSTNAME/configuration.nix` exists; if it does and the user did not pass `-T`, `-W`, or `-S`, the desktop prompts are skipped
+2. **install.sh**: when a prebuilt host is detected and the user explicitly passed `-W/-S/-P`, it calls `patch_desktop_options()` to sed-patch the desktop fields in `configuration.nix` instead of performing a full rewrite
+3. **Safety escape hatch**: `-f / --force` takes the full rewrite path and drops the demo slimming (intentional: force means you explicitly opt into a rewrite)
 
 ### Both Nix styles supported
 
-The patch function handles both the dot-style demo uses and the block-style install.sh generates:
+The patch function handles both the per-line style demo uses and the block style install.sh generates:
 
 ```nix
 # Style A (demo uses this)
@@ -66,12 +66,12 @@ desktop = {
 
 ## VirtualBox — Fastest path, works on Windows/macOS/Linux
 
-Create VM (VirtualBox 7.x):
+Create the VM on the host (VirtualBox 7.x):
 
 1. Type `Linux`, version `Other Linux (64-bit)`, RAM ≥ 4G, CPU ≥ 2
-2. **Keep default SATA (AHCI) disk controller** — do not switch to virtio-scsi or NVMe
-3. VDI disk ≥ 20G (dynamically expandable)
-4. System → Firmware → **EFI** (demo uses systemd-boot, BIOS won't boot)
+2. **Keep the default SATA (AHCI) disk controller** — do not switch to virtio-scsi or NVMe
+3. VDI disk ≥ 20G (dynamically allocated is fine)
+4. System → Firmware → **EFI** (demo uses the systemd-boot EFI loader; BIOS will not boot)
 5. Display → Graphics controller **VMSVGA**, 64MB+ VRAM, enable **3D acceleration** (Hyprland requires it)
 6. Storage → Attach NixOS ISO to SATA controller, boot install
 
@@ -97,19 +97,19 @@ lsmod | grep vbox        # vboxvideo / vboxguest / vboxsf
 sudo nixos-rebuild switch --flake .#demo
 ```
 
-**Known limitations:** Bidirectional clipboard must be manually enabled in VirtualBox menu → Input → "Shared Clipboard"; VMSVGA GPU acceleration is weaker than VMware vmwgfx.
+**Known limitations:** Bidirectional clipboard must be enabled manually under VirtualBox menu → Input → "Shared Clipboard"; VMSVGA GPU acceleration is weaker than VMware's vmwgfx.
 
 ---
 
 ## VMware Workstation / ESXi — Best performance, full GPU acceleration for Hyprland
 
-Create VM (VMware Workstation 17.x):
+Create the VM on the host (VMware Workstation 17.x):
 
-1. Typical config → "Installer disc image file" → NixOS ISO
-2. Keep default hardware compatibility (Workstation 17.x), firmware **UEFI** (no BIOS)
+1. Typical configuration → "Installer disc image file" → NixOS ISO
+2. Keep the default hardware compatibility (Workstation 17.x); firmware **UEFI** (no BIOS)
 3. CPU ≥ 2 cores, RAM ≥ 4G, check **"Virtualize Intel VT-x/EPT or AMD-V/RVI"**
-4. Network **NAT**, disk keep default **SCSI (vmw_pvscsi)** → /dev/sda
-5. **Display → check "Accelerate 3D graphics"** (Hyprland mandatory, otherwise llvmpipe soft render)
+4. Network **NAT**, keep the default disk **SCSI (vmw_pvscsi)** → /dev/sda
+5. **Display → check "Accelerate 3D graphics"** (mandatory for Hyprland, otherwise rendering falls back entirely to llvmpipe software rendering)
 6. Disk ≥ 20G
 
 ```bash
@@ -141,13 +141,13 @@ lspci | grep -i vga                 # VMware SVGA II
 sudo nixos-rebuild switch --flake .#demo
 ```
 
-**Known limitations:** VMware NVMe controller requires manually adding a device in VM settings → Hardware → Add Device (not present by default); some enterprise IT environments restrict nested virtualization — ESXi requires VT-x/EPT enabled in BIOS.
+**Known limitations:** The VMware NVMe controller must be added manually under VM settings → Hardware → Add Device (it is not present by default); some enterprise IT environments restrict VT-x nested virtualization, and ESXi requires VT-x/EPT enabled in the BIOS.
 
 ---
 
 ## QEMU / KVM / Proxmox — Lightest, default virtio-blk → /dev/vda*
 
-**QEMU command line (most concise):**
+**QEMU command line (shortest form):**
 
 ```bash
 qemu-system-x86_64 \
@@ -162,7 +162,7 @@ qemu-system-x86_64 \
 
 1. New VM → Local install media → NixOS ISO
 2. RAM ≥ 4G, CPU ≥ 2
-3. **Disk bus VirtIO** (default is fine)
+3. **Disk bus VirtIO** (the default)
 4. GPU **virtio-gpu-pci** (Virgl GPU acceleration)
 5. NIC **virtio-net-pci**, enable EFI (OVMF)
 
@@ -188,4 +188,4 @@ systemctl status qemu-guest-agent   # active (running)
 sudo nixos-rebuild switch --flake .#demo
 ```
 
-**Known limitations:** QEMU command line must specify EFI firmware (`-bios edk2-x86_64-code.fd`), otherwise demo's systemd-boot won't boot; Proxmox VE needs VM settings → BIOS → **OVMF (UEFI)**, SCSI controller → **VirtIO SCSI single**.
+**Known limitations:** The QEMU command line must specify the EFI firmware explicitly (`-bios edk2-x86_64-code.fd`), otherwise demo's systemd-boot will not boot; Proxmox VE requires VM settings → BIOS → **OVMF (UEFI)** and SCSI controller → **VirtIO SCSI single**.

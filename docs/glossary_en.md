@@ -1,6 +1,6 @@
 # Glossary
 
-This glossary defines the canonical terminology used throughout HL4W documentation. All English documents (README_en, `docs/*_en.md`) must follow this table; Chinese documents use the matching terms in [`glossary.md`](glossary.md).
+This glossary defines the canonical terminology used throughout HL4W documentation. All English documents (README_en, `docs/*_en.md`) must follow this table; Chinese documents use the matching terms from [`glossary.md`](glossary.md).
 
 > `docs/CHANGELOG.md` and `docs/CHANGELOG_EN.md` record historical facts and keep their original wording; they are not retrofitted.
 
@@ -9,7 +9,7 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 | Canonical term | Code / identifier | Notes | Avoid |
 |----------------|-------------------|-------|-------|
 | HL4W (Hack Linux for Workflow) | — | Project name; spell out on first use | `Hack Linux`, `hl4w project` |
-| configuration repository | — | What this repository is | config repo, dotfiles repo |
+| configuration repository | — | What this repository is for | config repo, dotfiles repo |
 | NixOS | `nixos-26.05` | Target release; spell out on first use | `26.05 system`, `NixOS 26` |
 | Nix Flakes | `flake.nix`, `flake.lock` | Dependency locking and configuration entry point | `Flakes`, `flake file` (when meaning the entry point) |
 | flake input | `inputs.*` | Flake dependency (nixpkgs, wowtype) | flake dependency, inputs |
@@ -33,7 +33,7 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 | Lua config | `configType = "lua"`, `~/.config/hypr/hyprland.lua` | Hyprland 0.55+ official config format; when present `hyprland.conf` is ignored | lua config file, Lua script (when referring to config) |
 | dispatcher | `hl.dsp.*` (e.g. `hl.dsp.window.close()`) | Function object that performs actions in Hyprland Lua | command, action command |
 | workspace | `hl.dsp.focus({ workspace = N })` | Virtual desktop unit in Hyprland / Niri | desktop (when meaning virtual desktop) |
-| desktop shell | option values `dms`, `noctalia` | Category of panel/shell components | Desktop Shell, shell component |
+| desktop shell | option values `dms`, `noctalia` | Category of panel / shell components | Desktop Shell, shell component |
 | DMS Shell | `dms-shell` (package/command), `programs.dms-shell` (module), `shell-dms.nix` | DankMaterialShell, lightweight desktop shell | DMS-Shell, DMS, dms shell |
 | Noctalia Shell | `noctalia-shell` (v4 package), `shell-noctalia.nix` | Noctalia desktop shell (v4 currently used) | Noctalia-Shell, Noctalia, noctalia shell |
 | polkit agent | `-P/--polkit-agent`, `kde`, `hyprland` | Privilege escalation agent | polkit-agent, polkit helper |
@@ -53,12 +53,12 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 | old generation | `clean.sh -g` | Non-current generation snapshot | old version |
 | placeholder | `youruser`, `Your Name` | Template value awaiting replacement | variable, placeholder field |
 | disk encryption | LUKS2, `cryptsetup` | This project uses a LUKS2 container | hard drive encryption, encrypted disk |
-| logical volume (LV) | `lvcreate`, `root`/`swap` | LVM logical volume (this project creates only an EFI and a data partition; the data partition becomes an LVM VG split into root and swap LVs, and `/home` lives under `/`) | partition (when meaning an LV) |
+| logical volume (LV) | `lvcreate`, `root`/`swap` | LVM logical volume (this project creates only an EFI and a data partition; the data partition first becomes an LVM VG, which is then split into root and swap LVs, and `/home` lives under `/`) | partition (when meaning an LV) |
 
 ## Style rules
 
-- Wrap code, commands, paths and option names in backticks, e.g. `scripts/install.sh`, `programs.dms-shell`, `home.stateVersion`.
+- Wrap code, commands, paths, and option names in backticks, e.g. `scripts/install.sh`, `programs.dms-shell`, `home.stateVersion`.
 - Chinese documents use full-width punctuation; English documents use half-width punctuation with a single space between sentences.
 - Keep paired ordering consistent: **DMS Shell / Noctalia Shell**, **Hyprland / Niri**, **GTK / Qt**.
 - Always write version numbers as `v0.1.0` (lowercase `v`).
-- Use "desktop suite" when referring to the component bundle this repository provides; keep "desktop environment" for the desktop session itself.
+- Use "desktop suite" for the component bundle this repository provides; keep "desktop environment" for the desktop session or environment itself.

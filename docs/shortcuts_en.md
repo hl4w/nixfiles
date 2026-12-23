@@ -2,9 +2,9 @@
 
 **Version: v0.1.1**
 
-This document details the keyboard shortcuts for Hyprland and Niri window managers, matching the actual configurations in `home/common/hyprland.nix` / `home/common/niri.nix`. Both window managers provide 5 workspaces by default.
+This document describes the shortcuts configured for the Hyprland and Niri window managers, mapping item by item to the actual settings in `home/common/hyprland.nix` / `home/common/niri.nix`. Both window managers provide 5 workspaces by default.
 
-> Since Hyprland 0.55 the config format is **Lua** (Home Manager `configType = "lua"`, writing `~/.config/hypr/hyprland.lua`). The "Lua dispatcher" column below maps to `hl.dsp.*`.
+> As of Hyprland 0.55 the config format is **Lua** (Home Manager `configType = "lua"`, writing `~/.config/hypr/hyprland.lua`); the "Lua dispatcher" column below maps to `hl.dsp.*`.
 
 ---
 
@@ -37,10 +37,10 @@ This document details the keyboard shortcuts for Hyprland and Niri window manage
 
 | Shortcut | Function | Lua dispatcher |
 |----------|----------|----------------|
-| `Super + Shift + H` | Shrink from the left | `hl.dsp.window.resize({ x = -10, y = 0, relative = true })` |
-| `Super + Shift + J` | Grow downward | `hl.dsp.window.resize({ x = 0, y = 10, relative = true })` |
-| `Super + Shift + K` | Shrink from the bottom | `hl.dsp.window.resize({ x = 0, y = -10, relative = true })` |
-| `Super + Shift + L` | Grow to the right | `hl.dsp.window.resize({ x = 10, y = 0, relative = true })` |
+| `Super + Shift + H` | Narrow the width from the left | `hl.dsp.window.resize({ x = -10, y = 0, relative = true })` |
+| `Super + Shift + J` | Increase the height downward | `hl.dsp.window.resize({ x = 0, y = 10, relative = true })` |
+| `Super + Shift + K` | Narrow the height upward | `hl.dsp.window.resize({ x = 0, y = -10, relative = true })` |
+| `Super + Shift + L` | Increase the width to the right | `hl.dsp.window.resize({ x = 10, y = 0, relative = true })` |
 
 ### Workspace Operations (5 total)
 
@@ -71,9 +71,9 @@ Mouse bindings are registered via `hl.bind(..., { mouse = true; })`.
 
 ## Niri Shortcuts
 
-**Config summary**: gaps 8px, focus-ring + border (1px each; active = `desktop.accentHex`, inactive = `desktop.inactiveHex`), window corner radius 12px (`niri.cornerRadius`, 0 = square). Niri is a scrollable-tiling window manager with no built-in workspace strip — use an external bar (waybar/ags).
+**Config summary**: gaps 8px; focus-ring and border 1px each (active = `desktop.accentHex`, inactive = `desktop.inactiveHex`); window corner radius 12px (`niri.cornerRadius`, 0 = square). Niri is a scrollable-tiling window manager with no built-in workspace bar — pair it with an external bar such as waybar or ags.
 
-> Note: Niri has no reload keybind. After editing config, **log out of SDDM and log back in**.
+> Niri has no reload shortcut; after editing the config, **log out of SDDM and log back in**.
 
 ### Basic Operations
 
@@ -143,11 +143,11 @@ In this configuration, `Super` refers to the **Windows key**; on macOS keyboards
 ### Keyboard Layout
 
 - Hyprland's XKB layout is set to `us` (`settings.config.input.kb_layout = "us"`); Chinese input is handled by Fcitx5, so no separate CN layout is needed
-- `Alt + Shift` is kept as the layout/IME toggle (`kb_options = "grp:alt_shift_toggle"`)
+- `Alt + Shift` is kept as the layout toggle (`kb_options = "grp:alt_shift_toggle"`)
 
 ### Floating Window Rules
 
-The following applications open in floating mode by default (Hyprland `settings.window_rule`, matched by `match.class` regex):
+The following applications open in floating mode by default (Hyprland `settings.window_rule`, matched by the `match.class` regex):
 
 | Application | class regex |
 |-------------|-------------|
@@ -162,19 +162,19 @@ They are merged into a single rule: `match.class = "^(foot|kitty|alacritty|rofi|
 ### Rofi Launcher
 
 - **Config file**: `home/common/rofi/config.rasi` (declared into `~/.config/rofi/config.rasi`; module: `home/common/rofi.nix`)
-- **Appearance**: Catppuccin Mocha palette, 900px wide, 10px rounding, 2px accent border, horizontal two-column layout (input bar + mode switcher on the left, 8-line list on the right), hover-to-select
-- **Background**: automatically uses a **blurred** version of the current wallpaper — `~/.cache/blurred_wallpaper.png` (resized to 75% + `blur 50x30`, matching `wallpaper.sh` in gitea-nixfiles25), whose path is written into `@current-image` in `~/.cache/current_wallpaper.rasi` by `pywal.service` (at login) and `wallpaper-watcher.service` (on wallpaper change); if `magick` is unavailable or fails it falls back to the unblurred original, and when the file is missing an activation in `rofi.nix` writes `current-image: none` so rofi never logs `Failed to import`
-- **Overlay**: the wallpaper is painted on the window layer while the mainbox overlays `rgba(30, 30, 46, 0.72)` and the input bar / mode buttons overlay `rgba(24, 24, 37, 0.85)`, keeping both the wallpaper visible and the text readable
+- **Appearance**: Catppuccin Mocha palette, 900px wide, 10px rounding, 2px accent border, horizontal two-column layout (input bar and mode switcher on the left, 8-line list on the right), hover-to-select
+- **Background**: automatically uses a **blurred** version of the current wallpaper, `~/.cache/blurred_wallpaper.png` (scaled to 75% + `blur 50x30`, following `wallpaper.sh` in gitea-nixfiles25); `pywal.service` (at login) and `wallpaper-watcher.service` (on wallpaper change) write that path into `@current-image` in `~/.cache/current_wallpaper.rasi`. If `magick` is unavailable or fails, rofi falls back to the unblurred original; when the file is missing, an activation in `rofi.nix` writes `current-image: none` so rofi never reports `Failed to import`
+- **Overlay**: the wallpaper is painted on the window layer, the mainbox overlays `rgba(30, 30, 46, 0.72)`, and the input bar and mode buttons overlay `rgba(24, 24, 37, 0.85)`, keeping the wallpaper look while preserving text legibility
 - **Modi**: `drun` (desktop apps with Papirus-Dark icons), `run` (run a command)
-- **Power menu**: the `powermenu` script (generated by `writeShellScriptBin` in `home/common/rofi.nix`) uses `rofi -dmenu` to offer Logout / Reboot / Shutdown. rofi has no built-in `powermenu` mode — `rofi -show powermenu` errors with *Mode powermenu is not found*
+- **Power menu**: the `powermenu` script (generated by `writeShellScriptBin` in `home/common/rofi.nix`) offers Logout / Reboot / Shutdown through `rofi -dmenu`. rofi has no built-in `powermenu` mode, so `rofi -show powermenu` fails with *Mode powermenu is not found*
 
 ### Customizing Shortcuts
 
-To modify shortcuts, edit the corresponding window manager configuration files:
+To change shortcuts, edit the configuration file of the corresponding window manager:
 
 - **Hyprland**: `home/common/hyprland.nix` (`settings.bind` / `settings.window_rule` / `settings.config`, Lua format); system-level enablement in `modules/desktops/hyprland.nix`
 - **Niri**: `home/common/niri.nix` (the `binds` block inside `xdg.configFile."niri/config.kdl"`); system-level enablement in `modules/desktops/niri.nix`
 
 Hyprland key syntax joins modifiers with `" + "` (e.g. `"SUPER + SHIFT + Q"`); valid modifiers are `SHIFT` / `CTRL` / `ALT` / `SUPER` / `MOD1`–`MOD5`.
 
-Apply changes with `sudo nixos-rebuild switch --flake .#<hostname>` (Home Manager runs as a NixOS module, so the user configuration is activated with the system rebuild).
+Apply changes with `sudo nixos-rebuild switch --flake .#<hostname>` (Home Manager runs as a NixOS module, so the user configuration is activated together with the system rebuild).

@@ -15,7 +15,7 @@ cp -r ~/.local/share ~/.local/share.backup
 
 ### Step 2: Run Installation Script
 
-> For a fresh machine, run `scripts/setup-disk.sh <disk> <hostname> <username>` first to partition and mount the disk (enable encryption with `-e`), then pass `-T/-W/-S` or answer the interactive prompts to pick the host type, window manager and desktop shell; on an existing NixOS system, run `install.sh` directly.
+> On a fresh machine, first run `scripts/setup-disk.sh <disk> <hostname> <username>` to partition and mount the disk (add `-e` for encryption), then pass `-T/-W/-S` or answer the interactive prompts to choose the host type, window manager and desktop shell. On an existing NixOS system, run `install.sh` directly.
 
 ```bash
 # Clone repository
@@ -40,28 +40,28 @@ The script will guide you through:
 
 ### Step 3: Generate Hardware Configuration
 
-> **Note**: This project no longer includes predefined hardware configuration files. They must be generated during installation.
+> This project no longer ships predefined hardware configuration files; they must be generated during installation.
 
-The installation script can optionally generate hardware configuration automatically. If not selected, run manually:
+The installation script can generate the hardware configuration automatically; if you skip that step, run it manually:
 
-On the target machine:
+On the target machine, run:
 ```bash
 nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
 ```
 
-Or for a fresh install:
+For a fresh install, run:
 ```bash
 sudo nixos-generate-config --root /mnt
 ```
 
 ### Step 4: Update UUIDs
 
-Update `hardware-configuration.nix` with actual values from:
+Update `hardware-configuration.nix` using the actual values reported by:
 ```bash
 lsblk -f
 ```
 
-Ensure:
+Verify the following:
 - Root LV (`/dev/vg/root`) `device` points to the correct LVM path
 - Swap LV (`/dev/vg/swap`) is properly configured
 - Boot partition (EFI, `/boot`) mount point is correct
@@ -137,14 +137,14 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 | Old Package | New Package | Reason |
 |-------------|-------------|--------|
-| `exa` | `eza` | exa is deprecated, eza is the maintained fork |
-| `thunar` | `nemo-with-extensions` | nemo supports PDF/image preview + common extensions |
+| `exa` | `eza` | exa is deprecated; eza is the maintained fork |
+| `thunar` | `nemo-with-extensions` | nemo adds PDF/image preview and ships common extensions |
 | `wofi` | `rofi` | rofi has better Wayland support |
-| `waybar` | WM built-in | Hyprland/Niri have built-in status bars |
+| `waybar` | WM built-in | Hyprland/Niri ship their own status bars |
 
 ### kdePackages/qt6Packages Prefix (NixOS)
 
-Some packages now require `kdePackages` or `qt6Packages` prefix:
+Some packages now require a `kdePackages` or `qt6Packages` prefix:
 
 ```nix
 # Old (NixOS < 26.05)
@@ -165,7 +165,7 @@ Packages are now classified by level:
 
 | Level | Packages | Location |
 |-------|----------|----------|
-| System | git, wget, curl, tmux, zsh, tree (always) + nil, nixpkgs-fmt, highlight (gated by `devTools.enable`) | `modules/system/default.nix` |
+| System | git, wget, curl, tmux, zsh, tree (always), plus nil, nixpkgs-fmt, highlight (gated by `devTools.enable`) | `modules/system/default.nix` |
 | User | base: fastfetch, btop, eza, bat, fzf, fd, ripgrep, zoxide, starship; `devTools.enable` adds yazi, dust, duf, tokei, hyperfine, procs; `desktop.wallpaperColor.enable` adds imagemagick | `home/common/cli.nix` |
 | Desktop | rofi, nemo-with-extensions, evince, loupe, alacritty/kitty/foot (foot default), firefox, qutebrowser, vlc, keepassxc | `home/common/apps.nix` |
 | Development | clangd, clang-tools, cmake, ninja, gdb, lldb, go, gopls, python3, pyright, rustc, rust-analyzer, rustfmt, cargo | `home/common/dev-lsp.nix` |
@@ -174,10 +174,10 @@ Packages are now classified by level:
 
 If you were using custom CLI tool configurations, migrate to the new `home/common/cli.nix` module:
 
-1. **New Tools**: Yazi, Zoxide, dust, duf, tokei, hyperfine, procs, starship are now included by default
+1. **New Tools**: Yazi, Zoxide, dust, duf, tokei, hyperfine, procs and starship are now included by default
 2. **Configuration Location**: CLI tools are now managed in `home/common/cli.nix`
-3. **Zoxide Integration**: Auto-configured for smart directory navigation (`z` command)
-4. **Yazi Integration**: Zoxide support enabled, use `z` command after pressing `Ctrl+G` to open shell
+3. **Zoxide Integration**: Configured automatically for smart directory navigation (jump with the `z` command)
+4. **Yazi Integration**: Zoxide support is enabled, so after pressing `Ctrl+G` to open a shell you can jump with `z`
 5. **FZF Integration**: Configured in `home/common/cli.nix` with Zsh integration
 
 **CLI Tools Overview**:
@@ -205,7 +205,7 @@ If you were using custom CLI tool configurations, migrate to the new `home/commo
 If you were using native Nix, this configuration has migrated to Lix:
 
 1. **Configuration Location**: `modules/system/default.nix`
-2. **Auto-override**: Uses overlay to ensure Nix-dependent tools also use Lix
+2. **Auto-override**: An overlay makes tools that depend on Nix use Lix as well
 3. **Verification**:
 ```bash
 nix --version
@@ -220,7 +220,7 @@ This configuration now only supports Wayland/Xwayland:
 
 - X11 display is disabled (`services.xserver.enable = false`)
 - SDDM runs in Wayland mode
-- Xorg tools removed (xorg.xinit, xorg.xrandr)
+- Xorg tools are removed (xorg.xinit, xorg.xrandr)
 - Use Wayland-native tools (wlr-randr)
 
 ### SDDM Configuration
@@ -236,7 +236,7 @@ services.displayManager.sddm = {
 
 ## Hyprland 0.55 Lua Config Migration
 
-Since Hyprland 0.55 the official config format is **Lua**: whenever `$XDG_CONFIG_HOME/hypr/hyprland.lua` exists, `hyprland.conf` in the same directory is **completely ignored**; hyprlang is only kept for a 1–2 release compatibility window. Home Manager release-26.05 supports this natively (the `configType` option; defaults to `lua` when `home.stateVersion >= 26.05`).
+Hyprland 0.55 makes **Lua** the official config format: as soon as `$XDG_CONFIG_HOME/hypr/hyprland.lua` exists, `hyprland.conf` in the same directory is **completely ignored**, and hyprlang is kept only for a 1–2 release compatibility window. Home Manager release-26.05 supports this natively through the `configType` option, which defaults to `lua` when `home.stateVersion >= 26.05`.
 
 ### Syntax Mapping
 
@@ -273,7 +273,7 @@ wayland.windowManager.hyprland = {
 };
 ```
 
-This writes `~/.config/hypr/hyprland.lua` plus `~/.config/hypr/.luarc.json` (pointing at the bundled Lua stubs for editor completion).
+This generates `~/.config/hypr/hyprland.lua` and, alongside it, `~/.config/hypr/.luarc.json` (pointing at the bundled Lua stubs for editor completion).
 
 ### Verification
 
@@ -288,7 +288,7 @@ To roll back temporarily, set `configType` back to `"hyprlang"` (only within the
 
 ### UEFI with systemd-boot
 
-GRUB is replaced with systemd-boot:
+GRUB is replaced by systemd-boot:
 
 ```nix
 boot.loader = {
@@ -305,7 +305,7 @@ boot.loader = {
 
 ## Chinese Mirror Configuration
 
-Add Chinese mirrors for faster binary downloads:
+Configure Chinese mirrors to speed up binary downloads:
 
 ```nix
 nixConfig = {
@@ -322,7 +322,7 @@ nixConfig = {
 
 If you were using a custom wallpaper setup, migrate to the new auto-color system:
 
-1. **Wallpaper directory**: The system automatically creates `~/Pictures/Wallpapers/` and syncs from project `wallpapers/`
+1. **Wallpaper directory**: The system creates `~/Pictures/Wallpapers/` automatically and syncs wallpapers from the project's `wallpapers/` directory
 
 2. **Set wallpaper and apply colors**:
 ```bash
@@ -336,7 +336,7 @@ wp-color -d
 wp-color -a
 ```
 
-3. **Automatic color watcher**: The system monitors wallpaper changes automatically. When you select a wallpaper via DMS Shell / Noctalia Shell GUI, colors will be updated automatically.
+3. **Automatic color watcher**: The system watches for wallpaper changes. Picking a wallpaper in the DMS Shell / Noctalia Shell GUI updates the colors automatically.
 
 4. The system will automatically:
    - Extract colors from the wallpaper using pywal
@@ -348,9 +348,9 @@ wp-color -a
 
 If you were using manual theme switching, migrate to the new unified theme system:
 
-1. The system-level theme is imported automatically by `modules/desktops/desktop.nix` via `unified-theme.nix`, so no manual import is needed; the user-level theme has been split: `theme-gtk.nix` (GTK/icons, imported unconditionally by all hosts), `theme-hyprland.nix` (Hyprland colors, import on Hyprland hosts); Niri colors are merged into `niri.nix` (KDL format, since Home Manager has no `wayland.windowManager.niri` module, generates `~/.config/niri/config.kdl` via `xdg.configFile`) — import it in your `home/hosts/<hostname>.nix` on Niri hosts
+1. The system-level theme is imported automatically by `modules/desktops/desktop.nix` via `unified-theme.nix`, so no manual import is needed. The user-level theme is now split: `theme-gtk.nix` (GTK/icons, imported unconditionally by every host) and `theme-hyprland.nix` (Hyprland colors, imported only on Hyprland hosts). Niri colors are merged into `niri.nix` (KDL format; because Home Manager has no `wayland.windowManager.niri` module, the file is written to `~/.config/niri/config.kdl` via `xdg.configFile`) — import it from `home/hosts/<hostname>.nix` on Niri hosts
 
-2. Configure theme mode in your host configuration:
+2. Set the theme mode in your host configuration:
 ```nix
 desktop.unified-theme = {
   themeMode = "auto";    # dark/light/auto
@@ -385,7 +385,7 @@ Check `hardware-configuration.nix` and ensure all necessary kernel modules are i
 
 ### Permission Denied
 
-Ensure your user is in the `wheel` group and has sudo access.
+Verify that your user is in the `wheel` group and has sudo access.
 
 ### Hyprland Issues
 
@@ -418,7 +418,7 @@ kdePackages.polkit-kde-agent-1
 
 ### Binary Download Slow
 
-Ensure Chinese mirrors are configured:
+Verify that Chinese mirrors are configured:
 
 ```bash
 nix show-config | grep substituters

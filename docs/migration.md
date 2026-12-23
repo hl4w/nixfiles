@@ -15,7 +15,7 @@ cp -r ~/.local/share ~/.local/share.backup
 
 ### 步骤 2：运行安装脚本
 
-> 全新机器请先运行 `scripts/setup-disk.sh <磁盘> <主机名> <用户名>` 完成分区与挂载（加密可 `-e` 开启），再通过 `-T/-W/-S` 指定或按提示交互选择主机类型、窗口管理器与桌面 Shell；已有 NixOS 系统可直接运行 `install.sh`。
+> 全新机器请先执行 `scripts/setup-disk.sh <磁盘> <主机名> <用户名>` 完成分区与挂载（如需加密，加 `-e`），再用 `-T/-W/-S` 指定主机类型、窗口管理器与桌面 Shell，或按提示交互选择；已有 NixOS 系统可直接运行 `install.sh`。
 
 ```bash
 # 克隆仓库
@@ -40,37 +40,37 @@ sudo bash ./scripts/install.sh
 
 ### 步骤 3：生成硬件配置
 
-> **注意**：此项目不再包含预定义的硬件配置文件。必须在安装过程中生成。
+> 本项目不再包含预定义的硬件配置文件，必须在安装过程中生成。
 
-安装脚本可以选择性地自动生成硬件配置。如果未选择，手动运行：
+安装脚本可选择自动生成硬件配置；若未选择，请手动执行：
 
-在目标机器上：
+在目标机器上执行：
 ```bash
 nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
 ```
 
-或在全新安装时：
+全新安装时执行：
 ```bash
 sudo nixos-generate-config --root /mnt
 ```
 
 ### 步骤 4：更新 UUID
 
-使用以下命令获取实际值并更新 `hardware-configuration.nix`：
+执行以下命令获取实际值，并更新 `hardware-configuration.nix`：
 ```bash
 lsblk -f
 ```
 
-确保：
+确认以下各项：
 - 根逻辑卷（`/dev/vg/root`）的 `device` 指向正确的 LVM 路径
 - 交换逻辑卷（`/dev/vg/swap`）配置正确
 - 启动分区（EFI，`/boot`）挂载点正确
 
 ### 步骤 5：迁移用户配置
 
-将您的配置文件复制到相应的 `home/common/` 模块，或在 `home/hosts/` 中创建主机特定的覆盖配置。
+将配置文件复制到对应的 `home/common/` 模块，或在 `home/hosts/` 中创建主机专用的覆盖配置。
 
-需要迁移的关键文件：
+需迁移的关键文件：
 - Shell 配置：`~/.zshrc` → `home/common/shell.nix`
 - 编辑器配置：`~/.config/nvim` → `home/common/editor.nix`
 - Git 配置：`~/.gitconfig` → `home/common/git.nix`
@@ -137,14 +137,14 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 | 旧包 | 新包 | 原因 |
 |------|------|------|
-| `exa` | `eza` | exa 已弃用，eza 是维护的分支 |
-| `thunar` | `nemo-with-extensions` | nemo 支持 PDF/图片预览 + 常用扩展 |
+| `exa` | `eza` | exa 已弃用，eza 是其维护分支 |
+| `thunar` | `nemo-with-extensions` | nemo 支持 PDF/图片预览并提供常用扩展 |
 | `wofi` | `rofi` | rofi 对 Wayland 支持更好 |
-| `waybar` | 窗口管理器内置 | Hyprland/Niri 有内置状态栏 |
+| `waybar` | 窗口管理器内置 | Hyprland/Niri 自带状态栏 |
 
 ### kdePackages/qt6Packages 前缀（NixOS）
 
-一些包现在需要 `kdePackages` 或 `qt6Packages` 前缀：
+部分包现在需要 `kdePackages` 或 `qt6Packages` 前缀：
 
 ```nix
 # 旧版（NixOS < 26.05）
@@ -161,26 +161,26 @@ kdePackages.polkit-kde-agent-1
 
 ### 包分类
 
-包现在按级别分类：
+包现在按层级分类：
 
 | 级别 | 包 | 位置 |
 |------|------|------|
-| 系统 | git、wget、curl、tmux、zsh、tree（常装）+ nil、nixpkgs-fmt、highlight（`devTools.enable` 控制） | `modules/system/default.nix` |
+| 系统 | git、wget、curl、tmux、zsh、tree（常装），外加 nil、nixpkgs-fmt、highlight（由 `devTools.enable` 控制） | `modules/system/default.nix` |
 | 用户 | 基础：fastfetch、btop、eza、bat、fzf、fd、ripgrep、zoxide、starship；`devTools.enable` 追加 yazi、dust、duf、tokei、hyperfine、procs；`desktop.wallpaperColor.enable` 追加 imagemagick | `home/common/cli.nix` |
 | 桌面 | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、firefox、qutebrowser、vlc、keepassxc | `home/common/apps.nix` |
 | 开发 | clangd、clang-tools、cmake、ninja、gdb、lldb、go、gopls、python3、pyright、rustc、rust-analyzer、rustfmt、cargo | `home/common/dev-lsp.nix` |
 
 ### CLI 工具迁移
 
-如果您之前使用自定义 CLI 工具配置，请迁移到新的 `home/common/cli.nix` 模块：
+若此前使用自定义 CLI 工具配置，请迁移到新的 `home/common/cli.nix` 模块：
 
-1. **新增工具**: Yazi、Zoxide、dust、duf、tokei、hyperfine、procs、starship 已默认包含
-2. **配置位置**: CLI 工具现在统一在 `home/common/cli.nix` 中管理
-3. **Zoxide 集成**: 已自动配置，支持智能目录导航（`z` 命令跳转）
-4. **Yazi 集成**: 已配置 Zoxide 支持，按 `Ctrl+G` 打开 shell 后可用 `z` 命令跳转
-5. **FZF 集成**: 已在 `home/common/cli.nix` 中配置，支持 Zsh 集成
+1. **新增工具**：Yazi、Zoxide、dust、duf、tokei、hyperfine、procs、starship 已默认包含
+2. **配置位置**：CLI 工具现统一由 `home/common/cli.nix` 管理
+3. **Zoxide 集成**：已自动配置，支持智能目录导航（用 `z` 命令跳转）
+4. **Yazi 集成**：已启用 Zoxide 支持，按 `Ctrl+G` 打开 shell 后即可用 `z` 命令跳转
+5. **FZF 集成**：已在 `home/common/cli.nix` 中配置，支持 Zsh 集成
 
-**CLI 工具说明**:
+**CLI 工具说明**：
 
 | 工具 | 功能 | 替代 |
 |------|------|------|
@@ -202,11 +202,11 @@ kdePackages.polkit-kde-agent-1
 
 ### Lix 迁移
 
-如果您之前使用原生 Nix，本配置已迁移到 Lix：
+若此前使用原生 Nix，本配置已迁移到 Lix：
 
-1. **配置位置**: `modules/system/default.nix`
-2. **自动覆盖**: 使用 overlay 确保依赖 Nix 的工具也使用 Lix
-3. **验证**:
+1. **配置位置**：`modules/system/default.nix`
+2. **自动覆盖**：使用 overlay 确保依赖 Nix 的工具同样走 Lix
+3. **验证**：
 ```bash
 nix --version
 # 输出: nix (Lix, like Nix) 2.x.x
@@ -220,8 +220,8 @@ nix --version
 
 - X11 显示已禁用（`services.xserver.enable = false`）
 - SDDM 以 Wayland 模式运行
-- 移除 Xorg 工具（xorg.xinit, xorg.xrandr）
-- 使用 Wayland 原生工具（wlr-randr）
+- Xorg 工具已移除（xorg.xinit, xorg.xrandr）
+- 改用 Wayland 原生工具（wlr-randr）
 
 ### SDDM 配置
 
@@ -236,7 +236,7 @@ services.displayManager.sddm = {
 
 ## Hyprland 0.55 Lua 配置迁移
 
-Hyprland 0.55 起官方配置格式为 **Lua**：只要 `$XDG_CONFIG_HOME/hypr/hyprland.lua` 存在，同目录的 `hyprland.conf` 就会被**完全忽略**；hyprlang 仅保留 1–2 个 release 的兼容期。Home Manager release-26.05 原生支持该格式（`configType` 选项，`home.stateVersion ≥ 26.05` 时默认 `lua`）。
+Hyprland 0.55 起将 **Lua** 作为官方配置格式：只要 `$XDG_CONFIG_HOME/hypr/hyprland.lua` 存在，同目录下的 `hyprland.conf` 就会被**完全忽略**，hyprlang 仅保留 1–2 个 release 的兼容期。Home Manager release-26.05 原生支持该格式（`configType` 选项；`home.stateVersion ≥ 26.05` 时默认为 `lua`）。
 
 ### 语法对照
 
@@ -273,7 +273,7 @@ wayland.windowManager.hyprland = {
 };
 ```
 
-生成文件为 `~/.config/hypr/hyprland.lua`，同时生成 `~/.config/hypr/.luarc.json`（指向包内 Lua stubs，供编辑器补全）。
+生成的文件为 `~/.config/hypr/hyprland.lua`，同时会生成 `~/.config/hypr/.luarc.json`（指向包内 Lua stubs，供编辑器补全）。
 
 ### 验证
 
@@ -282,7 +282,7 @@ hyprctl reload        # 无输出即无配置错误
 hyprctl config -h     # 0.55+ 配置诊断入口
 ```
 
-若需临时回退，可将 `configType` 改回 `"hyprlang"`（仅限官方兼容期内）。
+如需临时回退，将 `configType` 改回 `"hyprlang"`（仅限官方兼容期内）。
 
 ## 启动配置
 
@@ -305,7 +305,7 @@ boot.loader = {
 
 ## 中国镜像配置
 
-添加中国镜像以加快二进制下载：
+配置中国镜像可加快二进制下载：
 
 ```nix
 nixConfig = {
@@ -320,9 +320,9 @@ nixConfig = {
 
 ## 壁纸自动取色迁移
 
-如果您之前使用自定义壁纸设置，请迁移到新的自动取色系统：
+若此前使用自定义壁纸设置，请迁移到新的自动取色系统：
 
-1. **壁纸目录**：系统自动创建 `~/Pictures/Wallpapers/` 并从项目 `wallpapers/` 同步
+1. **壁纸目录**：系统会自动创建 `~/Pictures/Wallpapers/`，并从项目 `wallpapers/` 同步壁纸
 
 2. **设置壁纸并应用颜色**：
 ```bash
@@ -336,7 +336,7 @@ wp-color -d
 wp-color -a
 ```
 
-3. **自动颜色监听器**：系统自动监控壁纸变化。当您通过 DMS Shell / Noctalia Shell GUI 选择壁纸时，颜色会自动更新。
+3. **自动颜色监听器**：系统会自动监控壁纸变化；通过 DMS Shell / Noctalia Shell GUI 选择壁纸后，颜色会自动更新。
 
 4. 系统会自动：
    - 使用 pywal 从壁纸提取颜色
@@ -346,11 +346,11 @@ wp-color -a
 
 ## 日夜主题切换迁移
 
-如果您之前使用手动主题切换，请迁移到新的统一主题系统：
+若此前使用手动主题切换，请迁移到新的统一主题系统：
 
-1. 系统层主题由 `modules/desktops/desktop.nix` 自动导入 `unified-theme.nix`，无需手动添加；用户级主题已拆分：`theme-gtk.nix`（GTK/图标，所有主机无条件导入）、`theme-hyprland.nix`（Hyprland 配色，Hyprland 主机导入）；Niri 配色合并进 `niri.nix`（KDL 格式，因 Home Manager 无 `wayland.windowManager.niri` 模块，用 `xdg.configFile` 生成 `~/.config/niri/config.kdl`），需要 Niri 的主机在 `home/hosts/<hostname>.nix` 里 import 即可
+1. 系统层主题由 `modules/desktops/desktop.nix` 自动导入 `unified-theme.nix`，无需手动添加；用户级主题已拆分：`theme-gtk.nix`（GTK/图标，所有主机无条件导入）、`theme-hyprland.nix`（Hyprland 配色，仅在 Hyprland 主机导入）；Niri 配色并入 `niri.nix`（KDL 格式，因 Home Manager 无 `wayland.windowManager.niri` 模块，改用 `xdg.configFile` 生成 `~/.config/niri/config.kdl`），需要 Niri 的主机在 `home/hosts/<hostname>.nix` 中 import 即可
 
-2. 在主机配置中配置主题模式：
+2. 在主机配置中设定主题模式：
 ```nix
 desktop.unified-theme = {
   themeMode = "auto";    # dark/light/auto
@@ -381,11 +381,11 @@ theme-light
 
 ### 缺少硬件驱动
 
-检查 `hardware-configuration.nix` 并确保包含所有必要的内核模块。
+检查 `hardware-configuration.nix`，确认其中包含所有必要的内核模块。
 
 ### 权限被拒绝
 
-确保您的用户在 `wheel` 组中并有 sudo 访问权限。
+确认用户已加入 `wheel` 组并具备 sudo 权限。
 
 ### Hyprland 问题
 
@@ -418,13 +418,13 @@ kdePackages.polkit-kde-agent-1
 
 ### 二进制下载缓慢
 
-确保配置了中国镜像：
+确认已配置中国镜像：
 
 ```bash
 nix show-config | grep substituters
 ```
 
-如果未显示镜像，请将其添加到 `flake.nix` 和 `modules/system/default.nix`。
+若未显示镜像，请将其添加到 `flake.nix` 和 `modules/system/default.nix` 中。
 
 ## 迁移后检查清单
 

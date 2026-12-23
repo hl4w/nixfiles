@@ -4,9 +4,9 @@
 
 ## Overview
 
-HL4W is a modern configuration repository built on NixOS with a modular, host-specific structure. `flake.nix` auto-discovers all subdirectories under `hosts/` via `builtins.readDir` — creating a new host's configuration file is enough; flake.nix never needs editing.
+HL4W is a modern configuration repository built on NixOS with a modular, host-specific structure. `flake.nix` auto-discovers every subdirectory under `hosts/` via `builtins.readDir`, so creating a new host's configuration file is all it takes — flake.nix never needs editing.
 
-The repository is structured around **two orthogonal dimensions** — window manager and desktop shell — each with independent choices: window manager picks Hyprland or Niri; desktop shell picks DMS Shell or Noctalia Shell. Any window manager can pair with any desktop shell; all four combinations are supported, with identical physical keybinds. Uses Lix as the high-performance Nix implementation.
+The repository is structured around **two orthogonal dimensions** — window manager and desktop shell — each chosen independently: the window manager is Hyprland or Niri, the desktop shell is DMS Shell or Noctalia Shell. Any window manager pairs with any desktop shell, so all four combinations are supported and share identical physical keybinds. Underneath, Lix serves as the high-performance Nix implementation.
 
 ## Directory Structure
 
@@ -146,7 +146,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `boot/default.nix` | UEFI boot with systemd-boot, keep 3 boot entries, quiet boot parameters |
 | `boot/plymouth.nix` | Plymouth boot animation configuration (with systemd initrd) |
 | `input-method/default.nix` | Fcitx5 input method (Wayland only). `desktop.inputMethodEngine` picks the tier: `wowtype` (default — WowType sentence-based pinyin from `inputs.wowtype` + Catppuccin theme + WowType CLI tools) or `pinyin` (minimal — only `fcitx5-chinese-addons`; native Wayland apps go through text-input-v3). The fcitx5 core, GTK/Qt IM modules and fcitx5-configtool come from nixpkgs' `qt6Packages.fcitx5-with-addons` wrapper in both tiers. The pinyin tier writes the default engine to the system `/etc/xdg/fcitx5/profile`; the wowtype tier writes a user profile via `home/common/input-method.nix`. The fcitx5 process is started by niri's `spawn-at-startup` |
-| `desktops/desktop.nix` | Desktop environment configuration module (dynamic window manager and shell selection) |
+| `desktops/desktop.nix` | Desktop environment configuration module (selects the window manager and desktop shell dynamically) |
 | `desktops/hyprland.nix` | Hyprland system-level install (programs.hyprland) |
 | `desktops/niri.nix` | Niri system-level install (programs.niri) |
 | `desktops/sddm.nix` | SDDM (Wayland mode only, Xwayland support) |
@@ -166,8 +166,8 @@ The repository is structured around **two orthogonal dimensions** — window man
 
 | Module | Description |
 |--------|-------------|
-| `default.nix` | **Full entrypoint** — imports shell/fastfetch/rofi/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia (production hosts, ~4.5GB closure). **Does not** include WM, apps or theme-gtk — hosts import those themselves |
-| `lite.nix` | **Slim entrypoint** — imports only shell/fastfetch/rofi/cli/git (Demo host; skips editor/dev-lsp/pywal/wallpaper-watcher/input-method, and cli.nix is additionally trimmed by the system-level `devTools` / `wallpaperColor` switches) |
+| `default.nix` | **Full entrypoint** — imports shell/fastfetch/rofi/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia (production hosts, ~4.5GB closure). **Does not** include WM, apps or theme-gtk — each host imports those itself |
+| `lite.nix` | **Slim entrypoint** — imports only shell/fastfetch/rofi/cli/git (Demo host; skipping editor/dev-lsp/pywal/wallpaper-watcher/input-method, and cli.nix is trimmed further by the system-level `devTools` / `wallpaperColor` switches) |
 | `shell.nix` | Bash + Zsh + Starship prompt (with pywal dynamic coloring; zsh shows fastfetch in the first terminal after login) |
 | `fastfetch.nix` | fastfetch config (`xdg.configFile."fastfetch/config.jsonc"`, NixOS logo + OS/kernel/WM/CPU/GPU/memory/disk modules) |
 | `rofi.nix` | Rofi launcher (`xdg.configFile."rofi/config.rasi"` pointing at `home/common/rofi/config.rasi`; the `powermenu` script uses `rofi -dmenu` for log out / reboot / shutdown; an activation writes a `~/.cache/current_wallpaper.rasi` fallback) |
@@ -177,10 +177,10 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `apps.nix` | GUI applications (browser, office, media) |
 | `dev-lsp.nix` | Development tools and LSP servers (Nix: nil/nixpkgs-fmt; C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb; Go: go/gopls; Python: python3/pyright; Rust: rustc/rust-analyzer/rustfmt/cargo) |
 | `git.nix` | Git global configuration |
-| `hyprland.nix` | Hyprland detailed config (`configType = "lua"`: `settings.config` → `hl.config`, `settings.bind` → `hl.bind` + `hl.dsp.*`, `settings.window_rule` → `hl.window_rule`; **no** `hl.exec_cmd` for the desktop shell any more — it runs as a systemd user service, two launch paths would spawn two instances). `settings.on` (in lua mode a key with `_args` renders as `hl.on(...)`) only execs the polkit agent and fcitx5 inside `hl.on("hyprland.start")`, both derived from `desktop.polkitAgent` / `i18n.inputMethod` (same source as the niri generator); `hyprland.apps.{browser,editor,powerMenu}` set to `null` skips that bind |
-| `niri.nix` | Niri config entry (KDL text generated by `niri-config.nix`; Home Manager has no wayland.windowManager.niri module, so it lands in `~/.config/niri/config.kdl`). Feeds colors, `niri.apps`, polkit agent, outputs and the fcitx5 `spawn-at-startup` derived from `i18n.inputMethod`; the desktop shell is owned by systemd, not spawned here |
+| `hyprland.nix` | Hyprland detailed config (`configType = "lua"`: `settings.config` → `hl.config`, `settings.bind` → `hl.bind` + `hl.dsp.*`, `settings.window_rule` → `hl.window_rule`; **no** `hl.exec_cmd` for the desktop shell any more — it runs as a systemd user service, and two launch paths would spawn two instances). `settings.on` (in lua mode a key with `_args` renders as `hl.on(...)`) only execs the polkit agent and fcitx5 inside `hl.on("hyprland.start")`, both derived from `desktop.polkitAgent` / `i18n.inputMethod` (same source as the niri generator); setting `hyprland.apps.{browser,editor,powerMenu}` to `null` skips that bind; HM writes `~/.config/hypr/hyprland.lua` |
+| `niri.nix` | Niri config entry (KDL text generated by `niri-config.nix`; Home Manager has no wayland.windowManager.niri module, so it lands in `~/.config/niri/config.kdl` via xdg.configFile). Feeds colors, `niri.apps`, polkit agent, outputs and the fcitx5 `spawn-at-startup` derived from `i18n.inputMethod`; the desktop shell is owned by a systemd user service and is never spawned here |
 | `niri-config.nix` | Pure KDL text generator: HM feeds it the host's real config, and `checks.<host>-niri-config` validates exactly that text (see `lib/checks/niri.nix`) — there is no argument copy to keep in sync |
-| `wm.nix` | ⭐ HM entry for the window manager: `imports` are derived from `osConfig.desktop.windowManager` (niri → `niri.nix` + `theme-niri.nix`; hyprland → `hyprland.nix` + `theme-hyprland.nix`). **install.sh no longer branches on the chosen WM**; the host config keeps only the option, ruling out the "option says niri but HM imported hyprland.nix" dual-source mismatch. Do not import `wm.nix` together with a standalone `niri.nix`/`hyprland.nix` |
+| `wm.nix` | ⭐ HM entry for the window manager: `imports` are derived from `osConfig.desktop.windowManager` (niri → `niri.nix` + `theme-niri.nix`; hyprland → `hyprland.nix` + `theme-hyprland.nix`). **install.sh no longer branches on the chosen WM**; the host config keeps only the option, which rules out the "option says niri but HM imported hyprland.nix" dual-source mismatch. Never import `wm.nix` together with a standalone `niri.nix`/`hyprland.nix` |
 | `theme-gtk.nix` | User-level theme (GTK/icons; imported by each host, not by `default.nix` / `lite.nix`) |
 | `theme-hyprland.nix` | Hyprland window colors (nested tables under `settings.config`'s `general.col` / `decoration`, deep-merged with `hyprland.nix`; desktop host) |
 | `theme-niri.nix` | Niri window colors (appends `general { accent = ...; inactive_window_opacity = ... }` KDL block via `xdg.configFile."niri/config.kdl"`, deep-merged with `niri.nix` on the same configFile; laptop host) |
@@ -209,7 +209,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 
 ## Flake Structure
 
-`flake.nix` is the project's entry configuration file, defining the complete build environment:
+`flake.nix` is the project's entry configuration and defines the full build environment:
 
 ### Inputs
 
@@ -221,23 +221,23 @@ The repository is structured around **two orthogonal dimensions** — window man
 
 ### Global Configuration (nixConfig + outputs)
 
-- **Binary Cache Substituters** (priority from highest to lowest):
+- **Binary Cache Substituters** (highest to lowest priority):
   - USTC mirror (recommended): `https://mirrors.ustc.edu.cn/nix-channels/store`
   - Tsinghua mirror: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
   - BFSU mirror: `https://mirrors.bfsu.edu.cn/nix-channels/store`
   - Official (fallback): `https://cache.nixos.org`
-  - Custom: prepend your own mirror in `flake.nix` `nixConfig.substituters`
-- **Signature key 2-layer delivery path**:
-  - **Layer 1: flake.nix outputs let-block** — injected as specialArgs `nixSubstituters` / `nixTrustedPublicKeys`
-  - **Layer 2: modules/system/default.nix** — `nix.settings` consumes specialArgs, written to deployed system `/etc/nix/nix.conf` (declarative)
-  - **Live ISO**: when `/etc/nix/nix.conf` does not exist, daemon reads `substituters` and `experimental-features` directly from flake `nixConfig` (NOT restricted, dispatch works). `trusted-public-keys` IS restricted — flake cannot deliver it; write `/etc/nix/nix.conf` manually or let modules/system/default.nix declaratively set it after deploy
-  - `nixConfig` does NOT carry `trusted-public-keys` — it's a restricted setting, flake-level dispatch is silently dropped by Nix 8.x+ with an `ignoring untrusted flake configuration setting` warning
-- **Experimental Features**: Enables `nix-command` and `flakes` (`nixConfig.experimental-features` is NOT restricted — flake dispatch works)
-- **Store Optimization**: `auto-optimise-store` is also restricted — cannot be shipped from flake's nixConfig; set in `modules/system/default.nix` instead
+  - Custom: prepend your own mirror to `flake.nix` `nixConfig.substituters`
+- **Signature key three-layer delivery path**:
+  - **Layer 1: flake.nix outputs let-block** — injected as the specialArgs `nixSubstituters` / `nixTrustedPublicKeys`
+  - **Layer 2: modules/system/default.nix** — `nix.settings` consumes those specialArgs and writes them into the deployed system's `/etc/nix/nix.conf` (declarative)
+  - **Live ISO**: when `/etc/nix/nix.conf` is missing, the daemon reads `substituters` and `experimental-features` straight from the flake's `nixConfig` (neither is restricted, so delivery works). `trusted-public-keys` IS restricted — a flake cannot deliver it, so write `/etc/nix/nix.conf` by hand or let modules/system/default.nix set it declaratively after deploy
+  - `nixConfig` deliberately omits `trusted-public-keys` — it is a restricted setting, so flake-level delivery is silently dropped by Nix 8.x+ with an `ignoring untrusted flake configuration setting` warning
+- **Experimental Features**: Enables `nix-command` and `flakes` (`nixConfig.experimental-features` is not restricted, so flake delivery works)
+- **Store Optimization**: `auto-optimise-store` is restricted as well and therefore cannot be shipped through the flake's nixConfig (it would print an "ignoring the client-specified setting" warning); `modules/system/default.nix` sets it instead
 
 ### Auto-discovery and mkHost
 
-`flake.nix` enumerates all subdirectories under `hosts/` via `builtins.readDir` (excluding `common`), then `lib.foldl'` builds `nixosConfigurations`. **Creating `hosts/<host>/configuration.nix` is enough — flake.nix never needs editing.**
+`flake.nix` enumerates every subdirectory under `hosts/` via `builtins.readDir` (excluding `common`), then `lib.foldl'` builds the `nixosConfigurations`. **Creating `hosts/<host>/configuration.nix` is all it takes — the host shows up in the configuration list and flake.nix never needs editing.**
 
 ```nix
 # inside flake.nix outputs
@@ -266,7 +266,7 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 
 ## Call Topology
 
-The diagram below shows the complete call chain from `flake.nix` declaration through to Hyprland/Niri launching the desktop shell at runtime. **Two independent module systems (NixOS + Home Manager)** are bridged by `home-manager.nixosModules.home-manager`; `sharedModules` only injects `allowUnfree` — desktop options are read directly from the NixOS config tree via `osConfig`.
+The diagram below shows the complete call chain from the `flake.nix` declaration through to Hyprland/Niri launching the desktop shell at runtime. **Two independent module systems (NixOS and Home Manager)** are bridged by `home-manager.nixosModules.home-manager`: `sharedModules` injects only `allowUnfree`, while desktop options are read straight from the NixOS config tree via `osConfig`.
 
 ```mermaid
 %%{init: { "flowchart": { "nodeSpacing": 55, "rankSpacing": 60 }, "themeVariables": { "fontSize": "22px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#2a2a2a", "edgeLabelBackground": "#ffffff", "edgeLabelColor": "#333333", "subgraphTitleColor": "#4a90a8" } } }%%
@@ -308,22 +308,22 @@ flowchart LR
 ```
 
 > **Why do HM modules read `osConfig.desktop.shell` instead of registering the same option on the HM side?**
-> NixOS and Home Manager are **two independent module systems** — same-named options do NOT cross-system merge. HM hard-codes `osConfig` (specialArg) to point at the NixOS config tree, reading the host's value directly. Both sides stay in sync with no sharedModules registration needed.
+> NixOS and Home Manager are **two independent module systems** — same-named options do NOT merge across systems. HM hard-codes `osConfig` (auto-injected as a specialArg) to point at the NixOS config tree and reads the value the host declares there directly, so both layers stay in sync without any sharedModules registration.
 
-> **User declarations are sunk to each host**: v0.1.0 drops the global `home-manager.users.${USERNAME}` from mkHost. Each host's `configuration.nix` writes its own `users.users.<name>` + `home-manager.users.<name> = import ../../home/hosts/<hostname>.nix`.
+> **User declarations are sunk to each host**: since v0.1.0, mkHost no longer declares the global `home-manager.users.${USERNAME}`. Each host's `configuration.nix` declares its own `users.users.<name>` together with `home-manager.users.<name> = import ../../home/hosts/<hostname>.nix`.
 
 ### Outputs
 
-- **nixosConfigurations**: auto-discovered from `hosts/*`; the repo ships a preset demo host; users generate new ones via install.sh
-- **Demo hypervisor auto-adaptation**: `hosts/demo/configuration.nix` imports `modules/hardware/disk-auto.nix`, which uses `builtins.readFile` on DMI (`/sys/class/dmi/id/*`) + `builtins.pathExists` on `/dev/{vda,sda,nvme0n1}` **at eval time** (not runtime) to pick the correct `disk-qemu.nix` (QEMU/KVM) / `disk-sata.nix` (VMware SATA + VirtualBox) / `disk-vmware-nvme.nix` (VMware NVMe). **Why not mkDefault?** NixOS `fileSystems` is purely evaluated at build time (unlike qemu-guest-agent, which can be late-bound by systemd). disk-auto.nix is "the last moment before runtime" to decide. The guest-addition layer (qemu-guest-agent / open-vm-tools / VirtualBox Guest Additions) all use mkDefault — declared in `modules/services/virtualisation.nix` + `modules/hardware/qemu-guest-agent.nix`. On real hardware, `nixos-generate-config` generates a full `hardware-configuration.nix` that overrides disk-auto.nix
-- **checks**: `nix flake check` evaluates + builds every `nixosConfigurations` automatically; additionally `checks.<system>` attrset is generated per host by `lib/checks/` — the entry point walks the auto-discovered hosts and emits a `lib.warn` when a hyprland host has no hyprland.lua (the warn attaches to `{ }` to force eval, so it never silently disappears). Dispatch rules:
-  - **niri hosts**: produce `<host>-niri-config` — takes the `niri/config.kdl` text Home Manager **actually writes** (`.text` or `.source`, declarative paths only), runs `niri validate` with the host's own `pkgs.niri`, validated KDL lands in `$out` for diffing
-  - **hyprland hosts**: produce `<host>-hyprland-config` — primary `Hyprland --verify-config -c <file>` (0.47+ schema validation), fallback `luac -p` (Lua syntax only, fails with stderr WARN but does not block the check). Sandbox sets `HOME/XDG_RUNTIME_DIR/XDG_CONFIG_HOME=$TMPDIR` to avoid writing to the store
-  - Note the type is `attrsOf (attrsOf derivation)`, not nixosSystem; deployment paths never read checks and are unaffected
+- **nixosConfigurations**: generated by auto-discovering `hosts/*` via `builtins.readDir`; the repo ships a preset demo host and users generate new ones with install.sh
+- **Demo hypervisor auto-adaptation**: `hosts/demo/configuration.nix` imports `modules/hardware/disk-auto.nix`, which uses `builtins.readFile` on the DMI data (`/sys/class/dmi/id/*`) plus `builtins.pathExists` on `/dev/{vda,sda,nvme0n1}` **at eval time** (not at runtime) to select the matching `disk-qemu.nix` (QEMU/KVM) / `disk-sata.nix` (VMware SATA + VirtualBox) / `disk-vmware-nvme.nix` (VMware NVMe). **Why not mkDefault?** NixOS `fileSystems` is fully static at eval time (unlike qemu-guest-agent, which systemd can decide at runtime by detecting the hypervisor), so disk-auto.nix is the decision made at the last moment before boot. The guest-addition layer (qemu-guest-agent / open-vm-tools / VirtualBox Guest Additions) uses mkDefault throughout and is declared in `modules/services/virtualisation.nix` plus `modules/hardware/qemu-guest-agent.nix`. On real hardware, the `hardware-configuration.nix` produced by `nixos-generate-config` overrides the values from disk-auto.nix
+- **checks**: `nix flake check` evaluates and builds every `nixosConfigurations` automatically; on top of that, a `checks.<system>` attrset is generated per host by `lib/checks/` — the entry point walks the auto-discovered hosts and emits a `lib.warn` whenever a hyprland host has no hyprland.lua (the warn is attached to `{ }` to force evaluation, so it can never disappear silently). Dispatch rules:
+  - **niri hosts**: produce `<host>-niri-config` — takes the `niri/config.kdl` text Home Manager **actually writes** (`.text` or `.source`, declarative paths only), runs `niri validate` with the host's own `pkgs.niri`, and leaves the validated KDL in `$out` for diffing
+  - **hyprland hosts**: produce `<host>-hyprland-config` — primary check `Hyprland --verify-config -c <file>` (0.47+ schema validation), with `luac -p` as fallback (Lua syntax only; a failure prints a WARN on stderr but does not block the check). The sandbox sets `HOME/XDG_RUNTIME_DIR/XDG_CONFIG_HOME=$TMPDIR` so nothing is written to the store
+  - The type is `attrsOf (attrsOf derivation)`, not nixosSystem; deployment paths never read checks and are therefore unaffected
 
 ### Combination Coverage and Validation Boundary
 
-The four combinations (niri|hyprland × dms|noctalia) are **not validated by pre-flight simulation but by real installs**: whichever one a user picks in `install.sh` gets a full eval → build → runtime pass on that machine. An install also covers everything no eval can reach (compositor fails to start, shell does not autostart, IME cannot switch, keybind conflicts).
+The four combinations (niri|hyprland × dms|noctalia) are **validated not by pre-flight simulation but by real installs**: whichever combination a user picks in `install.sh` gets a full eval → build → runtime pass on that machine. An install also covers everything no eval can reach (compositor fails to start, shell does not autostart, IME cannot switch, keybind conflicts).
 
 Coverage really comes from "machines running it", not from "it was tested":
 
@@ -333,7 +333,7 @@ Coverage really comes from "machines running it", not from "it was tested":
 | Has a host pinned to an old revision | Only that revision — meaningless for HEAD |
 | No host at all | **Zero** |
 
-**Combinations without a host have no eval coverage on HEAD — a deliberate trade-off, not an oversight.** This repo does not build a four-host matrix for them: `install.sh` already runs `nix flake check` itself, and putting the matrix into `checks` would make every install pay instantiate costs for several extra systems — the install path is the last place to add cost.
+**Combinations without a host have no eval coverage on HEAD — a deliberate trade-off, not an oversight.** This repo does not build a four-host matrix for them: `install.sh` already runs `nix flake check` itself, and putting the matrix into `checks` would make every install pay instantiation costs for several extra systems — the install path is the last place to add cost.
 
 The substitute is `scripts/check-combos.sh` (manual, eval-only, forces `toplevel.drvPath` only, builds nothing). Run it after `nix flake update`, after touching `modules/desktops/*` or `home/common/{wm,hyprland,niri,theme-*,shell}.nix`, and before a release.
 
@@ -349,35 +349,35 @@ sudo bash ./scripts/install.sh
 sudo chown -R "$USER" ~/nixfiles
 ```
 
-The script will guide you through:
-1. Enter username, hostname, Git info
-2. Select host type (Desktop/Laptop/Server)
-3. Select window manager (Hyprland/Niri)
-4. Select desktop shell (DMS Shell / Noctalia Shell)
-5. Select polkit agent (KDE/Hyprland)
-6. Generate `hosts/<hostname>/configuration.nix` and `home/hosts/<hostname>.nix`, then `git add` these two new files — **no tracked file is modified**
+The script guides you through:
+1. Entering a username, hostname and Git identity
+2. Selecting the host type (Desktop/Laptop/Server)
+3. Selecting the window manager (Hyprland/Niri)
+4. Selecting the desktop shell (DMS Shell / Noctalia Shell)
+5. Selecting the polkit agent (KDE/Hyprland)
+6. Generating `hosts/<hostname>/configuration.nix` and `home/hosts/<hostname>.nix`, then staging those two new files with `git add` — **no tracked file is modified**
 
 **Method 2: Manual**
 
 1. `mkdir -p hosts/<hostname>` and create `hosts/<hostname>/configuration.nix` (see `templates/host-template/`)
 2. In that file, declare `users.users.<username>` and `home-manager.users.<username> = import ../../home/hosts/<hostname>.nix`
-3. Write the HM user config in `home/hosts/<hostname>.nix` (import `../common/default.nix` full entrypoint + your overrides; Demo host uses `../common/lite.nix` slim entrypoint for smaller closure)
-4. Optionally generate `hosts/<hostname>/hardware-configuration.nix` — not committed
-5. `git add hosts/<hostname> home/hosts/<hostname>.nix` — **flake.nix discovers it automatically**
+3. Write the HM user config in `home/hosts/<hostname>.nix` (import the `../common/default.nix` full entrypoint and layer your overrides on top; the Demo host uses the `../common/lite.nix` slim entrypoint to keep the closure small)
+4. Optionally generate `hosts/<hostname>/hardware-configuration.nix` with `nixos-generate-config --show-hardware-config` — not committed
+5. `git add hosts/<hostname> home/hosts/<hostname>.nix` — **flake.nix discovers the host automatically**
 
 ## Configuration Flow
 
-1. `flake.nix` → defines inputs, outputs, and Chinese mirrors
-2. Host `configuration.nix` → imports system modules
+1. `flake.nix` → defines the inputs, outputs and Chinese mirrors
+2. Host `configuration.nix` → imports the system modules
 3. System modules → configure system services and packages
-4. Home Manager → imports user modules
-5. User modules → configure user-specific settings
+4. Home Manager → imports the user modules
+5. User modules → configure user-level settings
 
 ## Key Features
 
 ### Chinese Mirror Configuration
 
-Binary packages are downloaded from Chinese mirrors for faster speeds:
+Binary packages are pulled from Chinese mirrors for faster downloads:
 
 ```nix
 nixConfig = {
@@ -391,15 +391,15 @@ nixConfig = {
 };
 ```
 
-> A flake's `nixConfig` only takes effect with `accept-flake-config = true` (or an
-> interactive confirmation). During installation the substituters actually come from
-> `/etc/nix/nix.conf`, written by `scripts/lib/nix-cache.sh`.
+> A flake's `nixConfig` takes effect only with `accept-flake-config = true` (or an
+> interactive confirmation). During installation, the substituters that actually matter
+> come from `/etc/nix/nix.conf`, written by `scripts/lib/nix-cache.sh`.
 
 ### Wallpaper Auto-color System
 
-This configuration includes a wallpaper auto-color system using `pywal`:
+This configuration ships a wallpaper auto-color system built on `pywal`:
 
-- **Feature**: Extract colors from wallpaper and apply them dynamically to:
+- **Feature**: Extract colors from the wallpaper and apply them dynamically to:
   - Terminal (alacritty, kitty, foot)
   - Shell prompt (Starship)
   - Neovim/Emacs editors
@@ -416,13 +416,13 @@ This configuration includes a wallpaper auto-color system using `pywal`:
   - Colors stored in `~/.cache/wal/`
   - Loaded automatically in `home/common/shell.nix` (bash/zsh `source colors.sh`)
   - **Covers terminals and Starship only**; Noctalia / DMS Shell derive their own colors from the wallpaper and never read `~/.cache/wal`
-  - The whole chain is gated by `desktop.wallpaperColor.enable` (the demo host sets it to `false`: no pywal/imagemagick/python3, so the `wp-*` aliases and the rofi blurred background are unavailable)
+  - The whole chain is gated by `desktop.wallpaperColor.enable` (the demo host sets it to `false`: pywal/imagemagick/python3 are not installed, so the `wp-*` aliases and the rofi blurred background are unavailable)
 
 ### Day/Night Theme Switching
 
 The unified theme system supports automatic day/night theme switching:
 
-- **Feature**: Automatically switch between light and dark themes based on time
+- **Feature**: Automatically switches between the light and dark themes based on the current time
   - Day mode (6:00-18:00): Adwaita (light)
   - Night mode (18:00-6:00): Adwaita-dark
 
@@ -443,7 +443,7 @@ The unified theme system supports automatic day/night theme switching:
 - **Implementation**:
   - Managed by `modules/desktops/unified-theme.nix`
   - Scripts created via `pkgs.writeScriptBin`
-  - Theme applied to GTK, Qt, Shell, and SDDM
+  - Theme applied to GTK, Qt, the desktop shell and SDDM
 
 ### Desktop Configuration Module
 
@@ -460,7 +460,7 @@ The desktop configuration module `modules/desktops/desktop.nix` supports dynamic
   };
   ```
 
-- **Window Manager and Shell Combinations**:
+- **Window Manager and Desktop Shell Combinations**:
   | Window Manager | Desktop Shell | Description |
   |----------------|---------------|-------------|
   | hyprland | dms | Lightweight combination, performance focused |
@@ -480,11 +480,11 @@ The desktop configuration module `modules/desktops/desktop.nix` supports dynamic
   - `gnome.adwaita-icon-theme`: Adwaita icon theme
   - `gnome.gnome-themes-extra`: GTK theme support
 
-- **Implementation**: Dynamically imports corresponding modules based on configuration, no manual imports needed
+- **Implementation**: Imports the matching modules based on the configuration, so no manual imports are needed
 
 ### Wallpaper Auto-color (pywal)
 
-The configuration uses `pywal` to extract colors from wallpaper and apply them to various applications:
+This configuration uses `pywal` to extract colors from the wallpaper and apply them across applications:
 
 - **Commands**:
   - `wp-color -s <wallpaper>`: Set the wallpaper and extract colors
@@ -504,7 +504,7 @@ The configuration uses `pywal` to extract colors from wallpaper and apply them t
 
 - **Auto Watcher**:
   - A background service (`wallpaper-watcher`) monitors wallpaper changes
-  - Automatically triggers color scheme update when wallpaper changes via Shell GUI
+  - Automatically triggers a color scheme update when the wallpaper is changed through the desktop shell's GUI
 
 - **Applied To**:
   - Terminal (Alacritty, Kitty, Foot)
@@ -527,11 +527,11 @@ The configuration uses `pywal` to extract colors from wallpaper and apply them t
 
 ### Wayland Only
 
-This configuration only supports Wayland/Xwayland, not pure X11:
+This configuration supports Wayland/Xwayland only, not pure X11 sessions:
 
 - SDDM runs in Wayland mode
 - Xwayland is enabled for X11 application compatibility
-- Xorg tools are removed, using Wayland-native tools (wlr-randr)
+- Xorg tools are removed in favor of Wayland-native tools (wlr-randr)
 
 ### Package Classification
 
@@ -544,7 +544,7 @@ This configuration only supports Wayland/Xwayland, not pure X11:
 
 ### Font Configuration
 
-This configuration includes comprehensive Chinese font support, optimized for WPS Office CN:
+This configuration provides comprehensive Chinese font support, optimized for WPS Office CN:
 
 - **Font Module**: `modules/system/fonts.nix`
 - **Default Font**: Noto Sans (English), with FontConfig fallback for Chinese
@@ -578,11 +578,11 @@ This configuration includes comprehensive Chinese font support, optimized for WP
   - FangSong → Noto Serif CJK SC
   - STSong/STHeiti/STKaiti/STFangsong → Noto Serif/Noto Sans CJK SC
 
-- **WPS Office CN**: Chinese version office suite with built-in Chinese fonts and better compatibility with Chinese document formats
+- **WPS Office CN**: the Chinese edition of the office suite, with bundled Chinese fonts and better compatibility with common Chinese document formats
 
 ### Spell Checker
 
-System-level spell check support:
+System-level spell checking is provided:
 
 - **Spell Check Engine**: `nuspell` (3x faster than Hunspell, fully compatible with Hunspell dictionary format)
 - **English Dictionaries**: `hunspellDicts.en-us` (US), `hunspellDicts.en-gb-ise` (UK)
@@ -591,7 +591,7 @@ System-level spell check support:
 
 ### kdePackages/qt6Packages Prefix
 
-In NixOS, some Qt/KDE packages require `kdePackages` or `qt6Packages` prefix:
+In NixOS, some Qt/KDE packages require the `kdePackages` or `qt6Packages` prefix:
 
 - `qt6Packages.qtwayland`
 - `qt6Packages.fcitx5-configtool`
@@ -606,7 +606,7 @@ In NixOS, some Qt/KDE packages require `kdePackages` or `qt6Packages` prefix:
 This configuration uses **Lix** as an alternative implementation of the Nix package manager:
 
 - **Lix Advantages**:
-  - Faster than native Nix (especially in eval and fetch scenarios)
+  - Faster than native Nix (especially for evaluation and fetching)
   - Fully compatible with all Nix features (flakes, nix-command, etc.)
   - Community-driven, actively developed
   - Rewritten in C++ for better performance
@@ -617,7 +617,7 @@ This configuration uses **Lix** as an alternative implementation of the Nix pack
   nix.package = pkgs.lix;
   ```
 
-- **Overlay Configuration**: Use `nixpkgs.overlays` to ensure Nix-dependent tools (like nixpkgs-review, nix-eval-jobs) also use Lix
+- **Overlay Configuration**: Use `nixpkgs.overlays` so that Nix-dependent tools (like nixpkgs-review, nix-eval-jobs) also switch to Lix
 
 - **Verification**:
   ```bash
@@ -663,11 +663,11 @@ The `secrets/` directory is reserved for agenix-managed secrets (`.age` encrypte
 
 ### Initial Installation
 
-Fresh install (NixOS ISO environment, root required): `setup-disk.sh` clones the repository to `/mnt/etc/nixos` after mounting the target disk, then invokes `install.sh` with `-y` to generate the host configuration, generate the hardware configuration, and run a **per-host eval check** (forcing `config.system.build.toplevel.drvPath` only, no build), finishing with `nixos-generate-config --root /mnt`.
+A fresh install (NixOS ISO environment, root required): after mounting the target disk, `setup-disk.sh` clones the repository to `/mnt/etc/nixos`, then invokes `install.sh` with `-y` to generate the host configuration and the hardware configuration, runs a **per-host eval check** (forcing `config.system.build.toplevel.drvPath` only, no build), and finally writes everything out with `nixos-generate-config --root /mnt`.
 
-> **Why the per-host gate uses `.drvPath`**: NixOS option evaluation is lazy per option, so forcing a cheap leaf (e.g. `config.networking.hostName`) evaluates only that one option and never surfaces errors inside `environment.systemPackages` / `boot.*` / HM submodules; only `toplevel` walks the whole module tree. Using `.drvPath` instead of `nix build` means instantiate without realisation, and the `nixos-install` right after does the same work anyway.
+> **Why the per-host gate uses `.drvPath`**: NixOS option evaluation is lazy per option, so forcing one cheap leaf (e.g. `config.networking.hostName`) evaluates only that option and never surfaces errors inside `environment.systemPackages` / `boot.*` / HM submodules; only `toplevel` walks the whole module tree. Using `.drvPath` instead of `nix build` means instantiate without realisation, and the `nixos-install` that follows does the same work anyway.
 >
-> **Why that command must carry `timeout` and `</dev/null`** (the earlier version lacked both and could hang forever on real hardware): the first evaluation has to fetch `github:nixpkgs` / `github:home-manager` into the local store, and `setup-disk.sh` calls this script right after cloning, when nix has never fetched them — with github unreachable it sits in TCP retries. Separately, `flake.nix`'s `nixConfig.substituters` makes nix ask for confirmation on stdin when run as an untrusted user. Hence `timeout -k 5 120` (override with `EVAL_TIMEOUT`), `</dev/null` to isolate stdin, `--option accept-flake-config true` so the prompt never triggers, and `--no-write-lock-file` to avoid touching the lock. **A timeout is treated as "skip" and reported separately from a failure** — a timeout is not a config error, and users must not go hunting for syntax problems that do not exist. Both outcomes only `warn` and never block: the hardware config may be missing and live-ISO substituters may be incomplete. Only stdout (the drvPath) is captured while stderr goes straight to the terminal — otherwise download progress and that prompt get swallowed by `$( … )` and the failure looks like "no output at all".
+> **Why that command must carry `timeout` and `</dev/null`** (the earlier version lacked both and could hang forever on real hardware): the first evaluation has to fetch `github:nixpkgs` / `github:home-manager` into the local store, and `setup-disk.sh` calls this script right after cloning, when nix has never fetched them — with github unreachable it sits in TCP retries. Separately, `flake.nix`'s `nixConfig.substituters` makes nix ask for confirmation on stdin when run as an untrusted user. Hence `timeout -k 5 120` (override with `EVAL_TIMEOUT`), `</dev/null` to isolate stdin, `--option accept-flake-config true` so the prompt never triggers, and `--no-write-lock-file` to leave the lock untouched. **A timeout is treated as "skip" and reported separately from a failure** — a timeout is not a config error, and users must not be sent hunting for syntax problems that do not exist. Both outcomes only `warn` and never block: the hardware config may be missing and live-ISO substituters may be incomplete. Only stdout (the drvPath) is captured while stderr goes straight to the terminal — otherwise download progress and that prompt get swallowed by `$( … )` and the failure looks like "no output at all".
 >
 > The whole-repo check stays optional (`nix flake check --no-build`; `--no-build` keeps it from building checks and dragging the niri / Hyprland closures into the live ISO).
 
@@ -683,7 +683,7 @@ cd /mnt/etc/nixos
 sudo nixos-install --flake .#<hostname>
 ```
 
-`-T/-W/-S` select the host type (`desktop`/`laptop`/`server`), window manager (`hyprland`/`niri`) and desktop shell (`dms`/`noctalia`). When omitted, an interactive terminal prompts for them (Enter keeps the default); with `-y` or non-TTY stdin the defaults `desktop`/`niri`/`noctalia` are used, and invalid values fail fast.
+`-T/-W/-S` select the host type (`desktop`/`laptop`/`server`), the window manager (`hyprland`/`niri`) and the desktop shell (`dms`/`noctalia`). When omitted, an interactive terminal prompts for them (Enter accepts the default); with `-y` or non-TTY stdin the defaults `desktop`/`niri`/`noctalia` apply, and invalid values fail fast.
 
 Existing system, host configuration only:
 
@@ -698,7 +698,7 @@ sudo bash ./scripts/install.sh
 
 ### System Updates
 
-After installation, if you modify any Nix modules, you can directly update the system using the following commands:
+After installation, if you modify any Nix module, you can rebuild the system directly with the following commands:
 
 ```bash
 # Update system (use after modifying modules/ directory)
@@ -729,7 +729,7 @@ nix flake update
   two do not conflict
 - **disko is not used**: a declarative disko install path
   (`diskoConfigurations` + `install-disk.sh`) was evaluated and then removed —
-  it kept failing on real hardware around LVM/leftover state and `getFlake`
+  it repeatedly failed on real hardware around LVM / leftover state / `getFlake`
   evaluation. The install path is now script-based (`setup-disk.sh`) only
 
 ### Verification and Rollback

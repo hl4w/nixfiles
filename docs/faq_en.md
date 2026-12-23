@@ -4,15 +4,15 @@
 
 ### What is this configuration?
 
-HL4W is a NixOS configuration repository that uses Nix Flakes and Home Manager to manage system and user configurations across multiple machines. It supports Hyprland and Niri window managers, using Wayland only.
+HL4W is a NixOS configuration repository that uses Nix Flakes and Home Manager to manage system and user configuration across multiple machines. It supports the Hyprland and Niri window managers and runs on Wayland only.
 
 ### Why use Flakes?
 
-Flakes provide reproducible builds, better dependency management, and a cleaner way to structure Nix configurations.
+Flakes provide reproducible builds, more reliable dependency management, and a cleaner structure for Nix configurations.
 
 ### What window managers are supported?
 
-- **Hyprland**: Dynamic tiling window manager with Lua configuration (Hyprland 0.55+ official format, `configType = "lua"`, writes `~/.config/hypr/hyprland.lua`)
+- **Hyprland**: Dynamic tiling window manager configured in Lua (Hyprland 0.55+ official format, `configType = "lua"`, writes `~/.config/hypr/hyprland.lua`)
 - **Niri**: Modern scrollable-tiling window manager, recommended for laptops
 
 ### What desktop shells are available?
@@ -20,7 +20,7 @@ Flakes provide reproducible builds, better dependency management, and a cleaner 
 - **DMS Shell**: Lightweight desktop shell (module: `programs.dms-shell`, configured in `shell-dms.nix`)
 - **Noctalia Shell**: Modern desktop integration shell (configured in `shell-noctalia.nix`)
 
-Both are Wayland shells. Select one in the host configuration via `desktop.shell` (required, no default):
+Both are Wayland shells, selected in the host configuration via the `desktop.shell` option (required, no default):
 
 ```nix
 desktop.shell = "noctalia"; // required; or "dms"
@@ -30,7 +30,7 @@ desktop.shell = "noctalia"; // required; or "dms"
 
 ### How do I install NixOS with this configuration?
 
-For a fresh machine (booted from the NixOS ISO), run the disk setup script. `setup-disk.sh` clones the repository to `/mnt/etc/nixos` after mounting the target disk, then invokes `install.sh` with `-y` to generate the host configuration, `nix flake check` to validate, and `nixos-generate-config --root /mnt` to write the hardware configuration. The repository's `flake.lock` is committed (pinned to v0.1.0), so no extra locking is needed. Review the generated files and run `nixos-install`:
+For a fresh machine (booted from the NixOS ISO), run the disk setup script. After mounting the target disk, `setup-disk.sh` clones the repository to `/mnt/etc/nixos` and then calls `install.sh` with `-y` to generate the host configuration, runs `nix flake check` to validate it, and finishes with `nixos-generate-config --root /mnt` to write the hardware configuration. The repository's `flake.lock` is committed (pinned to v0.1.0), so no additional locking is needed. Review the generated files, then run `nixos-install`:
 
 ```bash
 # If you already cloned the repo, just run it directly (it clones again to /mnt/etc/nixos anyway)
@@ -41,9 +41,9 @@ cd /mnt/etc/nixos
 sudo nixos-install --flake .#<hostname>
 ```
 
-If `-T/-W/-S` are omitted, the script prompts in an interactive terminal for host type, window manager and desktop shell (Enter keeps the defaults `desktop`/`niri`/`noctalia`); with `-y` or non-TTY stdin it uses the defaults without blocking.
+If `-T/-W/-S` are omitted, the script prompts in an interactive terminal for host type, window manager and desktop shell (pressing Enter accepts the defaults `desktop`/`niri`/`noctalia`); with `-y` or non-TTY stdin it uses the defaults and does not block.
 
-On an existing NixOS system, use `install.sh` to generate the host configuration:
+On an existing NixOS system, run `install.sh` to generate the host configuration:
 
 **Method 1: Using install.sh (Recommended)**
 
@@ -69,7 +69,7 @@ The script will guide you through:
 5. Select polkit agent (KDE/Hyprland)
 6. Generate hardware config and deploy
 
-For non-interactive mode pass flags directly, e.g. `./scripts/install.sh -y -U john -H my-desktop -T desktop -W niri -S noctalia -P kde` (`-y` auto-confirms prompts and `-N` sets the flake configuration name; run `./scripts/install.sh -h` for all options).
+For non-interactive use, pass the flags directly, e.g. `./scripts/install.sh -y -U john -H my-desktop -T desktop -W niri -S noctalia -P kde` (`-y` auto-confirms prompts and `-N` sets the flake configuration name; run `./scripts/install.sh -h` for all options).
 
 **Method 2: Manual Installation**
 
@@ -107,11 +107,11 @@ nix flake check --no-build
 
 ### How do I customize my shell?
 
-Edit `home/common/shell.nix` for shared shell configuration or create host-specific overrides in `home/hosts/`.
+Edit `home/common/shell.nix` for shell settings shared by all hosts, or add host-specific overrides under `home/hosts/`.
 
 ### Entry point quick-reference: add / modify features
 
-Want to enable something? Look it up here — every entry lists the exact file and option:
+Want to add or change a feature? Find the matching row below — each entry names the exact file and option:
 
 | What you want | File to edit | What to write |
 |---------------|-------------|---------------|
@@ -119,8 +119,8 @@ Want to enable something? Look it up here — every entry lists the exact file a
 | **Add a user-level CLI** (btop, eza, ripgrep — personal daily tools) | `home/common/cli.nix` | `home.packages = with pkgs; [ ... ];` |
 | **Add a desktop GUI app** (vlc, keepassxc, firefox) | `home/common/apps.nix` | `home.packages = with pkgs; [ ... ];` |
 | **Add a dev tool / LSP** (clangd, gopls, pyright) | `home/common/dev-lsp.nix` | `home.packages = with pkgs; [ ... ];` |
-| **Try a package quickly** (don't commit to config) | Run once from shell | `nix profile install nixpkgs#<pkg>`, remove with `nix profile remove <index>` |
-| **Project-local only** | Run once from shell | `nix shell nixpkgs#<pkg>` — disappears when you exit |
+| **Try a package quickly** (without touching the config) | Run once from the shell | `nix profile install nixpkgs#<pkg>`, remove with `nix profile remove <index>` |
+| **Needed by this project only** | Run once from the shell | `nix shell nixpkgs#<pkg>` — disappears when you exit |
 | **Enable Docker daemon** | Your host's `configuration.nix` (NOT `virtualisation.nix`) | `virtualisation.docker.enable = true;` + add `"docker"` to `extraGroups` |
 | **Enable Libvirt / virt manager** | Your host's `configuration.nix` | `virtualisation.libvirtd.enable = true;` |
 | **Switch window manager** (Hyprland ↔ Niri) | Your host's `configuration.nix` | `desktop.windowManager = "hyprland"` or `"niri"` |
@@ -129,7 +129,7 @@ Want to enable something? Look it up here — every entry lists the exact file a
 | **Enable Fcitx5 Chinese input method** | Auto-configured | Set `desktop.enableInputMethod = true` on your host (the demo host also has it `true`, just with the minimal `pinyin` engine) |
 | **Enable NVIDIA driver** | Your host's `configuration.nix` | `hardware.nvidia.enable = true;` (default `mkDefault false`) |
 | **Enable Bluetooth** | Auto-configured | `hardware/bluetooth.nix` is imported; `services.bluetooth.enable = true` |
-| **Enable WiFi** | Auto-configured | NetworkManager is enabled by default — USB WiFi adapters are detected automatically |
+| **Enable WiFi** | Auto-configured | NetworkManager is enabled by default, and USB WiFi adapters are detected automatically |
 | **Enable printer support** | Your host's `configuration.nix` | `services.printing.enable = true;` |
 
 > [!IMPORTANT]
@@ -139,14 +139,14 @@ Want to enable something? Look it up here — every entry lists the exact file a
 
 | Scenario | Layer | Why |
 |----------|-------|-----|
-| All users need it, system-wide essential | System-level `system.packages` | Rebuild-managed, never lost |
-| For yourself only, leave it behind when you change hosts | User-level `home.packages` | Lightweight, controlled separately by `home-manager switch` |
-| Try it once, don't commit to Git | `nix profile` | Clean one-off — uninstall with `nix profile remove` |
+| All users need it, and it is part of the system itself | System-level `system.packages` | Managed by system rebuilds, never lost |
+| For yourself only, left behind when you change hosts | User-level `home.packages` | Lightweight, controlled separately by `home-manager switch` |
+| Quick trial to see whether it is worth keeping | `nix profile` | Nothing to commit to Git — uninstall cleanly with `nix profile remove` |
 | Only needed in this project | `nix shell` / `devShell` | Isolated, no global pollution, gone on exit |
 
 #### Docker enable — detailed steps
 
-Docker is disabled by default (~200MB extra runtime; demo slim host explicitly turns it off). **Do NOT** edit `modules/services/virtualisation.nix` — that file uses `mkDefault false` so hosts can override it. Edit your host config instead:
+Docker is disabled by default (~200MB of extra dependencies; the demo slim host explicitly turns it off). **Do NOT** edit `modules/services/virtualisation.nix` — its `mkDefault false` exists so that hosts can override it. Edit your own host configuration instead:
 
 ```nix
 # hosts/<your-host>/configuration.nix
@@ -160,7 +160,7 @@ Docker is disabled by default (~200MB extra runtime; demo slim host explicitly t
 }
 ```
 
-The demo host (`hosts/demo/configuration.nix`) already has `virtualisation.docker.enable = false;` — change that to `true`.
+The demo host (`hosts/demo/configuration.nix`) already sets `virtualisation.docker.enable = false;` — change it to `true`.
 
 **After enabling Docker**: log out and back in (`exec su -l yourname`) or reboot for the `docker` group membership to take effect.
 
@@ -187,11 +187,11 @@ home.packages = with pkgs; [
 ```
 
 > [!TIP]
-> Prefer user-level packages in `home/common/cli.nix` / `apps.nix` over system-level. Rebuilds are faster and scope is smaller.
+> Prefer user-level packages in `home/common/cli.nix` / `apps.nix` over the system level: rebuilds are faster and the scope is narrower.
 
 ### How do I add custom fonts?
 
-Fonts are managed system-wide in `modules/system/fonts.nix`:
+Fonts are managed centrally at the system level in `modules/system/fonts.nix`:
 
 ```nix
 fonts.packages = with pkgs; [
@@ -216,11 +216,11 @@ fonts.fontconfig.defaultFonts = {
 };
 ```
 
-Apply with `sudo nixos-rebuild switch --flake .#<hostname>`.
+Apply the change with `sudo nixos-rebuild switch --flake .#<hostname>`.
 
 ### CLI Tools Quick Reference
 
-This project ships with a curated set of modern CLI tools (all configured via `home/common/cli.nix`):
+This project ships a curated set of modern CLI tools (all configured in `home/common/cli.nix`):
 
 | Tool | Purpose | Common Usage |
 |------|---------|-------------|
@@ -242,9 +242,9 @@ This project ships with a curated set of modern CLI tools (all configured via `h
 
 Lix is a high-performance alternative implementation of the Nix package manager:
 
-- **Advantages**: Faster than native Nix (performance improvement up to 2-3x for eval and fetch operations)
-- **Compatibility**: Fully compatible with all Nix features (flakes, nix-command, nix-shell, etc.)
-- **Configuration**: Auto-configured via overlay in `modules/system/default.nix`
+- **Advantages**: Faster than upstream Nix — up to 2-3x faster evaluation and fetching
+- **Compatibility**: Fully compatible with every Nix feature (flakes, nix-command, nix-shell, etc.)
+- **Configuration**: Auto-configured through an overlay in `modules/system/default.nix`
 
 Verify installation:
 ```bash
@@ -254,7 +254,7 @@ nix --version
 
 ### How do I configure Hyprland / Niri?
 
-**Hyprland**: System-level enablement lives in `modules/desktops/hyprland.nix`; keybindings, window rules, gaps, animations and other details live in `home/common/hyprland.nix` using Lua syntax (`configType = "lua"`; Home Manager generates `~/.config/hypr/hyprland.lua`). Mapping: section config goes in `settings.config` (renders `hl.config({...})`), keybindings in `settings.bind` (`hl.bind(...)` + `hl.dsp.*`), window rules in `settings.window_rule` (`hl.window_rule(...)`), and colors in `home/common/theme-hyprland.nix` (`settings.config.decoration` etc., deep-merged with the former).
+**Hyprland**: System-level enablement lives in `modules/desktops/hyprland.nix`; keybindings, window rules, gaps, animations and other details live in `home/common/hyprland.nix` and use Lua syntax (`configType = "lua"`; Home Manager generates `~/.config/hypr/hyprland.lua`). The mapping is: section config goes in `settings.config` (rendered as `hl.config({...})`), keybindings in `settings.bind` (`hl.bind(...)` + `hl.dsp.*`), window rules in `settings.window_rule` (`hl.window_rule(...)`), and colors in `home/common/theme-hyprland.nix` (`settings.config.decoration` etc., deep-merged with the former).
 
 **Niri**: System-level enablement lives in `modules/desktops/niri.nix`; keybindings and other details live in `home/common/niri.nix`.
 
@@ -264,11 +264,11 @@ The complete shortcut list is in `docs/shortcuts.md`.
 
 Both are enabled via official NixOS modules:
 
-**DMS Shell**: `modules/desktops/shell-dms.nix` uses `programs.dms-shell.enable = true`. The module ships its dependencies and the `dms.service` systemd user unit; no manual service or dependency declarations are needed.
+**DMS Shell**: `modules/desktops/shell-dms.nix` uses `programs.dms-shell.enable = true`. The module ships its own dependencies plus the `dms.service` systemd user unit, so no manual service or dependency declarations are needed.
 
-**Noctalia Shell**: `modules/desktops/shell-noctalia.nix` uses `programs.noctalia-shell.enable = true`. Ensure `services.upower.enable = true` (required by Noctalia v4).
+**Noctalia Shell**: `modules/desktops/shell-noctalia.nix` uses `programs.noctalia-shell.enable = true`; also make sure `services.upower.enable = true` (required by Noctalia v4).
 
-Select which shell to use in the host configuration (required, no default):
+Specify which shell to use in the host configuration (required, no default):
 
 ```nix
 // hosts/<hostname>/configuration.nix
@@ -277,20 +277,20 @@ desktop.shell = "dms";       // or "noctalia"
 
 ### How do I configure input method (Chinese)?
 
-Two engine tiers exist: **WowType** (default — sentence pinyin, fcitx5 addon from flake input `wowtype`) and **pinyin** (minimal — only the pinyin engine shipped with `fcitx5-chinese-addons`; the demo host uses this tier). Default engine + input list are fully declaratively generated — everything works after rebuild, **zero manual commands needed**.
+Two engine tiers exist: **WowType** (the default tier — sentence pinyin, an fcitx5 addon from the flake input `wowtype`) and **pinyin** (the minimal tier — only the pinyin engine shipped with `fcitx5-chinese-addons`; the demo host uses this tier). The default engine and the input method list are fully declarative — everything works after a rebuild, with **zero manual commands**.
 
 #### Two-layer responsibility split
 
 | Layer | File | What it does |
 |---|---|---|
-| **System** | `modules/input-method/default.nix` | Installs the fcitx5 framework + pinyin engine; `enableInputMethod` (on by default) + `inputMethodEngine` (`wowtype` / `pinyin`). The wowtype tier additionally installs the WowType addon and the catppuccin-fcitx5 theme. The fcitx5 core, GTK/Qt IM modules and fcitx5-configtool come from nixpkgs' `fcitx5-with-addons` wrapper |
-| **User (HM)** | `home/common/input-method.nix` | Writes `~/.config/fcitx5/profile` (WowType as default) + `~/.config/fcitx5/conf/classicui.conf` (Catppuccin theme); imported for the wowtype tier only — the pinyin tier writes its profile to the system-wide `/etc/xdg/fcitx5/profile` |
+| **System** | `modules/input-method/default.nix` | Installs the fcitx5 framework and the pinyin engine; `enableInputMethod` (on by default) + `inputMethodEngine` (`wowtype` / `pinyin`). The wowtype tier additionally installs the WowType addon and the catppuccin-fcitx5 theme. The fcitx5 core, GTK/Qt IM modules and fcitx5-configtool all come from nixpkgs' `fcitx5-with-addons` wrapper |
+| **User (HM)** | `home/common/input-method.nix` | Writes `~/.config/fcitx5/profile` (WowType as default) and `~/.config/fcitx5/conf/classicui.conf` (Catppuccin theme); imported for the wowtype tier only — the pinyin tier writes its profile to the system-wide `/etc/xdg/fcitx5/profile` |
 
 #### Host toggle
 
-- On by default, full tier (`desktop.enableInputMethod = true`, `desktop.inputMethodEngine = "wowtype"`)
-- Demo host: on, but minimal tier (`inputMethodEngine = "pinyin"` — no WowType model / theme / configtool)
-- To turn it off: add `desktop.enableInputMethod = false` to `hosts/<your-host>/configuration.nix`
+- On by default, using the full tier (`desktop.enableInputMethod = true`, `desktop.inputMethodEngine = "wowtype"`)
+- Demo host: on, but uses the minimal tier (`inputMethodEngine = "pinyin"` — no WowType model / theme / configtool)
+- To turn it off entirely: add `desktop.enableInputMethod = false` to `hosts/<your-host>/configuration.nix`
 - The fcitx5 process is started by niri's `spawn-at-startup` (generated in `home/common/niri-config.nix`), not by XDG autostart
 
 #### What gets written declaratively
@@ -334,7 +334,7 @@ i18n.inputMethod.fcitx5.settings.addons.classicui.globalSection.Theme =
 
 #### classicui does not auto-load on Wayland (by design)
 
-On Wayland, fcitx5 defaults to `waylandim` — the compositor-native popup, which does NOT read classicui.conf. The classicui theme only loads when you **manually** enable classicui in `fcitx5-configtool`. The theme is pre-configured and ready.
+On Wayland, fcitx5 defaults to `waylandim` — the compositor-native popup — and never consults classicui. The classicui theme therefore only takes effect once you **manually** enable classicui in `fcitx5-configtool`. The theme itself is pre-configured and ready to use.
 
 #### Verify WowType is working
 
@@ -361,7 +361,7 @@ ls /nix/store/$(nix-store -q $(command -v fcitx5) | sed 's|bin/fcitx5||')/share/
 
 #### fcitx5 not starting?
 
-HM's `i18n.inputMethod.fcitx5` module ships a systemd user service — it should autostart after rebuild:
+HM's `i18n.inputMethod.fcitx5` module ships a systemd user service, so fcitx5 should start automatically after a rebuild:
 
 ```bash
 systemctl --user status fcitx5-daemon
@@ -370,7 +370,7 @@ systemctl --user restart fcitx5-daemon
 
 ### How do I use the wallpaper auto-color feature?
 
-This configuration includes a wallpaper auto-color system using `pywal`:
+This configuration includes a wallpaper-based auto-color system built on `pywal`:
 
 ```bash
 # Set specified wallpaper and apply colors (-s requires a name or path)
@@ -387,26 +387,26 @@ wp-color -l
 wp-color -c
 ```
 
-Colors are extracted from the wallpaper and applied to terminals (alacritty, kitty, foot), the Starship prompt and Neovim. (DMS Shell / Noctalia Shell derive their own colors from the wallpaper and never read `~/.cache/wal`.)
+Colors are extracted from the wallpaper and applied to the terminals (alacritty, kitty, foot), the Starship prompt and Neovim. (DMS Shell / Noctalia Shell derive colors from the wallpaper themselves and never read `~/.cache/wal`.)
 
-**Auto Watcher**: The `wallpaper-watcher` systemd user service monitors wallpaper changes in `~/Pictures/Wallpapers`. Status: `systemctl --user status wallpaper-watcher`.
+**Auto Watcher**: a `wallpaper-watcher` systemd user service re-extracts colors whenever the wallpaper in `~/Pictures/Wallpapers` changes. Check its status with `systemctl --user status wallpaper-watcher`.
 
 ### Wallpaper colors not applying?
 
 Checklist:
 - `pywal` is installed (declared in `modules/desktops/unified-theme.nix`)
 - Wallpaper directory exists: `~/Pictures/Wallpapers` (auto-created on first login)
-- Colors are loaded in shell: `source ~/.cache/wal/colors.sh`
+- Colors are loaded in the shell: `source ~/.cache/wal/colors.sh`
 - Watcher service is running: `systemctl --user status wallpaper-watcher`
-- Manual regeneration: run `wal -R`
+- Manual regeneration, if needed: run `wal -R`
 
 ### Why doesn't the SDDM background change on every login?
 
-It changes **once per boot** (requires `desktop.sddm.rotateBackground = true` on the host):
+The background changes **once per boot** (requires `desktop.sddm.rotateBackground = true` on the host):
 
-- The home directory stays `0700`, so the sddm user cannot traverse it. At boot, `sddm-wallpaper-sync` (root) first copies the images from `~/Pictures/Wallpapers/` to `/var/lib/sddm-wallpapers/` (`0755`, readable by the greeter). The copy uses a staging directory plus an atomic swap; if the source directory is missing or contains no images, the previous copy is kept and the unit exits successfully
-- Then `sddm-wallpaper-pick` picks one file at random and atomically replaces the `/run/sddm-wallpaper/current` symlink, which is what the theme's `Background` points at (the theme only supports a single image, and `theme.conf.user` lives in the read-only store, so swapping the file it points at is the only option)
-- Limits: within the same boot, logging out back to the greeter does **not** change it (the image is already loaded); multiple monitors show the **same** image; adding or removing images needs no rebuild but only takes effect on the **next boot**
+- The home directory stays `0700`, so the sddm user cannot traverse it. At boot, `sddm-wallpaper-sync` (running as root) first copies the images from `~/Pictures/Wallpapers/` to `/var/lib/sddm-wallpapers/` (`0755`, readable by the greeter). The copy uses a staging directory plus an atomic swap; if the source directory is missing or contains no images, the previous copy is kept and the unit exits successfully
+- Then `sddm-wallpaper-pick` picks one file at random and atomically replaces the `/run/sddm-wallpaper/current` symlink, which is what the theme's `Background` points at (the theme supports only a single image, and `theme.conf.user` lives in the read-only store, so swapping the file it points at is the only option)
+- Limits: within the same boot, logging out back to the greeter does **not** change the image (it is already loaded); multiple monitors show the **same** image; adding or removing images needs no rebuild but only takes effect on the **next boot**
 
 Troubleshooting:
 
@@ -418,7 +418,7 @@ ls /var/lib/sddm-wallpapers                 # the synchronized copy
 
 ### How do I use the day/night theme switching?
 
-The unified theme supports automatic day/night switching:
+The unified theme supports automatic day/night switching based on the time of day:
 
 ```bash
 # Auto-switch based on time (light: 6:00-18:00, dark: other times)
@@ -456,7 +456,7 @@ substituters = [
 
 ### How to speed up Live ISO first rebuild?
 
-On first rebuild, the daemon pulls binaries from `nixConfig.substituters` in priority order:
+On the first rebuild, the system pulls binaries from the substituters defined in `nixConfig.substituters`, in priority order:
 
 ```nix
 substituters = [
@@ -471,9 +471,9 @@ trusted-public-keys = [
 ];
 ```
 
-On Live ISO before first rebuild, `/etc/nix/nix.conf` does not exist yet. The daemon reads `substituters` and `experimental-features` from flake `nixConfig` (NOT restricted — dispatch works). After deploy, `modules/system/default.nix` `nix.settings` declaratively writes the final config, overriding the daemon-level values.
+On the Live ISO before the first rebuild, `/etc/nix/nix.conf` does not exist yet, so the daemon reads `substituters` and `experimental-features` from the flake's `nixConfig` (not restricted, so these can be passed down). After deployment, `nix.settings` in `modules/system/default.nix` declares the final configuration and overrides those daemon-level temporary values.
 
-If rebuild is very slow (e.g. WowType and other GitHub packages), write `/etc/nix/nix.conf` manually on Live ISO to add a custom mirror:
+If the rebuild is very slow (for example downloading WowType and other GitHub packages), write `/etc/nix/nix.conf` manually on the Live ISO to add a custom mirror:
 
 ```bash
 sudo mkdir -p /etc/nix
@@ -489,7 +489,7 @@ sudo nix daemon
 
 ### Message: experimental Nix feature 'nix-command' is disabled
 
-The current environment (installer ISO or an older system without flakes) has not enabled the experimental features. Three ways to handle it:
+The current environment (the installer ISO, or an older system without flakes) has not enabled the experimental features yet. There are three ways to handle this:
 
 ```bash
 # 1. Enable per command (works for any nix command)
@@ -507,7 +507,7 @@ The repo's `scripts/install.sh` and `scripts/update.sh` already pass this flag i
 
 ### Message: Path '...' in the repository is not tracked by Git
 
-For flakes inside a **git repository**, Nix only reads files tracked by Git (untracked files are ignored). Newly created host configs must be staged:
+For flakes inside a **git repository**, Nix only reads files tracked by Git (untracked files are ignored), so newly created host configs must be staged:
 
 ```bash
 git add hosts/<hostname> home/hosts/<hostname>.nix
@@ -518,7 +518,7 @@ If you generate the hardware config separately, stage it too: `git add hosts/<ho
 
 ### Flake build fails
 
-Identify the problem with:
+Read the error message to find the missing dependency or syntax error, then use the following commands to locate the problem:
 
 ```bash
 # Quick evaluation only (no compile)
@@ -543,7 +543,7 @@ sudo nixos-rebuild switch --flake .#<hostname> --verbose
 
 ### `home-manager switch` fails with does not provide attribute 'homeConfigurations."user@host".activationPackage'
 
-This project integrates Home Manager as a NixOS module: `flake.nix` only exports `nixosConfigurations`, not `homeConfigurations`, so `home-manager switch --flake .#<username>@<hostname>` finds no matching output.
+This project integrates Home Manager as a NixOS module: `flake.nix` exports only `nixosConfigurations`, not `homeConfigurations`, so `home-manager switch --flake .#<username>@<hostname>` finds no matching output.
 
 The correct approach is to rebuild the system; the user configuration (`home/`) is activated along with it:
 
@@ -551,31 +551,31 @@ The correct approach is to rebuild the system; the user configuration (`home/`) 
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-In this project the `home-manager` CLI is query-only, e.g. `home-manager --version`, `home-manager generations`, `home-manager news`. Standalone Home Manager mode would require additionally exporting `homeConfigurations` from `flake.nix`, which this project does not use.
+In this project the `home-manager` CLI is query-only, e.g. `home-manager --version`, `home-manager generations`, `home-manager news`. Standalone Home Manager mode would additionally require exporting `homeConfigurations` from `flake.nix`, an approach this project does not use.
 
 ### Hyprland won't start
 
-Ensure:
+Make sure:
 - Graphics drivers are properly installed
-- `xdg-desktop-portal-hyprland` is in system packages
+- `xdg-desktop-portal-hyprland` is in the system packages
 - SDDM is running in Wayland mode
-- Check logs in `~/.local/share/hyprland/`
-- Validate config syntax (Hyprland 0.55+): `hyprctl config -h`
-- Lua config reporting `unknown config key` / `invalid color`: drop that key (removed in 0.55) or use hexadecimal colors `rgb(rrggbb)` / `rgba(rrggbbaa)`
+- Logs are under `~/.local/share/hyprland/`
+- Config syntax is valid (Hyprland 0.55+): `hyprctl config -h`
+- Lua config reports `unknown config key` / `invalid color`: drop that key (removed in 0.55), or use hexadecimal colors `rgb(rrggbb)` / `rgba(rrggbbaa)`
 
 ### Niri won't start
 
-Ensure:
-- Wayland session is properly configured
-- SDDM is using the correct session file
+Make sure:
+- The Wayland session is properly configured
+- SDDM uses the correct session file
 - `xdg-desktop-portal-niri` is installed
 
 ### No sound
 
 Check:
 - PipeWire status: `systemctl --user status pipewire pipewire-pulse`
-- Correct audio device selected: `wpctl status`
-- User is in the `audio` group: `id | grep -o 'audio'`
+- The correct audio device is selected: `wpctl status`
+- Your user is in the `audio` group: `id | grep -o 'audio'`
 
 ### SDDM won't start
 
@@ -620,7 +620,7 @@ echo $QT_IM_MODULE    // should be fcitx
 
 ### Binary download is slow
 
-Ensure Chinese mirrors are configured in `flake.nix` and `modules/system/default.nix`. Check with:
+Make sure Chinese mirrors are configured in `flake.nix` and `modules/system/default.nix`. Verify with:
 
 ```bash
 nix show-config | grep substituters
@@ -630,26 +630,26 @@ nix show-config | grep substituters
 
 ### How do I optimize performance?
 
-- Enable `powerManagement.cpuFreqGovernor = "performance"` for desktop
-- Use `boot.kernelParams` for hardware-specific optimizations
-- Set `nix.settings.max-jobs` based on CPU cores
+- Enable `powerManagement.cpuFreqGovernor = "performance"` on desktop machines
+- Use `boot.kernelParams` for hardware-specific tuning
+- Set `nix.settings.max-jobs` according to your CPU core count
 - Enable `nix.settings.auto-optimise-store = true`
 
 ## Security
 
 ### How do I manage secrets?
 
-The `secrets/` directory is reserved for encrypted secrets, but the default configuration does not yet integrate the agenix module. To use it, follow `secrets/README.md` to add agenix to the flake inputs and host configuration.
+The `secrets/` directory is reserved for encrypted secrets, but the default configuration does not integrate the agenix module yet. To use it, follow `secrets/README.md` to add agenix to the flake inputs and the host configuration.
 
 ### How do I enable the firewall?
 
-Firewall is enabled by default in `modules/services/security.nix`. Add allowed ports as needed.
+The firewall is enabled by default in `modules/services/security.nix`; add any ports you need to allow.
 
 ### How do I configure UEFI boot?
 
 UEFI boot with systemd-boot is configured in `modules/boot/default.nix`:
 - Keeps 3 boot entries by default
-- Uses systemd-boot instead of GRUB
+- Uses systemd-boot rather than GRUB
 
 ## Updates
 

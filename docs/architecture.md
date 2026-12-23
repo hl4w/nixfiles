@@ -4,9 +4,9 @@
 
 ## 概述
 
-HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机特定的结构，通过 flake.nix 的 `builtins.readDir` 自动发现 `hosts/` 子目录，新增主机无需修改 flake.nix。
+HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向主机的结构：flake.nix 通过 `builtins.readDir` 自动发现 `hosts/` 下的子目录，因此新增主机无需修改 flake.nix。
 
-仓库由**窗口管理器**与**桌面 Shell**两个正交维度构成，各自独立取值：窗口管理器可选 Hyprland 或 Niri，桌面 Shell 可选 DMS Shell 或 Noctalia Shell。任一窗口管理器均可与任一桌面 Shell 搭配，四种组合均支持，物理快捷键完全一致。底层使用 Lix 作为高性能 Nix 实现。
+仓库围绕**窗口管理器**与**桌面 Shell**两个正交维度组织，两者各自独立取值：窗口管理器可选 Hyprland 或 Niri，桌面 Shell 可选 DMS Shell 或 Noctalia Shell。任一窗口管理器都能与任一桌面 Shell 搭配，四种组合均受支持，物理快捷键完全一致。底层采用 Lix 作为高性能 Nix 实现。
 
 ## 目录结构
 
@@ -145,7 +145,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `boot/default.nix` | UEFI 启动，使用 systemd-boot，保留 3 个启动项，静默启动参数 |
 | `boot/plymouth.nix` | Plymouth 启动动画配置（配合 systemd initrd） |
 | `input-method/default.nix` | Fcitx5 输入法（仅 Wayland）。`desktop.inputMethodEngine` 选档：`wowtype`（默认，WowType 整句拼音 `inputs.wowtype` + Catppuccin 主题 + WowType 工具）或 `pinyin`（最小档，只用 `fcitx5-chinese-addons` 拼音引擎，Wayland 原生应用走 text-input-v3）。fcitx5 内核、GTK/Qt IM 模块与 fcitx5-configtool 由 nixpkgs 的 `qt6Packages.fcitx5-with-addons` 包装统一提供，两档相同。pinyin 档的默认引擎写系统级 `/etc/xdg/fcitx5/profile`，wowtype 档由 Home Manager 的 `home/common/input-method.nix` 写用户级 profile。fcitx5 进程由 niri 的 `spawn-at-startup` 拉起 |
-| `desktops/desktop.nix` | 桌面环境配置模块（动态选择窗口管理器和桌面 shell） |
+| `desktops/desktop.nix` | 桌面环境配置模块（动态选择窗口管理器与桌面 Shell） |
 | `desktops/hyprland.nix` | Hyprland 系统级安装（programs.hyprland） |
 | `desktops/niri.nix` | Niri 系统级安装（programs.niri） |
 | `desktops/sddm.nix` | SDDM（仅 Wayland 模式，支持 Xwayland） |
@@ -165,8 +165,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 
 | 模块 | 描述 |
 |------|------|
-| `default.nix` | **全量入口** —— import shell/fastfetch/rofi/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia（正式主机用，~4.5GB closure）。**不含** WM、apps、theme-gtk —— 那三样由主机自己 import |
-| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/cli/git（Demo 主机用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会按系统层 `devTools` / `wallpaperColor` 开关再裁一刀） |
+| `default.nix` | **全量入口** —— import shell/fastfetch/rofi/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia（正式主机使用，~4.5GB closure）。**不含** WM、apps、theme-gtk —— 这三者由主机自行 import |
+| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/cli/git（Demo 主机使用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会依据系统层的 `devTools` / `wallpaperColor` 开关进一步裁剪） |
 | `shell.nix` | Bash + Zsh + Starship 提示符（支持 pywal 动态配色；zsh 首次登录终端展示 fastfetch） |
 | `fastfetch.nix` | fastfetch 配置（`xdg.configFile."fastfetch/config.jsonc"`，NixOS logo + OS/内核/窗口管理器/CPU/GPU/内存/磁盘等模块） |
 | `rofi.nix` | Rofi 启动器（`xdg.configFile."rofi/config.rasi"` 引用 `home/common/rofi/config.rasi`；`powermenu` 脚本用 `rofi -dmenu` 提供注销/重启/关机；activation 兜底生成 `~/.cache/current_wallpaper.rasi`） |
@@ -176,10 +176,10 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 | `apps.nix` | GUI 应用（浏览器、办公、媒体） |
 | `dev-lsp.nix` | 开发工具和 LSP 服务器（Nix: nil/nixpkgs-fmt；C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb；Go: go/gopls；Python: python3/pyright；Rust: rustc/rust-analyzer/rustfmt/cargo） |
 | `git.nix` | Git 全局配置 |
-| `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；**不再**在这里 `hl.exec_cmd` 拉桌面 Shell —— Shell 由 systemd 用户服务托管，两条启动路径会起两个实例）。`settings.on`（Lua 模式下带 `_args` 的键渲染成 `hl.on(...)`）只在 `hl.on("hyprland.start")` 里 exec polkit 认证代理与 fcitx5（分别按 `desktop.polkitAgent` / `i18n.inputMethod` 推导，与 niri 生成器同源）；`hyprland.apps.{browser,editor,powerMenu}` 设 null 则跳过对应绑定；HM 生成 `~/.config/hypr/hyprland.lua` |
-| `niri.nix` | Niri 配置入口（KDL 文本由 `niri-config.nix` 生成；Home Manager 无 wayland.windowManager.niri 模块，用 xdg.configFile 落到 `~/.config/niri/config.kdl`）。喂入配色、`niri.apps` 应用命令、polkit 代理、显示器，以及按 `i18n.inputMethod` 推导的 fcitx5 `spawn-at-startup`；桌面 Shell 交给 systemd 用户服务，不在这里 spawn |
+| `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；**不再**通过 `hl.exec_cmd` 启动桌面 Shell —— 桌面 Shell 由 systemd 用户服务托管，两条启动路径会启动两个实例）。`settings.on`（Lua 模式下带 `_args` 的键会渲染成 `hl.on(...)`）仅在 `hl.on("hyprland.start")` 中 exec polkit 认证代理与 fcitx5（分别由 `desktop.polkitAgent` / `i18n.inputMethod` 推导，与 niri 生成器同源）；`hyprland.apps.{browser,editor,powerMenu}` 设为 null 时跳过对应绑定；HM 生成 `~/.config/hypr/hyprland.lua` |
+| `niri.nix` | Niri 配置入口（KDL 文本由 `niri-config.nix` 生成；Home Manager 没有 wayland.windowManager.niri 模块，因此以 xdg.configFile 落到 `~/.config/niri/config.kdl`）。喂入配色、`niri.apps` 应用命令、polkit 代理、显示器，以及按 `i18n.inputMethod` 推导出的 fcitx5 `spawn-at-startup`；桌面 Shell 交由 systemd 用户服务托管，不在此处 spawn |
 | `niri-config.nix` | Niri KDL 文本生成器（纯函数）：HM 用主机真实配置喂它；`checks.<host>-niri-config` 校验的就是这份文本（见 `lib/checks/niri.nix`），不存在参数副本 |
-| `wm.nix` | ⭐ WM 的 HM 入口：`imports` 由 `osConfig.desktop.windowManager` 派生（niri → `niri.nix` + `theme-niri.nix`；hyprland → `hyprland.nix` + `theme-hyprland.nix`）。**install.sh 不再按选择的 WM 分支写 import**，主机配置里只保留 option，避免「option 说 niri、HM 却 import 了 hyprland.nix」这种两处事实来源不一致。同一台主机不要同时 import `wm.nix` 与 `niri.nix`/`hyprland.nix` 单体 |
+| `wm.nix` | ⭐ WM 的 HM 入口：`imports` 由 `osConfig.desktop.windowManager` 派生（niri → `niri.nix` + `theme-niri.nix`；hyprland → `hyprland.nix` + `theme-hyprland.nix`）。**install.sh 不再按所选 WM 分支写入 import**，主机配置中只保留 option，从而避免「option 写的是 niri、HM 却 import 了 hyprland.nix」这类两处事实来源不一致的问题。同一台主机不要同时 import `wm.nix` 与单体的 `niri.nix`/`hyprland.nix` |
 | `theme-gtk.nix` | 用户级主题（GTK/图标；由主机 import，不在 `default.nix` / `lite.nix` 里） |
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
 | `theme-niri.nix` | Niri 窗口配色（`xdg.configFile."niri/config.kdl"` 追加 `general { accent = ...; inactive_window_opacity = ... }` KDL 块，与 `niri.nix` 同一 configFile 深层合并；laptop 主机导入） |
@@ -208,7 +208,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 
 ## Flake 结构
 
-`flake.nix` 是项目的入口配置文件，定义了完整的构建环境：
+`flake.nix` 作为项目入口，定义了完整的构建环境：
 
 ### 输入源 (inputs)
 
@@ -220,23 +220,23 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、主机�
 
 ### 全局配置 (nixConfig + outputs)
 
-- **二进制缓存源**（优先级从高到低）:
+- **二进制缓存源**（即 substituters，优先级从高到低）:
   - 中科大镜像（推荐）: `https://mirrors.ustc.edu.cn/nix-channels/store`
   - 清华镜像: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
   - 北外镜像: `https://mirrors.bfsu.edu.cn/nix-channels/store`
   - 官方源（备用）: `https://cache.nixos.org`
   - 自定义: 在 `flake.nix` `nixConfig.substituters` 最前面加自己的镜像即可
-- **签名 key 三层下发路径**:
+- **签名 key 的三层下发路径**:
   - **第 1 层: flake.nix outputs let-block** — 作为 specialArgs 注入 `nixSubstituters` / `nixTrustedPublicKeys`
-  - **第 2 层: modules/system/default.nix** — `nix.settings` 消费 specialArgs，写入正式系统 `/etc/nix/nix.conf`（声明式）
-  - **Live ISO**: `/etc/nix/nix.conf` 不存在时，daemon 直接从 flake `nixConfig` 读取 substituters 和 experimental-features（非 restricted 可以下发）。trusted-public-keys 是 restricted setting，flake 发不了，需要手动写 `/etc/nix/nix.conf` 或等 deploy 后由 modules/system/default.nix 声明式写入
-  - `nixConfig` 里**不写** `trusted-public-keys` —— 它是 restricted setting，flake 级下发被 Nix 8.x+ 静默忽略，会打印 `ignoring untrusted flake configuration setting` 警告
-- **实验性功能**: 启用 `nix-command` 和 `flakes`（`nixConfig.experimental-features` 非 restricted，可以由 flake 下发）
-- **存储优化**: `auto-optimise-store` 属于 restricted setting，不能由 flake 的 nixConfig 下发（会输出 "ignoring the client-specified setting" 警告），改由系统配置 `modules/system/default.nix` 设置
+  - **第 2 层: modules/system/default.nix** — `nix.settings` 消费 specialArgs，写入部署后的系统 `/etc/nix/nix.conf`（声明式）
+  - **Live ISO**: `/etc/nix/nix.conf` 不存在时，daemon 直接从 flake 的 `nixConfig` 读取 substituters 与 experimental-features（非 restricted，可以下发）。trusted-public-keys 属于 restricted setting，flake 无法下发，需手动写入 `/etc/nix/nix.conf`，或等 deploy 之后由 modules/system/default.nix 声明式写入
+  - `nixConfig` 里**不写** `trusted-public-keys` —— 该设置属于 restricted setting，flake 级下发会被 Nix 8.x+ 静默忽略，并打印 `ignoring untrusted flake configuration setting` 警告
+- **实验性功能**: 启用 `nix-command` 与 `flakes`（`nixConfig.experimental-features` 非 restricted，可由 flake 下发）
+- **存储优化**: `auto-optimise-store` 属于 restricted setting，不能由 flake 的 nixConfig 下发（会输出 "ignoring the client-specified setting" 警告），因此改由系统配置 `modules/system/default.nix` 设置
 
 ### 主机自动发现与 mkHost
 
-`flake.nix` 通过 `builtins.readDir ./hosts` 枚举所有子目录（排除 `common`），`lib.foldl'` 批量生成 `nixosConfigurations`。**新建 `hosts/<host>/configuration.nix` 后自动出现在配置列表，无需修改 flake.nix。**
+`flake.nix` 通过 `builtins.readDir ./hosts` 枚举 `hosts/` 下的所有子目录（排除 `common`），再由 `lib.foldl'` 批量生成 `nixosConfigurations`。**新建 `hosts/<host>/configuration.nix` 后，该主机会自动出现在配置列表中，无需修改 flake.nix。**
 
 ```nix
 # flake.nix outputs 内
@@ -265,7 +265,7 @@ nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) 
 
 ## 调用拓扑
 
-下面这张图展示了从 `flake.nix` 声明到运行时 Hyprland/Niri 启动桌面 Shell 的完整调用链。**两个独立模块系统（NixOS + Home Manager）** 通过 `home-manager.nixosModules.home-manager` 桥接，`sharedModules` 只注入 `allowUnfree`，desktop option 直接从 NixOS config 树读取。
+下图展示了从 `flake.nix` 声明到运行时由 Hyprland/Niri 启动桌面 Shell 的完整调用链。**两套相互独立的模块系统（NixOS 与 Home Manager）** 通过 `home-manager.nixosModules.home-manager` 桥接：`sharedModules` 只注入 `allowUnfree`，desktop option 则直接从 NixOS config 树读取。
 
 ```mermaid
 %%{init: { "flowchart": { "nodeSpacing": 55, "rankSpacing": 60 }, "themeVariables": { "fontSize": "22px", "fontFamily": "Segoe UI, PingFang SC, Microsoft YaHei, sans-serif", "nodeTextColor": "#2a2a2a", "edgeLabelBackground": "#ffffff", "edgeLabelColor": "#333333", "subgraphTitleColor": "#4a90a8" } } }%%
@@ -307,24 +307,24 @@ flowchart LR
 ```
 
 > **为什么 Home Manager 模块读 `osConfig.desktop.shell` 而不是自己注册同名 option？**
-> NixOS 和 Home Manager 是**两套独立的模块系统**，同名 option 不会 cross-system merge。HM 硬编码 `osConfig` 指向 NixOS config 树（specialArg 自动注入），直接读取主机 configuration.nix 里写的值——两层保持同步，无需 sharedModules 注册。
+> NixOS 和 Home Manager 是**两套独立的模块系统**，同名 option 不会跨系统合并（cross-system merge）。HM 将 `osConfig` 硬编码指向 NixOS config 树（由 specialArg 自动注入），直接读取主机 configuration.nix 中写入的值，两层因此保持同步，无需通过 sharedModules 注册。
 
-> **用户名已下沉**：v0.1.0 起 mkHost 不再声明 `home-manager.users.${USERNAME}`——每台主机的 `configuration.nix` 自己写 `users.users.<name>` + `home-manager.users.<name> = import ../../home/hosts/<hostname>.nix`。
+> **用户名已下沉到各主机**：自 v0.1.0 起，mkHost 不再声明 `home-manager.users.${USERNAME}`，改由每台主机的 `configuration.nix` 自行声明 `users.users.<name>` 与 `home-manager.users.<name> = import ../../home/hosts/<hostname>.nix`。
 
 ### 输出 (outputs)
 
-- **nixosConfigurations**: 由 `builtins.readDir` 自动发现 `hosts/*` 子目录生成；仓库预置 demo 主机，用户通过 install.sh 生成新主机
-- **demo 主机 hypervisor 自动适配**: `hosts/demo/configuration.nix` import `modules/hardware/disk-auto.nix`，在 **求值期**（而非运行时）用 `builtins.readFile` 读 DMI (`/sys/class/dmi/id/*`) + `builtins.pathExists` 查 `/dev/vda` `/dev/sda` `/dev/nvme0n1`，自动选对 `disk-qemu.nix`（QEMU/KVM）/ `disk-sata.nix`（VMware SATA + VirtualBox）/ `disk-vmware-nvme.nix`（VMware NVMe）。**为什么不能 mkDefault？** NixOS fileSystems 是纯求值期静态的（不像 qemu-guest-agent 那样可以运行时 systemd 服务自动判断 hypervisor）；disk-auto.nix 等价于在运行前最后一刻做判断。Guest Additions 层（qemu-guest-agent / open-vm-tools / VirtualBox Guest Additions）统一用 mkDefault，在 `modules/services/virtualisation.nix` + `modules/hardware/qemu-guest-agent.nix` 里声明。真实机器用 `nixos-generate-config` 生成 hardware-configuration.nix 会覆盖 disk-auto.nix 的值
-- **checks**: `nix flake check` 自动对所有 `nixosConfigurations` 做 evaluate + build；另外显式定义了 `checks.<system>` attrset，由 `lib/checks/` 按主机生成 —— 入口遍历自动发现的主机，`lib.warn` 提示 hyprland 主机缺 hyprland.lua （warn 挂到 `{ }` 上强制 eval，不会静默消失）。分派规则：
-  - **niri 主机**：产出 `<host>-niri-config` —— 取该主机 HM **真实写出的** `niri/config.kdl` 文本（支持 `.text` / `.source`，仅限声明式路径），用主机自己的 `pkgs.niri` 跑 `niri validate`，校验过的 KDL 落 `$out` 便于 diff
-  - **hyprland 主机**：产出 `<host>-hyprland-config` —— 主检 `Hyprland --verify-config -c <file>`（0.47+ schema 校验），fallback `luac -p`（仅 Lua 语法，失败不阻断 check、stderr 带 WARN）。sandbox 里设 `HOME/XDG_RUNTIME_DIR/XDG_CONFIG_HOME=$TMPDIR` 避免写 store
-  - 注意类型是 `attrsOf (attrsOf derivation)`，不是 nixosSystem；部署路径不读 checks，不受影响
+- **nixosConfigurations**: 由 `builtins.readDir` 自动发现 `hosts/*` 子目录生成；仓库预置 demo 主机，新主机由用户通过 install.sh 生成
+- **demo 主机 hypervisor 自动适配**: `hosts/demo/configuration.nix` import `modules/hardware/disk-auto.nix`，在 **求值期**（而非运行时）用 `builtins.readFile` 读取 DMI (`/sys/class/dmi/id/*`)，并用 `builtins.pathExists` 检查 `/dev/vda` `/dev/sda` `/dev/nvme0n1`，自动选中匹配的 `disk-qemu.nix`（QEMU/KVM）/ `disk-sata.nix`（VMware SATA + VirtualBox）/ `disk-vmware-nvme.nix`（VMware NVMe）。**为什么不能用 mkDefault？** NixOS 的 fileSystems 在求值期即为静态（不像 qemu-guest-agent 那样可由 systemd 服务在运行时自动判断 hypervisor），disk-auto.nix 相当于在启动前最后一刻作出判断。Guest Additions 层（qemu-guest-agent / open-vm-tools / VirtualBox Guest Additions）统一使用 mkDefault，分别在 `modules/services/virtualisation.nix` 与 `modules/hardware/qemu-guest-agent.nix` 中声明。在真实机器上，由 `nixos-generate-config` 生成的 hardware-configuration.nix 会覆盖 disk-auto.nix 的值
+- **checks**: `nix flake check` 自动对所有 `nixosConfigurations` 执行求值与构建；此外还显式定义了 `checks.<system>` attrset，由 `lib/checks/` 按主机生成 —— 入口遍历自动发现的主机，并在 hyprland 主机缺少 hyprland.lua 时通过 `lib.warn` 提示（warn 挂在 `{ }` 上以强制求值，不会静默消失）。分派规则：
+  - **niri 主机**：产出 `<host>-niri-config` —— 取该主机 HM **真实写出的** `niri/config.kdl` 文本（支持 `.text` / `.source`，仅限声明式路径），用该主机自己的 `pkgs.niri` 执行 `niri validate`，校验通过的 KDL 落盘到 `$out`，便于 diff
+  - **hyprland 主机**：产出 `<host>-hyprland-config` —— 主检为 `Hyprland --verify-config -c <file>`（0.47+ schema 校验），兜底为 `luac -p`（仅检查 Lua 语法，失败不阻断 check，但会在 stderr 输出 WARN）。sandbox 中设置 `HOME/XDG_RUNTIME_DIR/XDG_CONFIG_HOME=$TMPDIR`，以避免写入 store
+  - 其类型是 `attrsOf (attrsOf derivation)`，而非 nixosSystem；部署路径不读取 checks，因此不受影响
 
 ### 组合覆盖与验证边界
 
-四种组合（niri|hyprland × dms|noctalia）**不靠预演验证，靠真实装机验证**：用户在 `install.sh` 里选了什么，那台机器就会完整跑一遍 eval → build → 运行时。装机同时覆盖了任何 eval 手段都碰不到的东西（合成器起不来、Shell 不自启、IME 切不动、键位冲突）。
+四种组合（niri|hyprland × dms|noctalia）**不依赖预演验证，而依赖真实装机验证**：用户在 `install.sh` 里选择哪种组合，那台机器就会完整跑一遍求值 → 构建 → 运行时。装机同时覆盖了任何求值手段都触及不到的问题（合成器无法启动、桌面 Shell 不自动启动、IME 无法切换、键位冲突）。
 
-覆盖的真实来源是「有机器在跑」，不是「测过」：
+覆盖状态的真实来源是「有机器在跑」，而不是「已经测过」：
 
 | 组合状态 | 覆盖强度 |
 |---|---|
@@ -332,9 +332,9 @@ flowchart LR
 | 有主机、但钉在旧 revision | 只覆盖那个 revision，对 HEAD 无意义 |
 | 没有主机 | **零** |
 
-**没有主机的组合在 HEAD 上没有求值覆盖 —— 这是有意取舍，不是遗漏。** 本仓库不为它们建立四主机矩阵：`install.sh` 自己就会跑 `nix flake check`，把矩阵塞进 `checks` 会让每次装机都为多套系统付 instantiate 成本，而装机路径上最不该加成本。
+**没有主机的组合在 HEAD 上没有求值覆盖 —— 这是有意取舍，而非遗漏。** 本仓库不为这些组合建立四主机矩阵：`install.sh` 本身就会执行 `nix flake check`，若把矩阵塞进 `checks`，每次装机都要为额外的若干套系统付出实例化成本，而装机路径恰恰最不该增加成本。
 
-替代手段是 `scripts/check-combos.sh`（手动、eval-only，只强制 `toplevel.drvPath`，不 build）。触发时机：`nix flake update` 之后、改过 `modules/desktops/*` 或 `home/common/{wm,hyprland,niri,theme-*,shell}.nix` 之后、发版前。
+替代手段是 `scripts/check-combos.sh`（手动执行、eval-only，只强制 `toplevel.drvPath`，不构建）。触发时机：执行 `nix flake update` 之后、改动 `modules/desktops/*` 或 `home/common/{wm,hyprland,niri,theme-*,shell}.nix` 之后，以及发版之前。
 
 ### 添加新主机
 
@@ -347,35 +347,35 @@ sudo bash ./scripts/install.sh
 sudo chown -R "$USER" ~/nixfiles
 ```
 
-脚本将引导您完成：
+脚本将引导您依次完成：
 1. 输入用户名、主机名、Git 信息
 2. 选择主机类型（Desktop/Laptop/Server）
 3. 选择窗口管理器（Hyprland/Niri）
 4. 选择桌面 Shell（DMS Shell / Noctalia Shell）
 5. 选择 polkit 代理（KDE/Hyprland）
-6. 自动生成 `hosts/<hostname>/configuration.nix` 和 `home/hosts/<hostname>.nix`，完成后 `git add` 这两个新文件（**不修改任何已跟踪文件**）
+6. 自动生成 `hosts/<hostname>/configuration.nix` 与 `home/hosts/<hostname>.nix`，随后 `git add` 这两个新文件（**不修改任何已跟踪文件**）
 
 **方法 2：手动**
 
 1. `mkdir -p hosts/<hostname>` 并创建 `hosts/<hostname>/configuration.nix`（参考 `templates/host-template/`）
 2. 在该文件内声明 `users.users.<username>` 和 `home-manager.users.<username> = import ../../home/hosts/<hostname>.nix`
-3. 在 `home/hosts/<hostname>.nix` 写 HM 用户配置（import `../common/default.nix` 全量入口 + 自定义覆盖；Demo 主机改用 `../common/lite.nix` 精简入口省空间）
+3. 在 `home/hosts/<hostname>.nix` 写 HM 用户配置（import `../common/default.nix` 全量入口并叠加自定义覆盖；Demo 主机改用 `../common/lite.nix` 精简入口以节省空间）
 4. `nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix` 生成硬件配置（可选，不入库）
 5. `git add hosts/<hostname> home/hosts/<hostname>.nix`——**flake.nix 会自动发现，无需修改**
 
 ## 配置流程
 
-1. `flake.nix` → 定义输入、输出和中国镜像
+1. `flake.nix` → 定义输入、输出与中国镜像
 2. 主机 `configuration.nix` → 导入系统模块
-3. 系统模块 → 配置系统服务和包
+3. 系统模块 → 配置系统服务与软件包
 4. Home Manager → 导入用户模块
-5. 用户模块 → 配置用户特定设置
+5. 用户模块 → 配置用户级设置
 
 ## 主要功能
 
 ### 中国镜像配置
 
-二进制包从中国镜像下载以提高速度：
+二进制包从中国镜像下载，以提升下载速度：
 
 ```nix
 nixConfig = {
@@ -389,14 +389,14 @@ nixConfig = {
 };
 ```
 
-> flake 的 `nixConfig` 只在 `accept-flake-config = true`（或交互确认）时生效。
-> 安装期真正决定下载源的是 `scripts/lib/nix-cache.sh` 写进 `/etc/nix/nix.conf` 的那份配置。
+> flake 的 `nixConfig` 仅在 `accept-flake-config = true`（或经交互确认）时生效。
+> 安装期间真正决定下载源的是 `scripts/lib/nix-cache.sh` 写入 `/etc/nix/nix.conf` 的那份配置。
 
 ### 壁纸自动取色系统
 
-本配置包含使用 `pywal` 的壁纸自动取色系统：
+本配置包含一套基于 `pywal` 的壁纸自动取色系统：
 
-- **功能**: 从壁纸提取颜色并动态应用到：
+- **功能**: 从壁纸提取颜色，并动态应用到：
   - 终端（alacritty、kitty、foot）
   - Shell 提示符（Starship）
   - Neovim/Emacs 编辑器
@@ -412,14 +412,14 @@ nixConfig = {
 - **集成**:
   - 颜色存储在 `~/.cache/wal/`
   - 在 `home/common/shell.nix` 中自动加载（bash/zsh 的 `source colors.sh`）
-  - **只覆盖终端与 Starship**；Noctalia / DMS Shell 各自从壁纸取色，不读 `~/.cache/wal`
-  - 整条链路受 `desktop.wallpaperColor.enable` 控制（demo 主机为 `false`：不装 pywal/imagemagick/python3，`wp-*` 别名与 rofi 模糊背景都不可用）
+  - **只覆盖终端与 Starship**；Noctalia / DMS Shell 各自从壁纸取色，不读取 `~/.cache/wal`
+  - 整条链路受 `desktop.wallpaperColor.enable` 控制（demo 主机设为 `false`：不安装 pywal/imagemagick/python3，`wp-*` 别名与 rofi 模糊背景均不可用）
 
 ### 日夜主题切换
 
-统一主题系统支持自动日夜主题切换：
+统一主题系统支持日夜主题自动切换：
 
-- **功能**: 根据时间自动在浅色和深色主题之间切换
+- **功能**: 按时间在浅色与深色主题之间自动切换
   - 日间模式（6:00-18:00）：Adwaita（浅色）
   - 夜间模式（18:00-6:00）：Adwaita-dark
 
@@ -440,11 +440,11 @@ nixConfig = {
 - **实现**:
   - 由 `modules/desktops/unified-theme.nix` 管理
   - 通过 `pkgs.writeScriptBin` 创建脚本
-  - 主题应用到 GTK、Qt、Shell 和 SDDM
+  - 主题应用于 GTK、Qt、桌面 Shell 与 SDDM
 
 ### 桌面配置模块
 
-桌面配置模块 `modules/desktops/desktop.nix` 支持动态选择窗口管理器、桌面 shell 和 polkit 代理：
+桌面配置模块 `modules/desktops/desktop.nix` 支持动态选择窗口管理器、桌面 Shell 与 polkit 代理：
 
 - **配置选项**:
   ```nix
@@ -457,7 +457,7 @@ nixConfig = {
   };
   ```
 
-- **窗口管理器与 Shell 组合支持**:
+- **窗口管理器与桌面 Shell 的组合支持**:
   | 窗口管理器 | 桌面 Shell | 说明 |
   |-----------|-----------|------|
   | hyprland | dms | 轻量级组合，性能优先 |
@@ -477,11 +477,11 @@ nixConfig = {
   - `gnome.adwaita-icon-theme`: Adwaita 图标主题
   - `gnome.gnome-themes-extra`: GTK 主题支持
 
-- **实现**: 根据配置动态导入相应模块，无需手动修改 imports
+- **实现**: 按配置动态导入相应模块，无需手动修改 imports
 
 ### 壁纸自动取色（pywal）
 
-配置使用 `pywal` 从壁纸提取颜色并应用到各种应用：
+本配置使用 `pywal` 从壁纸提取颜色，并应用到各类应用：
 
 - **命令**:
   - `wp-color -s <wallpaper>`: 设置壁纸并取色
@@ -494,26 +494,26 @@ nixConfig = {
   - 用户: `~/Pictures/Wallpapers/`（从项目自动同步；同时也是 Noctalia 的 `wallpaper.directory`）
   - 默认: `default.jpg`（中国风雄伟山河深色调）
   - **SDDM 登录背景随机**（`desktop.sddm.rotateBackground = true`）:
-    - 源 = `~/Pictures/Wallpapers/`；家目录**保持 0700**，greeter 无法遍历
-    - 开机时 `sddm-wallpaper-sync`（root）把图片同步到 `/var/lib/sddm-wallpapers/`（0755，greeter 可读）：staging + 原子替换，源为空/不存在时保留旧副本
-    - `sddm-wallpaper-pick` 从中随机选一张，原子替换 `/run/sddm-wallpaper/current`；主题 `Background` 指向该链接（`theme.conf.user` 在只读 store 里，只能换指向的文件）
-    - 边界：每次**开机**换一张；同一 boot 内注销回登录界面不换；多显示器同一张图
+    - 源为 `~/Pictures/Wallpapers/`；家目录**保持 0700**，greeter 无法遍历
+    - 开机时由 `sddm-wallpaper-sync`（root）把图片同步到 `/var/lib/sddm-wallpapers/`（0755，greeter 可读）：先 staging 再原子替换，源为空或不存在时保留旧副本
+    - `sddm-wallpaper-pick` 从中随机选取一张，原子替换 `/run/sddm-wallpaper/current`；主题的 `Background` 指向该链接（`theme.conf.user` 位于只读 store 中，只能替换其指向的文件）
+    - 边界：每次**开机**更换一张；同一次 boot 内注销回登录界面不会更换；多显示器显示同一张图
 
 - **自动监听器**:
   - 后台服务 (`wallpaper-watcher`) 监控壁纸变化
-  - 当通过 Shell GUI 更改壁纸时自动触发配色更新
+  - 通过桌面 Shell 的 GUI 更改壁纸时，自动触发配色更新
 
 - **应用范围**:
   - 终端（Alacritty、Kitty、Foot）
   - Starship 提示符
   - Neovim 编辑器
-  - 注意: **不包括** DMS Shell / Noctalia Shell —— 两者有自己的壁纸与取色实现，
-    与 pywal 的 `~/.cache/wal` 互不相通。想让 Shell 跟随壁纸，用 Shell 自己的
+  - **不包括** DMS Shell / Noctalia Shell —— 两者各有独立的壁纸与取色实现，
+    与 pywal 的 `~/.cache/wal` 互不相通。若要让桌面 Shell 跟随壁纸，请使用其自身的
     壁纸设置（Noctalia v4 的 `wallpaper.directory` 由 HM activation 播种，见
     `home/common/shell-noctalia.nix`）
 
-- **开关**: `desktop.wallpaperColor.enable`（默认 `true`）；置 `false` 时
-  系统级 pywal/imagemagick/python3 与用户级 imagemagick 都不安装，
+- **开关**: `desktop.wallpaperColor.enable`（默认 `true`）；设为 `false` 时
+  系统级 pywal/imagemagick/python3 与用户级 imagemagick 均不安装，
   `home/common/pywal.nix` / `wallpaper-watcher.nix` 也不会被 demo 的 lite.nix 导入
 
 - **实现**:
@@ -523,11 +523,11 @@ nixConfig = {
 
 ### 仅支持 Wayland
 
-本配置仅支持 Wayland/Xwayland，不支持纯 X11：
+本配置仅支持 Wayland/Xwayland，不支持纯 X11 会话：
 
 - SDDM 以 Wayland 模式运行
 - 启用 Xwayland 以兼容 X11 应用
-- 移除 Xorg 工具，使用 Wayland 原生工具（wlr-randr）
+- 移除 Xorg 工具，改用 Wayland 原生工具（wlr-randr）
 
 ### 包分类
 
@@ -540,7 +540,7 @@ nixConfig = {
 
 ### 字体配置
 
-本配置包含完善的中文字体支持，专为 WPS Office CN 优化：
+本配置提供完善的中文字体支持，并针对 WPS Office CN 做了优化：
 
 - **字体模块**: `modules/system/fonts.nix`
 - **默认字体**: Noto Sans（英文），通过 FontConfig fallback 支持中文
@@ -574,20 +574,20 @@ nixConfig = {
   - FangSong → Noto Serif CJK SC
   - STSong/STHeiti/STKaiti/STFangsong → Noto Serif/Noto Sans CJK SC
 
-- **WPS Office CN**: 中国版办公套件，默认包含中文字体，对国内常用格式兼容性更好
+- **WPS Office CN**: 中国版办公套件，内置中文字体，对国内常用文档格式的兼容性更好
 
 ### 拼写检查器
 
-系统级安装拼写检查支持：
+系统级提供拼写检查支持：
 
 - **拼写检查引擎**: `nuspell`（比 Hunspell 快 3 倍，完全兼容 Hunspell 词典格式）
 - **英语词典**: `hunspellDicts.en-us`（美国）、`hunspellDicts.en-gb-ise`（英国）
 
-> **注意**: Nuspell/Hunspell 不支持中文拼写检查，因为其分词机制基于空格和字母边界，无法处理中文连续字符。中文拼写检查建议使用 LanguageTool 或其他专门的中文分词工具。
+> **注意**: Nuspell/Hunspell 不支持中文拼写检查，因为其分词机制基于空格与字母边界，无法处理连续的中文字符。中文拼写检查建议使用 LanguageTool 或其他专门的中文分词工具。
 
 ### kdePackages/qt6Packages 前缀
 
-在 NixOS 中，一些 Qt/KDE 包需要 `kdePackages` 或 `qt6Packages` 前缀：
+在 NixOS 中，部分 Qt/KDE 包需要加上 `kdePackages` 或 `qt6Packages` 前缀：
 
 - `qt6Packages.qtwayland`
 - `qt6Packages.fcitx5-configtool`
@@ -599,10 +599,10 @@ nixConfig = {
 
 ### Lix 高性能 Nix 实现
 
-本配置使用 **Lix** 作为 Nix 包管理器的替代实现：
+本配置采用 **Lix** 作为 Nix 包管理器的替代实现：
 
 - **Lix 优势**:
-  - 比原生 Nix 更快（特别是在 eval 和 fetch 场景）
+  - 比原生 Nix 更快（尤其在求值与获取场景）
   - 完全兼容 Nix 所有功能（flakes、nix-command 等）
   - 社区驱动，持续活跃开发
   - 使用 C++ 重写，性能更优
@@ -613,7 +613,7 @@ nixConfig = {
   nix.package = pkgs.lix;
   ```
 
-- **Overlay 配置**: 使用 `nixpkgs.overlays` 确保依赖 Nix 的工具（如 nixpkgs-review、nix-eval-jobs）也使用 Lix
+- **Overlay 配置**: 通过 `nixpkgs.overlays` 确保依赖 Nix 的工具（如 nixpkgs-review、nix-eval-jobs）也改用 Lix
 
 - **验证安装**:
   ```bash
@@ -623,7 +623,7 @@ nixConfig = {
 
 ### 鼠标绑定与侧键
 
-Hyprland 的鼠标绑定写在同一份 Lua 配置的 `settings.bind` 中，通过第三参数 `{ mouse = true; }` 标记为鼠标事件（0.55 起 `bindm` 已并入 `hl.bind`）：
+Hyprland 的鼠标绑定写在同一份 Lua 配置的 `settings.bind` 中，通过第三个参数 `{ mouse = true; }` 标记为鼠标事件（自 0.55 起 `bindm` 已并入 `hl.bind`）：
 
 ```nix
 bind = [
@@ -633,10 +633,10 @@ bind = [
 ];
 ```
 
-即 `Super + 左键拖动` 移动窗口、`Super + 中键拖动` 调整大小、`Super + 右键` 切换浮动。
+即：`Super + 左键拖动` 移动窗口，`Super + 中键拖动` 调整窗口大小，`Super + 右键` 切换浮动状态。
 
 - **实现模块**: `home/common/hyprland.nix`（用户级绑定）
-- **侧键（Button 8/9）**: 当前未绑定任何 dispatcher，Hyprland 不会拦截，事件直接透传给应用，Nemo / Firefox 的后退/前进开箱可用；如需改作其它动作，在 `settings.bind` 中增加 `"mouse:8"` / `"mouse:9"` 绑定即可
+- **侧键（Button 8/9）**: 当前尚未绑定任何 dispatcher，因此 Hyprland 不会拦截，事件会直接透传给应用，Nemo / Firefox 的后退/前进开箱即用；如需改为其它动作，在 `settings.bind` 中增加 `"mouse:8"` / `"mouse:9"` 绑定即可
 
 - **鼠标按钮编号**:
   - Button 1: 左键
@@ -653,21 +653,21 @@ bind = [
 
 ## 密钥管理
 
-`secrets/` 目录预留用于 agenix 密钥管理（`.age` 加密文件），但当前 flake 未启用 agenix 模块；使用前需按 `secrets/README.md` 集成输入与模块。
+`secrets/` 目录预留给 agenix 密钥管理（`.age` 加密文件），但当前 flake 未启用 agenix 模块；使用前需按 `secrets/README.md` 集成相应输入与模块。
 
 ## 构建流程
 
 ### 初始安装
 
-全新安装（NixOS ISO 环境，需 root）：`setup-disk.sh` 会在挂载目标磁盘后自动把仓库克隆到 `/mnt/etc/nixos`，并以 `-y` 模式调用 `install.sh` 生成主机配置、生成硬件配置、再做**单主机 eval 验证**（只强制 `config.system.build.toplevel.drvPath`，不构建），最后 `nixos-generate-config --root /mnt` 落盘。
+全新安装（NixOS ISO 环境，需 root 权限）：`setup-disk.sh` 会先挂载目标磁盘，随后自动把仓库克隆到 `/mnt/etc/nixos`，并以 `-y` 模式调用 `install.sh` 生成主机配置、生成硬件配置，再做一次**单主机求值验证**（只强制 `config.system.build.toplevel.drvPath`，不执行构建），最后由 `nixos-generate-config --root /mnt` 落盘。
 
-> **单主机 eval 验证为什么是 `.drvPath`**：NixOS 的 option 求值按 option 惰性，强制一个便宜叶子（如 `config.networking.hostName`）只会求值那一个 option，`environment.systemPackages` / `boot.*` / HM 子模块里的错误全都不会触发；只有 `toplevel` 会把整棵模块树走一遍。用 `.drvPath` 而非 `nix build` 是只 instantiate、不 realisation，而紧接着的 `nixos-install` 本来就要做同一件事。
+> **单主机求值验证为什么用 `.drvPath`**：NixOS 的 option 求值是逐 option 惰性的，强制一个开销很小的叶子（如 `config.networking.hostName`）只会求值那一个 option，`environment.systemPackages` / `boot.*` / HM 子模块中的错误都不会被触发；只有 `toplevel` 才会遍历整棵模块树。用 `.drvPath` 而非 `nix build`，意味着只做实例化、不做 realisation，而紧接着执行的 `nixos-install` 本来就要完成同一件事。
 >
-> **为什么这条命令必须带 `timeout` 和 `</dev/null`**（早期版本漏了，实机会无限卡住）：首次求值要先把 `github:nixpkgs` / `github:home-manager` 拉进本地 store，`setup-disk.sh` 刚 clone 完就调用本脚本，此时 `nix` 从未拉过这些输入，github 不可达时就卡在 TCP 重试上；同时 `flake.nix` 的 `nixConfig.substituters` 在非 trusted user 下会在 stdin 上要求确认。所以：`timeout -k 5 120`（`EVAL_TIMEOUT` 可覆盖）、`</dev/null` 隔离 stdin、`--option accept-flake-config true` 直接不触发该确认、`--no-write-lock-file` 不碰锁文件。**超时按「跳过」处理并与失败分开提示**——超时不是配置错误，不能让用户去翻不存在的语法问题。失败与超时都只 `warn`，绝不阻断：硬件配置可能缺失、Live ISO 的 substituters 也可能不全。另外只捕获 stdout（drvPath），stderr 直通终端——否则下载进度和那句确认会被 `$( … )` 吞掉，故障表现成「完全没有输出」。
+> **为什么这条命令必须带 `timeout` 和 `</dev/null`**（早期版本漏了，导致实机会无限期挂起）：首次求值需要先把 `github:nixpkgs` / `github:home-manager` 拉进本地 store，而 `setup-disk.sh` 刚 clone 完就调用本脚本，此时 `nix` 从未拉取过这些输入，一旦 github 不可达就会卡在 TCP 重试中；同时，在非 trusted user 下，`flake.nix` 的 `nixConfig.substituters` 会在 stdin 上要求确认。因此需要：`timeout -k 5 120`（`EVAL_TIMEOUT` 可覆盖）、`</dev/null` 隔离 stdin、`--option accept-flake-config true` 直接不触发该确认、`--no-write-lock-file` 不碰锁文件。**超时按「跳过」处理，并与失败分开提示**——超时不是配置错误，不能让用户去排查并不存在的语法问题。失败与超时都只 `warn`，绝不阻断流程：硬件配置可能缺失，Live ISO 的 substituters 也可能不完整。另外只捕获 stdout（drvPath），stderr 直通终端——否则下载进度与那句确认会被 `$( … )` 吞掉，故障就会表现成「完全没有输出」。
 >
-> 全仓库体检保留为可选（`nix flake check --no-build`，加 `--no-build` 是为了不去 build checks、把 niri / Hyprland 闭包拖进 Live ISO）。
+> 全仓库检查仍保留为可选（`nix flake check --no-build`；加 `--no-build` 是为了不构建 checks，避免把 niri / Hyprland 闭包拖进 Live ISO）。
 
-仓库 `flake.lock` 已入库（对应 v0.1.0 固定版本），无需额外锁定。用户只需检查生成的硬件配置后执行 `nixos-install`。
+仓库的 `flake.lock` 已入库（对应 v0.1.0 的固定版本），无需额外锁定。用户只需检查生成的硬件配置，然后执行 `nixos-install`。
 
 ```bash
 # ISO 环境无需预先 clone；已 clone 过仓库时可直接从仓库根目录运行 setup-disk.sh
@@ -678,7 +678,7 @@ cd /mnt/etc/nixos
 sudo nixos-install --flake .#<hostname>
 ```
 
-`-T/-W/-S` 分别指定主机类型（`desktop`/`laptop`/`server`）、窗口管理器（`hyprland`/`niri`）与桌面 Shell（`dms`/`noctalia`）。省略时脚本会在交互终端提示选择（回车用默认值）；`-y` 或 stdin 非终端时回退默认 `desktop`/`niri`/`noctalia`，非法取值会直接报错。
+`-T/-W/-S` 分别指定主机类型（`desktop`/`laptop`/`server`）、窗口管理器（`hyprland`/`niri`）与桌面 Shell（`dms`/`noctalia`）。省略时脚本会在交互式终端中提示选择（回车即采用默认值）；使用 `-y` 或 stdin 非终端时，回退到默认的 `desktop`/`niri`/`noctalia`；非法取值会直接报错。
 
 已有系统仅生成主机配置：
 
@@ -693,7 +693,7 @@ sudo bash ./scripts/install.sh
 
 ### 系统更新
 
-安装完成后，如果修改了任何 Nix 模块，可以直接使用以下命令更新系统：
+安装完成后，若修改了任何 Nix 模块，可直接用以下命令更新系统：
 
 ```bash
 # 更新系统（修改 modules/ 目录后使用）
@@ -714,15 +714,15 @@ nix flake update
 - `modules/hardware/disk-layout.nix`：与桌面**无关**的 `disk.*` option
   （`device` / `espSize` / `rootFsType` / `swapMode` / `swapSize` /
   `bootMode` / `labelPrefix` / `encrypted`），并以 `mkDefault`
-  派生引导（efi → systemd-boot，bios → grub）与 swapfile 配置
+  派生引导方式（efi → systemd-boot，bios → grub）与 swapfile 配置
 - 分区本身由 `scripts/setup-disk.sh` 负责（`parted` + LVM + `mkfs`），
   本模块**不参与分区**，只决定引导方式与 swap
 - 运行时 `fileSystems` 仍来自 `modules/hardware/disk-auto.nix` / `disk-*.nix`
   （`by-label`）；`setup-disk.sh` 生成的 `hardware-configuration.nix` 用
-  `by-uuid`（普通优先级，压过 `mkDefault`），两者不冲突
+  `by-uuid`（普通优先级，可覆盖 `mkDefault`），两者并不冲突
 - **不使用 disko**：曾评估过 disko 声明式安装（`diskoConfigurations` +
-  `install-disk.sh`），因在真机上反复卡在 LVM/残留/`getFlake` 求值问题而移除，
-  安装路径统一收敛到脚本式 `setup-disk.sh`
+  `install-disk.sh`），因在真机上反复卡在 LVM / 残留状态 / `getFlake` 求值问题上而被移除，
+  安装路径统一收敛到脚本式的 `setup-disk.sh`
 
 ### 验证与回滚
 
