@@ -80,6 +80,9 @@ let
     )
     ++ lib.optional (hyprCfg.apps.powerMenu != null) (
       kb "SUPER + P" "hl.dsp.exec_cmd(\"${hyprCfg.apps.powerMenu}\")" null
+    )
+    ++ lib.optional (hyprCfg.apps.lock != null) (
+      kb "SUPER + ESCAPE" "hl.dsp.exec_cmd(\"${hyprCfg.apps.lock}\")" null
     );
 in
 {
@@ -102,6 +105,15 @@ in
         type = lib.types.nullOr lib.types.str;
         default = "powermenu";
         description = "电源菜单命令（SUPER+P，脚本来自 home/common/rofi.nix）；null = 不生成该绑定";
+      };
+      lock = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = osConfig.desktop.lockCommand;
+        description = ''
+          锁屏命令（SUPER+ESCAPE）。默认取系统选项 desktop.lockCommand
+          （按 desktop.shell 派生：noctalia → `noctalia-shell ipc call lockScreen lock`，
+          dms → `dms ipc call lock lock`）；null = 不生成该绑定
+        '';
       };
     };
 
@@ -262,7 +274,7 @@ in
         (kb "SUPER + mouse:273" "hl.dsp.window.resize()" { mouse = true; })
         (kb "SUPER + mouse:274" "hl.dsp.window.float({ action = \"toggle\" })" null)
       ]
-      # 应用类绑定（browser / editor / powerMenu 可设 null 跳过；与 niri.apps 同构）
+      # 应用类绑定（browser / editor / powerMenu / lock 可设 null 跳过；与 niri.apps 同构）
       ++ appBinds
       # 工作区 1-5：SUPER+N 切换，SUPER+SHIFT+N 把窗口移过去
       ++ lib.concatMap (

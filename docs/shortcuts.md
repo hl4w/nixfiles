@@ -23,6 +23,7 @@
 | `Super + B` | 打开浏览器 | `hl.dsp.exec_cmd("firefox")`（`hyprland.apps.browser`，设 null 则不生成） |
 | `Super + C` | 打开编辑器 | `hl.dsp.exec_cmd("foot -e nvim")`（`hyprland.apps.editor`，默认 null → 不绑定） |
 | `Super + P` | 打开电源菜单 | `hl.dsp.exec_cmd("powermenu")`（`hyprland.apps.powerMenu`，设 null 则不生成） |
+| `Super + Escape` | 锁屏 | `hl.dsp.exec_cmd("noctalia-shell ipc call lockScreen lock")`（`hyprland.apps.lock`，默认取 `desktop.lockCommand`；DMS 主机为 `dms ipc call lock lock`，设 null 则不生成） |
 
 ### 窗口移动（方向键 = hjkl）
 
@@ -85,6 +86,7 @@
 | `Mod + B` | 打开浏览器 | `spawn-sh "firefox"`（`niri.apps.browser`，设 null 则不生成） |
 | `Mod + C` | 打开编辑器 | `spawn-sh "foot -e nvim"`（`niri.apps.editor`；默认 null，demo 已启用） |
 | `Mod + P` | 打开电源菜单 | `spawn-sh "powermenu"`（`niri.apps.powerMenu`，设 null 则不生成） |
+| `Mod + Escape` | 锁屏 | `spawn-sh "noctalia-shell ipc call lockScreen lock"`（`niri.apps.lock`，默认取 `desktop.lockCommand`；DMS 主机为 `dms ipc call lock lock`，设 null 则不生成） |
 | `Mod + Q` | 关闭窗口 | `close-window` |
 | `Mod + Shift + Q` | 退出 Niri | `quit` |
 
@@ -166,7 +168,7 @@
 - **背景**：自动使用当前壁纸的**模糊版** `~/.cache/blurred_wallpaper.png`（缩放 75% + `blur 50x30`，参考 gitea-nixfiles25 的 `wallpaper.sh`）；该路径由 `pywal.service`（登录时）与 `wallpaper-watcher.service`（壁纸变更时）写入 `~/.cache/current_wallpaper.rasi` 的 `@current-image`。`magick` 不可用或处理失败时退回未模糊的原图；文件缺失时由 `rofi.nix` 的 activation 写入 `current-image: none` 兜底，避免 rofi 报 `Failed to import`
 - **遮罩**：壁纸铺在 window 层，mainbox 叠加 `rgba(30, 30, 46, 0.72)`，输入框与模式按钮叠加 `rgba(24, 24, 37, 0.85)`，在保留壁纸观感的同时保证文字可读
 - **模组**：`drun`（桌面应用，显示 Papirus-Dark 图标）、`run`（执行命令）
-- **电源菜单**：`powermenu` 脚本（由 `home/common/rofi.nix` 内的 `writeShellScriptBin` 生成）通过 `rofi -dmenu` 提供「注销 / 重启 / 关机」。rofi 没有内置的 `powermenu` 模式，执行 `rofi -show powermenu` 会报 *Mode powermenu is not found*
+- **电源菜单**：`powermenu` 脚本（由 `home/common/rofi.nix` 内的 `writeShellScriptBin` 生成）通过 `rofi -dmenu` 提供「锁屏 / 注销 / 重启 / 关机」。rofi 没有内置的 `powermenu` 模式，执行 `rofi -show powermenu` 会报 *Mode powermenu is not found*。其中「锁屏」调用 `desktop.lockCommand`（`modules/desktops/desktop.nix`，按 `desktop.shell` 派生：noctalia → `noctalia-shell ipc call lockScreen lock`，DMS → `dms ipc call lock lock`），即桌面 shell 自带锁屏，不安装 hyprlock / swaylock；该命令与 `Mod + Escape` / `Super + Escape` 绑定同源
 
 ### 自定义快捷键
 

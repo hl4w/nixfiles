@@ -7,7 +7,8 @@
 #
 # 参数只有标量/字符串，不引入 attrs 类型 option（原因见 theme-options.nix）：
 #   accentHex / inactiveHex — 跨层共享主色
-#   apps                    — 应用命令；某个值为 null 时对应 bind 整条不生成
+#   apps                    — 应用命令（terminal / fileManager / launcher / editor /
+#                             browser / powerMenu / lock）；某个值为 null 时对应 bind 整条不生成
 #   polkitAgent             — polkit 认证代理路径；null = 不 spawn
 #   imeArgs                 — 输入法自启参数（如 [ "fcitx5" "-d" ]）；null = 不 spawn
 #   outputName / outputScale — output 块；name = null 时不生成
@@ -49,7 +50,8 @@ let
     + appBind "Mod+Space" apps.launcher
     + appBind "Mod+C" apps.editor
     + appBind "Mod+B" apps.browser
-    + appBind "Mod+P" apps.powerMenu;
+    + appBind "Mod+P" apps.powerMenu
+    + appBind "Mod+Escape" apps.lock;
 
   outputBlock = lib.optionalString (outputName != null) ''
     output "${outputName}" {

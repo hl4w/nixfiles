@@ -35,6 +35,34 @@ in
       default = "kde";
       description = "选择 polkit 代理：kde (polkit-kde-agent-1) 或 hyprland (hyprpolkitagent)";
     };
+
+    lockCommand = lib.mkOption {
+      type = lib.types.str;
+      default =
+        let
+          # 两个 shell 都自带锁屏，命令名来自包内源码（不是约定俗成）：
+          #   noctalia 4.7.6: Services/Control/IPCService.qml 里
+          #     IpcHandler { target: "lockScreen"; function lock() }
+          #   dms 1.4.6: quickshell/Modules/Lock/Lock.qml 里
+          #     IpcHandler { target: "lock"; function lock() }
+          commands = {
+            noctalia = "noctalia-shell ipc call lockScreen lock";
+            dms = "dms ipc call lock lock";
+          };
+        in
+        commands.${config.desktop.shell} or (throw ''
+          没有为 desktop.shell = "${config.desktop.shell}" 登记锁屏命令。
+          请在 modules/desktops/desktop.nix 的 desktop.lockCommand 查表 commands 里补一条
+          （IPC target/function 要从对应 shell 包的 QML 源码里核实，不能猜），
+          否则 niri / Hyprland 的锁屏键与 rofi 电源菜单都会指向不存在的命令。
+        '');
+      description = ''
+        锁屏命令：由 niri.apps.lock / hyprland.apps.lock 的默认值与 rofi 电源菜单共用，
+        保证「快捷键」与「电源菜单」调用同一个 shell 自带锁屏，不需要额外装
+        hyprlock / swaylock。新增 desktop.shell 档位时，这里的查表必须同步补命令，
+        否则求值期直接 throw（而不是静默落到某一条默认命令）。
+      '';
+    };
   };
 
   # imports 必须与 config 无关：imports 在选项合并之前求值，

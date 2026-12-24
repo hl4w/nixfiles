@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > Convention: when the version number stays the same, each commit opens a new section with the current date. All changes made on the same day are grouped under that section, so commits can be traced back to their day even before the next release is cut.
 
+### 2026-12-25
+
+#### Changed
+- **Lock-screen shortcut and power-menu entry added** (`modules/desktops/desktop.nix`, `home/common/niri.nix`, `home/common/niri-config.nix`, `home/common/hyprland.nix`, `home/common/rofi.nix`): the repo previously had no lock-screen entry at all (the `rofi.nix` comment even said "no lock program configured"), while noctalia-shell 4.7.6 and dms-shell 1.4.6 both ship a built-in lock screen (`WlSessionLock` + PAM). New system option `desktop.lockCommand` (`types.str`, **attrset lookup** keyed on `desktop.shell`: noctalia → `noctalia-shell ipc call lockScreen lock`, dms → `dms ipc call lock lock`; a missing key `throw`s instead of silently falling through, so a future shell tier is caught at eval time); `niri.apps.lock` / `hyprland.apps.lock` (`nullOr str`, defaulting to that option, `null` drops the whole bind) emit `Mod+Escape` / `SUPER + ESCAPE`; the rofi power menu grows from Logout / Reboot / Shutdown to Lock screen / Logout / Reboot / Shutdown, with Lock calling the same `desktop.lockCommand`, so shortcut and menu have a single source of truth and no hyprlock / swaylock is needed. IPC target/function names were verified against package sources (noctalia `Services/Control/IPCService.qml`: `target: "lockScreen"` / `function lock()`; DMS `quickshell/Modules/Lock/Lock.qml`: `target: "lock"` / `function lock()`)
+
+#### Docs
+- **`docs/shortcuts{,_en}.md`**: one lock row added to both the Niri and Hyprland tables (`Mod + Escape` / `Super + Escape`, noting `apps.lock` can be set to `null` and that DMS hosts use a different command); the power-menu paragraph now lists four entries and states that the command comes from `desktop.lockCommand`, shared with the shortcut, without hyprlock / swaylock
+
 ### 2026-12-24
 
 #### Changed

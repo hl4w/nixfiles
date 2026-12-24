@@ -6,6 +6,14 @@
 
 > 约定：版本号不变时，每次提交均以**当日日期**开一个新的小节，当日所有改动聚合在该节下，便于按日期追踪未发布版本的变更。
 
+### 2026-12-25
+
+#### 变更
+- **新增锁屏快捷键与电源菜单锁屏项**（`modules/desktops/desktop.nix`、`home/common/niri.nix`、`home/common/niri-config.nix`、`home/common/hyprland.nix`、`home/common/rofi.nix`）：此前仓库完全没有锁屏入口（`rofi.nix` 注释还写着「未配置锁屏程序」），而 noctalia-shell 4.7.6 与 dms-shell 1.4.6 都自带锁屏（`WlSessionLock` + PAM）。新增系统选项 `desktop.lockCommand`（`types.str`，**用 attrset 查表**按 `desktop.shell` 取值：noctalia → `noctalia-shell ipc call lockScreen lock`，dms → `dms ipc call lock lock`，缺键时 `throw` 而非静默落默认值，日后新增 shell 档位会在求值期被拦下）；`niri.apps.lock` / `hyprland.apps.lock`（`nullOr str`，默认取该选项，`null` 时整条 bind 不生成）分别生成 `Mod+Escape` / `SUPER + ESCAPE`；rofi 电源菜单由「注销 / 重启 / 关机」扩为「锁屏 / 注销 / 重启 / 关机」，锁屏调用同一个 `desktop.lockCommand`，快捷键与菜单因此只有一个事实来源，也不需要安装 hyprlock / swaylock。IPC target/function 名来自包内源码核实（noctalia `Services/Control/IPCService.qml` 的 `target: "lockScreen"` / `function lock()`；DMS `quickshell/Modules/Lock/Lock.qml` 的 `target: "lock"` / `function lock()`）
+
+#### 文档
+- **`docs/shortcuts{,_en}.md`**：Niri 表与 Hyprland 表各补一行锁屏（`Mod + Escape` / `Super + Escape`，注明 `apps.lock` 可设 null 关闭、DMS 主机命令不同）；电源菜单说明由三项改四项，并注明命令来自 `desktop.lockCommand`、与快捷键同源、不依赖 hyprlock / swaylock
+
 ### 2026-12-24
 
 #### 变更

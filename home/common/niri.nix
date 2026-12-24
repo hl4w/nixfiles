@@ -84,6 +84,15 @@ in
         default = "powermenu";
         description = "电源菜单命令（Mod+P，来自 home/common/rofi.nix）；null = 不生成该绑定";
       };
+      lock = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = osConfig.desktop.lockCommand;
+        description = ''
+          锁屏命令（Mod+Escape）。默认取系统选项 desktop.lockCommand
+          （按 desktop.shell 派生：noctalia → `noctalia-shell ipc call lockScreen lock`，
+          dms → `dms ipc call lock lock`）；null = 不生成该绑定
+        '';
+      };
     };
 
     polkitAgent = lib.mkOption {
