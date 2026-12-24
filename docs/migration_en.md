@@ -15,39 +15,30 @@ cp -r ~/.local/share ~/.local/share.backup
 
 ### Step 2: Run Installation Script
 
-> On a fresh machine, first run `sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>` to partition, mount and generate the config (the script is committed with mode 644 and no exec bit, so it must be invoked through `bash`; add `-e` for encryption), then pass `-T/-W/-S` or answer the interactive prompts to choose the host type, window manager and desktop shell. On an existing NixOS system, run `sudo bash ./scripts/install.sh` directly.
+> Full prerequisites, flag tables and failure triage live in [Getting Started](getting-started_en.md); this page only lists the minimal migration steps. Both scripts are committed with mode 644 (no exec bit), so invoke them through `bash`.
 
 ```bash
-# Clone repository
-# Chinese users recommended to use Gitee mirror:
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
-# International users use GitHub:
-# git clone --depth 1 https://github.com/hl4w/nixfiles.git
-cd nixfiles
-
-# flake.lock is committed (pinned to the v0.1.0 release), no refresh needed
-
-# Run installation script
+# Existing NixOS: clone, then generate the host config (11 prompts; the initial login password is required for a new host)
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
+# Outside China: https://github.com/hl4w/nixfiles.git
 sudo bash ./scripts/install.sh
+
+# Fresh machine: partition + mount + generate (`-e` enables LUKS2)
+sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
 ```
 
-The prompt order is: username → hostname → initial login password (required for a new host) → flake config name → Git user name → Git email → host type → window manager → desktop shell → polkit agent → summary confirmation and GPU detection; `hardware-configuration.nix` is generated in the same pass and only needs a manual fallback if that fails.
+The script only writes config and **never deploys**; `hardware-configuration.nix` is generated in the same pass — see the next step if that fails.
 
-### Step 3: Generate Hardware Configuration
+### Step 3: Confirm the hardware configuration
 
-> This project no longer ships predefined hardware configuration files; they must be generated during installation.
+This project ships no predefined `hardware-configuration.nix` (the one under `hosts/demo/` is a VM placeholder); `install.sh` calls `nixos-generate-config` to produce it. If that failed, create it manually:
 
-The installation script can generate the hardware configuration automatically; if you skip that step, run it manually:
-
-On the target machine, run:
 ```bash
-nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
+sudo nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
+git add hosts/<hostname>/hardware-configuration.nix    # the flake only reads tracked files
 ```
 
-For a fresh install, run:
-```bash
-sudo nixos-generate-config --root /mnt
-```
+For a fresh install with `/mnt` mounted, use `sudo nixos-generate-config --root /mnt`.
 
 ### Step 4: Check the device paths in the hardware config
 

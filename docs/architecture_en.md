@@ -671,30 +671,19 @@ A fresh install (NixOS ISO environment, root required): after mounting the targe
 >
 > The whole-repo check stays optional (`nix flake check --no-build`; `--no-build` keeps it from building checks and dragging the niri / Hyprland closures into the live ISO).
 
-The repository's `flake.lock` is committed (pinned to the v0.1.0 release), so no extra locking is needed. Review the generated hardware configuration, then run `nixos-install`.
+`flake.lock` is committed, so no extra locking is needed. Full prerequisites, flag tables and failure triage are in [Getting Started](getting-started_en.md); only the command skeleton is kept here:
 
 ```bash
-# The ISO environment does not need a pre-cloned repository;
-# both scripts are committed with mode 644 (no exec bit), so invoke them through bash
+# Fresh install (the ISO needs no pre-cloned repo; both scripts are committed with mode 644, so use bash)
 sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
+cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>
 
-# When the script finishes, the repository is already at /mnt/etc/nixos; cd there to install
-cd /mnt/etc/nixos
-sudo nixos-install --flake .#<hostname>
-```
-
-`-T/-W/-S` select the host type (`desktop`/`laptop`/`server`), the window manager (`hyprland`/`niri`) and the desktop shell (`dms`/`noctalia`). When omitted, an interactive terminal prompts for them (Enter accepts the default); with `-y` or non-TTY stdin the defaults `desktop`/`niri`/`noctalia` apply, and invalid values fail fast.
-
-Existing system, host configuration only:
-
-```bash
-# Clone the repository and cd into it
+# Existing system: generate the host configuration only
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
-# flake.lock is committed (pinned to the v0.1.0 release), no generation needed
-
-# Use installation script for initial host configuration
 sudo bash ./scripts/install.sh
 ```
+
+`-T/-W/-S` select the host type (`desktop`/`laptop`/`server`), the window manager (`hyprland`/`niri`) and the desktop shell (`dms`/`noctalia`). When omitted, an interactive terminal prompts for them (Enter accepts the default); with `-y` or non-TTY stdin the defaults `desktop`/`niri`/`noctalia` apply, and invalid values fail fast. `install.sh` only writes config — the final `nixos-rebuild switch` is yours.
 
 ### System Updates
 

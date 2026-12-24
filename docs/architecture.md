@@ -667,30 +667,19 @@ bind = [
 >
 > 全仓库检查仍保留为可选（`nix flake check --no-build`；加 `--no-build` 是为了不构建 checks，避免把 niri / Hyprland 闭包拖进 Live ISO）。
 
-仓库的 `flake.lock` 已入库（对应 v0.1.0 的固定版本），无需额外锁定。用户只需检查生成的硬件配置，然后执行 `nixos-install`。
+`flake.lock` 已入库，无需额外锁定。完整前置条件、参数表与故障分诊见 [快速上手](getting-started.md)，这里只留命令骨架：
 
 ```bash
-# ISO 环境无需预先 clone；已 clone 过仓库时也可直接在这些脚本所在目录运行
-# （两个脚本入库权限是 644，没有执行位，必须用 bash 调用）
+# 全新装机（ISO 环境无需预先 clone；两个脚本入库权限是 644，没有执行位，必须用 bash 调用）
 sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
+cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>
 
-# 脚本完成后，配置仓库已在 /mnt/etc/nixos；cd 进去安装系统
-cd /mnt/etc/nixos
-sudo nixos-install --flake .#<hostname>
-```
-
-`-T/-W/-S` 分别指定主机类型（`desktop`/`laptop`/`server`）、窗口管理器（`hyprland`/`niri`）与桌面 Shell（`dms`/`noctalia`）。省略时脚本会在交互式终端中提示选择（回车即采用默认值）；使用 `-y` 或 stdin 非终端时，回退到默认的 `desktop`/`niri`/`noctalia`；非法取值会直接报错。
-
-已有系统仅生成主机配置：
-
-```bash
-# 克隆仓库并进入
+# 已有系统，仅生成主机配置
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
-# flake.lock 已入库（对应 v0.1.0 固定版本），无需额外生成
-
-# 使用安装脚本生成主机配置
 sudo bash ./scripts/install.sh
 ```
+
+`-T/-W/-S` 分别指定主机类型（`desktop`/`laptop`/`server`）、窗口管理器（`hyprland`/`niri`）与桌面 Shell（`dms`/`noctalia`）。省略时脚本会在交互式终端中提示选择（回车即采用默认值）；使用 `-y` 或 stdin 非终端时，回退到默认的 `desktop`/`niri`/`noctalia`；非法取值会直接报错。`install.sh` 只写配置，最后一步的 `nixos-rebuild switch` 要自己执行。
 
 ### 系统更新
 

@@ -30,50 +30,22 @@ desktop.shell = "noctalia"; # required; or "dms"
 
 ### How do I install NixOS with this configuration?
 
-For a fresh machine (booted from the NixOS ISO), run the disk setup script. After mounting the target disk, `setup-disk.sh` clones the repository to `/mnt/etc/nixos` (or runs `git pull --ff-only` when that directory already has a `.git`), then calls `install.sh` with `-y` to generate the host configuration and `hardware-configuration.nix` (`nixos-generate-config --root /mnt`), and finally does a single-host `nix eval …toplevel.drvPath` validation (120s timeout; failures/timeouts only warn and never block). `nix flake check --no-build` runs only after an interactive confirmation inside `install.sh` — it is not a mandatory step. The repository's `flake.lock` is committed (pinned to v0.1.0), so no additional locking is needed. Review the generated files, then run `nixos-install`:
+Both paths only **generate config** — the final step (installing the system / deploying) is always yours; full prerequisites, flag tables, post-install checks and triage are in [Getting Started](getting-started_en.md).
 
 ```bash
-# The script is committed with mode 644 (no exec bit), so invoke it through bash
+# Fresh machine (booted from the NixOS ISO): partition + mount + clone + generate
 sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
+cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>
 
-# When the script finishes, cd to /mnt/etc/nixos and install
-cd /mnt/etc/nixos
-sudo nixos-install --flake .#<hostname>
-```
-
-If `-T/-W/-S` are omitted, the script prompts in an interactive terminal for host type, window manager and desktop shell (pressing Enter accepts the defaults `desktop`/`niri`/`noctalia`); with `-y` or non-TTY stdin it uses the defaults and does not block.
-
-On an existing NixOS system, run `install.sh` to generate the host configuration:
-
-**Method 1: Using install.sh (Recommended)**
-
-```bash
-# Clone repository
-# Chinese users recommended to use Gitee mirror:
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
-# International users use GitHub:
-# git clone --depth 1 https://github.com/hl4w/nixfiles.git
-cd nixfiles
-
-# flake.lock is committed (pinned to the v0.1.0 release), no refresh needed
-
-# Run installation script (prompts interactively for each configuration item)
+# Existing NixOS: clone, then only generate the host config (11 prompts; the initial login password is required for a new host)
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
 sudo bash ./scripts/install.sh
+sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-The prompt order is: username → hostname → initial login password (required for a new host) → flake config name → Git user name → Git email → host type → window manager → desktop shell → polkit agent → summary confirmation and GPU detection. The script only writes config and **never deploys**; run `sudo nixos-rebuild switch --flake .#<hostname>` yourself afterwards.
+Notes: omitting `-T/-W/-S` prompts interactively (Enter accepts `desktop`/`niri`/`noctalia`); `-y` only suppresses prompts and a new host still needs `-Q` (e.g. `sudo bash ./scripts/install.sh -y -U john -H my-desktop -Q 'pw' -T desktop -W niri -S noctalia -P kde`). `setup-disk.sh` calls `install.sh` with `-y` and runs one `nix eval …toplevel.drvPath` check (120s timeout, warnings only); `nix flake check --no-build` runs only after an interactive confirmation. Both scripts are committed with mode 644 (no exec bit), so always invoke them through `bash`. `flake.lock` is committed, no refresh needed.
 
-For non-interactive use all required flags must be present, e.g. `sudo bash ./scripts/install.sh -y -U john -H my-desktop -Q 'your-password' -T desktop -W niri -S noctalia -P kde` (`-y` only suppresses prompts: a new host still requires `-Q`, and a missing `-U/-H/-Q/-T/-W/-S` aborts; `-N` sets the flake configuration name; run `./scripts/install.sh -h` for all options).
-
-**Method 2: Manual Installation**
-
-1. Boot from NixOS installer
-2. Partition your disk
-3. Mount partitions
-4. Clone this repository
-5. Generate hardware config: `nixos-generate-config --show-hardware-config > hosts/your-host/hardware-configuration.nix`
-6. Add the new files to the index (the flake only reads tracked files): `git add hosts/your-host home/hosts/your-host.nix`
-7. Run: `sudo nixos-install --flake .#your-host`
+Adding a host without the script: copy [the host template](../templates/host-template/configuration.nix), do not forget the `password` field, and `git add hosts/<host> home/hosts/<host>.nix` (the flake only reads tracked files).
 
 ### How do I add a new host?
 

@@ -15,39 +15,30 @@ cp -r ~/.local/share ~/.local/share.backup
 
 ### 步骤 2：运行安装脚本
 
-> 全新机器请先执行 `sudo bash ./scripts/setup-disk.sh <磁盘> <主机名> <用户名>` 完成分区、挂载与配置生成（脚本入库权限是 644，无执行位，必须用 `bash` 调用；如需加密加 `-e`），再用 `-T/-W/-S` 指定主机类型、窗口管理器与桌面 Shell，或按提示交互选择；已有 NixOS 系统可直接 `sudo bash ./scripts/install.sh`。
+> 完整前置条件、参数表与故障分诊见 [快速上手](getting-started.md)；这里只列迁移需要的最小步骤。脚本入库权限是 644（无执行位），必须用 `bash` 调用。
 
 ```bash
-# 克隆仓库
-# 国内用户推荐使用 Gitee 镜像：
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
-# 国外用户使用 GitHub：
-# git clone --depth 1 https://github.com/hl4w/nixfiles.git
-cd nixfiles
-
-# flake.lock 已入库（对应 v0.1.0 固定版本），无需刷新
-
-# 运行安装脚本
+# 已有 NixOS：克隆后生成主机配置（交互 11 项，新建主机的初始登录密码必填）
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
+# 国外网络可换 https://github.com/hl4w/nixfiles.git
 sudo bash ./scripts/install.sh
+
+# 全新机器：先分区 + 挂载 + 生成配置（-e 启用 LUKS2 加密）
+sudo bash ./scripts/setup-disk.sh <磁盘> <主机名> <用户名>
 ```
 
-脚本的交互顺序是：用户名 → 主机名 → 初始登录密码（新建主机必填）→ flake 配置名称 → Git 用户名 → Git 邮箱 → 主机类型 → 窗口管理器 → 桌面 Shell → polkit 代理 → 配置摘要与 GPU 检测；`hardware-configuration.nix` 同批自动生成，失败再手动补。
+脚本只写配置、**不部署**；`hardware-configuration.nix` 同批自动生成，失败见下一步。
 
-### 步骤 3：生成硬件配置
+### 步骤 3：确认硬件配置
 
-> 本项目不再包含预定义的硬件配置文件，必须在安装过程中生成。
+本项目不预置 `hardware-configuration.nix`（`hosts/demo/` 那份是 VM 占位），由 `install.sh` 调 `nixos-generate-config` 生成。没生成成功时手动补：
 
-安装脚本可选择自动生成硬件配置；若未选择，请手动执行：
-
-在目标机器上执行：
 ```bash
-nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
+sudo nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
+git add hosts/<hostname>/hardware-configuration.nix    # flake 只读已跟踪文件
 ```
 
-全新安装时执行：
-```bash
-sudo nixos-generate-config --root /mnt
-```
+全新装机且 `/mnt` 已挂载时用 `sudo nixos-generate-config --root /mnt`。
 
 ### 步骤 4：核对硬件配置里的设备路径
 

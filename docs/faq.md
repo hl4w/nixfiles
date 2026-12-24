@@ -30,50 +30,22 @@ desktop.shell = "noctalia";  # 必填；也可 "dms"
 
 ### 如何使用此配置安装 NixOS？
 
-全新机器（从 NixOS ISO 启动）推荐直接运行磁盘安装脚本。`setup-disk.sh` 挂载目标磁盘后把仓库克隆到 `/mnt/etc/nixos`（该目录已有 `.git` 时改为 `git pull --ff-only`），再以 `-y` 模式调用 `install.sh` 生成主机配置与 `hardware-configuration.nix`（`nixos-generate-config --root /mnt`），并对单主机做一次 `nix eval …toplevel.drvPath` 求值验证（120s 超时，失败/超时只告警、不阻断）。`nix flake check --no-build` 只在 `install.sh` 交互确认后才执行，不是必过步骤。仓库中的 `flake.lock` 已入库（对应 v0.1.0 固定版本），无需额外锁定。只需检查生成结果，然后执行 `nixos-install`：
+两条路径都只**生成配置**，最后一步（装系统 / 部署）要自己敲；完整前置条件、参数表、装完自查与分诊见 [快速上手](getting-started.md)。
 
 ```bash
-# 脚本入库权限是 644（无执行位），必须用 bash 调用
+# 全新机器（从 NixOS ISO 启动）：分区 + 挂载 + 克隆 + 生成配置，权限 644 所以用 bash
 sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
+cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>
 
-# 脚本完成后，cd 到 /mnt/etc/nixos 执行安装
-cd /mnt/etc/nixos
-sudo nixos-install --flake .#<hostname>
-```
-
-未指定 `-T/-W/-S` 时，脚本会在交互终端中依次询问主机类型、窗口管理器与桌面 Shell（直接回车即采用默认值 `desktop`/`niri`/`noctalia`）；传入 `-y` 或 stdin 不是终端时直接采用默认值，不会阻塞等待。
-
-已有 NixOS 系统时，可用 `install.sh` 生成主机配置：
-
-**方法 1：使用 install.sh（推荐）**
-
-```bash
-# 克隆仓库
-# 国内用户推荐使用 Gitee 镜像：
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git
-# 国外用户使用 GitHub：
-# git clone --depth 1 https://github.com/hl4w/nixfiles.git
-cd nixfiles
-
-# flake.lock 已入库（对应 v0.1.0 固定版本），无需刷新
-
-# 运行安装脚本（交互模式下依次询问各配置项）
+# 已有 NixOS：克隆后只生成主机配置（交互 11 项，新建主机的初始登录密码必填）
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
 sudo bash ./scripts/install.sh
+sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-脚本的交互顺序是：用户名 → 主机名 → 初始登录密码（新建主机必填）→ flake 配置名称 → Git 用户名 → Git 邮箱 → 主机类型 → 窗口管理器 → 桌面 Shell → polkit 代理 → 配置摘要与 GPU 检测。脚本只写配置、**不部署**，最后要自己执行 `sudo nixos-rebuild switch --flake .#<hostname>`。
+要点：`-T/-W/-S` 省略时交互询问（回车即 `desktop`/`niri`/`noctalia`）；`-y` 只关闭提问，新建主机仍需 `-Q`（示例：`sudo bash ./scripts/install.sh -y -U john -H my-desktop -Q 'pw' -T desktop -W niri -S noctalia -P kde`）。`setup-disk.sh` 内部以 `-y` 调 `install.sh` 并做一次 `nix eval …toplevel.drvPath` 验证（120s 超时，只告警）；`nix flake check --no-build` 仅在交互确认后跑。`flake.lock` 已入库，无需刷新。
 
-非交互模式必须把必需参数给全，例如 `sudo bash ./scripts/install.sh -y -U john -H my-desktop -Q 'your-password' -T desktop -W niri -S noctalia -P kde`（`-y` 只关闭提问：新建主机仍强制要求 `-Q`，缺 `-U/-H/-Q/-T/-W/-S` 任一个就报错退出；`-N` 可单独指定 flake 配置名称；完整选项见 `./scripts/install.sh -h`）。
-
-**方法 2：手动安装**
-
-1. 从 NixOS 安装介质启动
-2. 分区磁盘
-3. 挂载分区
-4. 克隆此仓库
-5. 生成硬件配置：`nixos-generate-config --show-hardware-config > hosts/your-host/hardware-configuration.nix`
-6. 把新文件加入索引（flake 只读取已跟踪文件）：`git add hosts/your-host home/hosts/your-host.nix`
-7. 运行：`sudo nixos-install --flake .#your-host`
+不用脚本手动新建主机：按 [主机模板](../templates/host-template/configuration.nix) 建文件，别漏 `password` 字段，并 `git add hosts/<host> home/hosts/<host>.nix`（flake 只读已跟踪文件）。
 
 ### 如何添加新主机？
 
