@@ -92,8 +92,6 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   ├── clean_en.sh       # 清理脚本（英文版本）
 │   ├── setup-disk.sh     # 磁盘分区、格式化挂载与配置部署（加密可 -e 开启）
 │   ├── setup-disk_en.sh  # 同上（英文版本）
-│   ├── setup-direnv.sh   # direnv 设置脚本
-│   ├── setup-direnv_en.sh # direnv 设置脚本（英文版本）
 │   ├── check-combos.sh   # 手动跑的 eval-only 组合矩阵（无主机组合的回归网，不进 flake 输出）
 │   ├── wallpaper-color.sh # 壁纸自动取色脚本
 │   ├── wallpaper-color_en.sh # 壁纸取色脚本（英文版本）
@@ -699,12 +697,6 @@ nix flake update
 # 使用脚本一键更新（包含 flake update 和系统重建）
 ./scripts/update.sh
 ```
-
-### 本地开发环境（direnv）
-
-`scripts/setup-direnv.sh` 只做两件事：检查 `direnv` 是否可用（缺失时 `nix profile install nixpkgs#direnv`），以及在当前目录存在 `.envrc` 时执行 `direnv allow`；没有 `.envrc` 就只提示、不执行任何操作。它**不生成** `.envrc`——仓库根目录已自带一份，内容只有 `use flake` 一行。
-
-产物是 `.direnv/`（已被 `.gitignore` 忽略），缓存 `nix print-dev-env` 的结果。Shell 钩子由 Home Manager 的 `programs.direnv.enable` 注入，脚本不写任何 rc 文件。注意 `use flake` 默认指向 `devShells.<system>.default`，而当前 `flake.nix` 未导出 `devShells`，加载到的环境条目取决 Nix 的回落行为。Makefile 里的等价位是 `make setup-direnv`。
 
 ### 磁盘安装声明
 

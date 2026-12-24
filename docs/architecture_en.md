@@ -92,8 +92,6 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   ├── clean_en.sh       # Cleanup script (English)
 │   ├── setup-disk.sh     # Partitioning, formatting, mounting and config deployment (enable encryption with -e)
 │   ├── setup-disk_en.sh  # Same (English)
-│   ├── setup-direnv.sh   # direnv setup script
-│   ├── setup-direnv_en.sh # direnv setup script (English)
 │   ├── check-combos.sh   # Manual eval-only combination matrix (regression net for combos without a host; not a flake output)
 │   ├── wallpaper-color.sh # Wallpaper auto-color script
 │   ├── wallpaper-color_en.sh # Wallpaper color script (English)
@@ -703,12 +701,6 @@ nix flake update
 # One-click update using script (includes flake update and system rebuild)
 ./scripts/update.sh
 ```
-
-### Local development environment (direnv)
-
-`scripts/setup-direnv.sh` does exactly two things: check whether `direnv` is available (`nix profile install nixpkgs#direnv` if not), and run `direnv allow` when the current directory has an `.envrc`. Without an `.envrc` it only prints a notice and does nothing. It **does not create** `.envrc` — the repo root already ships one, containing a single `use flake` line.
-
-The artifact is `.direnv/` (already in `.gitignore`), which caches the result of `nix print-dev-env`. The shell hook is injected by Home Manager's `programs.direnv.enable`; the script writes no rc files. Note that `use flake` defaults to `devShells.<system>.default` while the current `flake.nix` exports no `devShells`, so the loaded environment depends on Nix's fallback behaviour. The Makefile equivalent is `make setup-direnv`.
 
 ### Disk installation declarations
 

@@ -172,9 +172,6 @@ sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER
 | `make switch` | `sudo nixos-rebuild switch --flake .#$(HOST)` | 否 | 是（目标里已带 `sudo`） |
 | `make update` | `nix flake update` | **是** | 否（需对仓库目录有写权限） |
 | `make clean` | `nix store gc --print-roots` | 否 | 是（目标里**没有** `sudo`，普通用户会权限不足） |
-| `make setup-direnv` | `direnv allow` | 否 | 否（需先装 `direnv`） |
-
-`make setup-direnv` 只是 `direnv allow` 的包装；完整脚本是 `bash ./scripts/setup-direnv.sh`，行为见[架构说明](docs/architecture.md#构建流程)。
 
 ## 许可证
 

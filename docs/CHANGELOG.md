@@ -13,6 +13,7 @@
 
 #### 移除
 - **删除安装指南 HTML 页面**（`hl4w-install/index.html`、`hl4w-install/index_en.html`，随后整个 `hl4w-install/` 目录连同残留的空目录一并删除）：该页停留在 2026-12-17 的「三种安装方式」版本，与代码已经脱节——仍在讲方式三 `install-disk.sh` / disko、「传统 BIOS 暂不支持」、`configType = "hyprlang"`、手动 `wowtype-config --add-to-group`，且 `setup-disk.sh` 参数表漏了 `-f` / `-r`。安装文档收敛为 Markdown 单一来源
+- **删除 `scripts/setup-direnv.sh` / `setup-direnv_en.sh` 与 Makefile 的 `setup-direnv` 目标**：全库核查确认它从未被任何流程调用——`install.sh` / `setup-disk.sh` / `update.sh` / `clean.sh` 都不引用它，脚本之间也不调用 `make`，而仓库根本没有 CI（`.gitea/` 下只有 Issue 模板，无 workflows）。脚本前提也不成立：`flake.nix` 未导出 `devShells`，`.envrc` 的 `use flake` 无可加载环境；脚本注释声称的 `programs.direnv.enable` 声明式 hook 在 `home/` 与 `modules/` 中并不存在。`.envrc` 与 `.gitignore` 的 `.direnv/` 条目保留
 
 #### 文档
 - **新增 `docs/getting-started{,_en}.md`**：安装入口页，结构为「这页怎么用 / 开始前的检查 / 选哪条路径 / 路径 A 全新装机 / 路径 B 已有 NixOS / 虚拟机快速体验 / 装完怎么确认成功 / 首次登录后必做 / 失败了看哪里（按阶段分诊）/ 常见误解 / 下一步」。承接 HTML 中 md 尚未覆盖的内容：前置条件（NixOS 26.05、仅 x86_64、必须 UEFI、磁盘 ≥ 20 GiB、装机全程联网 + `nmtui` 连 WiFi、需要 root shell）、`setup-disk.sh` 完整参数表（`-T/-W/-S/-e/-y/-f/-r` 及默认值）、清理复检失败与「装一半失败先 `wipefs -a` 重跑」的处置

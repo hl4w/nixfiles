@@ -5,7 +5,7 @@
 # 默认主机：仓库自带的 demo（VM 示例）。用 make HOST=<name> 覆盖。
 HOST ?= demo
 
-.PHONY: all build switch update clean setup-direnv
+.PHONY: all build switch update clean
 
 all: build
 
@@ -20,6 +20,3 @@ update:
 
 clean:
 	nix store gc --print-roots
-
-setup-direnv:
-	direnv allow

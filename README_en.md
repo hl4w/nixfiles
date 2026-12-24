@@ -172,9 +172,6 @@ The root `Makefile` wraps the day-to-day commands. The default host is `demo`; o
 | `make switch` | `sudo nixos-rebuild switch --flake .#$(HOST)` | No | Yes (the target already includes `sudo`) |
 | `make update` | `nix flake update` | **Yes** | No (needs write access to the repo) |
 | `make clean` | `nix store gc --print-roots` | No | Yes (the target has **no** `sudo`; a normal user hits a permission error) |
-| `make setup-direnv` | `direnv allow` | No | No (requires `direnv` to be installed) |
-
-`make setup-direnv` is just a wrapper around `direnv allow`; the full script is `bash ./scripts/setup-direnv.sh`, described in the [architecture docs](docs/architecture_en.md#build-process).
 
 ## License
 
