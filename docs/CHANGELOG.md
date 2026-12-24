@@ -15,6 +15,12 @@
 - **新增 `docs/getting-started{,_en}.md`**：安装入口页，结构为「这页怎么用 / 开始前的检查 / 选哪条路径 / 路径 A 全新装机 / 路径 B 已有 NixOS / 虚拟机快速体验 / 装完怎么确认成功 / 首次登录后必做 / 失败了看哪里（按阶段分诊）/ 常见误解 / 下一步」。承接 HTML 中 md 尚未覆盖的内容：前置条件（NixOS 26.05、仅 x86_64、必须 UEFI、磁盘 ≥ 20 GiB、装机全程联网 + `nmtui` 连 WiFi、需要 root shell）、`setup-disk.sh` 完整参数表（`-T/-W/-S/-e/-y/-f/-r` 及默认值）、清理复检失败与「装一半失败先 `wipefs -a` 重跑」的处置
 - **README 中英**：文档导航新增「快速上手」与「术语表」两行；「快速安装」压缩为两条最短路径 + 指向新页，保留 UEFI 引导与登录密码两条关键提示，已迁入新页的「两种方式对照」表与 `disk.device` 说明从 README 移除
 - **`docs/demo{,_en}.md`**：三个 hypervisor 的步骤原先从「一键装机」直接跳到「重启后验证」，现补上漏掉的 `cd /mnt/etc/nixos && sudo nixos-install --flake .#demo` 与 `reboot`，并把原来的「部署」一步改成「以后改了配置再部署」；英文页的脚本名同步为 `setup-disk_en.sh`
+- **README 正文去版本号**：`NixOS 26.05 ISO` 改为 `NixOS ISO（当前 nixpkgs 稳定版）`，正文不再指明版本；状态徽章仍保留 `NixOS-26.05`
+- **`docs/faq{,_en}.md` 安装章节对齐代码**：`sudo ./scripts/setup-disk.sh` → `sudo bash ./scripts/setup-disk.sh`（两个脚本入库权限是 `100644`，无执行位）；删掉「由 `nix flake check` 验证语法」的错误说法（实际是 `nix eval --raw …toplevel.drvPath`，120s 超时且失败只告警；`nix flake check --no-build` 仅在该脚本交互确认后执行）；「再克隆一次覆盖旧仓库」改为「已有 `.git` 时 `git pull --ff-only`」；交互顺序补全为 11 项（含初始登录密码），并删掉「生成硬件配置并部署」；`-y` 非交互示例补 `-Q`（新建主机缺它直接报错）；`desktop.shell` 示例的 `//` 注释改为 `#`
+- **`docs/migration{,_en}.md`**：步骤 4 不再要求把 `device` 改成 LVM 路径——`nixos-generate-config` 生成的是 `/dev/disk/by-uuid/…`，`/dev/vg/root` 只是同一逻辑卷的另一种写法，改写反而会破坏可用配置；步骤 7 与步骤 8 是重复的同一条 `nixos-rebuild switch`，已合并；步骤 2/3 的 `sudo bash` 与交互顺序同上修正
+- **`docs/architecture{,_en}.md`**：`efi → systemd-boot，bios → grub` 改为「bios 分支被 `modules/boot/default.nix` 的普通定义（`grub.enable = false`）覆盖，实际只支持 UEFI」；`fileSystems` 来源区分 `hosts/demo/`（`disk-*.nix`，by-label）与真实主机（生成的 `hardware-configuration.nix`，by-uuid）；初始安装的命令补 `bash`、调用链顺序按 `install.sh` 实际执行次序重写
+- **`templates/host-template/configuration.nix`**：补上 `password` 字段（`install.sh` 必写：有密码写明文、无密码写 `null`，漏掉会让新账号被锁成 `!`）；去掉与快速上手冲突的「路径 A / 路径 B」命名，改称「推荐（脚本）/ 手写」；README 指路改为 `docs/getting-started.md` 路径 B
+- **安装步骤收敛**：faq / migration / architecture 三处的重复装机步骤压成命令骨架 + 链接[快速上手](getting-started.md)，参数表与分诊只在快速上手维护一份
 
 ### 2026-12-22
 
