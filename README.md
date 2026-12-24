@@ -22,7 +22,7 @@
 </div>
 
 > [!TIP]
-> **最快上手**：UEFI 启动 NixOS 26.05 ISO → `setup-disk.sh` 分区并生成配置 → `nixos-install` 装系统 → `reboot`。
+> **最快上手**：UEFI 启动 NixOS ISO（当前 nixpkgs 稳定版）→ `setup-disk.sh` 分区并生成配置 → `nixos-install` 装系统 → `reboot`。
 > 完整前置条件、参数表与故障分诊见 **[快速上手](docs/getting-started.md)**；只想先看桌面，见 [Demo 完整步骤](docs/demo.md)。
 
 ---

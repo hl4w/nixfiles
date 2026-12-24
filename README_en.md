@@ -22,7 +22,7 @@
 </div>
 
 > [!TIP]
-> **Fastest start**: boot a NixOS 26.05 ISO in UEFI mode → `setup-disk.sh` partitions the disk and generates the config → `nixos-install` installs the system → `reboot`.
+> **Fastest start**: boot a NixOS ISO (current nixpkgs stable) in UEFI mode → `setup-disk.sh` partitions the disk and generates the config → `nixos-install` installs the system → `reboot`.
 > Prerequisites, the full flag table and failure triage live in **[Getting Started](docs/getting-started_en.md)**; to just look at the desktop first, see the [Demo walkthrough](docs/demo_en.md).
 
 ---
