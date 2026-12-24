@@ -233,6 +233,7 @@ pgrep -a fcitx5
 | What you want to do | Where to go |
 |:---|:---|
 | Apply config changes, verify before deploying, roll back, clean old generations | FAQ: [apply changes after modifying modules](faq_en.md#how-do-i-apply-changes-after-modifying-modules), [verify before deployment](faq_en.md#how-do-i-verify-configuration-before-deployment), [rollback](faq_en.md#how-do-i-rollback-after-update), [clean old generations](faq_en.md#how-do-i-clean-old-generations) |
+| After install: add software / services, change the default editor, customize one host only | [Customization Guide](customize_en.md) |
 | Update the system / update flake inputs | [FAQ: update the system](faq_en.md#how-do-i-update-the-system), [Architecture: system updates](architecture_en.md#system-updates) |
 | Switch window manager, desktop shell, input method or wallpaper | [FAQ: Configuration](faq_en.md#configuration) |
 | Add a new host on an installed system | [FAQ: add a new host](faq_en.md#how-do-i-add-a-new-host), [Architecture: adding a new host](architecture_en.md#adding-a-new-host) |
