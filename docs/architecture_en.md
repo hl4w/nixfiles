@@ -1,6 +1,6 @@
 ﻿# HL4W Architecture
 
-**Version: v0.1.1**
+**Version: not repeated here — see the header comment in [flake.nix](../flake.nix)**
 
 ## Overview
 

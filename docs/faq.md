@@ -398,9 +398,9 @@ theme-light
 
 ```nix
 desktop.unified-theme = {
-  themeMode = "auto";    // dark / light / auto
-  dayStart = 6;          // 白天开始时间（小时）
-  nightStart = 18;       // 夜晚开始时间（小时）
+  themeMode = "auto";    # dark / light / auto
+  dayStart = 6;          # 白天开始时间（小时）
+  nightStart = 18;       # 夜晚开始时间（小时）
 };
 ```
 
@@ -410,10 +410,10 @@ desktop.unified-theme = {
 
 ```nix
 substituters = [
-  "https://mirrors.ustc.edu.cn/nix-channels/store"  // 中科大（推荐）
-  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  // 清华
-  "https://mirrors.bfsu.edu.cn/nix-channels/store"  // 北外
-  "https://cache.nixos.org"  // 官方（备用）
+  "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大（推荐）
+  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华
+  "https://mirrors.bfsu.edu.cn/nix-channels/store"  # 北外
+  "https://cache.nixos.org"  # 官方（备用）
 ];
 ```
 
@@ -423,10 +423,10 @@ substituters = [
 
 ```nix
 substituters = [
-  "https://mirrors.ustc.edu.cn/nix-channels/store"  // 中科大（推荐）
-  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  // 清华
-  "https://mirrors.bfsu.edu.cn/nix-channels/store"  // 北外
-  "https://cache.nixos.org"  // 官方（备用）
+  "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大（推荐）
+  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华
+  "https://mirrors.bfsu.edu.cn/nix-channels/store"  # 北外
+  "https://cache.nixos.org"  # 官方（备用）
 ];
 trusted-public-keys = [
   "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
@@ -553,13 +553,13 @@ sudo nixos-rebuild switch --flake .#<hostname>
 在 NixOS 中，部分 Qt 包需要特定前缀：
 
 ```nix
-// 正确
+# 正确
 qt6Packages.qtwayland
 kdePackages.polkit-kde-agent-1
 qt6Packages.fcitx5-configtool
 qt6Packages.fcitx5-chinese-addons
 
-// 错误
+# 错误
 qtwayland
 polkit-kde-agent
 fcitx5-configtool
@@ -577,8 +577,8 @@ wowtype-check
 fcitx5-diagnose
 
 # 3. 确认环境变量（SDDM 启动器应自动设置）
-echo $GTK_IM_MODULE   // 应为 fcitx
-echo $QT_IM_MODULE    // 应为 fcitx
+echo $GTK_IM_MODULE   # 应为 fcitx
+echo $QT_IM_MODULE    # 应为 fcitx
 ```
 
 ### 二进制下载速度慢

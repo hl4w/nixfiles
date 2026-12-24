@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **`docs/architecture{,_en}.md`**: "efi → systemd-boot, bios → grub" now reads "the bios branch is shadowed by the plain `grub.enable = false` in `modules/boot/default.nix`, so only UEFI actually works"; the `fileSystems` sources are split between `hosts/demo/` (`disk-*.nix`, by-label) and real hosts (generated `hardware-configuration.nix`, by-uuid); the initial-install commands gain `bash` and the call chain now follows `install.sh`'s real order
 - **`templates/host-template/configuration.nix`**: gains the `password` field (`install.sh` always writes it — plaintext when given, `null` otherwise; omitting it leaves the new account locked as `!`); the confusing "Path A / Path B" naming is replaced with "script (recommended) / by hand"; the README pointer now targets `docs/getting-started.md` Path B
 - **Install steps collapsed into Getting Started**: the duplicated walkthroughs in faq / migration / architecture are reduced to a command skeleton plus a link to [Getting Started](getting-started_en.md); the flag tables and triage are maintained in one place only
+- **Comment syntax and version wording unified**: the remaining `//` pseudo-comments in faq{,_en} (theme switching, mirror lists, the Qt package-prefix comparison, the input-method env-var self-check) became `#`; architecture{,_en} no longer states `v0.1.1` in its header (it conflicted with `flake.nix`'s `v0.1.0`) and now points at the `flake.nix` header comment instead, so the two cannot drift again
 
 ### 2026-12-22
 

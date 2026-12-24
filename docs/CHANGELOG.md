@@ -21,6 +21,7 @@
 - **`docs/architecture{,_en}.md`**：`efi → systemd-boot，bios → grub` 改为「bios 分支被 `modules/boot/default.nix` 的普通定义（`grub.enable = false`）覆盖，实际只支持 UEFI」；`fileSystems` 来源区分 `hosts/demo/`（`disk-*.nix`，by-label）与真实主机（生成的 `hardware-configuration.nix`，by-uuid）；初始安装的命令补 `bash`、调用链顺序按 `install.sh` 实际执行次序重写
 - **`templates/host-template/configuration.nix`**：补上 `password` 字段（`install.sh` 必写：有密码写明文、无密码写 `null`，漏掉会让新账号被锁成 `!`）；去掉与快速上手冲突的「路径 A / 路径 B」命名，改称「推荐（脚本）/ 手写」；README 指路改为 `docs/getting-started.md` 路径 B
 - **安装步骤收敛**：faq / migration / architecture 三处的重复装机步骤压成命令骨架 + 链接[快速上手](getting-started.md)，参数表与分诊只在快速上手维护一份
+- **注释语法与版本号表述统一**：faq{,_en} 剩余的 `//` 伪注释（主题切换、镜像列表、Qt 包前缀对比、输入法环境变量自检）改为 `#`；architecture{,_en} 头部不再写 `v0.1.1`（与 `flake.nix` 的 `v0.1.0` 冲突），改为指向 `flake.nix` 头部注释，避免日后再次漂移
 
 ### 2026-12-22
 

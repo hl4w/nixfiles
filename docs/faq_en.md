@@ -402,9 +402,9 @@ theme-light
 
 ```nix
 desktop.unified-theme = {
-  themeMode = "auto";    // dark / light / auto
-  dayStart = 6;          // Day start hour
-  nightStart = 18;       // Night start hour
+  themeMode = "auto";    # dark / light / auto
+  dayStart = 6;          # Day start hour
+  nightStart = 18;       # Night start hour
 };
 ```
 
@@ -414,10 +414,10 @@ Mirrors are configured in both `flake.nix` (nixConfig) and `modules/system/defau
 
 ```nix
 substituters = [
-  "https://mirrors.ustc.edu.cn/nix-channels/store"  // USTC (recommended)
-  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  // Tsinghua
-  "https://mirrors.bfsu.edu.cn/nix-channels/store"  // BFSU
-  "https://cache.nixos.org"  // Official (fallback)
+  "https://mirrors.ustc.edu.cn/nix-channels/store"  # USTC (recommended)
+  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # Tsinghua
+  "https://mirrors.bfsu.edu.cn/nix-channels/store"  # BFSU
+  "https://cache.nixos.org"  # Official (fallback)
 ];
 ```
 
@@ -427,10 +427,10 @@ On the first rebuild, the system pulls binaries from the substituters defined in
 
 ```nix
 substituters = [
-  "https://mirrors.ustc.edu.cn/nix-channels/store"  // USTC (recommended)
-  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  // Tsinghua
-  "https://mirrors.bfsu.edu.cn/nix-channels/store"  // BFSU
-  "https://cache.nixos.org"  // Official (fallback)
+  "https://mirrors.ustc.edu.cn/nix-channels/store"  # USTC (recommended)
+  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # Tsinghua
+  "https://mirrors.bfsu.edu.cn/nix-channels/store"  # BFSU
+  "https://cache.nixos.org"  # Official (fallback)
 ];
 trusted-public-keys = [
   "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
@@ -557,13 +557,13 @@ Check:
 In NixOS, some Qt packages require specific prefixes:
 
 ```nix
-// Correct
+# Correct
 qt6Packages.qtwayland
 kdePackages.polkit-kde-agent-1
 qt6Packages.fcitx5-configtool
 qt6Packages.fcitx5-chinese-addons
 
-// Wrong
+# Wrong
 qtwayland
 polkit-kde-agent
 fcitx5-configtool
@@ -581,8 +581,8 @@ wowtype-check
 fcitx5-diagnose
 
 # 3. Check environment variables (SDDM launcher should set them)
-echo $GTK_IM_MODULE   // should be fcitx
-echo $QT_IM_MODULE    // should be fcitx
+echo $GTK_IM_MODULE   # should be fcitx
+echo $QT_IM_MODULE    # should be fcitx
 ```
 
 ### Binary download is slow

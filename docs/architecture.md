@@ -1,6 +1,6 @@
 ﻿# HL4W 架构说明
 
-**Version: v0.1.1**
+**Version: 不在此处重复，以 [flake.nix](../flake.nix) 头部注释为准**
 
 ## 概述
 
