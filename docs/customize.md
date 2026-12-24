@@ -17,10 +17,10 @@ sudo nixos-rebuild switch --flake .#<主机名>     # 再应用
 
 | 谁需要 | 改哪 | 注意 |
 |:---|:---|:---|
-| 所有用户（系统脚本也要用） | `modules/system/default.nix:26-41` 的 `environment.systemPackages` | 所有主机都装，**包括 demo** |
-| 我自己，所有主机 | `home/common/cli.nix:15-32` 基础段 | demo 也会装 |
+| 所有用户（系统脚本也要用） | `modules/system/default.nix:26-41` 的 `environment.systemPackages` | 全机生效，不区分主机 |
+| 我自己，所有主机 | `home/common/cli.nix:15-32` 基础段 | 同样全机生效，无法按主机裁剪 |
 | 我自己，只在开了 `devTools` 的主机 | `home/common/cli.nix:34` 的 `lib.optionals osConfig.devTools.enable` 段 | 跟着系统开关走 |
-| 只这一台主机 | `home/hosts/<host>.nix` 的 `home.packages` | 范例：`home/hosts/demo.nix:60-64` |
+| 只这一台主机 | `home/hosts/<host>.nix` 的 `home.packages` | 不进 `home/common/`，只影响这一台 |
 | 先试试再决定 | 命令行 | `nix shell nixpkgs#<包>`（退出即消失）、`nix profile install nixpkgs#<包>` |
 
 `nix profile` 装的包不进配置、不随仓库走，卸载用 `nix profile remove <index>`。开发工具与 LSP 放 `home/common/dev-lsp.nix`（精简入口 `lite.nix` 不导入它）。
@@ -29,9 +29,9 @@ sudo nixos-rebuild switch --flake .#<主机名>     # 再应用
 
 改 `home/common/apps.nix:12-23` 的 `home.packages`。
 
-> **前置条件**：该主机的 `home/hosts/<host>.nix` 必须 import 过 `apps.nix`。`install.sh` 生成的非 server 主机会自动加这一行（`scripts/lib/host-config.sh:149-152`）；**demo 没有**（它走 `lite.nix`，见 `home/hosts/demo.nix:17-24`），server 主机也没有。没 import 的话，写进 `apps.nix` 不会生效。
+> **前置条件**：该主机的 `home/hosts/<host>.nix` 必须 import 过 `apps.nix`。`install.sh` 生成的非 server 主机会自动加上这一行（`scripts/lib/host-config.sh:149-152`）；server 主机和走精简入口 `lite.nix` 的主机没有，需要自己补 import。没 import 的话，写进 `apps.nix` 不会生效。
 
-只在某一台上装 GUI：不要改 `apps.nix`，直接写该主机 `home/hosts/<host>.nix` 的 `home.packages`（demo 就这么装 rofi / firefox / neovim）。
+只在某一台上装 GUI：不要改 `apps.nix`，直接写该主机 `home/hosts/<host>.nix` 的 `home.packages`（不经过 `apps.nix`，因此只对这一台生效）。
 
 非自由包：系统层已开 `nixpkgs.config.allowUnfree`（`modules/system/default.nix:88`）。但 Home Manager 用独立的 nixpkgs 实例，`permittedInsecurePackages` 这类必须在 HM 模块里声明，写在系统层不生效——范例见 `home/common/apps.nix:4-10`。
 
@@ -52,7 +52,7 @@ sudo nixos-rebuild switch --flake .#<主机名>     # 再应用
 
 > `modules/services/default.nix` 由 `hosts/common/default.nix:15` 引入，**等于所有主机都会加载**。只想给一台，就在那台的 `configuration.nix` 里 `imports` 新模块，不要动这个聚合入口。
 
-> 单机开关的另一个例子：蓝牙是 `hardware.bluetooth.enable`，`modules/hardware/bluetooth.nix` 只由 `install.sh` 生成的 laptop 主机 import（`scripts/lib/host-config.sh:42-44`），demo 与 server 都没有。要给别的机器加，在那台的 `configuration.nix` 里 import 该文件即可。
+> 单机开关的另一个例子：蓝牙是 `hardware.bluetooth.enable`，`modules/hardware/bluetooth.nix` 只由 `install.sh` 生成的 laptop 主机 import（`scripts/lib/host-config.sh:42-44`），server 主机与手工新建的主机默认没有。要给别的机器加，在那台的 `configuration.nix` 里 import 该文件即可。
 
 ### 用户服务
 
@@ -106,12 +106,12 @@ Docker 默认关（`modules/services/virtualisation.nix:8` 的 `mkDefault false`
 
 换掉 Neovim：把 `defaultEditor` 挪到目标程序（HM 的 `programs.<x>.defaultEditor`），再改 `git.nix` 与 `shell.nix` 里那几处字符串。
 
-注意 `home/hosts/demo.nix:37` 的 `niri.apps.editor = "foot -e nvim"` 是窗口管理器键位绑定，不是默认编辑器。
+注意 `niri.apps.editor`（选项定义在 `home/common/niri.nix:74`）是窗口管理器键位绑定里启动的命令，不是默认编辑器。
 
 ## 5. 只给某台主机加东西
 
-- **系统侧**：`hosts/<host>/configuration.nix`。完整范例见 `hosts/demo/configuration.nix:94-145`（关 `devTools`、关 Docker、关字体全集、绑 HM 用户）。
-- **用户侧**：`home/hosts/<host>.nix`。用 `../common/lite.nix` 替掉 `../common/default.nix` 可跳过一批重包（`home/common/lite.nix:21-29`）；覆盖模块里的 `mkDefault` 用 `lib.mkForce`（`home/hosts/demo.nix:27-28`）。
+- **系统侧**：`hosts/<host>/configuration.nix`。主机专属的系统开关都写在这里——`devTools.enable`、`virtualisation.docker.enable`、`fonts.minimal`，以及把 HM 用户绑上来：`home-manager.users.<name> = import ../../home/hosts/<host>.nix;`。
+- **用户侧**：`home/hosts/<host>.nix`。用 `../common/lite.nix` 替掉 `../common/default.nix` 可跳过一批重包（`home/common/lite.nix:21-29`）；覆盖模块里的 `mkDefault` 用 `lib.mkForce`，如 `programs.git.settings.user.name = lib.mkForce "…";`。
 
 **什么时候该做成 option**——三条同时满足才做：
 
