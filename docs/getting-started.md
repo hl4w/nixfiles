@@ -228,6 +228,14 @@ pgrep -a fcitx5
 
 ## 下一步
 
-- 桌面与模块结构：[架构说明](architecture.md)；装完之后的更新、回滚、清理：[FAQ](faq.md)
-- Demo 精简主机（虚拟机最快体验）：[Demo 指南](demo.md)；快捷键与硬件兼容性见 README 导航
-- 变更记录：[变更日志](CHANGELOG.md)
+| 你想做什么 | 去哪一节 |
+|:---|:---|
+| 改完配置让它生效、部署前验证、回滚、清理旧代 | FAQ：[修改模块后如何应用更改](faq.md#修改模块后如何应用更改)、[部署前验证](faq.md#如何在部署前验证配置)、[回滚](faq.md#更新后如何回滚)、[清理旧代](faq.md#如何清理旧系统代) |
+| 更新系统 / 更新 flake 输入 | [FAQ：如何更新系统](faq.md#如何更新系统)、[架构：系统更新](architecture.md#系统更新) |
+| 换窗口管理器、桌面 Shell、输入法、壁纸 | [FAQ：配置](faq.md#配置) |
+| 在已装好的系统上加一台新主机 | [FAQ：如何添加新主机](faq.md#如何添加新主机)、[架构：添加新主机](architecture.md#添加新主机) |
+| 查快捷键 | [快捷键参考](shortcuts.md) |
+| 确认显卡 / 无线网卡是否被支持 | [硬件兼容性](hardware-compatibility.md) |
+| 理解模块边界与调用拓扑 | [架构说明](architecture.md) |
+| 从旧机器搬 dotfiles | [迁移指南](migration.md) |
+| 看历史变更 | [变更日志](CHANGELOG.md) |
