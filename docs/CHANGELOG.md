@@ -35,6 +35,10 @@
 - **`docs/getting-started{,_en}.md` 校准与扩充**：加密询问条件改为「没传 `-y` 且没传 `-e` 才问，stdin 非终端时读不到输入按不加密继续」——`setup-disk.sh` 只由 `-y` 置 `NON_INTERACTIVE`，脚本内没有 TTY 检测；「下一步」由 3 条 bullet 改为 9 行「你想做什么 → 去哪一节」索引表，分流到 FAQ 各小节、`shortcuts`、`hardware-compatibility`、`architecture`、`migration`、`CHANGELOG`，并修正英文页原先指向 `faq.md` / `demo.md` 的跨语言链接
 - **README{,_en} 快速安装标注「速查」**：明确「参数与交互细节以快速上手为准」，路径 A 的密码提示补上非交互（`-y`）必须用 `-Q` / `INITIAL_PASSWORD`，否则脚本直接报错退出
 
+- **新增 `docs/customize{,_en}.md` 定制指南**：装完系统之后按任务查——「改完怎么生效 / 装命令行工具（五种落点，含用 `nix shell` 先试）/ 装图形应用（前置条件：该主机的 `home/hosts/<host>.nix` 必须 import `apps.nix`，demo 与 server 都没有）/ 跑后台服务（登录前的系统服务三层落点 vs 登录后的 `systemd.user.services`，`lib.mkOption` + `lib.mkIf` 最小骨架，并明确本仓库不用 `mkEnableOption`）/ 换默认编辑器（`editor.nix` + `git.nix` + `shell.nix` 三处联动）/ 只给某台主机加东西（三条 option 判据与 `mkDefault`/`mkForce` 覆盖优先级）」。README{,_en} 与 architecture{,_en} 的文档清单同步加入两页，getting-started{,_en} 的「下一步」索引新增一行指向该页
+- **`docs/faq{,_en}.md` 收编功能入口速查**：原「添加 / 修改功能入口速查」表、包层级表、Docker 步骤与添加包代码示例压成 3 行指针，Docker 详细步骤移入定制指南第 3 节。随表删除与代码不符的说法：`system.packages`（真实选项是 `environment.systemPackages`）、用户级包「由 `home-manager switch` 单独控制」（本仓库不导出 `homeConfigurations`）；蓝牙改用真实选项 `hardware.bluetooth.enable`，并注明 `modules/hardware/bluetooth.nix` 只由 `install.sh` 生成的 laptop 主机 import。字体小节保留
+- **`docs/architecture{,_en}.md` 删除「包分类」表**：该表与模块职责表、原 FAQ 入口表三处重复，且是一份手抄的包清单快照。现改为一句指向定制指南的指针，包清单只在代码里维护一份
+
 > 说明：Makefile 与 `setup-direnv.sh` 的使用说明曾在本日短暂补充（README 表格 + architecture「本地开发环境」小节），随两个入口在同一日内移除，故不再单独列为新增——终态文档不含任何 Makefile / direnv 内容。
 
 ### 2026-12-22
