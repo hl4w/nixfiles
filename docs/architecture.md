@@ -194,6 +194,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 | `hardware-compatibility_en.md` | 硬件兼容性表（英文） |
 | `architecture.md` | 架构说明 |
 | `architecture_en.md` | 架构说明（英文） |
+| `customize.md` | 定制指南（加软件 / 服务 / 换默认编辑器 / 单机覆盖） |
+| `customize_en.md` | 定制指南（英文） |
 | `CHANGELOG.md` | 变更日志 |
 | `CHANGELOG_EN.md` | 变更日志（英文） |
 | `faq.md` | 常见问题 |
@@ -528,14 +530,9 @@ nixConfig = {
 - 启用 Xwayland 以兼容 X11 应用
 - 移除 Xorg 工具，改用 Wayland 原生工具（wlr-randr）
 
-### 包分类
+### 包分层
 
-| 级别 | 包 | 位置 |
-|------|------|------|
-| 系统 | git、wget、curl、tmux、zsh、tree（常装）+ nil、nixpkgs-fmt、highlight（`devTools.enable` 控制） | `modules/system/default.nix` |
-| 用户 | 基础：fastfetch、btop、eza、bat、fzf、fd、ripgrep、zoxide、starship；`devTools.enable` 追加 yazi、dust、duf、tokei、hyperfine、procs、home-manager CLI；`desktop.wallpaperColor.enable` 追加 imagemagick | `home/common/cli.nix` |
-| 桌面 | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、firefox、qutebrowser、vlc、keepassxc | `home/common/apps.nix` |
-| 开发 | clangd、clang-tools、cmake、ninja、gdb、lldb、go、gopls、python3、pyright、rustc、rust-analyzer、rustfmt、cargo | `home/common/dev-lsp.nix` |
+系统级 / 用户级 / 桌面 / 开发 各层落在哪个文件、怎么新增，见 [定制指南](customize.md)。包清单只在代码里维护一份，这里不再保留副本。
 
 ### 字体配置
 

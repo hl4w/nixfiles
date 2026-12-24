@@ -146,6 +146,7 @@ Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `i
 | Doc | Description |
 |:---|:---|
 | [Getting Started](docs/getting-started_en.md) | Install path selection, install steps, post-install checks and failure triage |
+| [Customization Guide](docs/customize_en.md) | After install: add CLI tools / GUI apps / services, change the default editor, per-host overrides |
 | [Architecture](docs/architecture_en.md) | Architecture, module structure, config layers |
 | [Migration](docs/migration_en.md) | Migration & installation guide |
 | [Demo](docs/demo_en.md) | Demo slim host test guide |

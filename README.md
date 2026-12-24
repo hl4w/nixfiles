@@ -146,6 +146,7 @@ sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER
 | 文档 | 说明 |
 |:---|:---|
 | [快速上手](docs/getting-started.md) / [Getting Started](docs/getting-started_en.md) | 安装路径选择、装机步骤、装完自查与故障分诊 |
+| [定制指南](docs/customize.md) / [Customization Guide](docs/customize_en.md) | 装完之后：加 CLI / GUI / 后台服务、换默认编辑器、单机覆盖 |
 | [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
 | [迁移指南](docs/migration.md) / [Migration](docs/migration_en.md) | 迁移与安装指南 |
 | [Demo](docs/demo.md) / [Demo](docs/demo_en.md) | Demo 精简版主机测试指南 |

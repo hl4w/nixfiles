@@ -194,6 +194,8 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `hardware-compatibility_en.md` | Hardware compatibility table (English) |
 | `architecture.md` | Architecture documentation |
 | `architecture_en.md` | Architecture documentation (English) |
+| `customize.md` | Customization guide (add packages / services / change the default editor / per-host overrides) |
+| `customize_en.md` | Customization guide (English) |
 | `CHANGELOG.md` | Change log |
 | `CHANGELOG_EN.md` | Change log (English) |
 | `faq.md` | FAQ |
@@ -532,14 +534,9 @@ This configuration supports Wayland/Xwayland only, not pure X11 sessions:
 - Xwayland is enabled for X11 application compatibility
 - Xorg tools are removed in favor of Wayland-native tools (wlr-randr)
 
-### Package Classification
+### Package layers
 
-| Level | Packages | Location |
-|-------|----------|----------|
-| System | git, wget, curl, tmux, zsh, tree (always) + nil, nixpkgs-fmt, highlight (gated by `devTools.enable`) | `modules/system/default.nix` |
-| User | base: fastfetch, btop, eza, bat, fzf, fd, ripgrep, zoxide, starship; `devTools.enable` adds yazi, dust, duf, tokei, hyperfine, procs, the home-manager CLI; `desktop.wallpaperColor.enable` adds imagemagick | `home/common/cli.nix` |
-| Desktop | rofi, nemo-with-extensions, evince, loupe, alacritty/kitty/foot (foot default), firefox, qutebrowser, vlc, keepassxc | `home/common/apps.nix` |
-| Development | clangd, clang-tools, cmake, ninja, gdb, lldb, go, gopls, python3, pyright, rustc, rust-analyzer, rustfmt, cargo | `home/common/dev-lsp.nix` |
+Which file each layer (system / user / desktop / development) lands in, and how to add to it, is documented in the [Customization Guide](customize_en.md). The package list is maintained once, in the code; no copy is kept here.
 
 ### Font Configuration
 

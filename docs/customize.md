@@ -1,0 +1,133 @@
+# 定制指南
+
+装完系统之后，怎么加软件、加服务、换默认。装系统看 [快速上手](getting-started.md)，模块分工看 [架构说明](architecture.md)。
+
+## 改完怎么生效
+
+```bash
+nix flake check --no-build                       # 先验证，不求值整机
+sudo nixos-rebuild switch --flake .#<主机名>     # 再应用
+```
+
+本仓库把 Home Manager 作为 NixOS 模块嵌入，**没有单独的 `home-manager switch`**（原因见 [FAQ](faq.md)）。下文每节只讲改哪个文件，不再重复这条命令。
+
+## 1. 装一个命令行工具
+
+按「谁需要」选落点：
+
+| 谁需要 | 改哪 | 注意 |
+|:---|:---|:---|
+| 所有用户（系统脚本也要用） | `modules/system/default.nix:26-41` 的 `environment.systemPackages` | 所有主机都装，**包括 demo** |
+| 我自己，所有主机 | `home/common/cli.nix:15-32` 基础段 | demo 也会装 |
+| 我自己，只在开了 `devTools` 的主机 | `home/common/cli.nix:34` 的 `lib.optionals osConfig.devTools.enable` 段 | 跟着系统开关走 |
+| 只这一台主机 | `home/hosts/<host>.nix` 的 `home.packages` | 范例：`home/hosts/demo.nix:60-64` |
+| 先试试再决定 | 命令行 | `nix shell nixpkgs#<包>`（退出即消失）、`nix profile install nixpkgs#<包>` |
+
+`nix profile` 装的包不进配置、不随仓库走，卸载用 `nix profile remove <index>`。开发工具与 LSP 放 `home/common/dev-lsp.nix`（精简入口 `lite.nix` 不导入它）。
+
+## 2. 装一个图形应用
+
+改 `home/common/apps.nix:12-23` 的 `home.packages`。
+
+> **前置条件**：该主机的 `home/hosts/<host>.nix` 必须 import 过 `apps.nix`。`install.sh` 生成的非 server 主机会自动加这一行（`scripts/lib/host-config.sh:149-152`）；**demo 没有**（它走 `lite.nix`，见 `home/hosts/demo.nix:17-24`），server 主机也没有。没 import 的话，写进 `apps.nix` 不会生效。
+
+只在某一台上装 GUI：不要改 `apps.nix`，直接写该主机 `home/hosts/<host>.nix` 的 `home.packages`（demo 就这么装 rofi / firefox / neovim）。
+
+非自由包：系统层已开 `nixpkgs.config.allowUnfree`（`modules/system/default.nix:88`）。但 Home Manager 用独立的 nixpkgs 实例，`permittedInsecurePackages` 这类必须在 HM 模块里声明，写在系统层不生效——范例见 `home/common/apps.nix:4-10`。
+
+## 3. 跑一个后台服务
+
+先分清两种：
+
+- **登录前就要起来**（守护进程、网络、打印）→ 系统服务，写 `services.*`
+- **登录后跟着桌面跑**（壁纸取色、剪贴板）→ 用户服务，写 `systemd.user.services`
+
+### 系统服务
+
+| 场景 | 改哪 |
+|:---|:---|
+| 只这台主机要 | `hosts/<host>/configuration.nix` 直接写，如 `services.printing.enable = true;` |
+| 多台共用、默认启用 | 新建 `modules/services/foo.nix`，在 `modules/services/default.nix` 的 `imports` 加一行 |
+| 多台共用、默认关闭 | 同上，但选项写 `lib.mkDefault false`，由主机覆盖（范例：`modules/services/virtualisation.nix:8-9`） |
+
+> `modules/services/default.nix` 由 `hosts/common/default.nix:15` 引入，**等于所有主机都会加载**。只想给一台，就在那台的 `configuration.nix` 里 `imports` 新模块，不要动这个聚合入口。
+
+### 用户服务
+
+两种典型形状：`home/common/pywal.nix:54-64`（`Type = "oneshot"` + `RemainAfterExit`，登录跑一次）、`home/common/wallpaper-watcher.nix:12-25`（`WantedBy = [ "graphical-session.target" ]`，常驻）。
+
+### 需要开关时
+
+本仓库**不用 `mkEnableOption`**（全库 0 处），一律 `lib.mkOption` + `lib.mkIf`：
+
+```nix
+{ config, lib, ... }:
+
+{
+  options.myService.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+  };
+
+  config = lib.mkIf config.myService.enable {
+    services.foo.enable = true;
+  };
+}
+```
+
+已有同类：`devTools.enable`（`modules/system/default.nix:9-17`，消费点 `:37`）、`fonts.minimal`（`modules/system/fonts.nix:44`）。注意 `modules/system/default.nix` 同时声明 options 与 config，此时所有配置项必须收进显式 `config = { ... };`。
+
+### 示例：启用 Docker
+
+Docker 默认关（`modules/services/virtualisation.nix:8` 的 `mkDefault false`）。**不要**改那个文件，改你的主机配置：
+
+```nix
+# hosts/<主机>/configuration.nix
+{
+  virtualisation.docker.enable = true;
+  # docker 组的用户才能操作 daemon
+  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
+}
+```
+
+启用后需重新登录（`exec su -l yourname`）或重启，`docker` 组身份才生效。
+
+## 4. 换默认编辑器
+
+三处联动，少改一处就会出现「终端里 `$EDITOR` 是 A，git 提交却开 B」：
+
+| 位置 | 作用 |
+|:---|:---|
+| `home/common/editor.nix:4-8` | `programs.neovim.defaultEditor = true;` —— HM 侧的默认编辑器声明 |
+| `home/common/git.nix:22` | `editor = "nvim";` —— git 提交用 |
+| `home/common/shell.nix:29-30` 与 `:59` | `export EDITOR` / `export VISUAL` —— shell 启动时最后写入，会盖掉前两者 |
+
+换掉 Neovim：把 `defaultEditor` 挪到目标程序（HM 的 `programs.<x>.defaultEditor`），再改 `git.nix` 与 `shell.nix` 里那几处字符串。
+
+注意 `home/hosts/demo.nix:37` 的 `niri.apps.editor = "foot -e nvim"` 是窗口管理器键位绑定，不是默认编辑器。
+
+## 5. 只给某台主机加东西
+
+- **系统侧**：`hosts/<host>/configuration.nix`。完整范例见 `hosts/demo/configuration.nix:94-145`（关 `devTools`、关 Docker、关字体全集、绑 HM 用户）。
+- **用户侧**：`home/hosts/<host>.nix`。用 `../common/lite.nix` 替掉 `../common/default.nix` 可跳过一批重包（`home/common/lite.nix:21-29`）；覆盖模块里的 `mkDefault` 用 `lib.mkForce`（`home/hosts/demo.nix:27-28`）。
+
+**什么时候该做成 option**——三条同时满足才做：
+
+1. 至少两台主机取值不同；
+2. 值是标量或布尔（不是包列表）；
+3. 有明确的合理默认值。
+
+不满足就直接写主机配置。现有的 `desktop.windowManager`、`devTools.enable`、`virtualisation.docker.enable` 都符合这三条。
+
+**覆盖优先级**：直接定义 > `lib.mkDefault`；`lib.mkForce` 压过一切。`virtualisation.docker.enable` 能被主机改掉，就是因为模块里写的是 `mkDefault false`。
+
+## 对照表
+
+| 我要做的事 | 改哪 |
+|:---|:---|
+| 加 CLI 工具（自己用） | `home/common/cli.nix` |
+| 加 GUI 应用 | `home/common/apps.nix`（该主机须 import） |
+| 加系统级包 | `modules/system/default.nix` |
+| 加系统服务 | `hosts/<host>/configuration.nix`，或 `modules/services/` |
+| 换默认编辑器 | `editor.nix` + `git.nix` + `shell.nix` |
+| 只给一台主机加 | `hosts/<host>/configuration.nix` + `home/hosts/<host>.nix` |
