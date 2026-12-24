@@ -43,7 +43,7 @@ curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/s
 sudo bash setup-disk.sh /dev/nvme0n1 myhost myuser   # curl saves it as 644, no exec bit
 ```
 
-Three positional arguments, fixed order: `<disk> <hostname> <username>`; a missing one prints usage and exits. The prompts, in order: wipe confirmation (`-f` / `-y` skips) → enable LUKS2 encryption (asked only when neither `-y` nor `-e` is passed; Enter means no — with a non-terminal stdin the read gets EOF and the script proceeds unencrypted) → encryption password twice (only when encrypting; never empty, a mismatch aborts before the partition table is touched) → host type / window manager / desktop shell (skipped entirely when `hosts/<hostname>/configuration.nix` exists; a matching `-T`/`-W`/`-S` suppresses its prompt) → login password twice (**required**; skipped for preset hosts that ship `password`, and `INITIAL_PASSWORD` works too).
+Three positional arguments, fixed order: `<disk> <hostname> <username>`; a missing one prints usage and exits. The prompts, in order: wipe confirmation (`-f` / `-y` skips) → enable LUKS2 encryption (asked only when neither `-y` nor `-e` is passed; Enter means no — with a non-terminal stdin `read` hits EOF immediately, `REPLY` stays empty and the script treats it as "no", continuing unencrypted) → encryption password twice (only when encrypting; never empty, a mismatch aborts before the partition table is touched) → host type / window manager / desktop shell (skipped entirely when `hosts/<hostname>/configuration.nix` exists; a matching `-T`/`-W`/`-S` suppresses its prompt) → login password twice (**required**; skipped for preset hosts that ship `password`, and `INITIAL_PASSWORD` works too).
 
 #### Flags
 
@@ -163,6 +163,8 @@ sudo nixos-rebuild switch --flake .#myhost
 
 Home Manager profiles activate with the system rebuild; there is no separate `home-manager switch` entry point.
 
+The first `nixos-rebuild switch` needs network too: every input pinned in `flake.lock` is a GitHub repository (`NixOS/nixpkgs`, `nix-community/home-manager`, `Gloridust/WowType` and others), so the first rebuild fetches them into the local store and builds the whole system closure; later rebuilds reuse the local cache as long as the inputs are unchanged.
+
 ### 5. Finish
 
 ```bash
@@ -213,7 +215,7 @@ pgrep -a fcitx5
 | Partitioning / LVM | `parted` says `unable to inform the kernel of the change`; `pvcreate` says `Can't initialize … without -ff` | The first is harmless (GPT is written; the script then re-reads via `partprobe` / `partx` / `blockdev --rereadpt` — if the node never appears, confirm with `lsblk` and rerun). The second means a volume group is still around: `sudo vgs` → `sudo vgremove -f <vg>` → `sudo pvremove -ff -y <partition>` |
 | Encryption | The two passwords differ / empty password | The script aborts before touching the partition table, just rerun. At boot the **encryption password** comes first and is unrelated to the login password |
 | Clone | `git clone` fails or crawls | The default remote is Gitee; switch to GitHub with `-r https://github.com/hl4w/nixfiles.git`. On a slow link use `WOWTYPE_SRC` as in [Path A step 3](#3-review-the-generated-config) |
-| install.sh eval check | `⏱ eval timeout (120s) — skipped, continuing` | Not an error, the install continues (the first eval usually fetches flake inputs from GitHub). Wait longer with `EVAL_TIMEOUT=600`; non-timeout eval errors are non-fatal too |
+| install.sh eval check | `⏱ eval timeout (120s) — skipped, continuing` | Not an error, the install continues (the first eval pulls the flake inputs from GitHub — `nixpkgs`, `home-manager` and friends, see `flake.lock` — so an unreachable or slow network hits this 120s cap). Wait longer with `EVAL_TIMEOUT=600`; non-timeout eval errors are non-fatal too |
 | install.sh password | `host X config exists and was not rewritten, the password cannot be written`, `generated hosts/… has no valid password, aborted` | For the first use `-f`, edit that file by hand, or run `passwd` afterwards; the second is a guard — an empty password means nobody can log in, so pass `-Q` or answer the prompt |
 | nixos-install | Build failure / appears stuck | Suspect disk space and memory first (the Nix store needs >10 GiB); the real error is in the last build log block above the prompt |
 | After install · git operations | `git -C /etc/nixos …` fails with "detected dubious ownership" | `/etc/nixos` was cloned by root: `sudo chown -R "$USER" /etc/nixos`. `safe.directory` only bypasses the check while the files stay root-owned — not recommended |

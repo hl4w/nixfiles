@@ -43,7 +43,7 @@ curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/s
 sudo bash setup-disk.sh /dev/nvme0n1 myhost myuser   # curl 落盘是 644，无执行位
 ```
 
-位置参数固定三个、顺序固定：`<磁盘> <主机名> <用户名>`，少一个就打印用法退出。交互依次是：清盘确认（`-f` / `-y` 跳过）→ 是否启用 LUKS2 加密（没传 `-y` 且没传 `-e` 才问，回车默认不启用；stdin 不是终端时读不到输入，按不加密继续）→ 加密密码两遍（仅加密时，不能为空，不一致直接退出且未动分区表）→ 主机类型 / 窗口管理器 / 桌面 Shell（`hosts/<主机名>/configuration.nix` 已存在时整体跳过，传了 `-T`/`-W`/`-S` 的对应项不再问）→ 登录密码两遍（**必填**，预置主机自带 `password` 时跳过，也可用 `INITIAL_PASSWORD`）。
+位置参数固定三个、顺序固定：`<磁盘> <主机名> <用户名>`，少一个就打印用法退出。交互依次是：清盘确认（`-f` / `-y` 跳过）→ 是否启用 LUKS2 加密（没传 `-y` 且没传 `-e` 才问，回车默认不启用；stdin 不是终端时 `read` 立刻读到 EOF、`REPLY` 为空，脚本按「否」处理，直接以不加密继续）→ 加密密码两遍（仅加密时，不能为空，不一致直接退出且未动分区表）→ 主机类型 / 窗口管理器 / 桌面 Shell（`hosts/<主机名>/configuration.nix` 已存在时整体跳过，传了 `-T`/`-W`/`-S` 的对应项不再问）→ 登录密码两遍（**必填**，预置主机自带 `password` 时跳过，也可用 `INITIAL_PASSWORD`）。
 
 #### 参数表
 
@@ -163,6 +163,8 @@ sudo nixos-rebuild switch --flake .#myhost
 
 Home Manager 用户配置随系统重建一起激活，没有单独的 `home-manager switch` 入口。
 
+首次 `nixos-rebuild switch` 同样要联网：`flake.lock` 锁定的输入全部是 GitHub 仓库（`NixOS/nixpkgs`、`nix-community/home-manager`、`Gloridust/WowType` 等），首次重建会把它们拉进本地 store 并编译整机闭包；之后未改输入时重建直接复用本地缓存。
+
 ### 5. 收尾
 
 ```bash
@@ -213,7 +215,7 @@ pgrep -a fcitx5
 | 分区 / LVM | `parted` 报 `unable to inform the kernel of the change`；`pvcreate` 报 `Can't initialize … without -ff` | 前者可忽略（GPT 已写入，脚本随后用 `partprobe` / `partx` / `blockdev --rereadpt` 重读，节点一直不出现就 `lsblk` 确认后重跑）；后者是盘上还有卷组：`sudo vgs` → `sudo vgremove -f <vg>` → `sudo pvremove -ff -y <分区>` |
 | 加密 | 两次密码不一致 / 密码为空 | 脚本直接报错退出，此时还没动分区表，重跑即可。开机先输的是**加密密码**，与登录密码无关 |
 | 克隆仓库 | `git clone` 失败或极慢 | 默认源是 Gitee；换 GitHub 用 `-r https://github.com/hl4w/nixfiles.git`。弱网按[路径 A 第 3 步](#3-检查生成的配置)用 `WOWTYPE_SRC` |
-| install.sh eval 检查 | `⏱ eval 超时（120s）—— 已跳过，继续安装` | 不是错误，装机继续（通常是首次求值要下 GitHub 上的 flake 输入）。想等更久：`EVAL_TIMEOUT=600`；非超时的 eval 报错同样不阻断 |
+| install.sh eval 检查 | `⏱ eval 超时（120s）—— 已跳过，继续安装` | 不是错误，装机继续（首次求值要从 GitHub 拉取 `nixpkgs` / `home-manager` 等输入，见 `flake.lock`；网络不可达或过慢就会撞上这个 120s 上限）。想等更久：`EVAL_TIMEOUT=600`；非超时的 eval 报错同样不阻断 |
 | install.sh 密码 | `主机 X 的配置已存在且未被重写，本次指定的密码无法写入`、`生成的 hosts/… 没有有效密码，已中止` | 前者用 `-f` 重写、手工编辑该文件或装完 `passwd`；后者是拦截——空密码装完登不进，补 `-Q` 或交互输入 |
 | nixos-install | 构建失败 / 中途卡死 | 先怀疑空间与内存（Nix store 要十几 GiB）；真正的错误在终端上方最后一段构建日志里 |
 | 装完之后 · git 操作 | `git -C /etc/nixos …` 报「检测到可疑的仓库所有权」/ `detected dubious ownership` | `/etc/nixos` 是 root clone 的：`sudo chown -R "$USER" /etc/nixos`。`safe.directory` 只绕过检查、文件仍归 root，不推荐 |
