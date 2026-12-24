@@ -286,128 +286,13 @@ boot.loader = {
 };
 ```
 
-## 中国镜像配置
+## 镜像、壁纸取色与日夜主题
 
-配置中国镜像可加快二进制下载：
-
-```nix
-nixConfig = {
-  substituters = [
-    "https://mirrors.ustc.edu.cn/nix-channels/store"
-    "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
-    "https://mirrors.bfsu.edu.cn/nix-channels/store"
-    "https://cache.nixos.org"
-  ];
-};
-```
-
-## 壁纸自动取色迁移
-
-若此前使用自定义壁纸设置，请迁移到新的自动取色系统：
-
-1. **壁纸目录**：系统会自动创建 `~/Pictures/Wallpapers/`，并从项目 `wallpapers/` 同步壁纸
-
-2. **设置壁纸并应用颜色**：
-```bash
-# 设置指定壁纸
-wp-color -s your-wallpaper.png
-
-# 随机选择壁纸
-wp-color -d
-
-# 仅应用已有配色（不重新取色）
-wp-color -a
-```
-
-3. **自动颜色监听器**：系统会自动监控壁纸变化；通过 DMS Shell / Noctalia Shell GUI 选择壁纸后，颜色会自动更新。
-
-4. 系统会自动：
-   - 使用 pywal 从壁纸提取颜色
-   - 将颜色应用到终端、Shell、编辑器和桌面 Shell
-   - 保持与 GTK/Qt 主题的颜色一致性
-   - 监控壁纸变化并自动更新颜色
-
-## 日夜主题切换迁移
-
-若此前使用手动主题切换，请迁移到新的统一主题系统：
-
-1. 系统层主题由 `modules/desktops/desktop.nix` 自动导入 `unified-theme.nix`，无需手动添加；用户级主题已拆分：`theme-gtk.nix`（GTK/图标，所有主机无条件导入）、`theme-hyprland.nix`（Hyprland 配色，仅在 Hyprland 主机导入）；Niri 配色并入 `niri.nix`（KDL 格式，因 Home Manager 无 `wayland.windowManager.niri` 模块，改用 `xdg.configFile` 生成 `~/.config/niri/config.kdl`），需要 Niri 的主机在 `home/hosts/<hostname>.nix` 中 import 即可
-
-2. 在主机配置中设定主题模式：
-```nix
-desktop.unified-theme = {
-  themeMode = "auto";    # dark/light/auto
-  dayStart = 6;          # 白天开始时间
-  nightStart = 18;       # 夜晚开始时间
-};
-```
-
-3. 使用新的主题命令：
-```bash
-# 根据时间自动切换
-theme-auto
-
-# 强制深色模式
-theme-dark
-
-# 强制浅色模式
-theme-light
-```
-
-4. 系统会：
-   - 自动在 Adwaita（浅色）和 Adwaita-dark（深色）之间切换
-   - 在 Papirus 和 Papirus-Dark 图标之间切换
-   - 将主题应用到 GTK、Qt、Shell 和 SDDM
-   - 支持通过命令行手动覆盖
+这三项都已内置，迁移时无需手工配置：中国镜像写在 `flake.nix` 的 `nixConfig` 与 `modules/system/default.nix` 的 fallback 里（机制见 [架构：中国镜像配置](architecture.md#中国镜像配置)）；壁纸取色与日夜主题的用法见 [FAQ：壁纸自动取色](faq.md#如何使用壁纸自动取色功能) 与 [FAQ：日夜主题切换](faq.md#如何使用日夜主题切换)，机制见 [架构：壁纸自动取色系统](architecture.md#壁纸自动取色系统)。
 
 ## 常见问题
 
-### 缺少硬件驱动
-
-检查 `hardware-configuration.nix`，确认其中包含所有必要的内核模块。
-
-### 权限被拒绝
-
-确认用户已加入 `wheel` 组并具备 sudo 权限。
-
-### Hyprland 问题
-
-- 检查 `xdg-desktop-portal-hyprland` 是否已安装
-- 确保 SDDM 以 Wayland 模式运行
-- 验证 `qt6Packages.qtwayland` 是否已安装
-- Lua 配置报错先看 `hyprctl reload` 输出：`unknown config key` 通常是该键在 0.55 已移除；`invalid color` 是颜色没写成 `rgb(rrggbb)` 格式
-- 确认生效的是 `~/.config/hypr/hyprland.lua`——只要该文件存在，`hyprland.conf` 就不会被加载
-
-### Niri 问题
-
-- 确保 Wayland 会话配置正确
-- 检查 SDDM 会话文件是否存在
-- 验证 `xdg-desktop-portal-niri` 是否已安装
-
-### kdePackages 未找到
-
-更新包引用以使用 `kdePackages` 或 `qt6Packages` 前缀：
-
-```nix
-# 检查当前引用
-grep -r "qtwayland\|fcitx5-configtool\|fcitx5-chinese-addons\|polkit-kde-agent" modules/ home/
-
-# 更新为正确的前缀
-qt6Packages.qtwayland
-qt6Packages.fcitx5-configtool
-qt6Packages.fcitx5-chinese-addons
-kdePackages.polkit-kde-agent-1
-```
-
-### 二进制下载缓慢
-
-确认已配置中国镜像：
-
-```bash
-nix show-config | grep substituters
-```
-
-若未显示镜像，请将其添加到 `flake.nix` 和 `modules/system/default.nix` 中。
+排障统一走 [FAQ：故障排除](faq.md#故障排除)——驱动缺失、权限被拒、Hyprland / Niri 起不来、kdePackages 前缀、下载慢都在那里。
 
 ## 迁移后检查清单
 

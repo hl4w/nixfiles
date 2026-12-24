@@ -286,128 +286,13 @@ boot.loader = {
 };
 ```
 
-## Chinese Mirror Configuration
+## Mirrors, wallpaper colors and day/night theme
 
-Configure Chinese mirrors to speed up binary downloads:
+All three are built in, so nothing has to be configured by hand when migrating: the Chinese mirrors live in `nixConfig` in `flake.nix` and in the fallback inside `modules/system/default.nix` (mechanism: [Architecture: Chinese mirror configuration](architecture_en.md#chinese-mirror-configuration)); wallpaper colors and day/night switching are documented in [FAQ: wallpaper auto-color](faq_en.md#how-do-i-use-the-wallpaper-auto-color-feature) and [FAQ: day/night theme switching](faq_en.md#how-do-i-use-the-daynight-theme-switching), with the mechanism in [Architecture: wallpaper auto-color system](architecture_en.md#wallpaper-auto-color-system).
 
-```nix
-nixConfig = {
-  substituters = [
-    "https://mirrors.ustc.edu.cn/nix-channels/store"
-    "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
-    "https://mirrors.bfsu.edu.cn/nix-channels/store"
-    "https://cache.nixos.org"
-  ];
-};
-```
+## Common issues
 
-## Wallpaper Auto-color Migration
-
-If you were using a custom wallpaper setup, migrate to the new auto-color system:
-
-1. **Wallpaper directory**: The system creates `~/Pictures/Wallpapers/` automatically and syncs wallpapers from the project's `wallpapers/` directory
-
-2. **Set wallpaper and apply colors**:
-```bash
-# Set specified wallpaper
-wp-color -s your-wallpaper.png
-
-# Pick a random wallpaper from ~/Pictures/Wallpapers
-wp-color -d
-
-# Apply the existing color scheme only (no re-extraction)
-wp-color -a
-```
-
-3. **Automatic color watcher**: The system watches for wallpaper changes. Picking a wallpaper in the DMS Shell / Noctalia Shell GUI updates the colors automatically.
-
-4. The system will automatically:
-   - Extract colors from the wallpaper using pywal
-   - Apply colors to terminal, shell, editors, and Shell
-   - Maintain color consistency with GTK/Qt themes
-   - Monitor wallpaper changes and auto-update colors
-
-## Day/Night Theme Switching Migration
-
-If you were using manual theme switching, migrate to the new unified theme system:
-
-1. The system-level theme is imported automatically by `modules/desktops/desktop.nix` via `unified-theme.nix`, so no manual import is needed. The user-level theme is now split: `theme-gtk.nix` (GTK/icons, imported unconditionally by every host) and `theme-hyprland.nix` (Hyprland colors, imported only on Hyprland hosts). Niri colors are merged into `niri.nix` (KDL format; because Home Manager has no `wayland.windowManager.niri` module, the file is written to `~/.config/niri/config.kdl` via `xdg.configFile`) — import it from `home/hosts/<hostname>.nix` on Niri hosts
-
-2. Set the theme mode in your host configuration:
-```nix
-desktop.unified-theme = {
-  themeMode = "auto";    # dark/light/auto
-  dayStart = 6;          # Day start hour
-  nightStart = 18;       # Night start hour
-};
-```
-
-3. Use the new theme commands:
-```bash
-# Auto-switch based on time
-theme-auto
-
-# Force dark mode
-theme-dark
-
-# Force light mode
-theme-light
-```
-
-4. The system will:
-   - Automatically switch between Adwaita (light) and Adwaita-dark (dark)
-   - Switch between Papirus and Papirus-Dark icons
-   - Apply theme to GTK, Qt, Shell, and SDDM
-   - Support manual overrides via command line
-
-## Common Issues
-
-### Missing Hardware Drivers
-
-Check `hardware-configuration.nix` and ensure all necessary kernel modules are included.
-
-### Permission Denied
-
-Verify that your user is in the `wheel` group and has sudo access.
-
-### Hyprland Issues
-
-- Check that `xdg-desktop-portal-hyprland` is installed
-- Ensure SDDM is running in Wayland mode
-- Verify `qt6Packages.qtwayland` is installed
-- For Lua config errors check `hyprctl reload` output first: `unknown config key` usually means the key was removed in 0.55; `invalid color` means the color isn't in `rgb(rrggbb)` form
-- Confirm the active file is `~/.config/hypr/hyprland.lua` — as long as it exists, `hyprland.conf` is never loaded
-
-### Niri Issues
-
-- Ensure Wayland session is properly configured
-- Check SDDM session file exists
-- Verify `xdg-desktop-portal-niri` is installed
-
-### kdePackages Not Found
-
-Update package references to use `kdePackages` or `qt6Packages` prefix:
-
-```nix
-# Check current references
-grep -r "qtwayland\|fcitx5-configtool\|fcitx5-chinese-addons\|polkit-kde-agent" modules/ home/
-
-# Update to proper prefix
-qt6Packages.qtwayland
-qt6Packages.fcitx5-configtool
-qt6Packages.fcitx5-chinese-addons
-kdePackages.polkit-kde-agent-1
-```
-
-### Binary Download Slow
-
-Verify that Chinese mirrors are configured:
-
-```bash
-nix show-config | grep substituters
-```
-
-If mirrors are not showing, add them to `flake.nix` and `modules/system/default.nix`.
+Troubleshooting lives in [FAQ: troubleshooting](faq_en.md#troubleshooting) — missing drivers, permission denied, Hyprland / Niri not starting, the kdePackages prefix and slow downloads are all covered there.
 
 ## Post-Migration Checklist
 

@@ -447,6 +447,18 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 In this project the `home-manager` CLI is query-only, e.g. `home-manager --version`, `home-manager generations`, `home-manager news`. Standalone Home Manager mode would additionally require exporting `homeConfigurations` from `flake.nix`, an approach this project does not use.
 
+### Missing hardware drivers
+
+Check that `kernelModules` and firmware are present in `hardware-configuration.nix`, and cross-check [Hardware Compatibility](hardware-compatibility_en.md). Regenerate it after moving to new hardware:
+
+```bash
+sudo nixos-generate-config --show-hardware-config > hosts/<host>/hardware-configuration.nix
+```
+
+### Permission denied
+
+Make sure the user is in the `wheel` group (`id` shows `wheel`) before running `sudo bash ./scripts/...` for partitioning and installation. If the error comes from git, the repo files were most likely created by a `sudo` run and are owned by root — fix with `sudo chown -R "$USER" ~/nixfiles`.
+
 ### Hyprland won't start
 
 Make sure:

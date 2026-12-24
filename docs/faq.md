@@ -447,6 +447,18 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 在本项目中，`home-manager` 命令仅用于查询，例如 `home-manager --version`、`home-manager generations`、`home-manager news`。如需采用 Home Manager 独立管理模式，需要在 `flake.nix` 中额外导出 `homeConfigurations`，本项目未采用该方式。
 
+### 缺少硬件驱动
+
+检查 `hardware-configuration.nix` 里的 `kernelModules` 与固件是否齐全，并对照 [硬件兼容性](hardware-compatibility.md)。换过机器就重新生成：
+
+```bash
+sudo nixos-generate-config --show-hardware-config > hosts/<host>/hardware-configuration.nix
+```
+
+### 权限被拒绝（permission denied）
+
+先确认用户在 `wheel` 组（`id` 输出里有 `wheel`），`sudo bash ./scripts/...` 才提得动分区与安装。若报错来自 git，多半是 `sudo` 跑过安装脚本、仓库文件变成 root 属主，用 `sudo chown -R "$USER" ~/nixfiles` 修回。
+
 ### Hyprland 无法启动
 
 请确认：
