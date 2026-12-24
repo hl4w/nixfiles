@@ -76,85 +76,12 @@ nix flake check --no-build
 
 Edit `home/common/shell.nix` for shell settings shared by all hosts, or add host-specific overrides under `home/hosts/`.
 
-### Entry point quick-reference: add / modify features
+### Adding software, services, or changing the default editor?
 
-Want to add or change a feature? Find the matching row below — each entry names the exact file and option:
+Task-oriented steps (add a CLI tool, a GUI app, a background service, change the default editor, add something to one host only) live in the [Customization Guide](customize_en.md); every section names the file and line numbers.
 
-| What you want | File to edit | What to write |
-|---------------|-------------|---------------|
-| **Add a system-level package** (git, wget, curl — shared CLI available to all users) | `modules/system/default.nix` | `system.packages = with pkgs; [ ... ];` |
-| **Add a user-level CLI** (btop, eza, ripgrep — personal daily tools) | `home/common/cli.nix` | `home.packages = with pkgs; [ ... ];` |
-| **Add a desktop GUI app** (vlc, keepassxc, firefox) | `home/common/apps.nix` | `home.packages = with pkgs; [ ... ];` |
-| **Add a dev tool / LSP** (clangd, gopls, pyright) | `home/common/dev-lsp.nix` | `home.packages = with pkgs; [ ... ];` |
-| **Try a package quickly** (without touching the config) | Run once from the shell | `nix profile install nixpkgs#<pkg>`, remove with `nix profile remove <index>` |
-| **Needed by this project only** | Run once from the shell | `nix shell nixpkgs#<pkg>` — disappears when you exit |
-| **Enable Docker daemon** | Your host's `configuration.nix` (NOT `virtualisation.nix`) | `virtualisation.docker.enable = true;` + add `"docker"` to `extraGroups` |
-| **Enable Libvirt / virt manager** | Your host's `configuration.nix` | `virtualisation.libvirtd.enable = true;` |
-| **Switch window manager** (Hyprland ↔ Niri) | Your host's `configuration.nix` | `desktop.windowManager = "hyprland"` or `"niri"` |
-| **Switch desktop shell** (Noctalia ↔ DMS) | Your host's `configuration.nix` | `desktop.shell = "noctalia"` or `"dms"` |
-| **Add custom fonts** | `modules/system/fonts.nix` | `fonts.packages = with pkgs; [ ... ];` |
-| **Enable Fcitx5 Chinese input method** | Auto-configured | Set `desktop.enableInputMethod = true` on your host (the demo host also has it `true`, just with the minimal `pinyin` engine) |
-| **Enable NVIDIA driver** | Your host's `configuration.nix` | `hardware.nvidia.enable = true;` (default `mkDefault false`) |
-| **Enable Bluetooth** | Auto-configured | `hardware/bluetooth.nix` is imported; `services.bluetooth.enable = true` |
-| **Enable WiFi** | Auto-configured | NetworkManager is enabled by default, and USB WiFi adapters are detected automatically |
-| **Enable printer support** | Your host's `configuration.nix` | `services.printing.enable = true;` |
-
-> [!IMPORTANT]
-> After any change, apply with: `sudo nixos-rebuild switch --flake .#<hostname>`
-
-#### Which package layer should I use?
-
-| Scenario | Layer | Why |
-|----------|-------|-----|
-| All users need it, and it is part of the system itself | System-level `system.packages` | Managed by system rebuilds, never lost |
-| For yourself only, left behind when you change hosts | User-level `home.packages` | Lightweight, controlled separately by `home-manager switch` |
-| Quick trial to see whether it is worth keeping | `nix profile` | Nothing to commit to Git — uninstall cleanly with `nix profile remove` |
-| Only needed in this project | `nix shell` / `devShell` | Isolated, no global pollution, gone on exit |
-
-#### Docker enable — detailed steps
-
-Docker is disabled by default (~200MB of extra dependencies; the demo slim host explicitly turns it off). **Do NOT** edit `modules/services/virtualisation.nix` — its `mkDefault false` exists so that hosts can override it. Edit your own host configuration instead:
-
-```nix
-# hosts/<your-host>/configuration.nix
-{ ... }:
-
-{
-  virtualisation.docker.enable = true;
-
-  # User group: only docker-group users can operate the daemon
-  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
-}
-```
-
-The demo host (`hosts/demo/configuration.nix`) already sets `virtualisation.docker.enable = false;` — change it to `true`.
-
-**After enabling Docker**: log out and back in (`exec su -l yourname`) or reboot for the `docker` group membership to take effect.
-
-#### Package addition — code examples
-
-**System-level** (`modules/system/default.nix`):
-
-```nix
-system.packages = with pkgs; [
-  git wget curl tmux zsh vim nano
-  # New:
-  fzf fd ripgrep
-];
-```
-
-**User-level** (`home/common/cli.nix` / `apps.nix`):
-
-```nix
-home.packages = with pkgs; [
-  fastfetch btop eza bat
-  # New:
-  tokei procs hyperfine
-];
-```
-
-> [!TIP]
-> Prefer user-level packages in `home/common/cli.nix` / `apps.nix` over the system level: rebuilds are faster and the scope is narrower.
+- Just try something: `nix shell nixpkgs#<pkg>` (gone on exit) or `nix profile install nixpkgs#<pkg>` (remove with `nix profile remove <index>`)
+- Apply changes: `sudo nixos-rebuild switch --flake .#<hostname>` — there is no separate `home-manager switch` here
 
 ### How do I add custom fonts?
 

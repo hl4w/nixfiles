@@ -76,85 +76,12 @@ nix flake check --no-build
 
 ## 配置
 
-### 添加 / 修改功能入口速查
+### 添加软件、后台服务或换默认编辑器？
 
-想新增或修改某个功能？按下表查找对应的入口文件与选项：
+按任务分类的步骤（加 CLI 工具、加 GUI 应用、加后台服务、换默认编辑器、只给某台主机加）见[定制指南](customize.md)，每节都标了要改的文件与行号。
 
-| 你想做什么 | 改哪个文件 | 写什么 |
-|-----------|-----------|--------|
-| **加一个系统级包**（git、wget、curl 等所有用户共享的 CLI） | `modules/system/default.nix` | `system.packages = with pkgs; [ ... ];` |
-| **加一个用户级 CLI**（btop、eza、ripgrep 等个人常用工具） | `home/common/cli.nix` | `home.packages = with pkgs; [ ... ];` |
-| **加一个桌面 GUI 应用**（vlc、keepassxc、firefox 等） | `home/common/apps.nix` | `home.packages = with pkgs; [ ... ];` |
-| **加一个开发工具 / LSP**（clangd、gopls、pyright 等） | `home/common/dev-lsp.nix` | `home.packages = with pkgs; [ ... ];` |
-| **临时试用某个包**（不想改配置） | 直接在命令行运行 | `nix profile install nixpkgs#<包名>`，卸载用 `nix profile remove <index>` |
-| **仅当前项目临时可用** | 直接在命令行运行 | `nix shell nixpkgs#<包>` —— 退出 shell 即消失 |
-| **启用 Docker daemon** | 你的主机 `configuration.nix`（不是 `virtualisation.nix`） | `virtualisation.docker.enable = true;`，并把 `"docker"` 加入 `extraGroups` |
-| **启用 Libvirt / 虚拟机管理器** | 你的主机 `configuration.nix` | `virtualisation.libvirtd.enable = true;` |
-| **切换窗口管理器**（Hyprland ↔ Niri） | 你的主机 `configuration.nix` | `desktop.windowManager = "hyprland"` 或 `"niri"` |
-| **切换桌面 Shell**（Noctalia ↔ DMS） | 你的主机 `configuration.nix` | `desktop.shell = "noctalia"` 或 `"dms"` |
-| **加自定义字体** | `modules/system/fonts.nix` | `fonts.packages = with pkgs; [ ... ];` |
-| **启用 Fcitx5 中文输入法** | 系统自动（默认已配好） | 在主机上设置 `desktop.enableInputMethod = true`（demo 也为 true，只是引擎采用最小档 `pinyin`） |
-| **启用 NVIDIA 驱动** | 你的主机 `configuration.nix` | `hardware.nvidia.enable = true;`（默认 `mkDefault false`） |
-| **启用蓝牙** | 系统自动（默认已配好） | `hardware/bluetooth.nix` 已 import，`services.bluetooth.enable = true` |
-| **启用 WiFi** | 系统自动 | NetworkManager 默认已启用，插入 USB WiFi 网卡即可自动识别 |
-| **启用打印机** | 你的主机 `configuration.nix` | `services.printing.enable = true;` |
-
-> [!IMPORTANT]
-> 任何配置改动完成后，都要执行：`sudo nixos-rebuild switch --flake .#<主机名>`
-
-#### 包层级怎么选？
-
-| 场景 | 层级 | 为什么 |
-|------|------|--------|
-| 所有用户都要用、随系统一起存续 | 系统级 `system.packages` | 跟随系统重建自动更新，不会丢失 |
-| 只给自己用、换主机时不带走 | 用户级 `home.packages` | 轻量，由 `home-manager switch` 单独控制 |
-| 快速试用，看是否合用 | `nix profile` | 无需提交 Git，用 `nix profile remove` 即可干净卸载 |
-| 只有当前项目需要 | `nix shell` / `devShell` | 隔离不污染全局，退出 shell 即消失 |
-
-#### Docker 启用详细步骤
-
-Docker 默认关闭（会带来 ~200MB 额外依赖，Demo 精简版明确禁用）。**不要**修改 `modules/services/virtualisation.nix`——该文件里的 `mkDefault false` 就是给主机配置预留的覆盖点，应改你自己的主机配置：
-
-```nix
-# hosts/<你的主机>/configuration.nix
-{ ... }:
-
-{
-  virtualisation.docker.enable = true;
-
-  # 用户组：只有 docker 组的用户能操作 daemon
-  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
-}
-```
-
-Demo 主机（`hosts/demo/configuration.nix`）已经显式写了 `virtualisation.docker.enable = false;`，改成 `true` 即可。
-
-**启用 Docker 后**：需重新登录（`exec su -l yourname`）或重启，`docker` 组成员身份才会生效。
-
-#### 添加包代码示例
-
-**系统级**（`modules/system/default.nix`）：
-
-```nix
-system.packages = with pkgs; [
-  git wget curl tmux zsh vim nano
-  # 新增：
-  fzf fd ripgrep
-];
-```
-
-**用户级**（`home/common/cli.nix` / `apps.nix`）：
-
-```nix
-home.packages = with pkgs; [
-  fastfetch btop eza bat
-  # 新增：
-  tokei procs hyperfine
-];
-```
-
-> [!TIP]
-> 用户级包优先放在 `home/common/cli.nix` / `apps.nix`，不要放进系统级：重建更快、影响范围更小。
+- 只试一下：`nix shell nixpkgs#<包>`（退出即消失）或 `nix profile install nixpkgs#<包>`（卸载用 `nix profile remove <index>`）
+- 改完生效：`sudo nixos-rebuild switch --flake .#<主机名>`——本仓库没有单独的 `home-manager switch`
 
 ### 如何添加自定义字体？
 

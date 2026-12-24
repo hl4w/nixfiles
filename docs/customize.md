@@ -52,6 +52,8 @@ sudo nixos-rebuild switch --flake .#<主机名>     # 再应用
 
 > `modules/services/default.nix` 由 `hosts/common/default.nix:15` 引入，**等于所有主机都会加载**。只想给一台，就在那台的 `configuration.nix` 里 `imports` 新模块，不要动这个聚合入口。
 
+> 单机开关的另一个例子：蓝牙是 `hardware.bluetooth.enable`，`modules/hardware/bluetooth.nix` 只由 `install.sh` 生成的 laptop 主机 import（`scripts/lib/host-config.sh:42-44`），demo 与 server 都没有。要给别的机器加，在那台的 `configuration.nix` 里 import 该文件即可。
+
 ### 用户服务
 
 两种典型形状：`home/common/pywal.nix:54-64`（`Type = "oneshot"` + `RemainAfterExit`，登录跑一次）、`home/common/wallpaper-watcher.nix:12-25`（`WantedBy = [ "graphical-session.target" ]`，常驻）。
