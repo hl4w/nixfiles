@@ -10,8 +10,11 @@
 | [加 GUI 应用](#2-装一个图形应用) | `home/common/apps.nix`（该主机须 import） |
 | [加系统级包](#1-装一个命令行工具) | `modules/system/default.nix` |
 | [加系统服务](#3-跑一个后台服务) | `hosts/<host>/configuration.nix`，或 `modules/services/` |
+| 换窗口管理器 / 桌面 Shell | `desktop.windowManager` / `desktop.shell`（主机 `configuration.nix`） |
 | [换默认编辑器](#4-换默认编辑器) | `home/common/` 的 `editor.nix`、`git.nix`、`shell.nix` |
 | [只给一台主机加](#5-只给某台主机加东西) | `hosts/<host>/configuration.nix` + `home/hosts/<host>.nix` |
+
+桌面组合的验证状态：Niri + Noctalia、Niri + DMS 有真机验证；Hyprland + Noctalia、Hyprland + DMS 可用但未验证——`lib/checks` 只做静态校验，不代表在真机上跑过。
 
 ## 改完怎么生效
 

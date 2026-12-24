@@ -123,8 +123,8 @@ sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER
 | 分类 | 组件 | 层级 | 配置位置 |
 |:---|:---|:---|:---|
 | 显示管理器 | SDDM + sddm-astronaut | 系统级 | `modules/desktops/sddm.nix` |
-| 窗口管理器 | Niri · Hyprland（必选其一） | 系统级（主机覆盖） | `modules/desktops/hyprland.nix` / `niri.nix` · **主机** `desktop.windowManager = ...` |
-| 桌面 Shell | Noctalia · DMS Shell（必选其一） | 系统级（主机覆盖） | `modules/desktops/shell-noctalia.nix` · **主机** `desktop.shell = ...` |
+| 窗口管理器 | Niri · Hyprland（必选其一；已验证组合：Niri + Noctalia、Niri + DMS） | 系统级（主机覆盖） | `modules/desktops/hyprland.nix` / `niri.nix` · **主机** `desktop.windowManager = ...` |
+| 桌面 Shell | Noctalia · DMS Shell（必选其一；与 Hyprland 的两个组合尚未验证） | 系统级（主机覆盖） | `modules/desktops/shell-noctalia.nix` · **主机** `desktop.shell = ...` |
 | 终端模拟器 | foot · kitty · alacritty | 用户级 | `home/common/apps.nix` |
 | Shell | zsh · bash + Starship | 用户级 | `home/common/shell.nix` |
 | 编辑器 / IDE | Neovim | 用户级 | `home/common/editor.nix` |

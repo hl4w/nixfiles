@@ -26,6 +26,8 @@
 
 两条路径共用同一份 `hosts/<主机名>/configuration.nix`，换路径不用改配置；`fileSystems` 都由 `install.sh` 生成的 `hosts/<主机名>/hardware-configuration.nix` 提供。
 
+两条路径都会让你选窗口管理器（`niri` / `hyprland`）与桌面 Shell（`noctalia` / `dms`）。四种组合中，**Niri + Noctalia** 与 **Niri + DMS** 有真机验证记录；**Hyprland + Noctalia**、**Hyprland + DMS** 可用但还没有真机跑起来的记录，遇到问题欢迎反馈。注意 `lib/checks` 里的 `hyprland-config` / `niri-config` 只是静态校验（`Hyprland --verify-config`，沙箱里跑不通时降级为 `luac -p`，只验 Lua 语法），不等于运行验证。
+
 ## 路径 A：全新装机（从 NixOS ISO 启动）
 
 ### 1. 确认目标磁盘

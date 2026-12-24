@@ -10,8 +10,11 @@ How to add software, services and change defaults after the install. Installing 
 | [Add a GUI app](#2-add-a-gui-application) | `home/common/apps.nix` (the host must import it) |
 | [Add a system-wide package](#1-add-a-command-line-tool) | `modules/system/default.nix` |
 | [Add a system service](#3-run-a-background-service) | `hosts/<host>/configuration.nix`, or `modules/services/` |
+| Switch window manager / desktop shell | `desktop.windowManager` / `desktop.shell` (host `configuration.nix`) |
 | [Change the default editor](#4-change-the-default-editor) | `editor.nix`, `git.nix`, `shell.nix` under `home/common/` |
 | [Add something to one host](#5-add-something-to-one-host-only) | `hosts/<host>/configuration.nix` + `home/hosts/<host>.nix` |
+
+Verification status of the desktop combinations: Niri + Noctalia and Niri + DMS are verified on real hardware; Hyprland + Noctalia and Hyprland + DMS are usable but unverified — `lib/checks` is static validation only, not proof that it has run.
 
 ## How changes take effect
 

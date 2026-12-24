@@ -39,6 +39,8 @@
 - **`docs/faq{,_en}.md` 收编功能入口速查**：原「添加 / 修改功能入口速查」表、包层级表、Docker 步骤与添加包代码示例压成 3 行指针，Docker 详细步骤移入定制指南第 3 节。随表删除与代码不符的说法：`system.packages`（真实选项是 `environment.systemPackages`）、用户级包「由 `home-manager switch` 单独控制」（本仓库不导出 `homeConfigurations`）；蓝牙改用真实选项 `hardware.bluetooth.enable`，并注明 `modules/hardware/bluetooth.nix` 只由 `install.sh` 生成的 laptop 主机 import。字体小节保留
 - **`docs/architecture{,_en}.md` 删除「包分类」表**：该表与模块职责表、原 FAQ 入口表三处重复，且是一份手抄的包清单快照。现改为一句指向定制指南的指针，包清单只在代码里维护一份
 
+- **标注桌面组合的验证状态**：README 组件表、`getting-started` 的路径选择说明、`customize` 的速查表都按组合写明——Niri + Noctalia、Niri + DMS 有真机验证记录，Hyprland + Noctalia、Hyprland + DMS 可用但未验证；并注明 `lib/checks` 的 `hyprland-config` / `niri-config` 只是静态校验（`Hyprland --verify-config`，沙箱内降级 `luac -p`），不等于运行验证
+
 > 说明：Makefile 与 `setup-direnv.sh` 的使用说明曾在本日短暂补充（README 表格 + architecture「本地开发环境」小节），随两个入口在同一日内移除，故不再单独列为新增——终态文档不含任何 Makefile / direnv 内容。
 
 ### 2026-12-22

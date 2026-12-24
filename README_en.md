@@ -123,8 +123,8 @@ Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `i
 | Category | Components | Layer | Config Location |
 |:---|:---|:---|:---|
 | Display manager | SDDM + sddm-astronaut | System | `modules/desktops/sddm.nix` |
-| Window manager | Niri · Hyprland (host must choose one) | System (overridable per host) | `modules/desktops/hyprland.nix` / `niri.nix` · **Host** `desktop.windowManager = ...` |
-| Desktop shell | Noctalia · DMS Shell (host must choose one) | System (overridable per host) | `modules/desktops/shell-noctalia.nix` · **Host** `desktop.shell = ...` |
+| Window manager | Niri · Hyprland (host must choose one; verified: Niri + Noctalia, Niri + DMS) | System (overridable per host) | `modules/desktops/hyprland.nix` / `niri.nix` · **Host** `desktop.windowManager = ...` |
+| Desktop shell | Noctalia · DMS Shell (host must choose one; its two combinations with Hyprland are unverified) | System (overridable per host) | `modules/desktops/shell-noctalia.nix` · **Host** `desktop.shell = ...` |
 | Terminal emulator | foot · kitty · alacritty | User | `home/common/apps.nix` |
 | Shell | zsh · bash + Starship | User | `home/common/shell.nix` |
 | Editors / IDE | Neovim | User | `home/common/editor.nix` |
