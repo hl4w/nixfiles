@@ -1,6 +1,6 @@
 # HL4W NixOS 配置 Flake 文件
 # 项目入口文件，定义输入源与输出配置
-# Version: v0.1.0
+# Version: v0.1.5
 #
 # flake.nix 的顶层表达式必须是纯 attrset { ... }：`let ... in { ... }` 在标准 Nix
 # 语义下合法，但会被 flake 解析器拒绝。

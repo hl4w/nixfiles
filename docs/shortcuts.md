@@ -1,6 +1,6 @@
 # HL4W NixOS Configuration - 快捷键参考
 
-**Version: v0.1.1**
+**Version: v0.1.5**
 
 本文档说明 Hyprland 与 Niri 窗口管理器的快捷键配置，与 `home/common/hyprland.nix` / `home/common/niri.nix` 中的实际配置逐项对应。两个窗口管理器默认均提供 5 个工作区。
 

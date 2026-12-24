@@ -8,6 +8,9 @@
 
 ### 2026-12-24
 
+#### 变更
+- **项目版本升至 `v0.1.5`**：`flake.nix` 头部 `# Version` 同步为 `v0.1.5`；`docs/architecture{,_en}.md` 头部改回显式版本号并注明「与 flake.nix 头部注释保持一致」；`docs/shortcuts{,_en}.md` 头部由漂移的 `v0.1.1` 修正为 `v0.1.5`（此前它比 flake 的 `v0.1.0` 高一个小版本）
+
 #### 移除
 - **删除安装指南 HTML 页面**（`hl4w-install/index.html`、`hl4w-install/index_en.html`，随后整个 `hl4w-install/` 目录连同残留的空目录一并删除）：该页停留在 2026-12-17 的「三种安装方式」版本，与代码已经脱节——仍在讲方式三 `install-disk.sh` / disko、「传统 BIOS 暂不支持」、`configType = "hyprlang"`、手动 `wowtype-config --add-to-group`，且 `setup-disk.sh` 参数表漏了 `-f` / `-r`。安装文档收敛为 Markdown 单一来源
 
@@ -22,6 +25,7 @@
 - **`templates/host-template/configuration.nix`**：补上 `password` 字段（`install.sh` 必写：有密码写明文、无密码写 `null`，漏掉会让新账号被锁成 `!`）；去掉与快速上手冲突的「路径 A / 路径 B」命名，改称「推荐（脚本）/ 手写」；README 指路改为 `docs/getting-started.md` 路径 B
 - **安装步骤收敛**：faq / migration / architecture 三处的重复装机步骤压成命令骨架 + 链接[快速上手](getting-started.md)，参数表与分诊只在快速上手维护一份
 - **注释语法与版本号表述统一**：faq{,_en} 剩余的 `//` 伪注释（主题切换、镜像列表、Qt 包前缀对比、输入法环境变量自检）改为 `#`；architecture{,_en} 头部不再写 `v0.1.1`（与 `flake.nix` 的 `v0.1.0` 冲突），改为指向 `flake.nix` 头部注释，避免日后再次漂移
+- **`docs/glossary{,_en}.md`**：版本号书写规范的示例由具体版本 `v0.1.0` 改为占位符 `vX.Y.Z`，保留「小写 v + 三段式」的规范含义，避免示例值被误读成当前版本
 
 ### 2026-12-22
 

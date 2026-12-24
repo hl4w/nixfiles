@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### 2026-12-24
 
+#### Changed
+- **Project version bumped to `v0.1.5`**: the `# Version` header in `flake.nix` follows to `v0.1.5`; `docs/architecture{,_en}.md` states the version explicitly again with a note that it must match the `flake.nix` header; `docs/shortcuts{,_en}.md` headers were corrected from the drifted `v0.1.1` to `v0.1.5` (they were one minor version ahead of the flake's `v0.1.0`)
+
 #### Removed
 - **Deleted the installation-guide HTML pages** (`hl4w-install/index.html`, `hl4w-install/index_en.html`, and then the whole `hl4w-install/` directory including its leftover empty subdirectories): the pages were frozen at the 2026-12-17 "three install options" state and had drifted from the code — they still documented Option 3 (`install-disk.sh` / disko), "legacy BIOS unsupported", `configType = "hyprlang"` and the manual `wowtype-config --add-to-group` step, and their `setup-disk.sh` flag table was missing `-f` / `-r`. Installation docs now have a single Markdown source
 
@@ -22,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **`templates/host-template/configuration.nix`**: gains the `password` field (`install.sh` always writes it — plaintext when given, `null` otherwise; omitting it leaves the new account locked as `!`); the confusing "Path A / Path B" naming is replaced with "script (recommended) / by hand"; the README pointer now targets `docs/getting-started.md` Path B
 - **Install steps collapsed into Getting Started**: the duplicated walkthroughs in faq / migration / architecture are reduced to a command skeleton plus a link to [Getting Started](getting-started_en.md); the flag tables and triage are maintained in one place only
 - **Comment syntax and version wording unified**: the remaining `//` pseudo-comments in faq{,_en} (theme switching, mirror lists, the Qt package-prefix comparison, the input-method env-var self-check) became `#`; architecture{,_en} no longer states `v0.1.1` in its header (it conflicted with `flake.nix`'s `v0.1.0`) and now points at the `flake.nix` header comment instead, so the two cannot drift again
+- **`docs/glossary{,_en}.md`**: the version-format rule now uses the placeholder `vX.Y.Z` instead of a concrete `v0.1.0`, keeping the "lowercase `v` + three segments" convention while preventing the example from being read as the current version
 
 ### 2026-12-22
 

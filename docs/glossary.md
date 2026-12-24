@@ -60,5 +60,5 @@
 - 代码、命令、路径与选项名一律使用反引号，如 `scripts/install.sh`、`programs.dms-shell`、`home.stateVersion`。
 - 中文文档使用全角标点；英文文档使用半角标点，并以单个空格分隔句子。
 - 组合表述统一为固定顺序：**DMS Shell / Noctalia Shell**、**Hyprland / Niri**、**GTK / Qt**。
-- 版本号统一写作 `v0.1.0`（小写 v）。
+- 版本号统一写作小写 `v` + 三段式（占位形式 `vX.Y.Z`）。
 - 同义词只保留一个：指代本仓库提供的组件组合时使用「桌面套件」（desktop suite）；描述系统的桌面会话或环境本身时仍用「桌面环境」。
