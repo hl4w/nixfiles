@@ -3,15 +3,15 @@
 # ========================================================================
 #
 # install.sh 不使用本文件 —— 主机配置由脚本内联拼接生成。
-# 本文件仅作为"手动新建主机"时的起点（路径 B，见 README "两种新建路径"）。
+# 本文件仅作为「手写新建主机」的起点；脚本生成的流程见 docs/getting-started.md 路径 B。
 # 本文件的结构与字段必须与 install.sh 的实际输出保持一致，
-# 否则会误导手动新建的用户遗漏关键字段。
+# 否则会误导手写新建的用户遗漏关键字段。
 #
-# 两种新建主机路径：
-#   路径 A（推荐）: bash scripts/install.sh -U 用户名 -H 主机名 -T laptop ...
-#                    → install.sh 自动处理全部类型差异 + GPU 检测
-#   路径 B（手写） : 参考本文件结构，手动创建 hosts/<host>/configuration.nix
-#                    + home/hosts/<host>.nix，flake.nix 会自动发现
+# 两种新建主机的做法（注意：与快速上手里的「路径 A / 路径 B」不是同一组概念）：
+#   推荐（脚本）: sudo bash scripts/install.sh -U 用户名 -H 主机名 -T laptop ...
+#                → install.sh 自动处理全部类型差异 + GPU 检测
+#   手写        : 参考本文件结构，手动创建 hosts/<host>/configuration.nix
+#                + home/hosts/<host>.nix，flake.nix 会自动发现
 #
 # 三种主机类型的完整差异（install.sh 已自动实现，列出来供手动参考）：
 #
@@ -71,6 +71,13 @@
     # Docker 用户组按需加（启用 Docker daemon 时需要）:
     #   extraGroups = [ ... "docker" ];
     shell = pkgs.zsh;
+
+    # 初始登录密码 —— install.sh 每次都会写这一项，手写时不要漏：
+    #   给了密码 → password = "明文";（明文进 hosts/<host>/configuration.nix，并被 git add 进索引）
+    #   没给密码 → password = null;（沿用 shadow 里已有密码，只适用于已存在的账号）
+    # 新建账号既不写也不给值 → nixos-install 会把账号锁成 "!"，装完谁都登不进。
+    # 首次登录后先 passwd 改掉，再把这里改成 null。
+    password = "改成你的初始密码";
   };
 
   # ====== Home Manager 绑定 ======
