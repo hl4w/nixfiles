@@ -17,7 +17,3 @@ secrets/*.key
 # Temporary files
 *.tmp
 *.log
-
-# Direnv
-.direnv/
-.envrc.local
