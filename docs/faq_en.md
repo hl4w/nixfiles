@@ -117,26 +117,11 @@ Details and verification are in [Architecture: Lix high-performance Nix implemen
 
 ### How do I configure Hyprland / Niri?
 
-**Hyprland**: System-level enablement lives in `modules/desktops/hyprland.nix`; keybindings, window rules, gaps, animations and other details live in `home/common/hyprland.nix` and use Lua syntax (`configType = "lua"`; Home Manager generates `~/.config/hypr/hyprland.lua`). The mapping is: section config goes in `settings.config` (rendered as `hl.config({...})`), keybindings in `settings.bind` (`hl.bind(...)` + `hl.dsp.*`), window rules in `settings.window_rule` (`hl.window_rule(...)`), and colors in `home/common/theme-hyprland.nix` (`settings.config.decoration` etc., deep-merged with the former).
-
-**Niri**: System-level enablement lives in `modules/desktops/niri.nix`; keybindings and other details live in `home/common/niri.nix`.
-
-The complete shortcut list is in `docs/shortcuts.md`.
+System-level enablement is in `modules/desktops/{hyprland,niri}.nix`, detailed config in `home/common/{hyprland,niri}.nix` (Hyprland uses Lua: `settings.config` / `settings.bind` / `settings.window_rule`, colors in `theme-hyprland.nix`). Switch with `desktop.windowManager = "niri"` or `"hyprland"`; option derivation and module boundaries are in [Architecture: desktop configuration module](architecture_en.md#desktop-configuration-module), keybindings in [Shortcuts](shortcuts_en.md).
 
 ### How do I configure DMS Shell / Noctalia Shell?
 
-Both are enabled via official NixOS modules:
-
-**DMS Shell**: `modules/desktops/shell-dms.nix` uses `programs.dms-shell.enable = true`. The module ships its own dependencies plus the `dms.service` systemd user unit, so no manual service or dependency declarations are needed.
-
-**Noctalia Shell**: `modules/desktops/shell-noctalia.nix` uses `programs.noctalia-shell.enable = true`; also make sure `services.upower.enable = true` (required by Noctalia v4).
-
-Specify which shell to use in the host configuration (required, no default):
-
-```nix
-# hosts/<hostname>/configuration.nix
-desktop.shell = "dms";       # or "noctalia"
-```
+`modules/desktops/shell-{dms,noctalia}.nix` enable them via `programs.dms-shell.enable` / `programs.noctalia-shell.enable`; Noctalia also needs `services.upower.enable = true`. Pick one in the host config (required, no default): `desktop.shell = "noctalia";` or `"dms"`.
 
 ### How do I configure input method (Chinese)?
 
