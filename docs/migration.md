@@ -13,36 +13,13 @@ cp -r ~/.config ~/.config.backup
 cp -r ~/.local/share ~/.local/share.backup
 ```
 
-### 步骤 2：运行安装脚本
+### 步骤 2：装好系统并生成主机配置
 
-> 完整前置条件、参数表与故障分诊见 [快速上手](getting-started.md)；这里只列迁移需要的最小步骤。脚本入库权限是 644（无执行位），必须用 `bash` 调用。
+已有 NixOS 用 `install.sh`，全新机器用 `setup-disk.sh`；两个脚本入库权限是 644，必须用 `bash` 调用，且只写配置、**不部署**。完整前置条件、参数表、生成结果核对与故障分诊见 [快速上手](getting-started.md)。
 
-```bash
-# 已有 NixOS：克隆后生成主机配置（交互 11 项，新建主机的初始登录密码必填）
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
-# 国外网络可换 https://github.com/hl4w/nixfiles.git
-sudo bash ./scripts/install.sh
+### 步骤 3：核对硬件配置里的设备路径
 
-# 全新机器：先分区 + 挂载 + 生成配置（-e 启用 LUKS2 加密）
-sudo bash ./scripts/setup-disk.sh <磁盘> <主机名> <用户名>
-```
-
-脚本只写配置、**不部署**；`hardware-configuration.nix` 同批自动生成，失败见下一步。
-
-### 步骤 3：确认硬件配置
-
-本项目不预置 `hardware-configuration.nix`（`hosts/demo/` 那份是 VM 占位），由 `install.sh` 调 `nixos-generate-config` 生成。没生成成功时手动补：
-
-```bash
-sudo nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configuration.nix
-git add hosts/<hostname>/hardware-configuration.nix    # flake 只读已跟踪文件
-```
-
-全新装机且 `/mnt` 已挂载时用 `sudo nixos-generate-config --root /mnt`。
-
-### 步骤 4：核对硬件配置里的设备路径
-
-`install.sh` 调 `nixos-generate-config`（装了 `/mnt` 时带 `--root /mnt`）生成 `hardware-configuration.nix`，里面的 `device` 是**文件系统 UUID**，不是 LVM 路径：
+`install.sh` 调 `nixos-generate-config`（装了 `/mnt` 时带 `--root /mnt`）生成 `hardware-configuration.nix`；没生成成功就手动补（命令见[路径 B 第 3 步](getting-started.md#3-检查生成结果)），并记得 `git add`——flake 只读已跟踪文件。里面的 `device` 是**文件系统 UUID**，不是 LVM 路径：
 
 ```bash
 grep -n 'device' hosts/<hostname>/hardware-configuration.nix
@@ -55,7 +32,7 @@ grep -n 'device' hosts/<hostname>/hardware-configuration.nix
 
 > 只有 `hosts/demo/` 这类 VM 精简主机才用 `/dev/disk/by-label/…`（见 `modules/hardware/disk-*.nix`）；真实主机请保留生成的 by-uuid。
 
-### 步骤 5：迁移用户配置
+### 步骤 4：迁移用户配置
 
 将配置文件复制到对应的 `home/common/` 模块，或在 `home/hosts/` 中创建主机专用的覆盖配置。
 
@@ -64,18 +41,7 @@ grep -n 'device' hosts/<hostname>/hardware-configuration.nix
 - 编辑器配置：`~/.config/nvim` → `home/common/editor.nix`
 - Git 配置：`~/.gitconfig` → `home/common/git.nix`
 
-### 步骤 6：测试构建
-
-```bash
-nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
-```
-
-### 步骤 7：部署（含 Home Manager 用户配置）
-
-```bash
-# Home Manager 作为 NixOS 模块运行，用户配置随系统重建一并激活，无需单独执行 home-manager switch
-sudo nixos-rebuild switch --flake .#<hostname>
-```
+构建与部署命令见文末[迁移后检查清单](#迁移后检查清单)。
 
 ## 升级到新版本 NixOS
 
