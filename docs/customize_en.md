@@ -1,29 +1,35 @@
 # Customization Guide
 
-How to add software, add services and change defaults after the system is installed. For installing, see [Getting Started](getting-started_en.md); for what each module does, see [Architecture](architecture_en.md).
+How to add software, services and change defaults after the install. Installing → [Getting Started](getting-started_en.md); module layout → [Architecture](architecture_en.md); rebuilds and errors → [FAQ](faq_en.md).
+
+## Quick reference
+
+| What I want | Where |
+|:---|:---|
+| [Add a CLI tool](#1-add-a-command-line-tool) | `home/common/cli.nix` |
+| [Add a GUI app](#2-add-a-gui-application) | `home/common/apps.nix` (the host must import it) |
+| [Add a system-wide package](#1-add-a-command-line-tool) | `modules/system/default.nix` |
+| [Add a system service](#3-run-a-background-service) | `hosts/<host>/configuration.nix`, or `modules/services/` |
+| [Change the default editor](#4-change-the-default-editor) | `editor.nix`, `git.nix`, `shell.nix` under `home/common/` |
+| [Add something to one host](#5-add-something-to-one-host-only) | `hosts/<host>/configuration.nix` + `home/hosts/<host>.nix` |
 
 ## How changes take effect
 
 ```bash
-nix flake check --no-build                        # validate first, without evaluating the whole system
-sudo nixos-rebuild switch --flake .#<hostname>    # then apply
+nix flake check --no-build && sudo nixos-rebuild switch --flake .#<hostname>  # validate, then apply; there is no separate home-manager switch
 ```
-
-Home Manager is embedded as a NixOS module here, so there is **no separate `home-manager switch`** (see the [FAQ](faq_en.md)). The sections below only say which file to edit.
 
 ## 1. Add a command-line tool
 
-Pick the location by "who needs it":
-
 | Who needs it | Where | Note |
 |:---|:---|:---|
-| All users (system scripts too) | `environment.systemPackages` in `modules/system/default.nix:26-41` | Whole-system scope, no per-host split |
-| Yourself, all hosts | base list in `home/common/cli.nix:15-32` | Also whole-system; cannot be scoped per host |
+| All users (system scripts too) | `environment.systemPackages` in `modules/system/default.nix:26-41` | whole-system scope, no per-host split |
+| Yourself, all hosts | base list in `home/common/cli.nix:15-32` | also whole-system; cannot be scoped per host |
 | Yourself, only where `devTools` is on | the `lib.optionals osConfig.devTools.enable` block at `home/common/cli.nix:34` | follows the system switch |
 | This host only | `home.packages` in `home/hosts/<host>.nix` | stays out of `home/common/`, affects this host only |
 | Try before deciding | from the shell | `nix shell nixpkgs#<pkg>` (gone on exit), `nix profile install nixpkgs#<pkg>` |
 
-Packages installed with `nix profile` never enter the config and do not travel with the repo; remove them with `nix profile remove <index>`. Dev tools and LSPs belong in `home/common/dev-lsp.nix` (the slim entry `lite.nix` does not import it).
+Packages from `nix profile` never enter the config and do not travel with the repo; remove them with `nix profile remove <index>`. Dev tools and LSPs belong in `home/common/dev-lsp.nix` (the slim entry `lite.nix` does not import it).
 
 ## 2. Add a GUI application
 
@@ -33,11 +39,9 @@ Edit `home.packages` in `home/common/apps.nix:12-23`.
 
 To install a GUI app on one host only, do not touch `apps.nix` — write it in that host's `home.packages` (it bypasses `apps.nix`, so it applies to this host only).
 
-Unfree packages: `nixpkgs.config.allowUnfree` is already on at the system level (`modules/system/default.nix:88`). But Home Manager uses its own nixpkgs instance, so `permittedInsecurePackages` and friends must be declared inside the HM module — see `home/common/apps.nix:4-10`.
+Unfree packages: `nixpkgs.config.allowUnfree` is already on at the system level (`modules/system/default.nix:88`), but Home Manager uses its own nixpkgs instance, so `permittedInsecurePackages` and friends must be declared inside the HM module — see `home/common/apps.nix:4-10`.
 
 ## 3. Run a background service
-
-Decide which kind first:
 
 - **Must start before login** (daemons, networking, printing) → system service, write `services.*`
 - **Runs with the desktop after login** (wallpaper colors, clipboard) → user service, write `systemd.user.services`
@@ -50,15 +54,53 @@ Decide which kind first:
 | Shared, enabled by default | new `modules/services/foo.nix` plus one line in `imports` of `modules/services/default.nix` |
 | Shared, disabled by default | same as above but `lib.mkDefault false`, overridden per host (example: `modules/services/virtualisation.nix:8-9`) |
 
-> `modules/services/default.nix` is imported by `hosts/common/default.nix:15`, so **every host loads it**. To target a single host, `imports` the new module in that host's `configuration.nix` instead of touching this aggregator.
-
-> Another single-host toggle: Bluetooth uses `hardware.bluetooth.enable`, and `modules/hardware/bluetooth.nix` is imported only by `laptop` hosts generated by `install.sh` (`scripts/lib/host-config.sh:42-44`); `server` hosts and manually created hosts do not have it by default. To add it elsewhere, import that file in that host's `configuration.nix`.
+> `modules/services/default.nix` is imported by `hosts/common/default.nix:15`, so every host loads it; for a single host, `imports` the new module in that host's `configuration.nix`. Single-host toggle example: Bluetooth (`hardware.bluetooth.enable`) ships only on `laptop` hosts generated by `install.sh` (`modules/hardware/bluetooth.nix`, `scripts/lib/host-config.sh:42-44`) — other hosts must import it themselves.
 
 ### User services
 
 Two typical shapes: `home/common/pywal.nix:54-64` (`Type = "oneshot"` + `RemainAfterExit`, runs once at login) and `home/common/wallpaper-watcher.nix:12-25` (`WantedBy = [ "graphical-session.target" ]`, long-running).
 
-### When you need a toggle
+For a custom toggle, use the skeleton in the appendix at the end of this page.
+
+### Example: enable Docker
+
+Docker is off by default (`lib.mkDefault false` at `modules/services/virtualisation.nix:8`) — do **not** edit that file. Put the three lines below in `hosts/<host>/configuration.nix`, then log out and back in (or reboot) so the `docker` group applies:
+
+```nix
+{
+  virtualisation.docker.enable = true;
+  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
+}
+```
+
+## 4. Change the default editor
+
+Three places move together; change one and you get "`$EDITOR` is A in the terminal but git opens B":
+
+| Location | Role |
+|:---|:---|
+| `home/common/editor.nix:4-8` | `programs.neovim.defaultEditor = true;` — the HM-side declaration |
+| `home/common/git.nix:22` | `editor = "nvim";` — used by git commits |
+| `home/common/shell.nix:29-30` and `:59` | `export EDITOR` / `export VISUAL` — written last at shell startup, overriding the two above |
+
+To replace Neovim, move `defaultEditor` to the target program (HM's `programs.<x>.defaultEditor`), then update the strings in `git.nix` and `shell.nix`. Note that `niri.apps.editor` (option declared at `home/common/niri.nix:74`) is the command launched by a key binding, not the default editor.
+
+## 5. Add something to one host only
+
+- **System side**: `hosts/<host>/configuration.nix`. Host-specific system switches live here — `devTools.enable`, `virtualisation.docker.enable`, `fonts.minimal` — plus the HM user binding: `home-manager.users.<name> = import ../../home/hosts/<host>.nix;`.
+- **User side**: `home/hosts/<host>.nix`. Swapping `../common/default.nix` for `../common/lite.nix` skips a batch of heavy packages (`home/common/lite.nix:21-29`); override a module's `mkDefault` with `lib.mkForce`, e.g. `programs.git.settings.user.name = lib.mkForce "…";`.
+
+**When should it become an option?** All three must hold:
+
+1. at least two hosts need different values;
+2. the value is a scalar or boolean (not a package list);
+3. there is a sensible default.
+
+Otherwise write it in the host config. The existing `desktop.windowManager`, `devTools.enable` and `virtualisation.docker.enable` all meet these criteria.
+
+**Override precedence**: plain definition > `lib.mkDefault`; `lib.mkForce` beats everything. `virtualisation.docker.enable` is overridable by a host precisely because the module sets it with `mkDefault false`.
+
+## Appendix: custom option skeleton
 
 This repo **never uses `mkEnableOption`** (zero hits repo-wide); the convention is `lib.mkOption` + `lib.mkIf`:
 
@@ -78,58 +120,3 @@ This repo **never uses `mkEnableOption`** (zero hits repo-wide); the convention 
 ```
 
 Existing examples: `devTools.enable` (`modules/system/default.nix:9-17`, consumed at `:37`) and `fonts.minimal` (`modules/system/fonts.nix:44`). Note that `modules/system/default.nix` declares both options and config, so every setting must be wrapped in an explicit `config = { ... };`.
-
-### Example: enable Docker
-
-Docker is off by default (`lib.mkDefault false` at `modules/services/virtualisation.nix:8`). Do **not** edit that file — edit your host config:
-
-```nix
-# hosts/<host>/configuration.nix
-{
-  virtualisation.docker.enable = true;
-  # only members of the docker group may talk to the daemon
-  users.users.yourname.extraGroups = [ "wheel" "docker" "networkmanager" "video" "audio" ];
-}
-```
-
-Log out and back in (`exec su -l yourname`) or reboot afterwards for the group membership to apply.
-
-## 4. Change the default editor
-
-Three places move together; change one and you get "`$EDITOR` is A in the terminal but git opens B":
-
-| Location | Role |
-|:---|:---|
-| `home/common/editor.nix:4-8` | `programs.neovim.defaultEditor = true;` — the HM-side declaration |
-| `home/common/git.nix:22` | `editor = "nvim";` — used by git commits |
-| `home/common/shell.nix:29-30` and `:59` | `export EDITOR` / `export VISUAL` — written last at shell startup, overriding the two above |
-
-To replace Neovim, move `defaultEditor` to the target program (HM's `programs.<x>.defaultEditor`), then update the strings in `git.nix` and `shell.nix`.
-
-Note that `niri.apps.editor` (option declared at `home/common/niri.nix:74`) is the command launched by a window-manager key binding, not the default editor.
-
-## 5. Add something to one host only
-
-- **System side**: `hosts/<host>/configuration.nix`. Host-specific system switches live here — `devTools.enable`, `virtualisation.docker.enable`, `fonts.minimal` — plus the HM user binding: `home-manager.users.<name> = import ../../home/hosts/<host>.nix;`.
-- **User side**: `home/hosts/<host>.nix`. Swapping `../common/default.nix` for `../common/lite.nix` skips a batch of heavy packages (`home/common/lite.nix:21-29`); override a module's `mkDefault` with `lib.mkForce`, e.g. `programs.git.settings.user.name = lib.mkForce "…";`.
-
-**When should it become an option?** Only when all three hold:
-
-1. at least two hosts need different values;
-2. the value is a scalar or boolean (not a package list);
-3. there is a sensible default.
-
-Otherwise write it in the host config. The existing `desktop.windowManager`, `devTools.enable` and `virtualisation.docker.enable` all meet these criteria.
-
-**Override precedence**: plain definition > `lib.mkDefault`; `lib.mkForce` beats everything. `virtualisation.docker.enable` is overridable by a host precisely because the module sets it with `mkDefault false`.
-
-## Cheat sheet
-
-| What I want | Where |
-|:---|:---|
-| A CLI tool for myself | `home/common/cli.nix` |
-| A GUI app | `home/common/apps.nix` (the host must import it) |
-| A system-wide package | `modules/system/default.nix` |
-| A system service | `hosts/<host>/configuration.nix`, or `modules/services/` |
-| A different default editor | `editor.nix` + `git.nix` + `shell.nix` |
-| Something for one host only | `hosts/<host>/configuration.nix` + `home/hosts/<host>.nix` |
