@@ -218,26 +218,15 @@ systemctl --user restart fcitx5-daemon
 
 ### How do I use the wallpaper auto-color feature?
 
-This configuration includes a wallpaper-based auto-color system built on `pywal`:
-
 ```bash
-# Set specified wallpaper and apply colors (-s requires a name or path)
-wp-color -s my-wallpaper.png
-
-# Pick a random wallpaper from ~/Pictures/Wallpapers (same as wp-color -d)
-wp-random
-
-# Apply the current color scheme only (no wallpaper change, no re-extraction)
-wp-color -a
-
-# List available wallpapers / show current colors
-wp-color -l
-wp-color -c
+wp-color -s my-wallpaper.png   # set a specific wallpaper and extract colors (name or path required)
+wp-random                      # pick a random wallpaper from ~/Pictures/Wallpapers
+wp-color -a                    # re-apply the current scheme only
+wp-color -l                    # list available wallpapers
+wp-color -c                    # show the current colors
 ```
 
-Colors are extracted from the wallpaper and applied to the terminals (alacritty, kitty, foot), the Starship prompt and Neovim. (DMS Shell / Noctalia Shell derive colors from the wallpaper themselves and never read `~/.cache/wal`.)
-
-**Auto Watcher**: a `wallpaper-watcher` systemd user service re-extracts colors whenever the wallpaper in `~/Pictures/Wallpapers` changes. Check its status with `systemctl --user status wallpaper-watcher`.
+Colors are applied to the terminals, Starship and Neovim (DMS / Noctalia derive their own colors from the wallpaper and never read `~/.cache/wal`); the `wallpaper-watcher` user service re-extracts colors when the wallpaper changes. Mechanism: [Architecture: wallpaper auto-color system](architecture_en.md#wallpaper-auto-color-system).
 
 ### Wallpaper colors not applying?
 
@@ -266,41 +255,20 @@ ls /var/lib/sddm-wallpapers                 # the synchronized copy
 
 ### How do I use the day/night theme switching?
 
-The unified theme supports automatic day/night switching based on the time of day:
-
 ```bash
-# Auto-switch based on time (light: 6:00-18:00, dark: other times)
-theme-auto
-
-# Manually switch to dark theme
-theme-dark
-
-# Manually switch to light theme
-theme-light
+theme-auto    # switch by time (light 6:00-18:00, dark otherwise)
+theme-dark    # force dark
+theme-light   # force light
 ```
 
-**Switching time configuration** (`hosts/<hostname>/configuration.nix`):
-
 ```nix
-desktop.unified-theme = {
-  themeMode = "auto";    # dark / light / auto
-  dayStart = 6;          # Day start hour
-  nightStart = 18;       # Night start hour
-};
+# hosts/<hostname>/configuration.nix
+desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
 ```
 
 ### How do I configure Chinese mirrors?
 
-Mirrors are configured in both `flake.nix` (nixConfig) and `modules/system/default.nix` (nix.settings):
-
-```nix
-substituters = [
-  "https://mirrors.ustc.edu.cn/nix-channels/store"  # USTC (recommended)
-  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # Tsinghua
-  "https://mirrors.bfsu.edu.cn/nix-channels/store"  # BFSU
-  "https://cache.nixos.org"  # Official (fallback)
-];
-```
+The mirror list and when it takes effect live in [Architecture: Chinese mirror configuration](architecture_en.md#chinese-mirror-configuration) — during install the effective source is `/etc/nix/nix.conf` (written by `scripts/lib/nix-cache.sh`), while `nixConfig` in `flake.nix` is only a fallback. Check the current value with `nix show-config | grep substituters`.
 
 ### How to speed up Live ISO first rebuild?
 

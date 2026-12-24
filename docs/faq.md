@@ -218,26 +218,15 @@ systemctl --user restart fcitx5-daemon
 
 ### 如何使用壁纸自动取色功能？
 
-本配置包含一套基于 `pywal` 的壁纸自动取色系统：
-
 ```bash
-# 设置指定壁纸并应用颜色（-s 必须带壁纸名称或路径）
-wp-color -s my-wallpaper.png
-
-# 从 ~/Pictures/Wallpapers/ 随机选择壁纸并取色（等价于 wp-color -d）
-wp-random
-
-# 应用当前配色（不更换壁纸，不重新取色）
-wp-color -a
-
-# 列出可用壁纸 / 查看当前配色
-wp-color -l
-wp-color -c
+wp-color -s my-wallpaper.png   # 设置指定壁纸并取色（必须带名称或路径）
+wp-random                      # 从 ~/Pictures/Wallpapers 随机选一张
+wp-color -a                    # 只重新应用当前配色
+wp-color -l                    # 列出可用壁纸
+wp-color -c                    # 查看当前配色
 ```
 
-颜色会自动从壁纸中提取，并应用到终端（alacritty、kitty、foot）、Starship 提示符和 Neovim。（DMS Shell / Noctalia Shell 各自从壁纸取色，不读取 `~/.cache/wal`）
-
-**自动监听器**：壁纸变化时自动取色（`home/common/wallpaper-watcher.nix` 中的 systemd 用户服务），可通过 `systemctl --user status wallpaper-watcher` 查看状态。
+颜色会应用到终端、Starship 与 Neovim（DMS / Noctalia 自己从壁纸取色，不读 `~/.cache/wal`）；壁纸变化时 `wallpaper-watcher` 用户服务自动重新取色。机制见 [架构：壁纸自动取色系统](architecture.md#壁纸自动取色系统)。
 
 ### 壁纸颜色不生效？
 
@@ -266,41 +255,20 @@ ls /var/lib/sddm-wallpapers                 # 同步出来的副本
 
 ### 如何使用日夜主题切换？
 
-统一主题支持按时间自动切换日夜主题：
-
 ```bash
-# 根据时间自动切换（浅色：6:00-18:00，深色：其他时间）
-theme-auto
-
-# 手动切换到深色主题
-theme-dark
-
-# 手动切换到浅色主题
-theme-light
+theme-auto    # 按时间自动切换（浅色 6:00-18:00，其余深色）
+theme-dark    # 手动深色
+theme-light   # 手动浅色
 ```
 
-**切换时间配置**（`hosts/<hostname>/configuration.nix`）：
-
 ```nix
-desktop.unified-theme = {
-  themeMode = "auto";    # dark / light / auto
-  dayStart = 6;          # 白天开始时间（小时）
-  nightStart = 18;       # 夜晚开始时间（小时）
-};
+# hosts/<hostname>/configuration.nix
+desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
 ```
 
 ### 如何配置中国镜像？
 
-镜像在 `flake.nix`（nixConfig）与 `modules/system/default.nix`（nix.settings）中配置：
-
-```nix
-substituters = [
-  "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大（推荐）
-  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华
-  "https://mirrors.bfsu.edu.cn/nix-channels/store"  # 北外
-  "https://cache.nixos.org"  # 官方（备用）
-];
-```
+镜像源清单与生效条件见 [架构：中国镜像配置](architecture.md#中国镜像配置)——安装期真正生效的是 `/etc/nix/nix.conf`（由 `scripts/lib/nix-cache.sh` 写入），`flake.nix` 的 `nixConfig` 只是兜底。检查当前值：`nix show-config | grep substituters`。
 
 ### 如何让 Live ISO 首次 rebuild 速度更快？
 
