@@ -142,16 +142,9 @@ qt6Packages.fcitx5-chinese-addons
 kdePackages.polkit-kde-agent-1
 ```
 
-### Package Classification
+### Package classification
 
-Packages are now classified by level:
-
-| Level | Packages | Location |
-|-------|----------|----------|
-| System | git, wget, curl, tmux, zsh, tree (always), plus nil, nixpkgs-fmt, highlight (gated by `devTools.enable`) | `modules/system/default.nix` |
-| User | base: fastfetch, btop, eza, bat, fzf, fd, ripgrep, zoxide, starship; `devTools.enable` adds yazi, dust, duf, tokei, hyperfine, procs; `desktop.wallpaperColor.enable` adds imagemagick | `home/common/cli.nix` |
-| Desktop | rofi, nemo-with-extensions, evince, loupe, alacritty/kitty/foot (foot default), firefox, qutebrowser, vlc, keepassxc | `home/common/apps.nix` |
-| Development | clangd, clang-tools, cmake, ninja, gdb, lldb, go, gopls, python3, pyright, rustc, rust-analyzer, rustfmt, cargo | `home/common/dev-lsp.nix` |
+Package layers and where to add to them are documented in the [Customization Guide](customize_en.md); no copy of the list is kept here.
 
 ### CLI Tools Migration
 

@@ -144,14 +144,7 @@ kdePackages.polkit-kde-agent-1
 
 ### 包分类
 
-包现在按层级分类：
-
-| 级别 | 包 | 位置 |
-|------|------|------|
-| 系统 | git、wget、curl、tmux、zsh、tree（常装），外加 nil、nixpkgs-fmt、highlight（由 `devTools.enable` 控制） | `modules/system/default.nix` |
-| 用户 | 基础：fastfetch、btop、eza、bat、fzf、fd、ripgrep、zoxide、starship；`devTools.enable` 追加 yazi、dust、duf、tokei、hyperfine、procs；`desktop.wallpaperColor.enable` 追加 imagemagick | `home/common/cli.nix` |
-| 桌面 | rofi、nemo-with-extensions、evince、loupe、alacritty/kitty/foot（默认 foot）、firefox、qutebrowser、vlc、keepassxc | `home/common/apps.nix` |
-| 开发 | clangd、clang-tools、cmake、ninja、gdb、lldb、go、gopls、python3、pyright、rustc、rust-analyzer、rustfmt、cargo | `home/common/dev-lsp.nix` |
+包分层与新增位置见 [定制指南](customize.md)，这里不再维护清单副本。
 
 ### CLI 工具迁移
 
