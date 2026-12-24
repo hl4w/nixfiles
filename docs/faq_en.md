@@ -514,7 +514,7 @@ git add hosts/<hostname> home/hosts/<hostname>.nix
 git status          # confirm the files are staged
 ```
 
-If you generate the hardware config separately, stage it too: `git add hosts/<hostname>/hardware-configuration.nix`. The repo's `scripts/install.sh` already runs `git add` after generating files; manual deployment (option 3) requires doing it yourself.
+If you generate the hardware config separately, stage it too: `git add hosts/<hostname>/hardware-configuration.nix`. The repo's `scripts/install.sh` already runs `git add` after generating files; manual deployment requires doing it yourself.
 
 ### Flake build fails
 

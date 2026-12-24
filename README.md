@@ -22,17 +22,8 @@
 </div>
 
 > [!TIP]
-> **最快上手**：从 NixOS ISO 启动，一键完成分区与配置部署；常见虚拟机均可运行，详见 [Demo 完整步骤](docs/demo.md)。
-
-```bash
-# 先确认目标磁盘（看 SIZE 和模型，千万别选错！）
-lsblk -o NAME,SIZE,MODEL,TYPE
-
-# 一键装机（会清空目标磁盘，如 /dev/sda）
-curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-# curl 得到的是 644（没有可执行位），所以用 sudo bash 调用
-sudo bash setup-disk.sh /dev/sda demo demo
-```
+> **最快上手**：UEFI 启动 NixOS 26.05 ISO → `setup-disk.sh` 分区并生成配置 → `nixos-install` 装系统 → `reboot`。
+> 完整前置条件、参数表与故障分诊见 **[快速上手](docs/getting-started.md)**；只想先看桌面，见 [Demo 完整步骤](docs/demo.md)。
 
 ---
 
@@ -101,94 +92,32 @@ sudo bash setup-disk.sh /dev/sda demo demo
 > [!IMPORTANT]
 > 本仓库面向 NixOS，需要具备 Nix / NixOS 的基础概念；建议先阅读 [NixOS 手册](https://nixos.org/manual/nixos/stable/)。
 
-### 方式一 · 全新安装（推荐）
+### 路径 A · 全新装机（推荐）
 
-从 NixOS ISO 启动，按三步进行：获取脚本 → 执行装机 → 安装系统。
-
-#### ① 获取脚本
+从 NixOS 安装介质（UEFI）启动：
 
 ```bash
-# 先确认目标磁盘（看 SIZE 和 MODEL，别把 U 盘或其他盘搞错！）
-lsblk -o NAME,SIZE,MODEL,TYPE
-#    NAME   SIZE MODEL                 TYPE
-#    sda    64G  QEMU HARDDISK        disk   ← 选这个（你的目标盘）
-#    sdb   128G  USB Flash Drive       disk   ← 这个别选！（可能是安装介质）
-
+lsblk -o NAME,SIZE,MODEL,TYPE                                   # ① 确认目标盘，别选 U 盘
 curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-# curl 得到的是 644（没有可执行位），所以下面统一用 `sudo bash` 调用
+sudo bash setup-disk.sh /dev/nvme0n1 <hostname> <username>      # ② 分区 + 生成配置（会清空该盘）
+cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>    # ③ 装系统，完成后 reboot
 ```
 
-#### ② 执行
+> [!WARNING]
+> - **必须 UEFI 启动**：脚本只建 ESP，配置固定用 systemd-boot（`grub.enable = false`），传统 BIOS 装不出可引导系统。
+> - 安装过程中要设置**登录密码**（必填，空密码装完登不进），它会以明文写进 `hosts/<hostname>/configuration.nix` 并被 `git add`；首次登录后请 `passwd`，再把那行改成 `password = null`。
+
+### 路径 B · 已有 NixOS
 
 ```bash
-# 会清空目标磁盘（如 /dev/sda）
-sudo bash setup-disk.sh /dev/sda <hostname> <username>
-```
-
-#### ③ 收尾
-
-```bash
-cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
-```
-
-> **弱网 / 内网环境**：`wowtype` 输入来自 GitHub tarball，超时会导致 eval 验证卡住。
-> 请先准备好 WowType 源码，再用本地路径覆盖（`sudo` 默认清空环境变量，因此需要 `sudo env`）：
->
-> ```bash
-> sudo env WOWTYPE_SRC=/path/to/WowType bash setup-disk.sh /dev/sda <hostname> <username>
-> ```
->
-> 脚本会把 `--override-input` 一并写入收尾的 `nixos-install` 提示，两个阶段都不再访问 GitHub。
-
-### 方式二 · 已有 NixOS
-
-#### ① 获取仓库
-
-```bash
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
-```
-
-> 此处保留 `git clone` 而非 curl 单文件：该方式用于在已有系统上**长期维护**本仓库，
-> 需要保留可见的仓库路径，后续通过 `git pull` 更新。
-
-#### ② 执行
-
-```bash
-# 交互生成主机配置（hostname / 用户名 / 类型 / WM / Shell）
-sudo bash ./scripts/install.sh
-```
-
-#### ③ 收尾
-
-```bash
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
+sudo bash ./scripts/install.sh                  # 交互生成主机配置
 sudo nixos-rebuild switch --flake .#<hostname>
-
-# ⚠️ install.sh 没有 SUDO_USER 感知、也不做 chown：用 sudo 跑会把
-#    hosts/<hostname>/、home/hosts/<hostname>.nix、.git/index 变成 root 所有，
-#    之后普通用户执行 git add/commit 会报 permission denied。收尾请把属主还给自己：
-sudo chown -R "$USER" ~/nixfiles
+sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER，不归还属主会导致 git 操作 permission denied
 ```
 
-### 两种方式对照
-
-| | 方式一 `setup-disk.sh` | 方式二 `install.sh` |
-|:---|:---|:---|
-| 使用脚本 | `scripts/setup-disk.sh` | `scripts/install.sh` |
-| 适用场景 | ISO 全新装机 | 已有 NixOS 内重建 / 换组合 |
-| 分区由谁创建 | 脚本内 `parted` + LVM + `mkfs` | 不涉及（已有系统） |
-| `fileSystems` 由谁提供 | `install.sh` 生成的 `hardware-configuration.nix` | 同左 |
-| 根分区靠什么标识 | `by-uuid`（装机时探测，普通优先级） | `by-uuid` |
-| 失败回滚 | 重跑脚本（`-f` 可强制） | `nixos-rebuild switch --rollback` |
-
-两种方式共用同一份 `hosts/<hostname>/configuration.nix`；切换方式只需换脚本，无需改动配置。
-
-分区完全由安装脚本负责。`modules/hardware/disk-layout.nix` 中的 `disk.*` 仅用于派生
-引导方式（efi → systemd-boot，bios → grub）与 swapfile，**不参与分区**：
-
-```nix
-# 真实主机请用 by-id（型号+序列号可读）；virtio 无序列号时用 by-path
-disk.device = "/dev/disk/by-id/ata-<型号>_<序列号>";
-```
+安装只有这两条路径：`setup-disk.sh`（全新装机）与 `install.sh`（已有 NixOS）。
+前置条件、完整参数表、装机交互顺序与故障分诊都在 **[快速上手](docs/getting-started.md)**。
 
 ## 组件
 
@@ -217,12 +146,14 @@ disk.device = "/dev/disk/by-id/ata-<型号>_<序列号>";
 
 | 文档 | 说明 |
 |:---|:---|
+| [快速上手](docs/getting-started.md) / [Getting Started](docs/getting-started_en.md) | 安装路径选择、装机步骤、装完自查与故障分诊 |
 | [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
 | [迁移指南](docs/migration.md) / [Migration](docs/migration_en.md) | 迁移与安装指南 |
 | [Demo](docs/demo.md) / [Demo](docs/demo_en.md) | Demo 精简版主机测试指南 |
 | [快捷键参考](docs/shortcuts.md) / [Shortcuts](docs/shortcuts_en.md) | 快捷键速查（Hyprland / Niri） |
 | [硬件兼容性](docs/hardware-compatibility.md) / [Compatibility](docs/hardware-compatibility_en.md) | 硬件兼容性表 |
 | [FAQ](docs/faq.md) / [FAQ](docs/faq_en.md) | 常见问题与故障排除 |
+| [术语表](docs/glossary.md) / [Glossary](docs/glossary_en.md) | 规范术语与避免写法对照 |
 | [变更日志](docs/CHANGELOG.md) / [Changelog](docs/CHANGELOG_EN.md) | 变更日志 |
 
 ## 参与贡献

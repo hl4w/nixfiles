@@ -79,21 +79,26 @@ Create the VM on the host (VirtualBox 7.x):
 # 1. Login as root, network (VirtualBox NAT auto DHCP)
 lsblk    # confirm: VirtualBox SATA → /dev/sda
 
-# 2. One-shot installer
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
-sudo bash setup-disk.sh /dev/sda demo demo
+# 2. One-shot installer (partitions, mounts, generates the host config — nothing is on disk yet)
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk_en.sh -o setup-disk_en.sh
+sudo bash setup-disk_en.sh /dev/sda demo demo
 
-# 3. Reboot, verify disk-auto.nix picked the right module (→ /dev/sda1)
+# 3. Install the system (the setup script does not do this — skip it and the reboot boots nothing)
+cd /mnt/etc/nixos && sudo nixos-install --flake .#demo
+
+# 4. Reboot, then verify from /etc/nixos that disk-auto.nix picked the right module (→ /dev/sda1)
+reboot
+cd /etc/nixos
 nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
 
-# 4. Verify DMI detection (should see "VirtualBox" or "Oracle")
+# 5. Verify DMI detection (should see "VirtualBox" or "Oracle")
 cat /sys/class/dmi/id/product_name
 cat /sys/class/dmi/id/sys_vendor
 
-# 5. Verify Guest Additions kernel modules loaded
+# 6. Verify Guest Additions kernel modules loaded
 lsmod | grep vbox        # vboxvideo / vboxguest / vboxsf
 
-# 6. Deploy
+# 7. Redeploy after later config changes
 sudo nixos-rebuild switch --flake .#demo
 ```
 
@@ -117,27 +122,32 @@ Create the VM on the host (VMware Workstation 17.x):
 lsblk    # confirm: VMware default SCSI → /dev/sda
 #        If manually switched to NVMe → /dev/nvme0n1 (disk-auto detects it)
 
-# 2. One-shot installer
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
-sudo bash setup-disk.sh /dev/sda demo demo      # or /dev/nvme0n1
+# 2. One-shot installer (partitions, mounts, generates the host config — nothing is on disk yet)
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk_en.sh -o setup-disk_en.sh
+sudo bash setup-disk_en.sh /dev/sda demo demo      # or /dev/nvme0n1
 
-# 3. Reboot, verify disk-auto.nix picked the right module
+# 3. Install the system (skip this and the reboot boots nothing)
+cd /mnt/etc/nixos && sudo nixos-install --flake .#demo
+
+# 4. Reboot, then verify from /etc/nixos that disk-auto.nix picked the right module
+reboot
+cd /etc/nixos
 nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
 # VMware SATA  → /dev/sda1  (disk-sata.nix)
 # VMware NVMe  → /dev/nvme0n1p1  (disk-vmware-nvme.nix)
 
-# 4. Verify DMI detection (should see "VMware" or "VMware, Inc.")
+# 5. Verify DMI detection (should see "VMware" or "VMware, Inc.")
 cat /sys/class/dmi/id/product_name
 cat /sys/class/dmi/id/sys_vendor
 
-# 5. Verify open-vm-tools service ready
+# 6. Verify the open-vm-tools service is ready
 systemctl status vmtoolsd          # active (running)
 
-# 6. Verify vmwgfx GPU driver
+# 7. Verify the vmwgfx GPU driver
 lspci | grep -i vga                 # VMware SVGA II
 # After Hyprland starts: hyprctl info | grep renderer  # VMware SVGA II (not llvmpipe)
 
-# 7. Deploy
+# 8. Redeploy after later config changes
 sudo nixos-rebuild switch --flake .#demo
 ```
 
@@ -170,21 +180,26 @@ qemu-system-x86_64 \
 # 1. Login as root, network (virtio-net auto DHCP)
 lsblk    # confirm: QEMU/KVM virtio-blk → /dev/vda
 
-# 2. One-shot installer
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
-sudo bash setup-disk.sh /dev/vda demo demo
+# 2. One-shot installer (partitions, mounts, generates the host config — nothing is on disk yet)
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk_en.sh -o setup-disk_en.sh
+sudo bash setup-disk_en.sh /dev/vda demo demo
 
-# 3. Reboot, verify disk-auto.nix picked the right module (→ /dev/vda1)
+# 3. Install the system (skip this and the reboot boots nothing)
+cd /mnt/etc/nixos && sudo nixos-install --flake .#demo
+
+# 4. Reboot, then verify from /etc/nixos that disk-auto.nix picked the right module (→ /dev/vda1)
+reboot
+cd /etc/nixos
 nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
 
-# 4. Verify DMI detection (KVM host emulates QEMU → should see "QEMU")
+# 5. Verify DMI detection (KVM host emulates QEMU → should see "QEMU")
 cat /sys/class/dmi/id/product_name
 cat /sys/class/dmi/id/sys_vendor
 
-# 5. Verify qemu-guest-agent service ready
+# 6. Verify the qemu-guest-agent service is ready
 systemctl status qemu-guest-agent   # active (running)
 
-# 6. Deploy
+# 7. Redeploy after later config changes
 sudo nixos-rebuild switch --flake .#demo
 ```
 

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 > Convention: when the version number stays the same, each commit opens a new section with the current date. All changes made on the same day are grouped under that section, so commits can be traced back to their day even before the next release is cut.
 
+### 2026-12-24
+
+#### Removed
+- **Deleted the installation-guide HTML pages** (`hl4w-install/index.html`, `hl4w-install/index_en.html`, and then the whole `hl4w-install/` directory including its leftover empty subdirectories): the pages were frozen at the 2026-12-17 "three install options" state and had drifted from the code — they still documented Option 3 (`install-disk.sh` / disko), "legacy BIOS unsupported", `configType = "hyprlang"` and the manual `wowtype-config --add-to-group` step, and their `setup-disk.sh` flag table was missing `-f` / `-r`. Installation docs now have a single Markdown source
+
+#### Docs
+- **New `docs/getting-started{,_en}.md`**: the installation entry point, organised as "how to use this page / before you start / which path to choose / Path A fresh install / Path B existing NixOS / quick VM trial / verifying the install / must-do after the first login / where to look when it fails (triage by stage) / common misconceptions / next steps". It absorbs what only the HTML had: prerequisites (NixOS 26.05, x86_64 only, UEFI required, disk ≥ 20 GiB, online for the whole install + `nmtui` for Wi-Fi, root shell), the complete `setup-disk.sh` flag table (`-T/-W/-S/-e/-y/-f/-r` with defaults), and the recovery paths for a failed cleanup re-check and for "the install died halfway — `wipefs -a` and re-run"
+- **README (CN/EN)**: documentation table gains "Getting Started" and "Glossary" rows; the installation section is compressed to the two shortest paths plus a link to the new page, keeping the UEFI-boot and login-password warnings. The "comparing the two options" table and the `disk.device` note moved into the new page
+- **`docs/demo{,_en}.md`**: the three hypervisor walkthroughs jumped from "one-shot installer" straight to "reboot and verify", skipping the install itself. Added the missing `cd /mnt/etc/nixos && sudo nixos-install --flake .#demo` and `reboot`, and relabelled the old "Deploy" step as "redeploy after later config changes"; the English page now uses `setup-disk_en.sh`
+
 ### 2026-12-22
 
 #### Removed

@@ -510,7 +510,7 @@ git add hosts/<hostname> home/hosts/<hostname>.nix
 git status          # 确认文件处于 staged / to be committed
 ```
 
-若单独生成硬件配置，也要一并加入：`git add hosts/<hostname>/hardware-configuration.nix`。仓库中的 `scripts/install.sh` 已在生成配置后自动执行 `git add`，手动部署（方式三）时需要自己执行。
+若单独生成硬件配置，也要一并加入：`git add hosts/<hostname>/hardware-configuration.nix`。仓库中的 `scripts/install.sh` 已在生成配置后自动执行 `git add`，手动部署时需要自己执行。
 
 ### Flake 构建失败
 

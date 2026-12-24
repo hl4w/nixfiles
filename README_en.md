@@ -22,17 +22,8 @@
 </div>
 
 > [!TIP]
-> **Fastest start**: boot from a NixOS ISO and complete partitioning plus deployment in one shot. It runs in any common VM — see [Demo step-by-step](docs/demo_en.md).
-
-```bash
-# First confirm the target disk (check SIZE and MODEL — pick the right one!)
-lsblk -o NAME,SIZE,MODEL,TYPE
-
-# One-shot installer (will wipe the target disk, e.g. /dev/sda)
-curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-# curl saves it as 644 (no exec bit), so call it with sudo bash
-sudo bash setup-disk.sh /dev/sda demo demo
-```
+> **Fastest start**: boot a NixOS 26.05 ISO in UEFI mode → `setup-disk.sh` partitions the disk and generates the config → `nixos-install` installs the system → `reboot`.
+> Prerequisites, the full flag table and failure triage live in **[Getting Started](docs/getting-started_en.md)**; to just look at the desktop first, see the [Demo walkthrough](docs/demo_en.md).
 
 ---
 
@@ -101,101 +92,32 @@ A modular configuration repository for NixOS: Hyprland / Niri and Noctalia / DMS
 > [!IMPORTANT]
 > This repository targets NixOS and assumes a basic grasp of Nix / NixOS concepts; reading the [NixOS manual](https://nixos.org/manual/nixos/stable/) first is recommended.
 
-### Option A · Fresh install (recommended)
+### Path A · Fresh install (recommended)
 
-Boot from a NixOS ISO and follow three steps: fetch the script → run the installer → install the system.
-
-#### ① Fetch the script
+Boot the NixOS installer image (UEFI):
 
 ```bash
-# Confirm the target disk first (check SIZE and MODEL — don't pick the USB installer!)
-lsblk -o NAME,SIZE,MODEL,TYPE
-#    NAME   SIZE MODEL                 TYPE
-#    sda    64G  QEMU HARDDISK        disk   ← pick this (your target)
-#    sdb   128G  USB Flash Drive       disk   ← NOT this! (installer media)
-
-curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-# curl saves it as 644 (no exec bit), hence the `sudo bash` invocation below
+lsblk -o NAME,SIZE,MODEL,TYPE                                   # ① pick the target disk, not the USB stick
+curl -fsSL -o setup-disk_en.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk_en.sh
+sudo bash setup-disk_en.sh /dev/nvme0n1 <hostname> <username>   # ② partition + generate config (wipes that disk)
+cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>    # ③ install the system, then reboot
 ```
 
-#### ② Run it
+> [!WARNING]
+> - **UEFI is mandatory**: the script only creates an ESP and the config pins systemd-boot (`grub.enable = false`), so a legacy-BIOS boot cannot produce a bootable system.
+> - The installer asks for a **login password** (required — an empty one means nobody can log in). It is written in plaintext into `hosts/<hostname>/configuration.nix` and `git add`-ed; after the first login run `passwd` and change that line to `password = null`.
+
+### Path B · Existing NixOS
 
 ```bash
-# Wipes the target disk (e.g. /dev/sda)
-sudo bash setup-disk.sh /dev/sda <hostname> <username>
-```
-
-#### ③ Finish
-
-```bash
-cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname> && reboot
-```
-
-> **Weak networks / intranets**: the `wowtype` input comes from a GitHub tarball and
-> can stall the eval check when it times out. Prepare the WowType sources locally and
-> point at them (`sudo` resets the environment, so `sudo env` is required):
->
-> ```bash
-> sudo env WOWTYPE_SRC=/path/to/WowType bash setup-disk.sh /dev/sda <hostname> <username>
-> ```
->
-> The script carries `--override-input` into the printed `nixos-install` command, so
-> neither stage reaches GitHub again.
-
-### Option B · Existing NixOS
-
-#### ① Get the repo
-
-```bash
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
-```
-
-> `git clone` is kept here rather than a curl'd single file: this option targets
-> **long-term maintenance** on an existing system, so the repository path must stay
-> visible for later `git pull` updates.
-
-#### ② Run it
-
-```bash
-# Interactively generates the host config (hostname / user / type / WM / Shell)
-sudo bash ./scripts/install.sh
-```
-
-#### ③ Finish
-
-```bash
+git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
+sudo bash ./scripts/install_en.sh               # interactively generates the host config
 sudo nixos-rebuild switch --flake .#<hostname>
-
-# ⚠️ install.sh has no SUDO_USER awareness and never chowns: running it with sudo
-#    makes hosts/<hostname>/, home/hosts/<hostname>.nix and .git/index owned by root,
-#    after which a normal user's git add/commit fails with permission denied.
-#    Hand ownership back as the final step:
-sudo chown -R "$USER" ~/nixfiles
+sudo chown -R "$USER" ~/nixfiles                # install_en.sh has no SUDO_USER awareness; otherwise git operations fail with permission denied
 ```
 
-### Comparing the two options
-
-| | Option A `setup-disk.sh` | Option B `install.sh` |
-|:---|:---|:---|
-| Script | `scripts/setup-disk.sh` | `scripts/install.sh` |
-| Use case | Fresh install from ISO | Rebuild / switch combo on an existing NixOS |
-| Who partitions | The script (`parted` + LVM + `mkfs`) | N/A (existing system) |
-| Who provides `fileSystems` | `hardware-configuration.nix` generated by `install.sh` | Same |
-| Root device identity | `by-uuid` (probed at install, normal priority) | `by-uuid` |
-| Rollback on failure | Re-run the script (`-f` forces) | `nixos-rebuild switch --rollback` |
-
-Both options share the same `hosts/<hostname>/configuration.nix`; switching options
-only means switching scripts, not editing the config.
-
-Partitioning is handled entirely by the install script. The `disk.*` options in
-`modules/hardware/disk-layout.nix` only derive the boot loader (efi → systemd-boot,
-bios → grub) and the swapfile; they do **not** partition anything:
-
-```nix
-# Use by-id on real hardware (model + serial is readable);
-# by-path for virtio disks without a serial
-disk.device = "/dev/disk/by-id/ata-<model>_<serial>";
-```
+Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `install_en.sh` (existing NixOS).
+Prerequisites, the full flag table, the prompt order and failure triage are all in **[Getting Started](docs/getting-started_en.md)**.
 
 ## Components
 
@@ -224,12 +146,14 @@ disk.device = "/dev/disk/by-id/ata-<model>_<serial>";
 
 | Doc | Description |
 |:---|:---|
+| [Getting Started](docs/getting-started_en.md) | Install path selection, install steps, post-install checks and failure triage |
 | [Architecture](docs/architecture_en.md) | Architecture, module structure, config layers |
 | [Migration](docs/migration_en.md) | Migration & installation guide |
 | [Demo](docs/demo_en.md) | Demo slim host test guide |
 | [Shortcuts](docs/shortcuts_en.md) | Shortcut reference (Hyprland / Niri) |
 | [Compatibility](docs/hardware-compatibility_en.md) | Hardware compatibility table |
 | [FAQ](docs/faq_en.md) | FAQ & troubleshooting |
+| [Glossary](docs/glossary_en.md) | Canonical terminology vs. discouraged wording |
 | [Changelog](docs/CHANGELOG_EN.md) | Changelog |
 
 ## Contributing

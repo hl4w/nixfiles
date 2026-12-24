@@ -6,6 +6,16 @@
 
 > 约定：版本号不变时，每次提交均以**当日日期**开一个新的小节，当日所有改动聚合在该节下，便于按日期追踪未发布版本的变更。
 
+### 2026-12-24
+
+#### 移除
+- **删除安装指南 HTML 页面**（`hl4w-install/index.html`、`hl4w-install/index_en.html`，随后整个 `hl4w-install/` 目录连同残留的空目录一并删除）：该页停留在 2026-12-17 的「三种安装方式」版本，与代码已经脱节——仍在讲方式三 `install-disk.sh` / disko、「传统 BIOS 暂不支持」、`configType = "hyprlang"`、手动 `wowtype-config --add-to-group`，且 `setup-disk.sh` 参数表漏了 `-f` / `-r`。安装文档收敛为 Markdown 单一来源
+
+#### 文档
+- **新增 `docs/getting-started{,_en}.md`**：安装入口页，结构为「这页怎么用 / 开始前的检查 / 选哪条路径 / 路径 A 全新装机 / 路径 B 已有 NixOS / 虚拟机快速体验 / 装完怎么确认成功 / 首次登录后必做 / 失败了看哪里（按阶段分诊）/ 常见误解 / 下一步」。承接 HTML 中 md 尚未覆盖的内容：前置条件（NixOS 26.05、仅 x86_64、必须 UEFI、磁盘 ≥ 20 GiB、装机全程联网 + `nmtui` 连 WiFi、需要 root shell）、`setup-disk.sh` 完整参数表（`-T/-W/-S/-e/-y/-f/-r` 及默认值）、清理复检失败与「装一半失败先 `wipefs -a` 重跑」的处置
+- **README 中英**：文档导航新增「快速上手」与「术语表」两行；「快速安装」压缩为两条最短路径 + 指向新页，保留 UEFI 引导与登录密码两条关键提示，已迁入新页的「两种方式对照」表与 `disk.device` 说明从 README 移除
+- **`docs/demo{,_en}.md`**：三个 hypervisor 的步骤原先从「一键装机」直接跳到「重启后验证」，现补上漏掉的 `cd /mnt/etc/nixos && sudo nixos-install --flake .#demo` 与 `reboot`，并把原来的「部署」一步改成「以后改了配置再部署」；英文页的脚本名同步为 `setup-disk_en.sh`
+
 ### 2026-12-22
 
 #### 移除

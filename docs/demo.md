@@ -79,21 +79,26 @@ desktop = {
 # 1. 登录 root，联网（VirtualBox NAT 网卡自动 DHCP）
 lsblk    # 确认: VirtualBox SATA → /dev/sda
 
-# 2. 一键装机
+# 2. 一键装机（分区 + 挂载 + 生成主机配置；系统此时还没写入磁盘）
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 sudo bash setup-disk.sh /dev/sda demo demo
 
-# 3. 重启后验证 disk-auto.nix 选对了模块（→ /dev/sda1）
+# 3. 安装系统（setup-disk.sh 不代劳这一步，漏了它重启后没有任何系统）
+cd /mnt/etc/nixos && sudo nixos-install --flake .#demo
+
+# 4. 重启，登录后在 /etc/nixos 里验证 disk-auto.nix 选对了模块（→ /dev/sda1）
+reboot
+cd /etc/nixos
 nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
 
-# 4. 验证 DMI 探测（应该看到 "VirtualBox" 或 "Oracle"）
+# 5. 验证 DMI 探测（应该看到 "VirtualBox" 或 "Oracle"）
 cat /sys/class/dmi/id/product_name
 cat /sys/class/dmi/id/sys_vendor
 
-# 5. 验证 Guest Additions 内核模块已加载
+# 6. 验证 Guest Additions 内核模块已加载
 lsmod | grep vbox        # vboxvideo / vboxguest / vboxsf
 
-# 6. 部署
+# 7. 以后改了配置再部署
 sudo nixos-rebuild switch --flake .#demo
 ```
 
@@ -117,27 +122,32 @@ sudo nixos-rebuild switch --flake .#demo
 lsblk    # 确认: VMware 默认 SCSI → /dev/sda
 #        如果手动切了 NVMe 控制器 → /dev/nvme0n1（disk-auto 会自动识别）
 
-# 2. 一键装机
+# 2. 一键装机（分区 + 挂载 + 生成主机配置；系统此时还没写入磁盘）
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 sudo bash setup-disk.sh /dev/sda demo demo      # 或 /dev/nvme0n1
 
-# 3. 重启后验证 disk-auto.nix 选对了模块
+# 3. 安装系统（漏了这步重启后什么都不会发生）
+cd /mnt/etc/nixos && sudo nixos-install --flake .#demo
+
+# 4. 重启，登录后在 /etc/nixos 里验证 disk-auto.nix 选对了模块
+reboot
+cd /etc/nixos
 nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
 # VMware SATA  → /dev/sda1  (disk-sata.nix)
 # VMware NVMe  → /dev/nvme0n1p1  (disk-vmware-nvme.nix)
 
-# 4. 验证 DMI 探测（应该看到 "VMware" 或 "VMware, Inc."）
+# 5. 验证 DMI 探测（应该看到 "VMware" 或 "VMware, Inc."）
 cat /sys/class/dmi/id/product_name
 cat /sys/class/dmi/id/sys_vendor
 
-# 5. 验证 open-vm-tools 服务已就绪
+# 6. 验证 open-vm-tools 服务已就绪
 systemctl status vmtoolsd          # active (running)
 
-# 6. 验证 vmwgfx GPU 驱动
+# 7. 验证 vmwgfx GPU 驱动
 lspci | grep -i vga                 # VMware SVGA II
 # Hyprland 启动后: hyprctl info | grep renderer  # VMware SVGA II（不是 llvmpipe）
 
-# 7. 部署
+# 8. 以后改了配置再部署
 sudo nixos-rebuild switch --flake .#demo
 ```
 
@@ -170,21 +180,26 @@ qemu-system-x86_64 \
 # 1. 登录 root，联网（virtio-net 自动 DHCP）
 lsblk    # 确认: QEMU/KVM virtio-blk → /dev/vda
 
-# 2. 一键装机
+# 2. 一键装机（分区 + 挂载 + 生成主机配置；系统此时还没写入磁盘）
 curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
 sudo bash setup-disk.sh /dev/vda demo demo
 
-# 3. 重启后验证 disk-auto.nix 选对了模块（→ /dev/vda1）
+# 3. 安装系统（漏了这步重启后什么都不会发生）
+cd /mnt/etc/nixos && sudo nixos-install --flake .#demo
+
+# 4. 重启，登录后在 /etc/nixos 里验证 disk-auto.nix 选对了模块（→ /dev/vda1）
+reboot
+cd /etc/nixos
 nix eval --raw .#nixosConfigurations.demo.config.fileSystems."/".device
 
-# 4. 验证 DMI 探测（KVM 宿主机模拟 QEMU → 应该看到 "QEMU"）
+# 5. 验证 DMI 探测（KVM 宿主机模拟 QEMU → 应该看到 "QEMU"）
 cat /sys/class/dmi/id/product_name
 cat /sys/class/dmi/id/sys_vendor
 
-# 5. 验证 qemu-guest-agent 服务已就绪
+# 6. 验证 qemu-guest-agent 服务已就绪
 systemctl status qemu-guest-agent   # active (running)
 
-# 6. 部署
+# 7. 以后改了配置再部署
 sudo nixos-rebuild switch --flake .#demo
 ```
 
