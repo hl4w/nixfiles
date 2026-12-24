@@ -29,6 +29,13 @@
 - **安装步骤收敛**：faq / migration / architecture 三处的重复装机步骤压成命令骨架 + 链接[快速上手](getting-started.md)，参数表与分诊只在快速上手维护一份
 - **注释语法与版本号表述统一**：faq{,_en} 剩余的 `//` 伪注释（主题切换、镜像列表、Qt 包前缀对比、输入法环境变量自检）改为 `#`；architecture{,_en} 头部不再写 `v0.1.1`（与 `flake.nix` 的 `v0.1.0` 冲突），改为指向 `flake.nix` 头部注释，避免日后再次漂移
 - **`docs/glossary{,_en}.md`**：版本号书写规范的示例由具体版本 `v0.1.0` 改为占位符 `vX.Y.Z`，保留「小写 v + 三段式」的规范含义，避免示例值被误读成当前版本
+- **`docs/faq{,_en}.md` 补齐中文缺失小节**：中文页补入英文页独有的「如何定制 shell？」（共用设置在 `home/common/shell.nix`，单机覆盖写在 `home/hosts/`），两页小节数恢复一致
+- **`docs/CHANGELOG.md` 补回发布标题**：中文页缺 `## [v0.1.0] - 2026-12-01` 及其摘要（英文页原有），版本节点现已对齐；`docs/architecture.md` 目录树的 `host-template` 展开为 `configuration.nix` 两行，与英文页同构（两页 34 个标题一一对应，剩余行数差全部来自英文段落换行）
+- **`docs/architecture{,_en}.md` 壁纸归属校准**：壁纸目录与 Noctalia 的 `wallpaper.directory` 由「HM activation 播种」改为「由 `home.file` 在 activation 时投递」（`home/common/shell.nix:21-22`），选项定义位置标到 `home/common/shell-noctalia.nix:31`
+- **`docs/getting-started{,_en}.md` 校准与扩充**：加密询问条件改为「没传 `-y` 且没传 `-e` 才问，stdin 非终端时读不到输入按不加密继续」——`setup-disk.sh` 只由 `-y` 置 `NON_INTERACTIVE`，脚本内没有 TTY 检测；「下一步」由 3 条 bullet 改为 9 行「你想做什么 → 去哪一节」索引表，分流到 FAQ 各小节、`shortcuts`、`hardware-compatibility`、`architecture`、`migration`、`CHANGELOG`，并修正英文页原先指向 `faq.md` / `demo.md` 的跨语言链接
+- **README{,_en} 快速安装标注「速查」**：明确「参数与交互细节以快速上手为准」，路径 A 的密码提示补上非交互（`-y`）必须用 `-Q` / `INITIAL_PASSWORD`，否则脚本直接报错退出
+
+> 说明：Makefile 与 `setup-direnv.sh` 的使用说明曾在本日短暂补充（README 表格 + architecture「本地开发环境」小节），随两个入口在同一日内移除，故不再单独列为新增——终态文档不含任何 Makefile / direnv 内容。
 
 ### 2026-12-22
 
