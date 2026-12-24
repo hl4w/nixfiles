@@ -659,7 +659,7 @@ bind = [
 
 ### 初始安装
 
-全新安装（NixOS ISO 环境，需 root 权限）：`setup-disk.sh` 会先挂载目标磁盘，随后自动把仓库克隆到 `/mnt/etc/nixos`，并以 `-y` 模式调用 `install.sh` 生成主机配置、生成硬件配置，再做一次**单主机求值验证**（只强制 `config.system.build.toplevel.drvPath`，不执行构建），最后由 `nixos-generate-config --root /mnt` 落盘。
+全新安装（NixOS ISO 环境，需 root 权限）：`setup-disk.sh` 挂载目标磁盘后把仓库克隆到 `/mnt/etc/nixos`（已有 `.git` 时改走 `git pull --ff-only`），再以 `-y` 模式调用 `install.sh`——它先写 `hosts/<主机名>/configuration.nix` 与 `home/hosts/<主机名>.nix`、`git add` 新文件，再调 `nixos-generate-config`（`/mnt` 已挂载时带 `--root /mnt`）落盘 `hardware-configuration.nix`，最后做一次**单主机求值验证**（只强制 `config.system.build.toplevel.drvPath`，不执行构建）。
 
 > **单主机求值验证为什么用 `.drvPath`**：NixOS 的 option 求值是逐 option 惰性的，强制一个开销很小的叶子（如 `config.networking.hostName`）只会求值那一个 option，`environment.systemPackages` / `boot.*` / HM 子模块中的错误都不会被触发；只有 `toplevel` 才会遍历整棵模块树。用 `.drvPath` 而非 `nix build`，意味着只做实例化、不做 realisation，而紧接着执行的 `nixos-install` 本来就要完成同一件事。
 >
@@ -670,8 +670,9 @@ bind = [
 仓库的 `flake.lock` 已入库（对应 v0.1.0 的固定版本），无需额外锁定。用户只需检查生成的硬件配置，然后执行 `nixos-install`。
 
 ```bash
-# ISO 环境无需预先 clone；已 clone 过仓库时可直接从仓库根目录运行 setup-disk.sh
-sudo ./scripts/setup-disk.sh <disk> <hostname> <username>
+# ISO 环境无需预先 clone；已 clone 过仓库时也可直接在这些脚本所在目录运行
+# （两个脚本入库权限是 644，没有执行位，必须用 bash 调用）
+sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
 
 # 脚本完成后，配置仓库已在 /mnt/etc/nixos；cd 进去安装系统
 cd /mnt/etc/nixos
@@ -714,12 +715,18 @@ nix flake update
 - `modules/hardware/disk-layout.nix`：与桌面**无关**的 `disk.*` option
   （`device` / `espSize` / `rootFsType` / `swapMode` / `swapSize` /
   `bootMode` / `labelPrefix` / `encrypted`），并以 `mkDefault`
-  派生引导方式（efi → systemd-boot，bios → grub）与 swapfile 配置
+  派生引导方式与 swapfile 配置
+- 引导方式实际**只有 UEFI**：`disk-layout.nix` 的 `efi` 分支 `mkDefault` 出
+  `systemd-boot.enable = true`，`bios` 分支 `mkDefault` 出 `grub.enable = true`，
+  但 `modules/boot/default.nix` 里的 `systemd-boot.enable = true` /
+  `grub.enable = false` 是**普通定义**，优先级高于 `mkDefault`，所以 bios 分支
+  会被覆盖掉、永远不会生效（`setup-disk.sh` 也只建 GPT + ESP，不设 `bios_grub`）
 - 分区本身由 `scripts/setup-disk.sh` 负责（`parted` + LVM + `mkfs`），
   本模块**不参与分区**，只决定引导方式与 swap
-- 运行时 `fileSystems` 仍来自 `modules/hardware/disk-auto.nix` / `disk-*.nix`
-  （`by-label`）；`setup-disk.sh` 生成的 `hardware-configuration.nix` 用
-  `by-uuid`（普通优先级，可覆盖 `mkDefault`），两者并不冲突
+- `fileSystems` 有两个来源：`hosts/demo/` 这类 VM 精简主机来自
+  `modules/hardware/disk-auto.nix` / `disk-*.nix`（`by-label`）；真实主机来自
+  `setup-disk.sh` → `install.sh` 生成的 `hardware-configuration.nix`（`by-uuid`，
+  普通优先级，可覆盖 `mkDefault`），两者并不冲突
 - **不使用 disko**：曾评估过 disko 声明式安装（`diskoConfigurations` +
   `install-disk.sh`），因在真机上反复卡在 LVM / 残留状态 / `getFlake` 求值问题上而被移除，
   安装路径统一收敛到脚本式的 `setup-disk.sh`
