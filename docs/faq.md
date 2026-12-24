@@ -85,32 +85,9 @@ nix flake check --no-build
 
 ### 如何添加自定义字体？
 
-字体由 `modules/system/fonts.nix` 在系统层统一管理：
+字体在系统层统一管理：往 `modules/system/fonts.nix` 的 `fonts.packages` 里加包名，改完重建即可。
 
-```nix
-fonts.packages = with pkgs; [
-  noto-fonts-cjk-sans
-  noto-fonts-cjk-serif
-  noto-fonts-color-emoji
-  source-han-sans-sc
-  source-han-serif-sc
-  wqy_microhei
-  wqy_zenhei
-  nerd-fonts.jetbrains-mono
-  # 添加自定义字体：
-  # fira-code
-  # material-design-icons
-];
-
-# FontConfig  fallback 顺序
-fonts.fontconfig.defaultFonts = {
-  monospace = [ "JetBrainsMono Nerd Font" ];
-  sans-serif = [ "Noto Sans CJK SC" ];
-  serif = [ "Noto Serif CJK SC" ];
-};
-```
-
-修改后执行 `sudo nixos-rebuild switch --flake .#<hostname>` 即可生效。
+完整字体清单、FontConfig fallback 与 WPS 别名映射见 [架构：字体配置](architecture.md#字体配置)。精简主机可设 `fonts.minimal = true` 只装 Noto CJK + Emoji + Nerd Font——此时往 `fullPackages` 加包不会生效。
 
 ### CLI 工具速查
 
@@ -134,17 +111,9 @@ fonts.fontconfig.defaultFonts = {
 
 ### 什么是 Lix？
 
-Lix 是 Nix 包管理器的高性能替代实现：
+本仓库用 Lix 替换原生 Nix（求值与拉取更快，兼容 flakes / nix-command），通过 `nix.package` 与 overlay 接入；`nix --version` 输出含 `(Lix, like Nix)` 即为生效。
 
-- **优势**：比原生 Nix 更快，尤其在求值（eval）与拉取（fetch）操作上，性能提升可达 2-3 倍
-- **兼容性**：完全兼容 Nix 的所有功能（flakes、nix-command、nix-shell 等）
-- **配置**：在 `modules/system/default.nix` 中通过 overlay 自动配置
-
-验证安装：
-```bash
-nix --version
-# 输出: nix (Lix, like Nix) 2.x.x
-```
+细节与验证方式见 [架构：Lix 高性能 Nix 实现](architecture.md#lix-高性能-nix-实现)。
 
 ### 如何配置 Hyprland / Niri？
 

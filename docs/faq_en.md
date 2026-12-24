@@ -85,32 +85,9 @@ Task-oriented steps (add a CLI tool, a GUI app, a background service, change the
 
 ### How do I add custom fonts?
 
-Fonts are managed centrally at the system level in `modules/system/fonts.nix`:
+Fonts are managed centrally: add the package name to `fonts.packages` in `modules/system/fonts.nix`, then rebuild.
 
-```nix
-fonts.packages = with pkgs; [
-  noto-fonts-cjk-sans
-  noto-fonts-cjk-serif
-  noto-fonts-color-emoji
-  source-han-sans-sc
-  source-han-serif-sc
-  wqy_microhei
-  wqy_zenhei
-  nerd-fonts.jetbrains-mono
-  # Add your fonts here:
-  # fira-code
-  # material-design-icons
-];
-
-# FontConfig fallback order
-fonts.fontconfig.defaultFonts = {
-  monospace = [ "JetBrainsMono Nerd Font" ];
-  sans-serif = [ "Noto Sans CJK SC" ];
-  serif = [ "Noto Serif CJK SC" ];
-};
-```
-
-Apply the change with `sudo nixos-rebuild switch --flake .#<hostname>`.
+The full list, the FontConfig fallback order and the WPS alias mapping are in [Architecture: font configuration](architecture_en.md#font-configuration). Slim hosts can set `fonts.minimal = true` to install only Noto CJK + Emoji + Nerd Font — in that mode adding to `fullPackages` has no effect.
 
 ### CLI Tools Quick Reference
 
@@ -134,17 +111,9 @@ This project ships a curated set of modern CLI tools (all configured in `home/co
 
 ### What is Lix?
 
-Lix is a high-performance alternative implementation of the Nix package manager:
+This repo replaces upstream Nix with Lix (faster evaluation and fetching, fully compatible with flakes / nix-command), wired in via `nix.package` plus an overlay; `nix --version` printing `(Lix, like Nix)` means it is active.
 
-- **Advantages**: Faster than upstream Nix — up to 2-3x faster evaluation and fetching
-- **Compatibility**: Fully compatible with every Nix feature (flakes, nix-command, nix-shell, etc.)
-- **Configuration**: Auto-configured through an overlay in `modules/system/default.nix`
-
-Verify installation:
-```bash
-nix --version
-# Output: nix (Lix, like Nix) 2.x.x
-```
+Details and verification are in [Architecture: Lix high-performance Nix implementation](architecture_en.md#lix-high-performance-nix-implementation).
 
 ### How do I configure Hyprland / Niri?
 
