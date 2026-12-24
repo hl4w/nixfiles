@@ -108,7 +108,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   ├── default.jpg       # 默认壁纸（中式深色主题）
 │   └── README.md         # 壁纸说明及完整壁纸仓库地址
 ├── templates/            # 纯参考模板（install.sh 不依赖，仅手写主机时参考）
-│   └── host-template/   # configuration.nix 完整示例
+│   └── host-template/
+│       └── configuration.nix # 完整主机配置示例，手写主机时参考
 ├── docs/                 # 文档
 │   ├── demo.md            # Demo 主机快速安装指南（Hypervisor、QEMU、VMware、VirtualBox）
 │   ├── demo_en.md         # Demo 安装指南（英文）

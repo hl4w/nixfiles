@@ -195,6 +195,9 @@
 #### 代码质量
 - **统一确认提示格式**：全部 8 个脚本（install/setup-disk/setup-direnv/clean 的中英文版）`confirm()` 函数提示从 `(y/N)` 统一改为全小写 `(y/n)`
 
+## [v0.1.0] - 2026-12-01
+> 首个社区版本。第一阶段重构完成：主机自动发现、install.sh 不再修改已跟踪文件、预置 demo 主机、模块层级精简。
+
 ### 2026-12-03
 - **demo 主机 hypervisor 自动探测磁盘布局**（`modules/hardware/disk-auto.nix` + `hosts/demo/configuration.nix`）：fileSystems 从 hardware-configuration.nix 抽离，拆成 `disk-qemu.nix`（/dev/vda*）/ `disk-sata.nix`（/dev/sda*，VirtualBox 也复用）/ `disk-vmware-nvme.nix`（/dev/nvme0n1p*）三个独立模块；disk-auto.nix 在 **Nix 求值期** 用 `builtins.readFile` 读 DMI (`/sys/class/dmi/id/*`) + `builtins.pathExists` 查 `/dev/{vda,sda,nvme0n1}` 自动选对模块，优先级 DMI > 设备路径 > fallback disk-qemu.nix。真实机器用 nixos-generate-config 生成 hardware-configuration.nix 后自动覆盖（后声明的模块覆盖前面的）
 - **VirtualBox hypervisor 支持**：disk-auto.nix 新增 DMI 关键字 "VirtualBox"/"Oracle"/"innotek"，复用 disk-sata.nix（VirtualBox 默认 SATA → /dev/sda*）；hardware-configuration.nix 补 vboxvideo/vboxguest/vboxsf 内核模块；modules/services/virtualisation.nix 加 `virtualisation.virtualbox.guest.enable = mkDefault true`（Guest Additions，提供时间同步/剪贴板/分辨率自适应）

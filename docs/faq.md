@@ -70,6 +70,10 @@ nix flake update home-manager
 nix flake check --no-build
 ```
 
+### 如何定制 shell？
+
+改所有主机共用的 Shell 设置：编辑 `home/common/shell.nix`；只改某台主机：在 `home/hosts/` 下加覆盖。
+
 ## 配置
 
 ### 添加 / 修改功能入口速查
