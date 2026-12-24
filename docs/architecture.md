@@ -700,6 +700,12 @@ nix flake update
 ./scripts/update.sh
 ```
 
+### 本地开发环境（direnv）
+
+`scripts/setup-direnv.sh` 只做两件事：检查 `direnv` 是否可用（缺失时 `nix profile install nixpkgs#direnv`），以及在当前目录存在 `.envrc` 时执行 `direnv allow`；没有 `.envrc` 就只提示、不执行任何操作。它**不生成** `.envrc`——仓库根目录已自带一份，内容只有 `use flake` 一行。
+
+产物是 `.direnv/`（已被 `.gitignore` 忽略），缓存 `nix print-dev-env` 的结果。Shell 钩子由 Home Manager 的 `programs.direnv.enable` 注入，脚本不写任何 rc 文件。注意 `use flake` 默认指向 `devShells.<system>.default`，而当前 `flake.nix` 未导出 `devShells`，加载到的环境条目取决 Nix 的回落行为。Makefile 里的等价位是 `make setup-direnv`。
+
 ### 磁盘安装声明
 
 - `modules/hardware/disk-layout.nix`：与桌面**无关**的 `disk.*` option

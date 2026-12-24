@@ -163,6 +163,20 @@ sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER
 - **提交 Issue**：`.gitea/ISSUE_TEMPLATE/` 提供 Bug 报告、功能请求、使用问题三种模板，新建 Issue 时 Gitea 会自动弹出选择器。安装与配置类问题请先查阅 [FAQ](docs/faq.md) 再提交
 - **提交 PR**：commit 需遵循 Conventional Commits 规范（`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`）
 
+### 常用入口（Makefile）
+
+根目录 `Makefile` 封装了日常命令，默认主机是 `demo`，用 `make HOST=<主机名>` 覆盖：
+
+| 目标 | 实际执行 | 改 `flake.lock` | 需要 root |
+|:---|:---|:---|:---|
+| `make` / `make build` | `nix build .#nixosConfigurations.$(HOST).config.system.build.toplevel` | 否 | 否 |
+| `make switch` | `sudo nixos-rebuild switch --flake .#$(HOST)` | 否 | 是（目标里已带 `sudo`） |
+| `make update` | `nix flake update` | **是** | 否（需对仓库目录有写权限） |
+| `make clean` | `nix store gc --print-roots` | 否 | 是（目标里**没有** `sudo`，普通用户会权限不足） |
+| `make setup-direnv` | `direnv allow` | 否 | 否（需先装 `direnv`） |
+
+`make setup-direnv` 只是 `direnv allow` 的包装；完整脚本是 `bash ./scripts/setup-direnv.sh`，行为见[架构说明](docs/architecture.md#构建流程)。
+
 ## 许可证
 
 本项目采用 **GNU General Public License v3.0** 许可，详见 [LICENSE](./LICENSE)。

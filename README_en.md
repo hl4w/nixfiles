@@ -163,6 +163,20 @@ PRs and issues are welcome. Please read the architecture docs before contributin
 - **File an Issue**: `.gitea/ISSUE_TEMPLATE/` ships three templates — Bug Report, Feature Request, and Question; Gitea shows a selector when you create a new issue. For install and config questions, check the [FAQ](docs/faq_en.md) first
 - **Submit a PR**: Commit messages must follow Conventional Commits (`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`)
 
+### Common entry points (Makefile)
+
+The root `Makefile` wraps the day-to-day commands. The default host is `demo`; override with `make HOST=<hostname>`:
+
+| Target | Runs | Touches `flake.lock` | Needs root |
+|:---|:---|:---|:---|
+| `make` / `make build` | `nix build .#nixosConfigurations.$(HOST).config.system.build.toplevel` | No | No |
+| `make switch` | `sudo nixos-rebuild switch --flake .#$(HOST)` | No | Yes (the target already includes `sudo`) |
+| `make update` | `nix flake update` | **Yes** | No (needs write access to the repo) |
+| `make clean` | `nix store gc --print-roots` | No | Yes (the target has **no** `sudo`; a normal user hits a permission error) |
+| `make setup-direnv` | `direnv allow` | No | No (requires `direnv` to be installed) |
+
+`make setup-direnv` is just a wrapper around `direnv allow`; the full script is `bash ./scripts/setup-direnv.sh`, described in the [architecture docs](docs/architecture_en.md#build-process).
+
 ## License
 
 This project is licensed under the **GNU General Public License v3.0**. See [LICENSE](./LICENSE).
