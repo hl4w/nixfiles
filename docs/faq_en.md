@@ -23,18 +23,18 @@ Flakes provide reproducible builds, more reliable dependency management, and a c
 Both are Wayland shells, selected in the host configuration via the `desktop.shell` option (required, no default):
 
 ```nix
-desktop.shell = "noctalia"; // required; or "dms"
+desktop.shell = "noctalia"; # required; or "dms"
 ```
 
 ## Installation
 
 ### How do I install NixOS with this configuration?
 
-For a fresh machine (booted from the NixOS ISO), run the disk setup script. After mounting the target disk, `setup-disk.sh` clones the repository to `/mnt/etc/nixos` and then calls `install.sh` with `-y` to generate the host configuration, runs `nix flake check` to validate it, and finishes with `nixos-generate-config --root /mnt` to write the hardware configuration. The repository's `flake.lock` is committed (pinned to v0.1.0), so no additional locking is needed. Review the generated files, then run `nixos-install`:
+For a fresh machine (booted from the NixOS ISO), run the disk setup script. After mounting the target disk, `setup-disk.sh` clones the repository to `/mnt/etc/nixos` (or runs `git pull --ff-only` when that directory already has a `.git`), then calls `install.sh` with `-y` to generate the host configuration and `hardware-configuration.nix` (`nixos-generate-config --root /mnt`), and finally does a single-host `nix eval …toplevel.drvPath` validation (120s timeout; failures/timeouts only warn and never block). `nix flake check --no-build` runs only after an interactive confirmation inside `install.sh` — it is not a mandatory step. The repository's `flake.lock` is committed (pinned to v0.1.0), so no additional locking is needed. Review the generated files, then run `nixos-install`:
 
 ```bash
-# If you already cloned the repo, just run it directly (it clones again to /mnt/etc/nixos anyway)
-sudo ./scripts/setup-disk.sh <disk> <hostname> <username>
+# The script is committed with mode 644 (no exec bit), so invoke it through bash
+sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
 
 # When the script finishes, cd to /mnt/etc/nixos and install
 cd /mnt/etc/nixos
@@ -61,15 +61,9 @@ cd nixfiles
 sudo bash ./scripts/install.sh
 ```
 
-The script will guide you through:
-1. Enter username, hostname, Git info
-2. Select host type (Desktop/Laptop/Server)
-3. Select window manager (Hyprland/Niri)
-4. Select desktop shell (DMS Shell / Noctalia Shell)
-5. Select polkit agent (KDE/Hyprland)
-6. Generate hardware config and deploy
+The prompt order is: username → hostname → initial login password (required for a new host) → flake config name → Git user name → Git email → host type → window manager → desktop shell → polkit agent → summary confirmation and GPU detection. The script only writes config and **never deploys**; run `sudo nixos-rebuild switch --flake .#<hostname>` yourself afterwards.
 
-For non-interactive use, pass the flags directly, e.g. `./scripts/install.sh -y -U john -H my-desktop -T desktop -W niri -S noctalia -P kde` (`-y` auto-confirms prompts and `-N` sets the flake configuration name; run `./scripts/install.sh -h` for all options).
+For non-interactive use all required flags must be present, e.g. `sudo bash ./scripts/install.sh -y -U john -H my-desktop -Q 'your-password' -T desktop -W niri -S noctalia -P kde` (`-y` only suppresses prompts: a new host still requires `-Q`, and a missing `-U/-H/-Q/-T/-W/-S` aborts; `-N` sets the flake configuration name; run `./scripts/install.sh -h` for all options).
 
 **Method 2: Manual Installation**
 
@@ -78,11 +72,12 @@ For non-interactive use, pass the flags directly, e.g. `./scripts/install.sh -y 
 3. Mount partitions
 4. Clone this repository
 5. Generate hardware config: `nixos-generate-config --show-hardware-config > hosts/your-host/hardware-configuration.nix`
-6. Run: `nixos-install --flake .#your-host`
+6. Add the new files to the index (the flake only reads tracked files): `git add hosts/your-host home/hosts/your-host.nix`
+7. Run: `sudo nixos-install --flake .#your-host`
 
 ### How do I add a new host?
 
-See `docs/architecture.md` for detailed instructions, or simply run `./scripts/install.sh`.
+See `docs/architecture.md` for detailed instructions, or simply run `sudo bash ./scripts/install.sh`.
 
 ### How do I regenerate flake.lock?
 
@@ -271,8 +266,8 @@ Both are enabled via official NixOS modules:
 Specify which shell to use in the host configuration (required, no default):
 
 ```nix
-// hosts/<hostname>/configuration.nix
-desktop.shell = "dms";       // or "noctalia"
+# hosts/<hostname>/configuration.nix
+desktop.shell = "dms";       # or "noctalia"
 ```
 
 ### How do I configure input method (Chinese)?

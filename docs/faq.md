@@ -23,18 +23,18 @@ Flakes 提供可重现的构建、更可靠的依赖管理，以及更清晰的 
 两者都是 Wayland Shell，需在主机配置中通过 `desktop.shell` 选项指定（必填，无默认值）：
 
 ```nix
-desktop.shell = "noctalia";  // 必填；也可 "dms"
+desktop.shell = "noctalia";  # 必填；也可 "dms"
 ```
 
 ## 安装
 
 ### 如何使用此配置安装 NixOS？
 
-全新机器（从 NixOS ISO 启动）推荐直接运行磁盘安装脚本。`setup-disk.sh` 会在挂载目标磁盘后自动把仓库克隆到 `/mnt/etc/nixos`，再以 `-y` 模式调用 `install.sh` 生成主机配置，并由 `nix flake check` 验证语法、`nixos-generate-config --root /mnt` 生成硬件配置。仓库中的 `flake.lock` 已入库（对应 v0.1.0 固定版本），无需额外锁定。只需检查生成结果，然后执行 `nixos-install`：
+全新机器（从 NixOS ISO 启动）推荐直接运行磁盘安装脚本。`setup-disk.sh` 挂载目标磁盘后把仓库克隆到 `/mnt/etc/nixos`（该目录已有 `.git` 时改为 `git pull --ff-only`），再以 `-y` 模式调用 `install.sh` 生成主机配置与 `hardware-configuration.nix`（`nixos-generate-config --root /mnt`），并对单主机做一次 `nix eval …toplevel.drvPath` 求值验证（120s 超时，失败/超时只告警、不阻断）。`nix flake check --no-build` 只在 `install.sh` 交互确认后才执行，不是必过步骤。仓库中的 `flake.lock` 已入库（对应 v0.1.0 固定版本），无需额外锁定。只需检查生成结果，然后执行 `nixos-install`：
 
 ```bash
-# 已 clone 仓库时直接运行（脚本内部会再克隆到 /mnt/etc/nixos，覆盖旧仓库）
-sudo ./scripts/setup-disk.sh <disk> <hostname> <username>
+# 脚本入库权限是 644（无执行位），必须用 bash 调用
+sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
 
 # 脚本完成后，cd 到 /mnt/etc/nixos 执行安装
 cd /mnt/etc/nixos
@@ -61,15 +61,9 @@ cd nixfiles
 sudo bash ./scripts/install.sh
 ```
 
-脚本将引导您完成：
-1. 输入用户名、主机名、Git 信息
-2. 选择主机类型（Desktop/Laptop/Server）
-3. 选择窗口管理器（Hyprland/Niri）
-4. 选择桌面 Shell（DMS Shell / Noctalia Shell）
-5. 选择 polkit 代理（KDE/Hyprland）
-6. 生成硬件配置并部署
+脚本的交互顺序是：用户名 → 主机名 → 初始登录密码（新建主机必填）→ flake 配置名称 → Git 用户名 → Git 邮箱 → 主机类型 → 窗口管理器 → 桌面 Shell → polkit 代理 → 配置摘要与 GPU 检测。脚本只写配置、**不部署**，最后要自己执行 `sudo nixos-rebuild switch --flake .#<hostname>`。
 
-非交互模式可直接传入参数，例如 `./scripts/install.sh -y -U john -H my-desktop -T desktop -W niri -S noctalia -P kde`（`-y` 为自动确认开关，`-N` 可单独指定 flake 配置名称；完整选项见 `./scripts/install.sh -h`）。
+非交互模式必须把必需参数给全，例如 `sudo bash ./scripts/install.sh -y -U john -H my-desktop -Q 'your-password' -T desktop -W niri -S noctalia -P kde`（`-y` 只关闭提问：新建主机仍强制要求 `-Q`，缺 `-U/-H/-Q/-T/-W/-S` 任一个就报错退出；`-N` 可单独指定 flake 配置名称；完整选项见 `./scripts/install.sh -h`）。
 
 **方法 2：手动安装**
 
@@ -78,11 +72,12 @@ sudo bash ./scripts/install.sh
 3. 挂载分区
 4. 克隆此仓库
 5. 生成硬件配置：`nixos-generate-config --show-hardware-config > hosts/your-host/hardware-configuration.nix`
-6. 运行：`nixos-install --flake .#your-host`
+6. 把新文件加入索引（flake 只读取已跟踪文件）：`git add hosts/your-host home/hosts/your-host.nix`
+7. 运行：`sudo nixos-install --flake .#your-host`
 
 ### 如何添加新主机？
 
-请参阅 `docs/architecture.md` 获取详细说明，或直接运行 `./scripts/install.sh`。
+请参阅 `docs/architecture.md` 获取详细说明，或直接运行 `sudo bash ./scripts/install.sh`。
 
 ### 如何重建 flake.lock？
 
@@ -268,7 +263,7 @@ nix --version
 
 ```nix
 # hosts/<hostname>/configuration.nix
-desktop.shell = "noctalia";  // 必填；也可 "dms"
+desktop.shell = "noctalia";  # 必填；也可 "dms"
 ```
 
 ### 如何配置输入法（中文）？
