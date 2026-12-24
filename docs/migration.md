@@ -15,7 +15,7 @@ cp -r ~/.local/share ~/.local/share.backup
 
 ### 步骤 2：运行安装脚本
 
-> 全新机器请先执行 `scripts/setup-disk.sh <磁盘> <主机名> <用户名>` 完成分区与挂载（如需加密，加 `-e`），再用 `-T/-W/-S` 指定主机类型、窗口管理器与桌面 Shell，或按提示交互选择；已有 NixOS 系统可直接运行 `install.sh`。
+> 全新机器请先执行 `sudo bash ./scripts/setup-disk.sh <磁盘> <主机名> <用户名>` 完成分区、挂载与配置生成（脚本入库权限是 644，无执行位，必须用 `bash` 调用；如需加密加 `-e`），再用 `-T/-W/-S` 指定主机类型、窗口管理器与桌面 Shell，或按提示交互选择；已有 NixOS 系统可直接 `sudo bash ./scripts/install.sh`。
 
 ```bash
 # 克隆仓库
@@ -31,12 +31,7 @@ cd nixfiles
 sudo bash ./scripts/install.sh
 ```
 
-脚本将引导您完成：
-1. 输入用户名、主机名、Git 信息
-2. 选择主机类型（Desktop/Laptop/Server）
-3. 选择窗口管理器（Hyprland/Niri）
-4. 选择桌面 Shell（DMS Shell / Noctalia Shell）
-5. **可选：自动生成硬件配置**
+脚本的交互顺序是：用户名 → 主机名 → 初始登录密码（新建主机必填）→ flake 配置名称 → Git 用户名 → Git 邮箱 → 主机类型 → 窗口管理器 → 桌面 Shell → polkit 代理 → 配置摘要与 GPU 检测；`hardware-configuration.nix` 同批自动生成，失败再手动补。
 
 ### 步骤 3：生成硬件配置
 
@@ -54,17 +49,20 @@ nixos-generate-config --show-hardware-config > hosts/<hostname>/hardware-configu
 sudo nixos-generate-config --root /mnt
 ```
 
-### 步骤 4：更新 UUID
+### 步骤 4：核对硬件配置里的设备路径
 
-执行以下命令获取实际值，并更新 `hardware-configuration.nix`：
+`install.sh` 调 `nixos-generate-config`（装了 `/mnt` 时带 `--root /mnt`）生成 `hardware-configuration.nix`，里面的 `device` 是**文件系统 UUID**，不是 LVM 路径：
+
 ```bash
-lsblk -f
+grep -n 'device' hosts/<hostname>/hardware-configuration.nix
 ```
 
 确认以下各项：
-- 根逻辑卷（`/dev/vg/root`）的 `device` 指向正确的 LVM 路径
-- 交换逻辑卷（`/dev/vg/swap`）配置正确
-- 启动分区（EFI，`/boot`）挂载点正确
+- 根分区 `fileSystems."/".device` 形如 `/dev/disk/by-uuid/<uuid>`（`/dev/vg/root` 是同一个逻辑卷的另一种写法，不要改写——按 UUID 写更稳）
+- `swapDevices` 指向 swap 逻辑卷对应的 UUID
+- `/boot` 挂载点指向 EFI 分区，且 `boot.loader.efi.efiSysMountPoint = "/boot"`
+
+> 只有 `hosts/demo/` 这类 VM 精简主机才用 `/dev/disk/by-label/…`（见 `modules/hardware/disk-*.nix`）；真实主机请保留生成的 by-uuid。
 
 ### 步骤 5：迁移用户配置
 
@@ -81,16 +79,10 @@ lsblk -f
 nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
-### 步骤 7：部署
+### 步骤 7：部署（含 Home Manager 用户配置）
 
 ```bash
-sudo nixos-rebuild switch --flake .#<hostname>
-```
-
-### 步骤 8：更新 Home Manager 用户配置
-
-```bash
-# Home Manager 作为 NixOS 模块运行，用户配置随系统重建一并激活
+# Home Manager 作为 NixOS 模块运行，用户配置随系统重建一并激活，无需单独执行 home-manager switch
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
