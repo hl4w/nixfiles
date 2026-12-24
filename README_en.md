@@ -105,7 +105,7 @@ cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>    # ③ install th
 
 > [!WARNING]
 > - **UEFI is mandatory**: the script only creates an ESP and the config pins systemd-boot (`grub.enable = false`), so a legacy-BIOS boot cannot produce a bootable system.
-> - The installer asks for a **login password** (required — an empty one means nobody can log in). It is written in plaintext into `hosts/<hostname>/configuration.nix` and `git add`-ed; after the first login run `passwd` and change that line to `password = null`.
+> - The installer asks for a **login password** (required — an empty one means nobody can log in). It is written in plaintext into `hosts/<hostname>/configuration.nix` and `git add`-ed; after the first login run `passwd` and change that line to `password = null`. When running non-interactively (`-y`) you must pass `-Q <password>` or `INITIAL_PASSWORD`, otherwise the script aborts.
 
 ### Path B · Existing NixOS
 
@@ -116,8 +116,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 sudo chown -R "$USER" ~/nixfiles                # install_en.sh has no SUDO_USER awareness; otherwise git operations fail with permission denied
 ```
 
-Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `install_en.sh` (existing NixOS).
-Prerequisites, the full flag table, the prompt order and failure triage are all in **[Getting Started](docs/getting-started_en.md)**.
+Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `install_en.sh` (existing NixOS). **The above is a quick reference only** — flags and prompt details are authoritative in **[Getting Started](docs/getting-started_en.md)** (prerequisites, the full flag tables for both scripts, prompt order and failure triage).
 
 ## Components
 

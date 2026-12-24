@@ -43,7 +43,7 @@ curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/s
 sudo bash setup-disk.sh /dev/nvme0n1 myhost myuser   # curl saves it as 644, no exec bit
 ```
 
-Three positional arguments, fixed order: `<disk> <hostname> <username>`; a missing one prints usage and exits. The prompts, in order: wipe confirmation (`-f` / `-y` skips) → enable LUKS2 encryption (asked only on an interactive terminal without `-e`, Enter means no) → encryption password twice (only when encrypting; never empty, a mismatch aborts before the partition table is touched) → host type / window manager / desktop shell (skipped entirely when `hosts/<hostname>/configuration.nix` exists; a matching `-T`/`-W`/`-S` suppresses its prompt) → login password twice (**required**; skipped for preset hosts that ship `password`, and `INITIAL_PASSWORD` works too).
+Three positional arguments, fixed order: `<disk> <hostname> <username>`; a missing one prints usage and exits. The prompts, in order: wipe confirmation (`-f` / `-y` skips) → enable LUKS2 encryption (asked only when neither `-y` nor `-e` is passed; Enter means no — with a non-terminal stdin the read gets EOF and the script proceeds unencrypted) → encryption password twice (only when encrypting; never empty, a mismatch aborts before the partition table is touched) → host type / window manager / desktop shell (skipped entirely when `hosts/<hostname>/configuration.nix` exists; a matching `-T`/`-W`/`-S` suppresses its prompt) → login password twice (**required**; skipped for preset hosts that ship `password`, and `INITIAL_PASSWORD` works too).
 
 #### Flags
 

@@ -492,7 +492,7 @@ nixConfig = {
 
 - **壁纸目录**:
   - 项目: `wallpapers/`
-  - 用户: `~/Pictures/Wallpapers/`（从项目自动同步；同时也是 Noctalia 的 `wallpaper.directory`）
+  - 用户: `~/Pictures/Wallpapers/`（由 `home.file` 在 activation 时从项目 `wallpapers/` 投递，见 `home/common/shell.nix:21-22`；Noctalia 的 `wallpaper.directory` 指向它）
   - 默认: `default.jpg`（中国风雄伟山河深色调）
   - **SDDM 登录背景随机**（`desktop.sddm.rotateBackground = true`）:
     - 源为 `~/Pictures/Wallpapers/`；家目录**保持 0700**，greeter 无法遍历
@@ -510,8 +510,8 @@ nixConfig = {
   - Neovim 编辑器
   - **不包括** DMS Shell / Noctalia Shell —— 两者各有独立的壁纸与取色实现，
     与 pywal 的 `~/.cache/wal` 互不相通。若要让桌面 Shell 跟随壁纸，请使用其自身的
-    壁纸设置（Noctalia v4 的 `wallpaper.directory` 由 HM activation 播种，见
-    `home/common/shell-noctalia.nix`）
+    壁纸设置（Noctalia v4 的 `wallpaper.directory` 由 `home.file` 在 activation 时
+    投递，见 `home/common/shell.nix:21-22`；选项本身定义在 `home/common/shell-noctalia.nix:31`）
 
 - **开关**: `desktop.wallpaperColor.enable`（默认 `true`）；设为 `false` 时
   系统级 pywal/imagemagick/python3 与用户级 imagemagick 均不安装，

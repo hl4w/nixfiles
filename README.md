@@ -105,7 +105,7 @@ cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>    # ③ 装系统�
 
 > [!WARNING]
 > - **必须 UEFI 启动**：脚本只建 ESP，配置固定用 systemd-boot（`grub.enable = false`），传统 BIOS 装不出可引导系统。
-> - 安装过程中要设置**登录密码**（必填，空密码装完登不进），它会以明文写进 `hosts/<hostname>/configuration.nix` 并被 `git add`；首次登录后请 `passwd`，再把那行改成 `password = null`。
+> - 安装过程中要设置**登录密码**（必填，空密码装完登不进），它会以明文写进 `hosts/<hostname>/configuration.nix` 并被 `git add`；首次登录后请 `passwd`，再把那行改成 `password = null`。非交互运行（`-y`）时必须用 `-Q <密码>` 或 `INITIAL_PASSWORD`，否则脚本直接报错退出。
 
 ### 路径 B · 已有 NixOS
 
@@ -116,8 +116,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER，不归还属主会导致 git 操作 permission denied
 ```
 
-安装只有这两条路径：`setup-disk.sh`（全新装机）与 `install.sh`（已有 NixOS）。
-前置条件、完整参数表、装机交互顺序与故障分诊都在 **[快速上手](docs/getting-started.md)**。
+安装只有这两条路径：`setup-disk.sh`（全新装机）与 `install.sh`（已有 NixOS）。**上面只是速查**，参数与交互细节以 **[快速上手](docs/getting-started.md)** 为准（前置条件、两个脚本的完整参数表、装机交互顺序与故障分诊都在那里）。
 
 ## 组件
 

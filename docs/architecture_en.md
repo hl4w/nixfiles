@@ -494,7 +494,7 @@ This configuration uses `pywal` to extract colors from the wallpaper and apply t
 
 - **Wallpaper Directory**:
   - Project: `wallpapers/`
-  - User: `~/Pictures/Wallpapers/` (automatically synced from project; also Noctalia's `wallpaper.directory`)
+  - User: `~/Pictures/Wallpapers/` (delivered by `home.file` at activation time from the project's `wallpapers/`, see `home/common/shell.nix:21-22`; Noctalia's `wallpaper.directory` points there)
   - Default: `default.jpg` (Chinese-style majestic landscape dark theme)
   - **Random SDDM login background** (with `desktop.sddm.rotateBackground = true`):
     - Source = `~/Pictures/Wallpapers/`; the home directory stays **0700**, so the greeter cannot traverse it
@@ -512,8 +512,9 @@ This configuration uses `pywal` to extract colors from the wallpaper and apply t
   - Neovim editor
   - **Not** DMS Shell / Noctalia Shell — both have their own wallpaper/color
     implementation and do not read pywal's `~/.cache/wal`. To make the shell follow
-    the wallpaper, use its own setting (Noctalia v4's `wallpaper.directory` is seeded
-    by HM activation, see `home/common/shell-noctalia.nix`)
+    the wallpaper, use its own setting (Noctalia v4's `wallpaper.directory` is
+    delivered by `home.file` at activation time, see `home/common/shell.nix:21-22`;
+    the option itself is defined in `home/common/shell-noctalia.nix:31`)
 
 - **Switch**: `desktop.wallpaperColor.enable` (default `true`). When `false`, the
   system-level pywal/imagemagick/python3 and the user-level imagemagick are not

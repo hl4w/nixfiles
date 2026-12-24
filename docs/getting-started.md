@@ -43,7 +43,7 @@ curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/s
 sudo bash setup-disk.sh /dev/nvme0n1 myhost myuser   # curl 落盘是 644，无执行位
 ```
 
-位置参数固定三个、顺序固定：`<磁盘> <主机名> <用户名>`，少一个就打印用法退出。交互依次是：清盘确认（`-f` / `-y` 跳过）→ 是否启用 LUKS2 加密（只有交互终端且没传 `-e` 才问，回车默认不启用）→ 加密密码两遍（仅加密时，不能为空，不一致直接退出且未动分区表）→ 主机类型 / 窗口管理器 / 桌面 Shell（`hosts/<主机名>/configuration.nix` 已存在时整体跳过，传了 `-T`/`-W`/`-S` 的对应项不再问）→ 登录密码两遍（**必填**，预置主机自带 `password` 时跳过，也可用 `INITIAL_PASSWORD`）。
+位置参数固定三个、顺序固定：`<磁盘> <主机名> <用户名>`，少一个就打印用法退出。交互依次是：清盘确认（`-f` / `-y` 跳过）→ 是否启用 LUKS2 加密（没传 `-y` 且没传 `-e` 才问，回车默认不启用；stdin 不是终端时读不到输入，按不加密继续）→ 加密密码两遍（仅加密时，不能为空，不一致直接退出且未动分区表）→ 主机类型 / 窗口管理器 / 桌面 Shell（`hosts/<主机名>/configuration.nix` 已存在时整体跳过，传了 `-T`/`-W`/`-S` 的对应项不再问）→ 登录密码两遍（**必填**，预置主机自带 `password` 时跳过，也可用 `INITIAL_PASSWORD`）。
 
 #### 参数表
 
