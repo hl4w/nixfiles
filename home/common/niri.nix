@@ -61,13 +61,28 @@ in
         default = "nemo";
         description = "文件管理器命令（Mod+E）；null = 不生成该绑定";
       };
+      launcherBackend = lib.mkOption {
+        type = lib.types.enum [ "rofi" "anyrun" ];
+        default = "rofi";
+        description = ''
+          启动器后端（Mod+Space）："rofi"（默认）或 "anyrun"。
+          只影响 niri.apps.launcher 的默认值；显式设置 niri.apps.launcher
+          时以 launcher 为准。anyrun 的包与配置在 home/common/anyrun.nix，
+          rofi 的主题在 home/common/rofi/config.rasi —— 两者都不删，便于回退。
+        '';
+      };
       launcher = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         # -p / -mesg 的参数用单引号包裹：spawn-sh 走 sh -c，单引号在
         # niri-config.nix 生成的 KDL 双引号字符串里合法，且中文参数不会被
         # rofi 的 argv 解析拆开。窗口宽高与行数放在主题里（window.width /
         # listview.lines），这里不重复，避免两处数值打架。
-        default = "rofi -show drun -replace -i -p '搜索' -mesg 'Enter 启动 · Esc 取消'";
+        # anyrun 后端不需要这些参数：尺寸/边距在 ~/.config/anyrun/config.ron
+        # 与 style.css 里，键位在 config.ron 的 keybinds 里。
+        default =
+          if config.niri.apps.launcherBackend == "anyrun"
+          then "anyrun"
+          else "rofi -show drun -replace -i -p '搜索' -mesg 'Enter 启动 · Esc 取消'";
         description = "启动器命令（Mod+Space）；null = 不生成该绑定";
       };
       browser = lib.mkOption {

@@ -1,0 +1,18 @@
+// applications 插件配置（落盘到 ~/.config/anyrun/applications.ron）
+// 字段集与上游 plugins/applications/README.md 的示例一致（全部写出来，
+// 避免 RON 反序列化时因缺字段失败）。
+Config(
+    // 同时列出 desktop 文件里的 Desktop Actions（例如「新建窗口」）
+    desktop_actions: true,
+    max_entries: 6,
+    // 关键：false = 在应用名**下面**渲染第二行说明（.desktop 的 Comment）。
+    // 上游默认 true（只显示名字），这里特意打开。
+    hide_description: false,
+    // 不需要预处理脚本
+    preprocess_exec_script: None,
+    // Terminal=true 的 desktop 条目用 foot 启动（与仓库终端一致）
+    terminal: Some(Terminal(
+        command: "foot",
+        args: "-e {}",
+    )),
+)

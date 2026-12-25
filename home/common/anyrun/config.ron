@@ -1,0 +1,39 @@
+// anyrun 主配置（RON 格式，25.12.0 起用 RON，不是 TOML）
+// 由 home/common/anyrun.nix 声明式落盘到 ~/.config/anyrun/config.ron
+// 字段含义见上游 examples/config.ron；这里是「对齐 rofi 主题」的一套取值。
+Config(
+    // 水平居中；垂直也居中，与 rofi 默认的居中弹窗一致
+    x: Fraction(0.5),
+    y: Fraction(0.5),
+    // 与 rasi 的 window.width 一致（720px）
+    width: Absolute(720),
+    // 最小高度 1px：高度由条目数撑开，条目少时不会留一大块空白
+    height: Absolute(1),
+
+    // 显示图标（Papirus-Dark 由 GTK_ICON_THEME 决定，见 anyrun.nix 的注释）
+    hide_icons: false,
+    ignore_exclusive_zones: false,
+    // Overlay 层：与 rofi 一样浮在所有窗口之上
+    layer: Overlay,
+    // 隐藏插件信息栏（rofi 没有这一块，隐藏后版式才与 rasi 一致）
+    hide_plugin_info: true,
+    close_on_click: true,
+    show_results_immediately: false,
+    max_entries: None,
+
+    // 相对路径 = 从 <配置目录>/plugins/ 加载；anyrun.nix 会把
+    // ${pkgs.anyrun}/lib/libapplications.so 软链到那里
+    plugins: [
+        "libapplications.so",
+    ],
+
+    // 与 rofi 的习惯键位对齐：回车启动、上下选择、Esc 取消
+    keybinds: [
+        Keybind(key: "Return", action: Select),
+        Keybind(key: "Up", action: Up),
+        Keybind(key: "Down", action: Down),
+        Keybind(key: "ISO_Left_Tab", action: Up, shift: true),
+        Keybind(key: "Tab", action: Down),
+        Keybind(key: "Escape", action: Close),
+    ],
+)

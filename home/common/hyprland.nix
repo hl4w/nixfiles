@@ -40,6 +40,15 @@ let
 
   hyprCfg = config.hyprland;
 
+  # 启动器命令：后端由 hyprland.apps.launcherBackend 决定，默认仍是 rofi
+  # （与 niri.apps.launcher 的默认值保持一致）。Lua 字符串用双引号定界，
+  # rofi 的中文参数用单引号包裹，两者不冲突。
+  launcherCmd =
+    if hyprCfg.apps.launcherBackend == "anyrun" then
+      "anyrun"
+    else
+      "rofi -show drun -replace -i -p '搜索' -mesg 'Enter 启动 · Esc 取消'";
+
   # 输入法自启参数：与 NixOS 层 i18n.inputMethod 同源，逻辑同 home/common/niri.nix。
   # Hyprland 不跑 XDG autostart，缺了这一条 fcitx5 不会启动（Wayland 原生应用里
   # Ctrl+Space 无效）。
@@ -88,6 +97,15 @@ in
 {
   options.hyprland = {
     apps = {
+      launcherBackend = lib.mkOption {
+        type = lib.types.enum [ "rofi" "anyrun" ];
+        default = "rofi";
+        description = ''
+          启动器后端（SUPER+SPACE）："rofi"（默认）或 "anyrun"。
+          anyrun 的包与配置在 home/common/anyrun.nix，rofi 的主题在
+          home/common/rofi/config.rasi —— 两者都不删，便于回退。
+        '';
+      };
       browser = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = "firefox";
@@ -249,9 +267,9 @@ in
         # 窗口 / 程序
         (kb "SUPER + Q" "hl.dsp.window.close()" null)
         (kb "SUPER + E" "hl.dsp.exec_cmd(\"nemo\")" null)
-        # 启动器：-p / -mesg 参数用单引号包裹（Lua 字符串用双引号定界，两者不冲突）。
-        # 与 niri 的 niri.apps.launcher 默认值保持一致；窗口宽高与行数在主题里。
-        (kb "SUPER + SPACE" "hl.dsp.exec_cmd(\"rofi -show drun -replace -i -p '搜索' -mesg 'Enter 启动 · Esc 取消'\")" null)
+        # 启动器：命令由 hyprland.apps.launcherBackend 决定（rofi / anyrun）。
+        # 与 niri 侧 niri.apps.launcherBackend 同构；rofi 的参数在 launcherCmd 里。
+        (kb "SUPER + SPACE" "hl.dsp.exec_cmd(\"${launcherCmd}\")" null)
         (kb "SUPER + RETURN" "hl.dsp.exec_cmd(\"foot\")" null)
 
         # 窗口移动（方向参数需全名 left/down/up/right）

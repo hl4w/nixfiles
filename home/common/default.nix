@@ -10,6 +10,7 @@
     ./shell.nix
     ./fastfetch.nix
     ./rofi.nix
+    ./anyrun.nix           # anyrun 启动器（装包 + 落配置；键位由 launcherBackend 决定）
     ./editor.nix
     ./cli.nix
     ./git.nix
