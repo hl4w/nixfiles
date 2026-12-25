@@ -11,8 +11,10 @@ let
   # 仓库徽标 .gite/assets/logo.svg → PNG。
   # fastfetch 的 sixel / kitty / chafa 图片 logo 只吃位图，不解析 SVG，
   # 所以构建期用 rsvg-convert 转一次，产物直接落在 store 里（源码单一来源）。
+  # 注意：nixpkgs 没有 `rsvg-convert` 这个顶层属性，`pkgs.librsvg` 的 mainProgram
+  # 就是 rsvg-convert（26.05 里 librsvg 2.62.4，bin/rsvg-convert）。
   logoSrc = ./../../.gite/assets/logo.svg;
-  logoPng = pkgs.runCommand "hl4w-logo.png" { nativeBuildInputs = [ pkgs.rsvg-convert ]; } ''
+  logoPng = pkgs.runCommand "hl4w-logo.png" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
     rsvg-convert -w 768 -o $out ${logoSrc}
   '';
 in
