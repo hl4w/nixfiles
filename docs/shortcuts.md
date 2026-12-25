@@ -170,7 +170,7 @@
 - **配置文件**：`home/common/anyrun/config.ron`（主配置）、`style.css`（GTK4 CSS）、`applications.ron`（applications 插件）；模块 `home/common/anyrun.nix` 声明式写入 `~/.config/anyrun/`
 - **外观**：Catppuccin Mocha，720px 宽、10px 圆角、2px 强调色边框；窗口位于屏幕高度的 30% 处（`config.ron` 的 `y: Fraction(0.3)`），比 rofi 的居中更靠上
 - **条目**：图标 + 应用名 + **下一行说明**（取 `.desktop` 的 `Comment` 字段）。说明行由 `applications.ron` 的 `hide_description: false` 打开，只想要单行就改回 `true`
-- **电源项也能搜到**：锁屏 / 注销 / 重启 / 关机四项由 `anyrun.nix` 写成 `~/.local/share/applications/power-*.desktop`（`xdg.dataFile`），在启动器里输入「锁屏」「重启」即可选中；`Mod + P` 的 `powermenu` 仍保留，两条入口共用 `desktop.lockCommand` 与 systemd 命令。条目名是中文，模糊搜索只匹配 `Name` / `Comment`，不认英文关键字
+- **电源项也能搜到**：锁屏 / 注销 / 重启 / 关机四项由 `anyrun.nix` 写成 `~/.local/share/applications/power-*.desktop`（`xdg.dataFile`），在启动器里输入「锁屏」「重启」即可选中；`Mod + P` 的 `powermenu` 仍保留，两条入口共用 `desktop.lockCommand` 与 systemd 命令。条目名是中文，但每条都写了 `Keywords`（如 `reboot;restart;`），中英文都能搜到
 - **插件**：`libapplications.so`；`anyrun.nix` 把它从 `${pkgs.anyrun}/lib` 软链到 `~/.config/anyrun/plugins/`，`config.ron` 里用相对文件名引用
 - **没有** `-p` / `-mesg`：这两个是 rofi 专有参数；anyrun 的键位写在 `config.ron` 的 `keybinds`（回车启动 / 上下选择 / Esc 取消）
 - **常驻进程**：`anyrun daemon` 由 niri 的 `spawn-at-startup` / Hyprland 的 `exec_cmd` 拉起（仅当后端是 anyrun）；没有它时 anyrun 以 standalone 模式运行 —— 剪贴板不可用、启动稍慢，并且会打一条警告

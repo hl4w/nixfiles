@@ -47,6 +47,8 @@ let
   #   - NoDisplay 缺省即收录，显式写 NoDisplay=true 会被跳过（这里不写它）；
   #   - 标题取 Name，说明取 Comment —— applications.ron 里 hide_description=false，
   #     Comment 就是结果下面那行灰字；
+  #   - 模糊匹配同时看 Name / Comment / Keywords（lib.rs 的 get_matches），
+  #     所以中文名 + 英文 Keywords 可以两种语言都搜到；
   #   - Exec 先抹掉 %f/%u 等字段码，再整串交给 `sh -c` 执行
   #     （plugins/applications/src/lib.rs 的 handler）。
   #
@@ -66,24 +68,31 @@ let
       name = "锁屏";
       comment = "锁定屏幕（跟随 desktop.shell 自带的锁屏）";
       icon = "system-lock-screen";
+      # Keywords 用分号分隔、以分号结尾（Desktop Entry 规范），
+      # applications 插件对 Name / Comment / Keywords 都做模糊匹配，
+      # 所以中文名也能用英文单词搜到
+      keywords = "锁屏;锁;lock;lockscreen;screen;";
       exec = lockCmd;
     };
     logout = {
       name = "注销";
       comment = "退出当前用户的图形会话";
       icon = "system-log-out";
+      keywords = "注销;登出;退出;logout;log out;signout;sign out;exit;";
       exec = ''sh -c "${pkgs.systemd}/bin/loginctl terminate-user $USER"'';
     };
     reboot = {
       name = "重启";
       comment = "重启系统";
       icon = "system-reboot";
+      keywords = "重启;重新启动;reboot;restart;";
       exec = "${pkgs.systemd}/bin/systemctl reboot";
     };
     shutdown = {
       name = "关机";
       comment = "关闭系统";
       icon = "system-shutdown";
+      keywords = "关机;关闭;shutdown;poweroff;power off;halt;";
       exec = "${pkgs.systemd}/bin/systemctl poweroff";
     };
   };
@@ -100,7 +109,8 @@ in
     "anyrun/plugins/libapplications.so".source = "${pkgs.anyrun}/lib/libapplications.so";
   };
 
-  # 四个电源项：文件名用 ASCII，Name/Comment 用中文（搜索与展示都走 Name）
+  # 四个电源项：文件名用 ASCII，Name/Comment/Keywords 用中英混排
+  # （展示走 Name，搜索同时匹配 Name / Comment / Keywords）
   xdg.dataFile = lib.mapAttrs' (
     slug: entry:
     lib.nameValuePair "applications/power-${slug}.desktop" {
@@ -109,6 +119,7 @@ in
         Type=Application
         Name=${entry.name}
         Comment=${entry.comment}
+        Keywords=${entry.keywords}
         Icon=${entry.icon}
         Exec=${entry.exec}
         Terminal=false
