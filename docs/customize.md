@@ -11,6 +11,8 @@
 | [加系统级包](#1-装一个命令行工具) | `modules/system/default.nix` |
 | [加系统服务](#3-跑一个后台服务) | `hosts/<host>/configuration.nix`，或 `modules/services/` |
 | 换窗口管理器 / 桌面 Shell | `desktop.windowManager` / `desktop.shell`（主机 `configuration.nix`） |
+| [换锁屏命令 / 关掉锁屏键](#6-改桌面行为) | `desktop.lockCommand`（主机 `configuration.nix`）；`niri.apps.lock` / `hyprland.apps.lock` 设 `null` |
+| [打开鼠标跟随（悬停聚焦）](#6-改桌面行为) | `niri.focusFollowsMouse = true` / `hyprland.followMouse = 1`（`home/hosts/<host>.nix`，默认关） |
 | [换默认编辑器](#4-换默认编辑器) | `home/common/` 的 `editor.nix`、`git.nix`、`shell.nix` |
 | [只给一台主机加](#5-只给某台主机加东西) | `hosts/<host>/configuration.nix` + `home/hosts/<host>.nix` |
 
@@ -102,6 +104,19 @@ Docker 默认关（`modules/services/virtualisation.nix:8` 的 `mkDefault false`
 不满足就直接写主机配置。现有的 `desktop.windowManager`、`devTools.enable`、`virtualisation.docker.enable` 都符合这三条。
 
 **覆盖优先级**：直接定义 > `lib.mkDefault`；`lib.mkForce` 压过一切。`virtualisation.docker.enable` 能被主机改掉，就是因为模块里写的是 `mkDefault false`。
+
+## 6. 改桌面行为
+
+**锁屏命令**：系统选项 `desktop.lockCommand`（`modules/desktops/desktop.nix:39-65`）默认按 `desktop.shell` 派生——noctalia → `noctalia-shell ipc call lockScreen lock`，DMS → `dms ipc call lock lock`。`niri.apps.lock` / `hyprland.apps.lock`（默认取该选项）与 rofi 电源菜单的「锁屏」项共用这一条命令，换 Shell 时只有这一处来源；仓库不安装 hyprlock / swaylock。要换命令就在 `hosts/<host>/configuration.nix` 覆盖 `desktop.lockCommand`；不想要锁屏键则在该主机的 `home/hosts/<host>.nix` 写 `niri.apps.lock = null;`（Hyprland 写 `hyprland.apps.lock = null;`），绑定不生成，电源菜单里的锁屏项仍在。
+
+**鼠标跟随聚焦**：`niri.focusFollowsMouse`（`home/common/niri.nix:139-152`，默认 `false`）与 `hyprland.followMouse`（`home/common/hyprland.nix:126-144`，默认 `0` = 关闭）默认都不跟随；`install.sh` 生成的主机配置不写任何 `niri.*` / `hyprland.*` 选项，所以默认行为是「点击才聚焦」。要打开就在该主机的 `home/hosts/<host>.nix` 里写：
+
+```nix
+niri.focusFollowsMouse = true;   # niri；focusFollowsMouseMaxScroll 默认 "0%"，只聚焦已可见窗口
+# hyprland.followMouse = 1;      # Hyprland；1 = 移入即聚焦，2 / 3 = 松散 / 严格跟随
+```
+
+范例见 `home/hosts/demo.nix:49`。两个选项模型不同（布尔开关 vs 0~3 档位），不要互相照搬取值。
 
 ## 附录：自定义开关骨架
 
