@@ -55,11 +55,15 @@ configuration {
        - Pango markup 在 drun-display-format 里是官方支持的（rofi.1 该段写明
          "Pango markup can be used to formatting the output"，上游默认值本身就用
          了 <span size='small'>）；
-       - size='small' 是相对当前字号的缩小（约 0.83×），foreground 取与 placeholder
-         相同的 @subtext 值 #a6adc8（压在 @overlay 0.88 上 ≥5:1）；
+       - span 里只给字号、不给颜色：rofi 的文字颜色是画的时候用 cairo 的
+         source 设的（textbox.c：rofi_theme_get_color(WIDGET(tb), "text-color",
+         draw) 之后整段 layout 一次绘出），span 不写 foreground 就继承该 widget
+         当前 state 的 text-color —— 未选中 = element-text 的 @foreground，
+         选中 = element-text selected.* 的 @background（深色压 @accent）。
+         写死颜色会让选中行变成浅灰压 #89b4fa：既刺眼、又只有约 1.8:1；
        - comment 为空时这里什么都不画（刻意不加括号，避免出现 "()" 残留）；
        - 只想要单栏、不要说明：注释掉本行，启用再下一行。 */
-    drun-display-format: "{name}  <span size='small' foreground='#a6adc8'>{comment}</span>";
+    drun-display-format: "{name}  <span size='small'>{comment}</span>";
     /* drun-display-format: "{name}"; */
     /* {comment} 能不能用受 drun-match-fields 限制（rofi.1："Only fields enabled in
        -drun-match-fields can be used in the format string"），而该选项默认值不含
