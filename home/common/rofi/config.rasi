@@ -8,7 +8,8 @@
  *      —— 字体/边框/配色全部内联。这些路径依赖仓库外的文件，
  *      任一缺失时 rofi 会打印 "Failed to import"，颜色变量未定义还会导致界面空白。
  *   2. 配色改为 Catppuccin Mocha 固定值，与 GTK / 终端主题保持一致。
- *   3. 字体换成仓库已安装的 JetBrainsMono Nerd Font（原 Fira Sans 未安装）。
+ *   3. 字体换成仓库已安装的 JetBrainsMono Nerd Font（原 Fira Sans 未安装）；
+ *      2026-12-25 又换成单一覆盖中英的 Noto Sans Mono CJK SC，见第 6 条。
  *   4. 修正原文件中的编码乱码（分隔符与提示符）。
  *   5. 背景改用当前壁纸：读取 ~/.cache/current_wallpaper.rasi 中的
  *      @current-image 变量（由 pywal.service 与 wallpaper-watcher 在取色
@@ -18,6 +19,16 @@
  *      既能看到壁纸又保证文字可读（rofi 先画 window 背景图，再画子元素背景色）。
  *      该图片默认是模糊版（~/.cache/blurred_wallpaper.png，缩放 75% + blur 50x30），
  *      由 pywal 侧生成后写入 rasi。
+ *   6. 可读性与版式修正（2026-12-25）：
+ *      - 遮罩不透明度 0.72 → 0.88（overlay-alt → 0.92）：亮壁纸处未选中文字
+ *        对比度从 4.49:1 提到 7.85:1；
+ *      - placeholder 与 -mesg 提示行改用 @subtext（#a6adc8）：原来的 @muted
+ *        （#6c7086）压在遮罩上只有 2.3–3.6:1，过不了 AA 4.5:1；
+ *      - 字体换成单一覆盖中英的字族（Noto Sans Mono CJK SC），消除
+ *        「拉丁字体 + 中文回落字体」行盒高度不同带来的基线抖动；
+ *      - listview 打开滚动条并让左右视觉边距都等于 18px（+2px 边框 = 20px）；
+ *      - 模式标签（mode-switcher）隐藏，标题统一由 cmdline 的 `-p "搜索"` 提供，
+ *        避免左上 prompt 与左下 tab 都显示 APPS。
  */
 
 @import "~/.cache/current_wallpaper.rasi"
@@ -27,7 +38,12 @@
 /* -------------------------- */
 configuration {
     modi:                "drun,run";
-    font:                "JetBrainsMono Nerd Font 12";
+    /* 单一字族覆盖中文 + 拉丁：JetBrainsMono Nerd Font 没有汉字，pango 会逐字
+       回落到 Noto Sans CJK SC，两条字体的 ascent/descent 不同 → 行盒高度不一致，
+       纯中文行与纯拉丁行的文字视觉位置差 1–2px。换成 Noto Sans Mono CJK SC
+       （noto-fonts-cjk-sans 提供，见 modules/system/fonts.nix）后中英同族、不再抖动。
+       逗号分隔的家族链是 pango 语法：第一项缺失时自动用第二项（同为已装字体）。 */
+    font:                "Noto Sans Mono CJK SC 12, Noto Sans CJK SC 12";
     show-icons:          true;
     icon-theme:          "Papirus-Dark";
     display-drun:        "APPS";
@@ -46,20 +62,27 @@ configuration {
     background:     #1e1e2e;
     background-alt: #181825;
     foreground:     #cdd6f4;
-    muted:          #6c7086;
+    /* 次级文字（placeholder、-mesg 提示）。原用 Catppuccin overlay0 #6c7086，
+       但它在 #181825 上只有 3.59:1、压在遮罩上低到 2.3:1，达不到 WCAG AA
+       的 4.5:1；换成 subtext0 #a6adc8 后为 7.89:1（纯色底）/ 5.10:1（遮罩压白壁纸）。 */
+    subtext:        #a6adc8;
     accent:         #89b4fa;
     urgent:         #f38ba8;
     /* 壁纸遮罩：叠在背景图之上，保证列表文字可读
-       （rofi 先绘制 window 的背景图，再绘制 mainbox 的半透明背景色） */
-    overlay:        rgba(30, 30, 46, 0.72);
-    overlay-alt:    rgba(24, 24, 37, 0.85);
+       （rofi 先绘制 window 的背景图，再绘制 mainbox 的半透明背景色）
+       0.72 太薄：壁纸亮处主框合成色只有 #5d5d69，@foreground 仅 4.49:1（刚好卡在
+       AA 线下）。0.88 后同一位置 7.85:1；输入框 0.92 与其保持同一视觉重量。 */
+    overlay:        rgba(30, 30, 46, 0.88);
+    overlay-alt:    rgba(24, 24, 37, 0.92);
 }
 
 /* -------------------------- */
 /* Window                     */
 /* -------------------------- */
 window {
-    width:            900px;
+    /* 720px：左栏内容（搜索卡片）在 358px 栏宽下仍有约 240px 余量，
+       与 6 行列表搭配后窗口比例不再被右列单方面拉高。 */
+    width:            720px;
     border:           2px;
     border-color:     @accent;
     border-radius:    10px;
@@ -98,6 +121,8 @@ imagebox {
     padding:          18px;
     background-color: transparent;
     orientation:      vertical;
+    /* mode-switcher 仍在 children 里但已 enabled: false（见下），rofi 会跳过它；
+       保留占位是为了将来一行改回 true 就能恢复标签栏。 */
     children:         [ "inputbar", "dummy", "mode-switcher" ];
 }
 
@@ -144,15 +169,21 @@ entry {
     background-color:  transparent;
     text-color:        inherit;
     cursor:            text;
-    placeholder:       "Search";
-    placeholder-color: @muted;
+    placeholder:       "程序名或命令";
+    placeholder-color: @subtext;
 }
 
 /* -------------------------- */
 /* Mode Switcher              */
 /* -------------------------- */
+/* 隐藏标签栏的原因：prompt 的内容就是当前 mode 的显示名（display-drun: "APPS"），
+   所以左上 prompt 与左下 tab 会显示同一个 APPS。启动命令用 `-p "搜索"` 接管标题后，
+   标签栏只剩重复信息且占掉 42px 高度，故隐藏；键盘仍可用 rofi 默认的
+   模式切换键（kb-mode-next / kb-mode-previous，Ctrl+Tab / Ctrl+Shift+Tab）
+   在 drun ⇄ run 之间切换（切换后 prompt 会显示新的 mode 名）。
+   下面的 button / button selected 保留：恢复标签栏时不用重写样式。 */
 mode-switcher {
-    enabled:          true;
+    enabled:          false;
     spacing:          20px;
     background-color: transparent;
     text-color:       @foreground;
@@ -178,19 +209,40 @@ button selected {
 listview {
     enabled:          true;
     columns:          1;
-    lines:            8;
+    /* 6 行：行距 62px（icon 32 + element padding 20 + margin 10）→ 内容 372px，
+       比原来的 8 行少 124px，面板高度这才与左栏内容相称；同时 8 个应用条目
+       会真实溢出，滚动条才有出现的条件。 */
+    lines:            6;
     cycle:            true;
     dynamic:          true;
-    scrollbar:        false;
+    /* 有溢出才画，是"还有更多条目"的唯一原生信号（rofi 无计数控件可用性保证）。 */
+    scrollbar:        true;
     layout:           vertical;
     reverse:          false;
     fixed-height:     true;
     fixed-columns:    true;
     spacing:          0px;
-    padding:          10px;
+    /* 左右视觉边距各 18px（+window 2px 边框 = 20px，与左侧 imagebox padding 18 对齐）：
+       左 13(padding) + 5(element margin) = 18；
+       右 7(padding) + 6(scrollbar) + 5(element margin) = 18。 */
+    padding:          10px 7px 10px 13px;
     margin:           0px;
     background-color: transparent;
     border:           0px;
+}
+
+/* -------------------------- */
+/* Scrollbar                  */
+/* -------------------------- */
+/* handle-width 必须给出，否则 rofi 用主题默认值（与 width 不等宽，视觉上像断线）。 */
+scrollbar {
+    width:            6px;
+    handle-width:     6px;
+    handle-color:     @accent;
+    border:           0px;
+    border-color:     transparent;
+    background-color: transparent;
+    padding:          0px;
 }
 
 /* -------------------------- */
@@ -231,15 +283,29 @@ element-text {
     horizontal-align:  0.0;
 }
 
+/* 选中态兜底：element-text 的 text-color 是 inherit，正常情况下已经从
+   element selected.* 继承到 @background（#1e1e2e on @accent = 7.79:1）。
+   这里再写死一遍，是为了防止 selected 状态选择器没命中时回落到 rofi 内建
+   默认主题的白字（#ffffff on #89b4fa 只有 2.11:1，就是"发飘"的那一行）。 */
+element-text selected.normal,
+element-text selected.active {
+    text-color:        @background;
+}
+
 /* -------------------------- */
 /* Message / Textbox          */
 /* -------------------------- */
+/* message 只在 rofi -mesg 或 mode 报错时才有内容；启动器用 -mesg 传
+   「Enter 启动 · Esc 取消」，所以这里必须给 text-color（否则回落默认主题的
+   深色，压在暗遮罩上等于看不见）。padding-left 28 = listview 13 + element
+   margin 5 + element padding 10，与图标/文字列左缘对齐。 */
 message {
     background-color: transparent;
     border:           0px;
     margin:           0px;
-    padding:          0px;
+    padding:          0px 13px 0px 28px;
     spacing:          0px;
+    text-color:       @subtext;
 }
 
 textbox {

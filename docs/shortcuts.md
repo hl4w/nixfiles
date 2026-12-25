@@ -18,7 +18,7 @@
 |--------|------|----------------|
 | `Super + Q` | 关闭活动窗口 | `hl.dsp.window.close()` |
 | `Super + E` | 打开文件管理器 | `hl.dsp.exec_cmd("nemo")` |
-| `Super + Space` | 打开应用启动器 | `hl.dsp.exec_cmd("rofi -show drun -replace -i")` |
+| `Super + Space` | 打开应用启动器 | `hl.dsp.exec_cmd("rofi -show drun -replace -i -p '搜索' -mesg 'Enter 启动 · Esc 取消'")` |
 | `Super + Return` | 打开终端 | `hl.dsp.exec_cmd("foot")` |
 | `Super + B` | 打开浏览器 | `hl.dsp.exec_cmd("firefox")`（`hyprland.apps.browser`，设 null 则不生成） |
 | `Super + C` | 打开编辑器 | `hl.dsp.exec_cmd("foot -e nvim")`（`hyprland.apps.editor`，默认 null → 不绑定） |
@@ -81,7 +81,7 @@
 | 快捷键 | 功能 | KDL dispatcher |
 |--------|------|----------------|
 | `Mod + Return` | 打开终端 | `spawn "foot"` |
-| `Mod + Space` | 打开应用启动器 | `spawn-sh "rofi -show drun -replace -i"` |
+| `Mod + Space` | 打开应用启动器 | `spawn-sh "rofi -show drun -replace -i -p '搜索' -mesg 'Enter 启动 · Esc 取消'"` |
 | `Mod + E` | 打开文件管理器 | `spawn "nemo"` |
 | `Mod + B` | 打开浏览器 | `spawn-sh "firefox"`（`niri.apps.browser`，设 null 则不生成） |
 | `Mod + C` | 打开编辑器 | `spawn-sh "foot -e nvim"`（`niri.apps.editor`；默认 null，demo 已启用） |
@@ -164,11 +164,11 @@
 ### Rofi 启动器
 
 - **配置文件**：`home/common/rofi/config.rasi`（声明式写入 `~/.config/rofi/config.rasi`，模块为 `home/common/rofi.nix`）
-- **外观**：Catppuccin Mocha 配色，900px 宽、10px 圆角、2px 强调色边框，横向双栏（左侧输入框与模式切换，右侧列表 8 行），鼠标悬停即选中
+- **外观**：Catppuccin Mocha 配色，720px 宽、10px 圆角、2px 强调色边框，横向双栏（左栏只剩搜索卡片，模式标签栏已隐藏；右侧列表 6 行，条目超出时出现滚动条），鼠标悬停即选中。标题与底部提示由启动命令的 `-p "搜索"` / `-mesg "Enter 启动 · Esc 取消"` 提供
 - **背景**：自动使用当前壁纸的**模糊版** `~/.cache/blurred_wallpaper.png`（缩放 75% + `blur 50x30`，参考 gitea-nixfiles25 的 `wallpaper.sh`）；该路径由 `pywal.service`（登录时）与 `wallpaper-watcher.service`（壁纸变更时）写入 `~/.cache/current_wallpaper.rasi` 的 `@current-image`。`magick` 不可用或处理失败时退回未模糊的原图；文件缺失时由 `rofi.nix` 的 activation 写入 `current-image: none` 兜底，避免 rofi 报 `Failed to import`
-- **遮罩**：壁纸铺在 window 层，mainbox 叠加 `rgba(30, 30, 46, 0.72)`，输入框与模式按钮叠加 `rgba(24, 24, 37, 0.85)`，在保留壁纸观感的同时保证文字可读
-- **模组**：`drun`（桌面应用，显示 Papirus-Dark 图标）、`run`（执行命令）
-- **电源菜单**：`powermenu` 脚本（由 `home/common/rofi.nix` 内的 `writeShellScriptBin` 生成）通过 `rofi -dmenu` 提供「锁屏 / 注销 / 重启 / 关机」。rofi 没有内置的 `powermenu` 模式，执行 `rofi -show powermenu` 会报 *Mode powermenu is not found*。其中「锁屏」调用 `desktop.lockCommand`（`modules/desktops/desktop.nix`，按 `desktop.shell` 派生：noctalia → `noctalia-shell ipc call lockScreen lock`，DMS → `dms ipc call lock lock`），即桌面 shell 自带锁屏，不安装 hyprlock / swaylock；该命令与 `Mod + Escape` / `Super + Escape` 绑定同源
+- **遮罩**：壁纸铺在 window 层，mainbox 叠加 `rgba(30, 30, 46, 0.88)`，输入框与模式按钮叠加 `rgba(24, 24, 37, 0.92)`，在保留壁纸观感的同时保证文字对比度（亮壁纸处正文 ≥ 7.8:1，达到 WCAG AA）
+- **模组**：`drun`（桌面应用，显示 Papirus-Dark 图标）、`run`（执行命令）。标签栏已隐藏，切换用 rofi 默认的 `kb-mode-next` / `kb-mode-previous`（Ctrl+Tab / Ctrl+Shift+Tab）
+- **电源菜单**：`powermenu` 脚本（由 `home/common/rofi.nix` 内的 `writeShellScriptBin` 生成）通过 `rofi -dmenu` 提供「锁屏 / 注销 / 重启 / 关机」。rofi 没有内置的 `powermenu` 模式，执行 `rofi -show powermenu` 会报 *Mode powermenu is not found*。其中「锁屏」调用 `desktop.lockCommand`（`modules/desktops/desktop.nix`，按 `desktop.shell` 派生：noctalia → `noctalia-shell ipc call lockScreen lock`，DMS → `dms ipc call lock lock`），即桌面 shell 自带锁屏，不安装 hyprlock / swaylock；该命令与 `Mod + Escape` / `Super + Escape` 绑定同源。启动器上新增的 `-p` / `-mesg` 只加在 `rofi -show drun` 那条命令里，电源菜单走 `-dmenu`，不受影响
 
 ### 自定义快捷键
 

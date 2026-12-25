@@ -249,7 +249,9 @@ in
         # 窗口 / 程序
         (kb "SUPER + Q" "hl.dsp.window.close()" null)
         (kb "SUPER + E" "hl.dsp.exec_cmd(\"nemo\")" null)
-        (kb "SUPER + SPACE" "hl.dsp.exec_cmd(\"rofi -show drun -replace -i\")" null)
+        # 启动器：-p / -mesg 参数用单引号包裹（Lua 字符串用双引号定界，两者不冲突）。
+        # 与 niri 的 niri.apps.launcher 默认值保持一致；窗口宽高与行数在主题里。
+        (kb "SUPER + SPACE" "hl.dsp.exec_cmd(\"rofi -show drun -replace -i -p '搜索' -mesg 'Enter 启动 · Esc 取消'\")" null)
         (kb "SUPER + RETURN" "hl.dsp.exec_cmd(\"foot\")" null)
 
         # 窗口移动（方向参数需全名 left/down/up/right）

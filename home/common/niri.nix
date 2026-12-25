@@ -63,7 +63,11 @@ in
       };
       launcher = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
-        default = "rofi -show drun -replace -i";
+        # -p / -mesg 的参数用单引号包裹：spawn-sh 走 sh -c，单引号在
+        # niri-config.nix 生成的 KDL 双引号字符串里合法，且中文参数不会被
+        # rofi 的 argv 解析拆开。窗口宽高与行数放在主题里（window.width /
+        # listview.lines），这里不重复，避免两处数值打架。
+        default = "rofi -show drun -replace -i -p '搜索' -mesg 'Enter 启动 · Esc 取消'";
         description = "启动器命令（Mod+Space）；null = 不生成该绑定";
       };
       browser = lib.mkOption {
