@@ -35,6 +35,9 @@
   niri.apps = {
     browser = "firefox";
     editor = "foot -e nvim";
+    # 启动器换成 anyrun（每个条目显示 应用名 + 下一行说明）；
+    # 改回 rofi 只需删掉本行或写成 "rofi"。
+    launcherBackend = "anyrun";
     # 不装图形文件管理器：Mod+E 不生成绑定（null 时 appBind 跳过该行），文件浏览用终端
     fileManager = null;
   };
