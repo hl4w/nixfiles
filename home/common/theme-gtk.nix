@@ -37,10 +37,12 @@
     gtk4.extraConfig = {
       gtk-application-prefer-dark-theme = 1;
     };
-    # HM 26.05+: gtk4.theme 不再默认镜像 gtk.theme，必须显式设置
-    gtk4.theme = {
-      name = "Adwaita-dark";
-      package = pkgs.gnome-themes-extra;
-    };
+    # gtk.gtk4.theme 刻意不设：
+    #   gnome-themes-extra 的 Adwaita-dark 只提供 gtk-3.0，没有 gtk-4.0/gtk.css，
+    #   一旦把 gtk4.theme 指向它，每个 GTK4 程序启动都会报
+    #   "Theme parser error: ... Failed to import .../gtk-4.0/gtk.css" 然后回落到
+    #   GTK4 内建的 Adwaita（prefer-dark 已在上面的 extraConfig 打开，仍是深色）。
+    #   既然回落的正是我们想要的结果，就不写这段无效的 import。
+    #   GTK3 应用的 Adwaita-dark 由上面的 gtk.theme 保持不变。
   };
 }

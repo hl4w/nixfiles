@@ -2,9 +2,13 @@
 // 由 home/common/anyrun.nix 声明式落盘到 ~/.config/anyrun/config.ron
 // 字段含义见上游 examples/config.ron；这里是「对齐 rofi 主题」的一套取值。
 Config(
-    // 水平居中；垂直也居中，与 rofi 默认的居中弹窗一致
+    // 水平居中；纵向把「条目的垂直中心」放到屏幕高度的 30% 处（中上位置，
+    // 而不是正中间）。RelativeNum::to_val 的语义是 frac × 屏幕高/宽，
+    // GTK4 layer-shell 再按窗口尺寸做居中修正，所以 0.3 在 1080p 下窗口顶边
+    // 约 70–100px（面板高约 400–500px），既不会贴顶栏，也不会溢出下缘；
+    // 即使某个版本不做居中修正，0.3 也只是"顶边在 30% 处"，同样成立。
     x: Fraction(0.5),
-    y: Fraction(0.5),
+    y: Fraction(0.3),
     // 与 rasi 的 window.width 一致（720px）
     width: Absolute(720),
     // 最小高度 1px：高度由条目数撑开，条目少时不会留一大块空白

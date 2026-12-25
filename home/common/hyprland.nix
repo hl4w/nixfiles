@@ -66,9 +66,12 @@ let
       "${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent";
 
   # 会话启动项（对应 niri 生成器里的 spawn-at-startup）：polkit 代理 + 输入法
+  # + anyrun 守护进程（仅当启动器后端是 anyrun：不跑 daemon 会退化为
+  # standalone 模式，剪贴板不可用且启动更慢）
   startupCmds =
     lib.optional (hyprCfg.polkitAgent != null) hyprCfg.polkitAgent
-    ++ lib.optional (imeArgs != null) (lib.concatStringsSep " " imeArgs);
+    ++ lib.optional (imeArgs != null) (lib.concatStringsSep " " imeArgs)
+    ++ lib.optional (hyprCfg.apps.launcherBackend == "anyrun") "anyrun daemon";
 
   # 启动回调体：Lua 模式下 settings 的每个键都会生成一次 hl.<name>(...) 调用，
   # 带 _args 的值生成多参数调用 —— 于是 settings.on 会渲染成

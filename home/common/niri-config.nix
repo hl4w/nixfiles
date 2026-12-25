@@ -65,6 +65,14 @@ let
 
   '';
 
+  # anyrun 守护进程：只在启动器后端是 anyrun 时拉起。
+  # 不跑 daemon 时 anyrun 会以 standalone 模式启动 —— 剪贴板功能不可用、
+  # 启动更慢（每次重新扫描 desktop 文件），并有告警。
+  anyrunDaemonBlock = lib.optionalString (apps.launcherBackend == "anyrun") ''
+    spawn-at-startup "anyrun" "daemon"
+
+  '';
+
   # KDL 的 spawn-at-startup 接收多个独立字符串参数（不是 shell 命令）：
   # 因此 imeArgs 是字符串列表，逐项加引号拼成 "fcitx5" "-d"
   # （用普通双引号字符串拼接，避免在缩进字符串里再嵌一层缩进字符串）
@@ -102,7 +110,7 @@ in
   // 这里不再 spawn-at-startup，避免同一进程两条启动路径。
   // polkit 认证代理必须显式启动，否则 GUI 提权操作会静默失败。
   // 输入法同理：niri 不跑 XDG autostart，fcitx5 只能靠这里拉起。
-  ${polkitBlock}${imeBlock}
+  ${polkitBlock}${imeBlock}${anyrunDaemonBlock}
   // ===== 输入 =====
   input {
     keyboard {
