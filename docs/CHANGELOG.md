@@ -13,6 +13,7 @@
 
 #### 文档
 - **`docs/shortcuts{,_en}.md`**：Niri 表与 Hyprland 表各补一行锁屏（`Mod + Escape` / `Super + Escape`，注明 `apps.lock` 可设 null 关闭、DMS 主机命令不同）；电源菜单说明由三项改四项，并注明命令来自 `desktop.lockCommand`、与快捷键同源、不依赖 hyprlock / swaylock
+- **`docs/{customize,faq,architecture,glossary}{,_en}.md` 补齐锁屏与鼠标跟随**：定制指南速查表新增两行并新增第 6 节，写明 `desktop.lockCommand` 是可覆盖选项（默认按 `desktop.shell` 派生，与 `Mod + Escape` / `Super + Escape` 及 rofi 电源菜单同源，不装 hyprlock / swaylock），以及 `niri.focusFollowsMouse` / `hyprland.followMouse` 默认关闭、在 `home/hosts/<host>.nix` 显式打开（范例 `home/hosts/demo.nix:49`；`install.sh` 生成的主机不写这两个选项）；FAQ 的 Hyprland / Niri 小节补一句指针；架构说明的系统模块表补 `desktop.lockCommand`，`rofi.nix` 电源菜单改为四项，两个 WM 模块说明补默认值，桌面配置模块示例补 `lockCommand` 与选项说明；术语表新增「锁屏」「锁屏命令」「鼠标跟随聚焦」三条
 
 ### 2026-12-24
 
