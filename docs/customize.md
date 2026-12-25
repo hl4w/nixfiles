@@ -12,6 +12,7 @@
 | [加系统服务](#3-跑一个后台服务) | `hosts/<host>/configuration.nix`，或 `modules/services/` |
 | 换窗口管理器 / 桌面 Shell | `desktop.windowManager` / `desktop.shell`（主机 `configuration.nix`） |
 | [换锁屏命令 / 关掉锁屏键](#6-改桌面行为) | `desktop.lockCommand`（主机 `configuration.nix`）；`niri.apps.lock` / `hyprland.apps.lock` 设 `null` |
+| [换启动器 / 关掉 anyrun 说明行](#6-改桌面行为) | `launcherBackend = "rofi" / "anyrun"`（默认 anyrun）；说明行改 `home/common/anyrun/applications.ron` 的 `hide_description` |
 | [打开鼠标跟随（悬停聚焦）](#6-改桌面行为) | `niri.focusFollowsMouse = true` / `hyprland.followMouse = 1`（`home/hosts/<host>.nix`，默认关） |
 | [换默认编辑器](#4-换默认编辑器) | `home/common/` 的 `editor.nix`、`git.nix`、`shell.nix` |
 | [只给一台主机加](#5-只给某台主机加东西) | `hosts/<host>/configuration.nix` + `home/hosts/<host>.nix` |
@@ -108,6 +109,15 @@ Docker 默认关（`modules/services/virtualisation.nix:8` 的 `mkDefault false`
 ## 6. 改桌面行为
 
 **锁屏命令**：系统选项 `desktop.lockCommand`（`modules/desktops/desktop.nix:39-65`）默认按 `desktop.shell` 派生——noctalia → `noctalia-shell ipc call lockScreen lock`，DMS → `dms ipc call lock lock`。`niri.apps.lock` / `hyprland.apps.lock`（默认取该选项）与 rofi 电源菜单的「锁屏」项共用这一条命令，换 Shell 时只有这一处来源；仓库不安装 hyprlock / swaylock。要换命令就在 `hosts/<host>/configuration.nix` 覆盖 `desktop.lockCommand`；不想要锁屏键则在该主机的 `home/hosts/<host>.nix` 写 `niri.apps.lock = null;`（Hyprland 写 `hyprland.apps.lock = null;`），绑定不生成，电源菜单里的锁屏项仍在。
+
+**启动器后端**：`niri.apps.launcherBackend`（`home/common/niri.nix:64`）/ `hyprland.apps.launcherBackend`（`home/common/hyprland.nix:103`），enum `rofi` / `anyrun`，**默认 `anyrun`**。这两项只决定启动器命令的默认值——显式写 `niri.apps.launcher` / `hyprland.apps.launcher` 时以那个命令为准。在 `home/hosts/<host>.nix` 里写：
+
+```nix
+niri.apps.launcherBackend = "rofi";   # 回退到 rofi 启动器；电源菜单始终走 rofi -dmenu，不受影响
+# hyprland.apps.launcherBackend = "rofi";
+```
+
+anyrun 自身的两个旋钮在它的配置里：**说明行**看 `home/common/anyrun/applications.ron` 的 `hide_description`（`false` = 应用名下面显示一行说明，`true` = 只显示应用名）；**弹出位置**看 `home/common/anyrun/config.ron` 的 `y`（默认 `Fraction(0.3)`，即屏幕高度 30% 处；`Fraction(0.5)` 是正中）。
 
 **鼠标跟随聚焦**：`niri.focusFollowsMouse`（`home/common/niri.nix:139-152`，默认 `false`）与 `hyprland.followMouse`（`home/common/hyprland.nix:126-144`，默认 `0` = 关闭）默认都不跟随；`install.sh` 生成的主机配置不写任何 `niri.*` / `hyprland.*` 选项，所以默认行为是「点击才聚焦」。要打开就在该主机的 `home/hosts/<host>.nix` 里写：
 

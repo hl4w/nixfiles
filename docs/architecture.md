@@ -71,7 +71,9 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   │   ├── niri.nix      # Niri 配置（KDL 格式，含配色；Home Manager 无 niri 模块，用 xdg.configFile）
 │   │   ├── wm.nix        # ⭐ WM 的 HM 入口：按 osConfig.desktop.windowManager 派生 niri+theme-niri / hyprland+theme-hyprland 的 import（不再由 install.sh 分支写死）
 │   │   ├── fastfetch.nix # fastfetch 配置（JSONC，首次登录终端展示系统信息）
-│   │   ├── rofi.nix      # Rofi 启动器（config.rasi 声明式安装 + powermenu 电源菜单脚本）
+│   │   ├── rofi.nix      # Rofi 启动器（config.rasi 声明式安装 + powermenu 电源菜单脚本；现为回退后端）
+│   │   ├── anyrun.nix    # anyrun 启动器（默认后端：装 pkgs.anyrun + 落配置 + 插件软链）
+│   │   ├── anyrun/       # anyrun 配置（config.ron / style.css / applications.ron）
 │   │   ├── theme-gtk.nix   # 用户级主题（GTK/图标，无条件导入）
 │   │   ├── theme-hyprland.nix  # Hyprland 窗口配色（嵌套表写入 settings.config；由 wm.nix 按 WM 派生导入）
 │   │   ├── theme-niri.nix    # Niri 窗口配色（xdg.configFile KDL 追加；由 wm.nix 按 WM 派生导入）
@@ -164,11 +166,12 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 
 | 模块 | 描述 |
 |------|------|
-| `default.nix` | **全量入口** —— import shell/fastfetch/rofi/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia（正式主机使用，~4.5GB closure）。**不含** WM、apps、theme-gtk —— 这三者由主机自行 import |
-| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/cli/git（Demo 主机使用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会依据系统层的 `devTools` / `wallpaperColor` 开关进一步裁剪） |
+| `default.nix` | **全量入口** —— import shell/fastfetch/rofi/anyrun/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia（正式主机使用，~4.5GB closure）。**不含** WM、apps、theme-gtk —— 这三者由主机自行 import |
+| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/anyrun/cli/git（Demo 主机使用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会依据系统层的 `devTools` / `wallpaperColor` 开关进一步裁剪） |
 | `shell.nix` | Bash + Zsh + Starship 提示符（支持 pywal 动态配色；zsh 首次登录终端展示 fastfetch） |
 | `fastfetch.nix` | fastfetch 配置（`xdg.configFile."fastfetch/config.jsonc"`，NixOS logo + OS/内核/窗口管理器/CPU/GPU/内存/磁盘等模块） |
-| `rofi.nix` | Rofi 启动器（`xdg.configFile."rofi/config.rasi"` 引用 `home/common/rofi/config.rasi`；`powermenu` 脚本用 `rofi -dmenu` 提供锁屏/注销/重启/关机，锁屏项调用 `desktop.lockCommand`；activation 兜底生成 `~/.cache/current_wallpaper.rasi`） |
+| `rofi.nix` | Rofi 启动器（`xdg.configFile."rofi/config.rasi"` 引用 `home/common/rofi/config.rasi`；`powermenu` 脚本用 `rofi -dmenu` 提供锁屏/注销/重启/关机，锁屏项调用 `desktop.lockCommand`；activation 兜底生成 `~/.cache/current_wallpaper.rasi`）。启动器后端默认是 anyrun，本模块同时作为回退（`launcherBackend = "rofi"`）与电源菜单的实现 |
+| `anyrun.nix` | anyrun 启动器（**默认启动器后端**）：装 `pkgs.anyrun`，用 `xdg.configFile` 落三份配置 —— `anyrun/config.ron`（尺寸/层级/插件/键位）、`anyrun/style.css`（GTK4 CSS，配色对齐 rofi 主题）、`anyrun/applications.ron`（`hide_description: false` 打开「名称 + 下一行说明」）；并把 `plugins/libapplications.so` 软链到 `${pkgs.anyrun}/lib/libapplications.so`（路径由 pkgs 派生，非硬编码） |
 | `foot.nix` | foot 终端（HM `programs.foot.settings` → `~/.config/foot/foot.ini`；`enable` 同时装包，主机不要再自己列 foot）。字体 `JetBrainsMono Nerd Font:size=14`、`pad=8x8`、beam 无闪烁光标、Catppuccin-ish 深色调色板，选中色/光标色取自 `desktop.accentHex`。**不接 pywal**（pywal 从未写过 foot.ini；要跟壁纸变色应改用 include 叠加） |
 | `editor.nix` | Neovim（treesitter 解析器由 `nvim-treesitter.withPlugins` 随包安装；LSP 用 `vim.lsp.config` / `vim.lsp.enable` 新 API 配置 nil_ls、clangd、gopls、pyright、rust_analyzer）、Emacs |
 | `cli.nix` | CLI 工具集，按系统层开关分三档：基础（eza、bat、fd、rg、fzf、fastfetch、btop、zoxide、starship）；`devTools.enable` 追加 yazi（zoxide 集成）、dust、duf、tokei、hyperfine、procs、`home-manager` 命令行；`desktop.wallpaperColor.enable` 追加 imagemagick |
