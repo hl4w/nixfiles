@@ -28,7 +28,9 @@
  *        「拉丁字体 + 中文回落字体」行盒高度不同带来的基线抖动；
  *      - listview 打开滚动条并让左右视觉边距都等于 18px（+2px 边框 = 20px）；
  *      - 模式标签（mode-switcher）隐藏，标题统一由 cmdline 的 `-p "搜索"` 提供，
- *        避免左上 prompt 与左下 tab 都显示 APPS。
+ *        避免左上 prompt 与左下 tab 都显示 APPS；
+ *      - 单栏化：mainbox 由 horizontal 改 vertical，删掉 imagebox / dummy，
+ *        列表独占宽度；drun 条目改为「名称 + 同行浅色小字说明」。
  */
 
 @import "~/.cache/current_wallpaper.rasi"
@@ -48,7 +50,24 @@ configuration {
     icon-theme:          "Papirus-Dark";
     display-drun:        "APPS";
     display-run:         "RUN";
-    drun-display-format: "{name}";
+    /* 条目文案：名称 + 同一行内的浅色小字说明（{comment} = .desktop 的 Comment 字段，
+       随 locale 本地化）。
+       - Pango markup 在 drun-display-format 里是官方支持的（rofi.1 该段写明
+         "Pango markup can be used to formatting the output"，上游默认值本身就用
+         了 <span size='small'>）；
+       - size='small' 是相对当前字号的缩小（约 0.83×），foreground 取与 placeholder
+         相同的 @subtext 值 #a6adc8（压在 @overlay 0.88 上 ≥5:1）；
+       - comment 为空时这里什么都不画（刻意不加括号，避免出现 "()" 残留）；
+       - 只想要单栏、不要说明：注释掉本行，启用再下一行。 */
+    drun-display-format: "{name}  <span size='small' foreground='#a6adc8'>{comment}</span>";
+    /* drun-display-format: "{name}"; */
+    /* {comment} 能不能用受 drun-match-fields 限制（rofi.1："Only fields enabled in
+       -drun-match-fields can be used in the format string"），而该选项默认值不含
+       comment（drun.c 里 comment 的 enabled_match/enabled_display 初值都是 FALSE）。
+       这里保留默认五项再追加 comment，所以搜索行为只多出"说明文本也参与匹配"这一点：
+       把一个应用 Comment 里的词打进去也会命中它。不想要这个副作用就删掉末尾的
+       ,comment，同时注释掉上面的格式串。 */
+    drun-match-fields:   "name,generic,exec,categories,keywords,comment";
     hover-select:        true;
     me-select-entry:     "";
     me-accept-entry:     "MousePrimary";
@@ -80,8 +99,8 @@ configuration {
 /* Window                     */
 /* -------------------------- */
 window {
-    /* 720px：左栏内容（搜索卡片）在 358px 栏宽下仍有约 240px 余量，
-       与 6 行列表搭配后窗口比例不再被右列单方面拉高。 */
+    /* 720px：单栏下列表独占整宽，条目文本可用宽度约 600px（约 37 个汉字），
+       「名称 + 说明」不会互相挤；高度见 listview 注释的预算（≈528px）。 */
     width:            720px;
     border:           2px;
     border-color:     @accent;
@@ -106,41 +125,32 @@ window {
 /* -------------------------- */
 mainbox {
     enabled:          true;
-    orientation:      horizontal;
-    spacing:          0px;
+    /* 单栏（2026-12-25 结构重排）：上下堆叠「搜索框 → 提示行 → 列表」。
+       原来的横向双栏是 imagebox(侧栏) + listbox(列表) 并排，左栏内容只有一张
+       搜索卡片，右侧永远有一段没有内容的空白，故改为单栏；宽度改由列表独占。 */
+    orientation:      vertical;
+    spacing:          12px;
+    padding:          18px;
     margin:           0px;
     border-radius:    10px;
     background-color: @overlay;
-    children:         [ "imagebox", "listbox" ];
-}
-
-/* -------------------------- */
-/* Imagebox (左侧栏)          */
-/* -------------------------- */
-imagebox {
-    padding:          18px;
-    background-color: transparent;
-    orientation:      vertical;
-    /* mode-switcher 仍在 children 里但已 enabled: false（见下），rofi 会跳过它；
-       保留占位是为了将来一行改回 true 就能恢复标签栏。 */
-    children:         [ "inputbar", "dummy", "mode-switcher" ];
+    /* mode-switcher 仍列在最后但 enabled: false（rofi 跳过禁用 widget），
+       改回 true 即可恢复标签栏 */
+    children:         [ "inputbar", "listbox", "mode-switcher" ];
 }
 
 /* -------------------------- */
 /* Listbox                    */
 /* -------------------------- */
+/* 保留 listbox 而不是连它一起删掉：rofi 按 widget 名字定位容器来挂载 listview，
+   把 listbox 从主题树里摘掉不是纯样式变更（有找不到容器的风险）。它本身无
+   padding、无背景，留在 mainbox 里视觉上与"删掉"等价。
+   spacing 20 → 8：单栏下 message 紧贴在列表上方，20px 会把它推得太远。 */
 listbox {
-    spacing:          20px;
+    spacing:          8px;
     background-color: transparent;
     orientation:      vertical;
     children:         [ "message", "listview" ];
-}
-
-/* -------------------------- */
-/* Dummy (占位撑开高度)       */
-/* -------------------------- */
-dummy {
-    background-color: transparent;
 }
 
 /* -------------------------- */
@@ -209,9 +219,10 @@ button selected {
 listview {
     enabled:          true;
     columns:          1;
-    /* 6 行：行距 62px（icon 32 + element padding 20 + margin 10）→ 内容 372px，
-       比原来的 8 行少 124px，面板高度这才与左栏内容相称；同时 8 个应用条目
-       会真实溢出，滚动条才有出现的条件。 */
+    /* 6 行：行距 62px（icon 32 + element padding 20 + margin 10）→ 内容 372px。
+       面板高度预算（单栏）：border 4 + mainbox padding 36 + inputbar 54
+       + mainbox spacing 12 + message 22 + listbox spacing 8 + listview 392 ≈ 528px；
+       6 行时 8 个应用条目会真实溢出，滚动条才有出现的条件。 */
     lines:            6;
     cycle:            true;
     dynamic:          true;
@@ -222,9 +233,10 @@ listview {
     fixed-height:     true;
     fixed-columns:    true;
     spacing:          0px;
-    /* 左右视觉边距各 18px（+window 2px 边框 = 20px，与左侧 imagebox padding 18 对齐）：
+    /* 左右视觉边距各 18px（+ mainbox padding 18 = 距面板边缘 36px）：
        左 13(padding) + 5(element margin) = 18；
-       右 7(padding) + 6(scrollbar) + 5(element margin) = 18。 */
+       右 7(padding) + 6(scrollbar) + 5(element margin) = 18。
+       单栏后这组数值不变，仍然与 mainbox 的 padding 18 对齐。 */
     padding:          10px 7px 10px 13px;
     margin:           0px;
     background-color: transparent;
@@ -298,7 +310,8 @@ element-text selected.active {
 /* message 只在 rofi -mesg 或 mode 报错时才有内容；启动器用 -mesg 传
    「Enter 启动 · Esc 取消」，所以这里必须给 text-color（否则回落默认主题的
    深色，压在暗遮罩上等于看不见）。padding-left 28 = listview 13 + element
-   margin 5 + element padding 10，与图标/文字列左缘对齐。 */
+   margin 5 + element padding 10，与图标/文字列左缘对齐 —— 这不是双栏遗留的
+   缩进：message 与 listview 仍是 listbox 的兄弟，28 在单栏下依然成立。 */
 message {
     background-color: transparent;
     border:           0px;
