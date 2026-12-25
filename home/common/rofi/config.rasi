@@ -121,18 +121,9 @@ imagebox {
     padding:          18px;
     background-color: transparent;
     orientation:      vertical;
-    /* 收窄左栏（P2 结构重排）：不再参与横向空间分配。原先 imagebox 与 listbox
-       都默认可扩张，横向空间被各分一半（720px 窗口下各 358px），左侧卡片右侧
-       因此有约 180px 死区。改成 expand: false 后左栏宽度由内容自然宽度决定
-       （约 212px），余下的 504px 全部给右侧列表。
-       侧效应：自然宽度由 entry 的文本/placeholder 宽度决定，输入很长的查询时
-       左栏会略微变宽（右列同步位移）。要回到等分只需删掉这一行。 */
-    expand:           false;
-    /* 去掉 dummy：它唯一的用途就是把 mode-switcher 压到左栏底部；标签栏隐藏后
-       左栏只剩 inputbar，"顶部一排 + 底部一排 + 中间整块空"退化为顶部一张卡片。
-       mode-switcher 仍留在 children 里但 enabled: false（rofi 跳过禁用 widget），
-       改回 true 即可恢复标签栏；届时两者会紧贴堆叠，在这里补 spacing: 12px 即可。 */
-    children:         [ "inputbar", "mode-switcher" ];
+    /* mode-switcher 仍在 children 里但已 enabled: false（见下），rofi 会跳过它；
+       保留占位是为了将来一行改回 true 就能恢复标签栏。 */
+    children:         [ "inputbar", "dummy", "mode-switcher" ];
 }
 
 /* -------------------------- */
@@ -142,9 +133,14 @@ listbox {
     spacing:          20px;
     background-color: transparent;
     orientation:      vertical;
-    /* 明确吃掉左栏让出的宽度：不写则依赖 rofi 内建的默认 expand 值 */
-    expand:           true;
     children:         [ "message", "listview" ];
+}
+
+/* -------------------------- */
+/* Dummy (占位撑开高度)       */
+/* -------------------------- */
+dummy {
+    background-color: transparent;
 }
 
 /* -------------------------- */
