@@ -39,6 +39,9 @@
 | polkit 代理 | polkit agent | `-P/--polkit-agent`、`kde`、`hyprland` | 权限提权代理 | polkit 代理程序、polkit-agent |
 | 输入法 | input method | `fcitx5`、`wowtype` | Fcitx5 + WowType 组合 | 输入法框架（泛指整体时）、IME |
 | 配色 / 主题 | color scheme / theme | `adwaita-dark` | 「主题」指整体风格，「配色」指颜色方案 | 皮肤、颜色主题（混用） |
+| 锁屏 | lock screen | `desktop.lockCommand` | 由桌面 Shell 自带的锁屏接管（通过 IPC 触发），不安装 hyprlock / swaylock | 屏保、锁屏界面（指动作时） |
+| 锁屏命令 | lock command | `desktop.lockCommand`、`niri.apps.lock`、`hyprland.apps.lock` | 锁屏快捷键与 rofi 电源菜单共用的命令，默认按 `desktop.shell` 派生 | 锁屏脚本、hyprlock |
+| 鼠标跟随聚焦 | focus follows mouse | `niri.focusFollowsMouse`、`hyprland.followMouse` | 鼠标悬停即聚焦；默认关闭，需主机显式打开 | 焦点跟随、悬停焦点 |
 
 ## 运维与安装
 

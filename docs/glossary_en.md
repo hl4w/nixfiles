@@ -39,6 +39,9 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 | polkit agent | `-P/--polkit-agent`, `kde`, `hyprland` | Privilege escalation agent | polkit-agent, polkit helper |
 | input method | `fcitx5`, `wowtype` | Fcitx5 + WowType combination | IME, input framework |
 | color scheme / theme | `adwaita-dark` | "theme" is the overall style, "color scheme" is the palette | skin, color theme |
+| lock screen | `desktop.lockCommand` | Handled by the desktop shell's built-in lock (triggered over IPC); no hyprlock / swaylock is installed | screensaver, lock screen UI (when meaning the action) |
+| lock command | `desktop.lockCommand`, `niri.apps.lock`, `hyprland.apps.lock` | The command shared by the lock shortcut and the rofi power menu, derived from `desktop.shell` by default | lock script, hyprlock |
+| focus follows mouse | `niri.focusFollowsMouse`, `hyprland.followMouse` | Hovering focuses a window; off by default and must be enabled per host | hover focus, focus following |
 
 ## Installation and maintenance
 
