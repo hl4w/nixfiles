@@ -82,7 +82,7 @@ let
   '';
 
   # 窗口圆角：window-rule 的 geometry-corner-radius（niri 自 0.1.6 起支持，
-  # flake 锁定的 26.04 自然包含）。语义按官方文档：
+  # flake 锁定的 niri 26.04 自然包含）。语义按官方文档：
   #   geometry-corner-radius 单独用时只让 border / focus-ring 跟着做圆角，
   #   要连窗口内容一起圆角必须同时 clip-to-geometry true。
   # 不带 match 的 window-rule 匹配所有窗口；cornerRadius 为 0 时整条规则不生成（直角）。
@@ -166,7 +166,7 @@ in
   // 全窗口生效的 window-rule（详见文件头 cornerRadius 参数）
   ${cornerBlock}
   // ===== 窗口背景模糊 =====
-  // niri 26.04 起支持 background-effect（flake 锁定的 nixpkgs 即 26.04）。
+  // niri 26.04 起支持 background-effect（flake 锁定的 nixpkgs 26.05 内的版本即 26.04）。
   // 不写 match = 所有窗口生效；模糊范围是窗口几何区域背后，
   // 跟随上面 window-rule 的 geometry-corner-radius（12px 圆角）。
   // xray 保持默认（开）：只采样壁纸并复用缓存，几乎不增加 GPU 开销；

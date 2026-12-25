@@ -141,7 +141,7 @@ in
       description = ''
         窗口圆角半径（px），生成
         window-rule { geometry-corner-radius …; clip-to-geometry true; }。
-        geometry-corner-radius 自 niri 0.1.6 起支持（当前锁定 26.04）。
+        geometry-corner-radius 自 niri 0.1.6 起支持（当前 niri 锁定 26.04）。
         0 = 直角（整条规则不生成）。
       '';
     };

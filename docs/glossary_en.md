@@ -64,4 +64,7 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 - Chinese documents use full-width punctuation; English documents use half-width punctuation with a single space between sentences.
 - Keep paired ordering consistent: **DMS Shell / Noctalia Shell**, **Hyprland / Niri**, **GTK / Qt**.
 - Always write version numbers as a lowercase `v` plus three segments (placeholder form `vX.Y.Z`).
+- The repository version is bound to the NixOS release generation: `v0.1.NN` ⇔ NixOS `26.NN`. The second segment *is* the pinned generation, not a repo patch counter (`26.05` is written `v0.1.5`, without a leading zero). The current `v0.1.5` ⇔ `nixos-26.05`; the next generation is `v0.1.11` ⇔ 26.11. The number stays frozen within a generation, and changes are logged by date.
+- Gaps in the sequence have exactly one explanation: NixOS ships on a May / November cadence, so neither 26.04 nor 26.10 is a release generation — which is why `v0.1.4` and `v0.1.10` are absent. `v0.1.1`–`v0.1.3` are tags created before this rule existed and map to no NixOS generation.
+- The single source of truth for this rule is the header comment in [flake.nix](../flake.nix); document headers reference it and do not restate it.
 - Use "desktop suite" for the component bundle this repository provides; keep "desktop environment" for the desktop session or environment itself.
