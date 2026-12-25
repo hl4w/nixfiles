@@ -102,11 +102,12 @@ in
     apps = {
       launcherBackend = lib.mkOption {
         type = lib.types.enum [ "rofi" "anyrun" ];
-        default = "rofi";
+        default = "anyrun";
         description = ''
-          启动器后端（SUPER+SPACE）："rofi"（默认）或 "anyrun"。
+          启动器后端（SUPER+SPACE）："anyrun"（默认，条目带一行说明）或 "rofi"。
           anyrun 的包与配置在 home/common/anyrun.nix，rofi 的主题在
-          home/common/rofi/config.rasi —— 两者都不删，便于回退。
+          home/common/rofi/config.rasi —— 两者都不删，想回退只需把本项设为
+          "rofi"。
         '';
       };
       browser = lib.mkOption {

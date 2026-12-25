@@ -11,7 +11,7 @@
 #                            输入法走系统层 pinyin 档，不需要用户级 profile)
 #
 # 保留 (Niri + Noctalia 桌面基本可用所需):
-#   shell.nix / fastfetch.nix / rofi.nix / cli.nix / git.nix
+#   shell.nix / fastfetch.nix / rofi.nix / anyrun.nix / cli.nix / git.nix
 #   foot.nix (foot 终端 + programs.foot.settings，配色取自 desktop.accentHex)
 #   cli.nix / shell.nix 会按系统层开关裁剪，demo 上 devTools 与取色链路都是关的
 
@@ -22,6 +22,7 @@
     ./shell.nix
     ./fastfetch.nix
     ./rofi.nix
+    ./anyrun.nix           # 启动器默认是 anyrun（niri.apps.launcherBackend），精简版也必须装
     ./cli.nix
     ./git.nix
     ./foot.nix             # foot 终端配置（含 foot 包本身；配色取自 desktop.accentHex）

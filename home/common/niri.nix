@@ -63,12 +63,15 @@ in
       };
       launcherBackend = lib.mkOption {
         type = lib.types.enum [ "rofi" "anyrun" ];
-        default = "rofi";
+        default = "anyrun";
         description = ''
-          启动器后端（Mod+Space）："rofi"（默认）或 "anyrun"。
+          启动器后端（Mod+Space）："anyrun"（默认，条目带一行说明）或 "rofi"。
           只影响 niri.apps.launcher 的默认值；显式设置 niri.apps.launcher
           时以 launcher 为准。anyrun 的包与配置在 home/common/anyrun.nix，
-          rofi 的主题在 home/common/rofi/config.rasi —— 两者都不删，便于回退。
+          rofi 的主题在 home/common/rofi/config.rasi —— 两者都不删，
+          想回退只需把本项设为 "rofi"（或显式写 launcher 命令）。
+          注意：走 home/common/lite.nix 的精简主机也 import 了 anyrun.nix，
+          否则会出现「后端是 anyrun 但 PATH 里没有 anyrun」的静默失败。
         '';
       };
       launcher = lib.mkOption {
