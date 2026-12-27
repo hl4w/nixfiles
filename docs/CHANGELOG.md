@@ -9,6 +9,11 @@
 ## [v0.1.5] - 2026-12-24
 > 锁定 `nixos-26.05` 的版本节点：`v0.1.5` ⇔ NixOS 26.05（规则见[术语表](glossary.md)）。该版本号在 26.05 代内冻结，以下日期小节按提交日期记录整代内的全部改动。
 
+### 2026-12-27
+
+#### 变更
+- **fastfetch 徽标改为字符画、缩小并拆出终端专用透明版**（`home/common/fastfetch.nix`、`.gite/assets/logo-term.svg`）：`logo.type` 由 `sixel` 改为 `chafa`，`width` / `height` 由 26 × 13 降到 18 × 8 字符格（面积约 −57%；18:8 是按 JetBrains Mono 11pt 下的真实格比 0.6em : 1.32em ≈ 1 : 2.2 换算出的方形，旧注释里「格高 ≈ 宽 × 2」其实会让图形纵向拉长约 10%），构建期 `rsvg-convert -w 768` 同步降到 `-w 512`（18 列字符画实际只覆盖约 160 × 160 像素，512 仍留 3 倍降采样余量）。根因是 sixel 路线由 ImageMagick 编码，其 SIXEL writer 不支持透明、会把透明像素**填成黑色**（fastfetch issue #656 维护者原话），所以源图自带的深色底块无论怎么改都躲不掉；chafa 走「半块字符 + 真彩前景/背景色」，透明像素不产生字符，背景直接露出 foot 自己的半透明底（`colors.alpha 0.92` + niri 窗口模糊 + pywal 动态配色），且输出是文本，天然随字号与 `niri.outputScale` 缩放、无需再手算字符格像素。chafa 可用性按 nixpkgs 26.05 的 fastfetch 2.63.1 核实：`imageSupport` 默认 `true` → cmake `ENABLE_CHAFA=ON`、`buildInputs` 含 `chafa`、wrapper 把 chafa 的 lib 加进 `LD_LIBRARY_PATH`；`logo.chafa.{fgOnly,symbols,canvasMode,colorSpace,ditherMode}` 是合法 JSON 键（未知键直接报 `Unknown logo key`），默认 `symbols = "block+border+space-wide-inverted"`、`fgOnly = false` 正是需要的方块字符画，故未额外覆盖；绘制入口用 `CHAFA_PIXEL_RGBA8_UNASSOCIATED`，alpha 参与渲染。同时把徽标拆成两份：`logo.svg` 维持原样（`#2C2A3A → #22202F` 径向渐变填充圆）继续给 README 用 —— 浅色页面上需要深色圆底托住 `#A5C9DA` / `#7FB7DF` 的浅蓝笔画；新增 `logo-term.svg` 只保留描边圆与同一组 9 个星形 `path`（`path` 行与 `logo.svg` 完全一致，已逐行核对），`logoSrc` 指过去，终端里因此不再出现深色圆盘。副作用：信息列起点由第 26 列左移到第 18 列（`width` 决定），觉得贴太近可调 `padding.right`
+
 ### 2026-12-25
 
 #### 变更
