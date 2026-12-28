@@ -158,7 +158,7 @@ Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `i
 | [Compatibility](docs/hardware-compatibility.md) | Hardware compatibility table |
 | [FAQ](docs/faq.md) | FAQ & troubleshooting |
 | [Glossary](docs/glossary.md) | Canonical terminology vs. discouraged wording |
-| [Changelog](docs/CHANGELOG_EN.md) | Changelog |
+| [Changelog](docs/CHANGELOG.md) | Changelog |
 
 ## Contributing
 

@@ -115,8 +115,8 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   ├── demo.md                 # Demo install guide (English)
 │   ├── architecture_cn.md      # Architecture documentation
 │   ├── architecture.md         # Architecture documentation (English)
-│   ├── CHANGELOG.md            # Change log
-│   ├── CHANGELOG_EN.md         # Change log (English)
+│   ├── CHANGELOG_cn.md         # Change log
+│   ├── CHANGELOG.md            # Change log (English)
 │   ├── faq_cn.md               # FAQ
 │   ├── faq.md                  # FAQ (English)
 │   ├── glossary_cn.md          # Glossary
@@ -132,7 +132,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 └── LICENSE               # License
 ```
 
-> Naming: every paired page - the nine docs under `docs/` and the root README - uses the bare name for English and `_cn` for Chinese (`README.md`, `faq.md` / `README_cn.md`, `faq_cn.md`). English takes the bare name because the forge always renders `README.md` as the landing page. The one exception is the change log: `CHANGELOG.md` (Chinese) and `CHANGELOG_EN.md` (English) keep the uppercase `_EN` suffix, since it is an append-only history file that never serves as a landing page.
+> Naming: every paired page in the repository - the root README, the nine docs under `docs/` and the change log - uses the bare name for English and `_cn` for Chinese (`README.md` / `README_cn.md`, `faq.md` / `faq_cn.md`, `CHANGELOG.md` / `CHANGELOG_cn.md`). English takes the bare name because the forge always renders `README.md` as the landing page.
 
 ## Module Structure
 
@@ -201,8 +201,8 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `architecture.md` | Architecture documentation (English) |
 | `customize_cn.md` | Customization guide (add packages / services / change the default editor / per-host overrides) |
 | `customize.md` | Customization guide (English) |
-| `CHANGELOG.md` | Change log |
-| `CHANGELOG_EN.md` | Change log (English) |
+| `CHANGELOG_cn.md` | Change log |
+| `CHANGELOG.md` | Change log (English) |
 | `faq_cn.md` | FAQ |
 | `faq.md` | FAQ (English) |
 | `glossary_cn.md` | Glossary (terminology and writing conventions) |

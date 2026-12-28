@@ -115,8 +115,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   ├── demo.md                 # Demo 安装指南（英文）
 │   ├── architecture_cn.md      # 架构说明
 │   ├── architecture.md         # 架构说明（英文）
-│   ├── CHANGELOG.md            # 变更日志
-│   ├── CHANGELOG_EN.md         # 变更日志（英文）
+│   ├── CHANGELOG_cn.md         # 变更日志
+│   ├── CHANGELOG.md            # 变更日志（英文）
 │   ├── faq_cn.md               # 常见问题
 │   ├── faq.md                  # 常见问题（英文）
 │   ├── glossary_cn.md          # 术语对照表
@@ -132,7 +132,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 └── LICENSE               # 许可证
 ```
 
-> 命名规则：`docs/` 下 9 对文档与根目录 README 一致 —— 裸名为英文、`_cn` 为中文（`README.md`、`faq.md` / `README_cn.md`、`faq_cn.md`）。英文占裸名是因为托管端首页固定渲染 `README.md`。唯一例外是变更日志：`CHANGELOG.md`（中文）与 `CHANGELOG_EN.md`（英文）保留大写 `_EN` 后缀 —— 它是只追加的历史文件，也不会成为首页。
+> 命名规则：全库成对文件统一为「裸名 = 英文、`_cn` = 中文」—— 根目录 README、`docs/` 下 9 对文档、变更日志一致（`README.md` / `README_cn.md`、`faq.md` / `faq_cn.md`、`CHANGELOG.md` / `CHANGELOG_cn.md`）。英文占裸名是因为托管端首页固定渲染 `README.md`。
 
 ## 模块结构
 
@@ -201,8 +201,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 | `architecture.md` | 架构说明（英文） |
 | `customize_cn.md` | 定制指南（加软件 / 服务 / 换默认编辑器 / 单机覆盖） |
 | `customize.md` | 定制指南（英文） |
-| `CHANGELOG.md` | 变更日志 |
-| `CHANGELOG_EN.md` | 变更日志（英文） |
+| `CHANGELOG_cn.md` | 变更日志 |
+| `CHANGELOG.md` | 变更日志（英文） |
 | `faq_cn.md` | 常见问题 |
 | `faq.md` | 常见问题（英文） |
 | `glossary_cn.md` | 术语对照表（中英对照与书写规范） |

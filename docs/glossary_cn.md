@@ -2,9 +2,9 @@
 
 本文档定义 HL4W 项目文档使用的规范术语。所有中文文档（`README_cn.md`、`docs/*_cn.md`）应遵循本表，英文文档（`README.md`、`docs/*.md`）使用对应的「英文规范术语」列。
 
-> 变更日志（`docs/CHANGELOG.md`、`docs/CHANGELOG_EN.md`）记录历史事实，保留当时表述，不做术语回改。
+> 变更日志（`docs/CHANGELOG_cn.md`、`docs/CHANGELOG.md`）记录历史事实，保留当时表述，不做术语回改。
 >
-> 命名规则：`docs/` 下 9 对文档与根目录 README 一致 —— 裸名为英文、`_cn` 为中文（托管端首页固定渲染 `README.md`，故英文占裸名）。唯一例外是变更日志：`CHANGELOG.md`（中文）与 `CHANGELOG_EN.md`（英文）保留大写 `_EN` 后缀。
+> 命名规则：全库成对文件统一为「裸名 = 英文、`_cn` = 中文」—— 根目录 README、`docs/` 下 9 对文档、变更日志一致（托管端首页固定渲染 `README.md`，故英文占裸名）。
 
 ## 产品与版本
 

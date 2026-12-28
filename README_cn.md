@@ -158,7 +158,7 @@ sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER
 | [硬件兼容性](docs/hardware-compatibility_cn.md) / [Compatibility](docs/hardware-compatibility.md) | 硬件兼容性表 |
 | [FAQ](docs/faq_cn.md) / [FAQ](docs/faq.md) | 常见问题与故障排除 |
 | [术语表](docs/glossary_cn.md) / [Glossary](docs/glossary.md) | 规范术语与避免写法对照 |
-| [变更日志](docs/CHANGELOG.md) / [Changelog](docs/CHANGELOG_EN.md) | 变更日志 |
+| [变更日志](docs/CHANGELOG_cn.md) / [Changelog](docs/CHANGELOG.md) | 变更日志 |
 
 ## 参与贡献
 

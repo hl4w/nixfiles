@@ -277,4 +277,4 @@ pgrep -a fcitx5
 | 确认显卡 / 无线网卡是否被支持 | [硬件兼容性](hardware-compatibility_cn.md) |
 | 理解模块边界与调用拓扑 | [架构说明](architecture_cn.md) |
 | 从旧机器搬 dotfiles | [迁移指南](migration_cn.md) |
-| 看历史变更 | [变更日志](CHANGELOG.md) |
+| 看历史变更 | [变更日志](CHANGELOG_cn.md) |

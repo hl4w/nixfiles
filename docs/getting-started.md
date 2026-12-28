@@ -278,4 +278,4 @@ pgrep -a fcitx5
 | Check whether your GPU / Wi-Fi card is supported | [Hardware compatibility](hardware-compatibility.md) |
 | Understand module boundaries and call topology | [Architecture](architecture.md) |
 | Move dotfiles from an old machine | [Migration guide](migration.md) |
-| Review change history | [Changelog](CHANGELOG_EN.md) |
+| Review change history | [Changelog](CHANGELOG.md) |
