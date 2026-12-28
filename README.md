@@ -1,6 +1,6 @@
 <div align="center">
   <img src="./.gite/assets/logo.svg" width="128px" />
-  <h1>HL4W - Hack Linux for Work</h1>
+  <h1>HL4W - Hack Linux for Work <sub><a href="./README_en.md">English</a></sub></h1>
   <p><b>面向 NixOS 的桌面配置，支持 Hyprland / Niri 与 Noctalia / DMS Shell，模块化、可复现、可定制。</b></p>
   <div align="center" style="margin-top:8px">
     <a href="https://github.com/hl4w/nixfiles/stargazers"><img src="https://img.shields.io/github/stars/hl4w/nixfiles?style=flat-square&color=3584e4&labelColor=1e1e1e&logoColor=3584e4&logo=starship" /></a>
