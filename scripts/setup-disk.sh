@@ -148,7 +148,7 @@ prompt_choice() {
 NON_INTERACTIVE=false
 FORCE_REFORMAT=false
 USE_ENCRYPTION=false
-REPO_URL="https://gitee.com/hl4w/nixfiles.git"
+REPO_URL="https://github.com/hl4w/nixfiles.git"
 HOST_TYPE=""
 WINDOW_MANAGER=""
 DESKTOP_SHELL=""

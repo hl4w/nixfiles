@@ -74,7 +74,7 @@ Pick the `TYPE=disk` entry whose size matches your target; `RM=1` or `TRAN=usb` 
 ### 2. Fetch and run the script
 
 ```bash
-curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
+curl -fsSL -o setup-disk.sh https://raw.githubusercontent.com/hl4w/nixfiles/master/scripts/setup-disk.sh
 sudo bash setup-disk.sh /dev/nvme0n1 myhost myuser   # curl saves it as 644, no exec bit
 ```
 
@@ -90,7 +90,7 @@ Three positional arguments, fixed order: `<disk> <hostname> <username>`; a missi
 | `-e, --crypto` | Enable LUKS2 disk encryption | Boolean, off by default (plain storage) |
 | `-f, --force-reformat` | Skip the wipe confirmation and additionally clear leftover GPT (backup header included) with `sgdisk --zap-all` | Boolean; does **not** skip the post-cleanup recheck |
 | `-y, --yes` | Non-interactive: answer every prompt | Boolean; unset `-T`/`-W`/`-S` fall back to `desktop`/`niri`/`noctalia` |
-| `-r, --repo-url` | Config repo URL | Defaults to `https://gitee.com/hl4w/nixfiles.git` |
+| `-r, --repo-url` | Config repo URL | Defaults to `https://github.com/hl4w/nixfiles.git`; inside mainland China use the Gitee mirror `https://gitee.com/hl4w/nixfiles.git` |
 | `-R, --cache-region` | Binary cache tier (forwarded to `install.sh`) | `cn` (default) / `global` (official cache only) |
 | `-L, --locale` | Target system language (forwarded to `install.sh`) | `en_US` (default) / `zh_CN` (Chinese locale + CJK fonts + fcitx5). Does **not** change this script's own prompt language |
 | `-Z, --timezone` | Target system time zone (forwarded to `install.sh`) | Any name from `timedatectl list-timezones`; default = the current environment's zone (usually `UTC` on the Live ISO) |
@@ -253,7 +253,7 @@ pgrep -a fcitx5
 | Disk leftovers (pre-wipe or mid-install) | `still has mount points or active swap`, `recheck failed`; the script died halfway (power loss, Ctrl-C, busy disk) | Free the device (a shell cwd under `/mnt` also keeps it busy), then `sudo umount -R /mnt; sudo swapoff -a; sudo vgchange -an; sudo wipefs -af /dev/xxx` and rerun; add `-f` once the disk is known to be expendable. The script also self-cleans (`vgchange -an -ff`, `pvremove -ff`, per-partition `wipefs`), but a manual scrub is the fastest way out of a weird state |
 | Partitioning / LVM | `parted` says `unable to inform the kernel of the change`; `pvcreate` says `Can't initialize … without -ff` | The first is harmless (GPT is written; the script then re-reads via `partprobe` / `partx` / `blockdev --rereadpt` — if the node never appears, confirm with `lsblk` and rerun). The second means a volume group is still around: `sudo vgs` → `sudo vgremove -f <vg>` → `sudo pvremove -ff -y <partition>` |
 | Encryption | The two passwords differ / empty password | The script aborts before touching the partition table, just rerun. At boot the **encryption password** comes first and is unrelated to the login password |
-| Clone | `git clone` fails or crawls | The default remote is Gitee; switch to GitHub with `-r https://github.com/hl4w/nixfiles.git`. On a slow link use `WOWTYPE_SRC` as in [Path A step 3](#3-review-the-generated-config) |
+| Clone | `git clone` fails or crawls | The default remote is GitHub; inside mainland China switch to the Gitee mirror with `-r https://gitee.com/hl4w/nixfiles.git`. On a slow link use `WOWTYPE_SRC` as in [Path A step 3](#3-review-the-generated-config) |
 | install.sh eval check | `⏱ eval timeout (120s) — skipped, continuing` | Not an error, the install continues (the first eval pulls the flake inputs from GitHub — `nixpkgs`, `home-manager` and friends, see `flake.lock` — so an unreachable or slow network hits this 120s cap). Wait longer with `EVAL_TIMEOUT=600`; non-timeout eval errors are non-fatal too |
 | install.sh password | `host X config exists and was not rewritten, the password cannot be written`, `generated hosts/… has no valid password, aborted` | For the first use `-f`, edit that file by hand, or run `passwd` afterwards; the second is a guard — an empty password means nobody can log in, so pass `-Q` or answer the prompt |
 | nixos-install | Build failure / appears stuck | Suspect disk space and memory first (the Nix store needs >10 GiB); the real error is in the last build log block above the prompt |
