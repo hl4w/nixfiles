@@ -393,9 +393,10 @@ sudo chown -R "$USER" ~/nixfiles
 }
 ```
 
-`flake.nix` 的 `nixConfig` 与 outputs 都 `import ./lib/cache.nix`，`modules/system/default.nix` 的 fallback 也引用它，因此加镜像只需改这一个文件。
+`flake.nix` 的 outputs 与 `modules/system/default.nix` 的 fallback 都 `import ./lib/cache.nix`，因此加镜像只需改这一个文件。
 
-> flake 的 `nixConfig` 仅在 `accept-flake-config = true`（或经交互确认）时生效。
+> `flake.nix` 的 `nixConfig` **不能**引用 `lib/cache.nix`：它在读取 flake 元数据阶段就要定值，写 `(import ./lib/cache.nix).substituters` 会报 `flake configuration setting 'extra-substituters' is a thunk`。因此该处的缓存源声明已整体删除（不改成字面量 —— 那会重新长出第三份需要手工同步的列表，而 `cache-sources-sync` check 只覆盖两个 setup-disk 的降级块）。
+>
 > 安装期间真正决定下载源的是 `scripts/lib/nix-cache.sh` 写入 `/etc/nix/nix.conf` 的那份配置——它是清单在 shell 侧的唯一副本，改 `lib/cache.nix` 时必须同步。
 
 ### 壁纸自动取色系统
@@ -671,7 +672,7 @@ bind = [
 
 > **单主机求值验证为什么用 `.drvPath`**：NixOS 的 option 求值是逐 option 惰性的，强制一个开销很小的叶子（如 `config.networking.hostName`）只会求值那一个 option，`environment.systemPackages` / `boot.*` / HM 子模块中的错误都不会被触发；只有 `toplevel` 才会遍历整棵模块树。用 `.drvPath` 而非 `nix build`，意味着只做实例化、不做 realisation，而紧接着执行的 `nixos-install` 本来就要完成同一件事。
 >
-> **为什么这条命令必须带 `timeout` 和 `</dev/null`**（早期版本漏了，导致实机会无限期挂起）：首次求值需要先把 `github:nixpkgs` / `github:home-manager` 拉进本地 store，而 `setup-disk.sh` 刚 clone 完就调用本脚本，此时 `nix` 从未拉取过这些输入，一旦 github 不可达就会卡在 TCP 重试中；同时，在非 trusted user 下，`flake.nix` 的 `nixConfig.substituters` 会在 stdin 上要求确认。因此需要：`timeout -k 5 120`（`EVAL_TIMEOUT` 可覆盖）、`</dev/null` 隔离 stdin、`--option accept-flake-config true` 直接不触发该确认、`--no-write-lock-file` 不碰锁文件。**超时按「跳过」处理，并与失败分开提示**——超时不是配置错误，不能让用户去排查并不存在的语法问题。失败与超时都只 `warn`，绝不阻断流程：硬件配置可能缺失，Live ISO 的 substituters 也可能不完整。另外只捕获 stdout（drvPath），stderr 直通终端——否则下载进度与那句确认会被 `$( … )` 吞掉，故障就会表现成「完全没有输出」。
+> **为什么这条命令必须带 `timeout` 和 `</dev/null`**（早期版本漏了，导致实机会无限期挂起）：首次求值需要先把 `github:nixpkgs` / `github:home-manager` 拉进本地 store，而 `setup-disk.sh` 刚 clone 完就调用本脚本，此时 `nix` 从未拉取过这些输入，一旦 github 不可达就会卡在 TCP 重试中；同时，在非 trusted user 下，`flake.nix` 的 `nixConfig`（现只剩 `experimental-features`）同样会在 stdin 上要求确认。因此需要：`timeout -k 5 120`（`EVAL_TIMEOUT` 可覆盖）、`</dev/null` 隔离 stdin、`--option accept-flake-config true` 直接不触发该确认、`--no-write-lock-file` 不碰锁文件。**超时按「跳过」处理，并与失败分开提示**——超时不是配置错误，不能让用户去排查并不存在的语法问题。失败与超时都只 `warn`，绝不阻断流程：硬件配置可能缺失，Live ISO 的 substituters 也可能不完整。另外只捕获 stdout（drvPath），stderr 直通终端——否则下载进度与那句确认会被 `$( … )` 吞掉，故障就会表现成「完全没有输出」。
 >
 > 全仓库检查仍保留为可选（`nix flake check --no-build`；加 `--no-build` 是为了不构建 checks，避免把 niri / Hyprland 闭包拖进 Live ISO）。
 

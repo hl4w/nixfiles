@@ -270,7 +270,7 @@ desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
 
 ### 如何配置中国镜像？
 
-镜像源清单只在一处维护：Nix 侧是 `lib/cache.nix`，安装期 shell 侧是对应的 `scripts/lib/nix-cache.sh`（两者必须同步）。生效条件见 [架构：中国镜像配置](architecture.md#中国镜像配置)——部署后真正生效的是 `/etc/nix/nix.conf`（由 `modules/system/default.nix` 的 `nix.settings` 写入），安装期由 `scripts/setup-disk{,_en}.sh` 在 clone 仓库之后 source `scripts/lib/nix-cache.sh` 写入 Live 环境的同名文件，`flake.nix` 的 `nixConfig` 只是带 `accept-flake-config` 时的兜底。检查当前值：`nix show-config | grep substituters`。
+镜像源清单只在一处维护：Nix 侧是 `lib/cache.nix`，安装期 shell 侧是对应的 `scripts/lib/nix-cache.sh`（两者必须同步）。生效条件见 [架构：中国镜像配置](architecture.md#中国镜像配置)——部署后真正生效的是 `/etc/nix/nix.conf`（由 `modules/system/default.nix` 的 `nix.settings` 写入），安装期由 `scripts/setup-disk{,_en}.sh` 在 clone 仓库之后 source `scripts/lib/nix-cache.sh` 写入 Live 环境的同名文件；`flake.nix` 的 `nixConfig` 里**不再**声明缓存源（它不能引用 `import` 出来的 thunk，会报 `is a thunk`，写字面量又会多出一份需要手工同步的副本）。检查当前值：`nix show-config | grep substituters`。
 
 ### 如何让 Live ISO 首次 rebuild 速度更快？
 

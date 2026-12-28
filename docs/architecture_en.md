@@ -394,12 +394,11 @@ Binary packages are pulled from Chinese mirrors for faster downloads. The list l
 }
 ```
 
-`nixConfig` and the outputs in `flake.nix` both `import ./lib/cache.nix`, and the fallback in `modules/system/default.nix` uses it too — adding a mirror means editing that one file.
+The outputs in `flake.nix` and the fallback in `modules/system/default.nix` both `import ./lib/cache.nix` — adding a mirror means editing that one file.
 
-> A flake's `nixConfig` takes effect only with `accept-flake-config = true` (or an
-> interactive confirmation). During installation, the substituters that actually matter
-> come from `/etc/nix/nix.conf`, written by `scripts/lib/nix-cache.sh` — the only
-> shell-side copy of the list, which must be kept in sync with `lib/cache.nix`.
+> The `nixConfig` in `flake.nix` **cannot** reference `lib/cache.nix`: it must be fully determined while the flake metadata is read, so `(import ./lib/cache.nix).substituters` fails with `flake configuration setting 'extra-substituters' is a thunk`. The cache declaration there has therefore been removed entirely (not turned into a literal — that would regrow a third list needing manual sync, while the `cache-sources-sync` check only covers the two setup-disk fallback blocks).
+>
+> During installation, the substituters that actually matter come from `/etc/nix/nix.conf`, written by `scripts/lib/nix-cache.sh` — the only shell-side copy of the list, which must be kept in sync with `lib/cache.nix`.
 
 ### Wallpaper Auto-color System
 
@@ -676,7 +675,7 @@ A fresh install (NixOS ISO environment, root required): after mounting the targe
 
 > **Why the per-host gate uses `.drvPath`**: NixOS option evaluation is lazy per option, so forcing one cheap leaf (e.g. `config.networking.hostName`) evaluates only that option and never surfaces errors inside `environment.systemPackages` / `boot.*` / HM submodules; only `toplevel` walks the whole module tree. Using `.drvPath` instead of `nix build` means instantiate without realisation, and the `nixos-install` that follows does the same work anyway.
 >
-> **Why that command must carry `timeout` and `</dev/null`** (the earlier version lacked both and could hang forever on real hardware): the first evaluation has to fetch `github:nixpkgs` / `github:home-manager` into the local store, and `setup-disk.sh` calls this script right after cloning, when nix has never fetched them — with github unreachable it sits in TCP retries. Separately, `flake.nix`'s `nixConfig.substituters` makes nix ask for confirmation on stdin when run as an untrusted user. Hence `timeout -k 5 120` (override with `EVAL_TIMEOUT`), `</dev/null` to isolate stdin, `--option accept-flake-config true` so the prompt never triggers, and `--no-write-lock-file` to leave the lock untouched. **A timeout is treated as "skip" and reported separately from a failure** — a timeout is not a config error, and users must not be sent hunting for syntax problems that do not exist. Both outcomes only `warn` and never block: the hardware config may be missing and live-ISO substituters may be incomplete. Only stdout (the drvPath) is captured while stderr goes straight to the terminal — otherwise download progress and that prompt get swallowed by `$( … )` and the failure looks like "no output at all".
+> **Why that command must carry `timeout` and `</dev/null`** (the earlier version lacked both and could hang forever on real hardware): the first evaluation has to fetch `github:nixpkgs` / `github:home-manager` into the local store, and `setup-disk.sh` calls this script right after cloning, when nix has never fetched them — with github unreachable it sits in TCP retries. Separately, `flake.nix`'s `nixConfig` (now only `experimental-features`) likewise makes nix ask for confirmation on stdin when run as an untrusted user. Hence `timeout -k 5 120` (override with `EVAL_TIMEOUT`), `</dev/null` to isolate stdin, `--option accept-flake-config true` so the prompt never triggers, and `--no-write-lock-file` to leave the lock untouched. **A timeout is treated as "skip" and reported separately from a failure** — a timeout is not a config error, and users must not be sent hunting for syntax problems that do not exist. Both outcomes only `warn` and never block: the hardware config may be missing and live-ISO substituters may be incomplete. Only stdout (the drvPath) is captured while stderr goes straight to the terminal — otherwise download progress and that prompt get swallowed by `$( … )` and the failure looks like "no output at all".
 >
 > The whole-repo check stays optional (`nix flake check --no-build`; `--no-build` keeps it from building checks and dragging the niri / Hyprland closures into the live ISO).
 

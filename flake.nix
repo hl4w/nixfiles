@@ -25,28 +25,25 @@
 {
   description = "HL4W NixOS configuration - Hyprland / Niri, declarative and reproducible";
 
-  # Nix 全局配置（缓存源 substituters + 实验性功能）
-  # trusted-public-keys 属 restricted setting，flake 的 nixConfig 无法下发
-  # （Nix 8.x+ 会输出 "ignoring untrusted flake configuration setting" 警告）。
-  # trusted-public-keys 的下发路径:
-  #   1) outputs 的 specialArgs 注入 nixTrustedPublicKeys
-  #   2) modules/system/default.nix 的 nix.settings.trusted-public-keys 消费该值
-  #   3) 首次 rebuild 前 scripts/lib/nix-cache.sh 写 /etc/nix/nix.conf 让 daemon 生效
+  # Nix 全局配置：只保留实验性功能，缓存源不在这里声明
   #
-  # 这里用 extra-*（追加语义）而非 substituters（覆盖语义）：
-  #   - 追加：保留用户自己配置的缓存源（公司内部 cache、其他 cachix），在其后叠加
-  #   - 覆盖：会静默丢掉用户的缓存源，只留下面这几项
-  # 缓存源在安装期真正的生效路径是 (3) 而非 nixConfig：决定下载源的是 daemon 读取的
-  # /etc/nix/nix.conf。本块只是"别人手动 nixos-install --flake 且带
-  # accept-flake-config 时"的兜底 —— 不传该开关时这两项会被忽略。
+  # nixConfig 在「读取 flake 元数据」阶段就要定值，Nix 要求它必须是字面量。
+  # 之前这里写 (import ./lib/cache.nix).substituters 是个 thunk，真机直接报错：
+  #   error: flake configuration setting 'extra-substituters' is a thunk
+  # outputs 里用 import 没问题（那是正常求值阶段），nixConfig 不行。
   #
-  # 清单本体在 lib/cache.nix（唯一事实来源），本块与 outputs 都引用它，
-  # 不要在 flake.nix 里再写一遍地址。
+  # 改成字面量不可取：那会在 flake.nix 里重新长出第三份需要手工同步的地址
+  # 列表，而新加的 cache-sources-sync check 只覆盖两个 setup-disk 的降级块，
+  # 盯不住这里。所以这两项直接删掉 —— 安装期真正的生效路径并不依赖它：
+  #   1) Live ISO: scripts/lib/nix-cache.sh 写 /etc/nix/nix.conf，daemon 直接读
+  #   2) 目标系统: outputs -> specialArgs -> nix.settings -> /etc/nix/nix.conf
+  # 它原本只在「手动跑 nixos-install --accept-flake-config」时才起作用，而
+  # 那一步的包下载走的是 daemon 配置，本来也用不到它；install.sh 的 eval 虽然
+  # 传了 accept-flake-config，但那一步只拉 flake inputs（github），不经过
+  # substituters。trusted-public-keys 更是 restricted setting，nixConfig 本就
+  # 下发不了。
   nixConfig = {
-    # 二进制缓存源（国内镜像加速，官方源作为兜底）
-    extra-substituters = (import ./lib/cache.nix).substituters;
-
-    # 实验性功能（flakes + nix-command 是必需的）
+    # 实验性功能（字面量，可安全放在这里）
     experimental-features = [ "nix-command" "flakes" ];
   };
 

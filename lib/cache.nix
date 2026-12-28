@@ -1,9 +1,13 @@
 # 二进制缓存源清单 —— Nix 侧唯一事实来源
 #
-# 被三处引用，不要在任何地方再抄一份清单：
-#   1) flake.nix 的 nixConfig.extra-substituters（仅 --accept-flake-config 时生效的兜底）
-#   2) flake.nix 的 outputs let-block（经 specialArgs 下发给模块）
-#   3) modules/system/default.nix 的 fallback（不经 flake 直接引用该模块时）
+# 被两处引用，不要在任何地方再抄一份清单：
+#   1) flake.nix 的 outputs let-block（经 specialArgs 下发给模块）
+#   2) modules/system/default.nix 的 fallback（不经 flake 直接引用该模块时）
+#
+# 注意 flake.nix 的 nixConfig **不能**引用本文件：nixConfig 在读取 flake
+# 元数据阶段就要定值，写 (import ./lib/cache.nix) 会报 "is a thunk"。那边的
+# 缓存源声明已整个删除，改由 Live nix-cache.sh 与下面的 nix.settings 两条路径
+# 覆盖，见 flake.nix 的注释。
 #
 # shell 侧另有一份对应实现 scripts/lib/nix-cache.sh：安装期决定下载源的是
 # Live ISO 的 /etc/nix/nix.conf，而写它的 shell 逻辑无法读取本文件（Nix 表达式
