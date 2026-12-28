@@ -12,12 +12,114 @@
 #   一直写着"由 scripts/lib/nix-cache.sh 写入"——这就是那处漂移的根源。
 #   现在两个脚本在 clone 仓库之后 source 本文件，内联副本已删除。
 #
+# 探测（可选，默认开启）：
+#   写配置前并发探测三个源的 /nix-cache-info，按实测延迟重排顺序。
+#   只影响本次安装的 Live 环境，不改 lib/cache.nix、不生成 Nix 文件、
+#   不动目标系统配置；NIX_CACHE_PROBE=off 可跳过探测直接用静态顺序。
+#
 # 约定（本文件只定义函数，不执行任何动作）：
 #   调用方必须先定义 info / warn / error。
 
+# 静态清单（顺序 = 探测全部失败时的回落顺序）
 # 与 lib/cache.nix 的 substituters / trusted-public-keys 逐项保持一致
 NIX_CACHE_SUBSTITUTERS="https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org"
 NIX_CACHE_TRUSTED_PUBLIC_KEYS="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+
+# ------------------------------------------------------------
+# 探测镜像并返回排序后的 substituters（空格分隔的单行）
+#
+# 规则：
+#   1. 可达（HTTP 200）优先于不可达；可达的按 time_total 升序
+#   2. 官方源 cache.nixos.org 恒在末尾 —— 它是正确性兜底，不参与速度排序
+#   3. 任何异常（无 curl / DNS 失败 / 全部超时 / 结果数量对不上）
+#      → 原样返回静态顺序，绝不返回空列表
+#   4. NIX_CACHE_PROBE=off 直接返回静态顺序
+#
+# 耗时：三个请求并发、各自 -m 3（DNS/TLS 都计入 -m），最坏 ≈ 3s。
+# 输出失败时也只会落回静态顺序，不阻断安装。
+# ------------------------------------------------------------
+nix_cache_probe_substituters() {
+    local static_list="$1"
+    local probe_dir i s line code t total official ordered count
+
+    if [ "${NIX_CACHE_PROBE:-on}" = "off" ]; then
+        printf '%s\n' "$static_list"
+        return 0
+    fi
+    if ! command -v curl >/dev/null 2>&1 || ! command -v sort >/dev/null 2>&1; then
+        printf '%s\n' "$static_list"
+        return 0
+    fi
+
+    probe_dir=$(mktemp -d 2>/dev/null || true)
+    if [ -z "$probe_dir" ]; then
+        printf '%s\n' "$static_list"
+        return 0
+    fi
+
+    total=0
+    i=0
+    for s in $static_list; do
+        i=$((i + 1))
+        total=$((total + 1))
+        # 每源只探一次：-o /dev/null 不落盘，-w 只取 http_code 与总耗时
+        ( curl -sS -o /dev/null -m 3 -w '%{http_code} %{time_total}' \
+              "$s/nix-cache-info" > "$probe_dir/r$i" 2>/dev/null || true ) &
+    done
+    wait || true   # 任一探测失败都不影响流程
+
+    : > "$probe_dir/ranked"
+    i=0
+    for s in $static_list; do
+        i=$((i + 1))
+        line=""
+        if [ -s "$probe_dir/r$i" ]; then
+            line=$(cat "$probe_dir/r$i" 2>/dev/null || true)
+        fi
+        code=${line%% *}
+        t=${line#* }
+        if [ "$code" = "200" ] && [ "$t" != "$line" ]; then
+            printf '0 %s %s %s\n' "$t" "$i" "$s" >> "$probe_dir/ranked"
+        else
+            # 非 200 / 超时 / 无输出：排到最后，但保留在列表里
+            printf '1 999 %s %s\n' "$i" "$s" >> "$probe_dir/ranked"
+        fi
+    done
+
+    # 官方源摘出来，等其余排完再追加到末尾
+    official=""
+    case "$static_list" in
+        *cache.nixos.org*) official="https://cache.nixos.org" ;;
+    esac
+
+    ordered=$(sort -k1,1n -k2,2n "$probe_dir/ranked" 2>/dev/null | awk '{print $4}' || true)
+    if [ -n "$official" ] && [ -n "$ordered" ]; then
+        ordered=$(printf '%s\n' "$ordered" | grep -v -F -x "$official" || true)
+    fi
+
+    # 展平成单行：nix.conf 是逐行解析的，值里出现换行会把后面的 URL 当成
+    # 一个"未知选项"静默忽略掉，等于悄悄丢掉镜像
+    ordered=$(printf '%s\n' "$ordered" | tr '\n' ' ')
+    while [ "${ordered% }" != "$ordered" ]; do
+        ordered=${ordered% }
+    done
+
+    if [ -n "$official" ]; then
+        ordered="${ordered:+$ordered }$official"
+    fi
+
+    count=$(printf '%s\n' "$ordered" | wc -w 2>/dev/null | tr -d ' ' || true)
+    rm -rf "$probe_dir" 2>/dev/null || true
+
+    # 结果为空或数量与静态清单对不上 → 一律回落静态顺序
+    if [ -z "$ordered" ] || [ "${count:-0}" -ne "$total" ]; then
+        printf '%s\n' "$static_list"
+        return 0
+    fi
+
+    printf '%s\n' "$ordered"
+    return 0
+}
 
 # ------------------------------------------------------------
 # 写入 Live ISO 的 /etc/nix/nix.conf 并重启 daemon
@@ -28,8 +130,18 @@ NIX_CACHE_TRUSTED_PUBLIC_KEYS="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZP
 # ------------------------------------------------------------
 nix_cache_write_live_conf() {
     local nix_conf="/etc/nix/nix.conf"
+    local substituters
 
     info "写入 Live ISO 的 Nix 缓存配置（国内镜像优先）..."
+
+    # 探测一次延迟并据此排序；任何失败都落回静态清单
+    info "探测镜像延迟（每源 ≤3s，NIX_CACHE_PROBE=off 可跳过）..."
+    substituters=$(nix_cache_probe_substituters "$NIX_CACHE_SUBSTITUTERS")
+    if [ -z "$substituters" ]; then
+        substituters="$NIX_CACHE_SUBSTITUTERS"
+    fi
+    info "substituters 顺序: $substituters"
+
     mkdir -p /etc/nix 2>/dev/null || true
 
     # Live ISO 的 overlayfs：/etc/nix 目录可写（新建文件能成功），但由
@@ -45,7 +157,7 @@ nix_cache_write_live_conf() {
     # 覆盖式写入：Live ISO 的 nix.conf 是上游默认模板，没有自定义 substituters
     cat > "$nix_conf" << EOF
 # --- gitea-nixfiles 注入的缓存配置（清单见 lib/cache.nix）---
-substituters = $NIX_CACHE_SUBSTITUTERS
+substituters = $substituters
 trusted-public-keys = $NIX_CACHE_TRUSTED_PUBLIC_KEYS
 experimental-features = nix-command flakes
 EOF
