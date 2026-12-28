@@ -15,7 +15,7 @@
 { lib
 , pkgs
 , root ? ../..
-, cache ? import ../../cache.nix
+, cache ? import ../cache.nix
 }:
 
 let
