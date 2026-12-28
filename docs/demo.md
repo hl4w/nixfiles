@@ -80,7 +80,7 @@ Create the VM on the host (VirtualBox 7.x):
 lsblk    # confirm: VirtualBox SATA → /dev/sda
 
 # 2. One-shot installer (partitions, mounts, generates the host config — nothing is on disk yet)
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+curl -fsSL https://raw.githubusercontent.com/hl4w/nixfiles/master/scripts/setup-disk.sh -o setup-disk.sh
 sudo bash setup-disk.sh /dev/sda demo demo
 
 # 3. Install the system (the setup script does not do this — skip it and the reboot boots nothing)
@@ -123,7 +123,7 @@ lsblk    # confirm: VMware default SCSI → /dev/sda
 #        If manually switched to NVMe → /dev/nvme0n1 (disk-auto detects it)
 
 # 2. One-shot installer (partitions, mounts, generates the host config — nothing is on disk yet)
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+curl -fsSL https://raw.githubusercontent.com/hl4w/nixfiles/master/scripts/setup-disk.sh -o setup-disk.sh
 sudo bash setup-disk.sh /dev/sda demo demo      # or /dev/nvme0n1
 
 # 3. Install the system (skip this and the reboot boots nothing)
@@ -181,7 +181,7 @@ qemu-system-x86_64 \
 lsblk    # confirm: QEMU/KVM virtio-blk → /dev/vda
 
 # 2. One-shot installer (partitions, mounts, generates the host config — nothing is on disk yet)
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
+curl -fsSL https://raw.githubusercontent.com/hl4w/nixfiles/master/scripts/setup-disk.sh -o setup-disk.sh
 sudo bash setup-disk.sh /dev/vda demo demo
 
 # 3. Install the system (skip this and the reboot boots nothing)
