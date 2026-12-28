@@ -52,11 +52,24 @@
       settings = {
         # 二进制缓存源（从 flake 继承；这里的 fallback 仅在不经 flake 引用本模块时生效）
         # 清单唯一事实来源: lib/cache.nix（与 scripts/lib/nix-cache.sh 同步）
-        substituters = if nixSubstituters != null then nixSubstituters
-          else (import ../../lib/cache.nix).substituters;
+        #
+        # 必须 mkForce：nixpkgs 的 nixos/modules/config/nix.nix 用
+        #   substituters = mkAfter [ "https://cache.nixos.org/" ];
+        # 参与合并 —— mkAfter 不是 mkDefault，优先级仍是 100，而
+        # listOf str 的合并是拼接，结果就是官方源出现两次（一次带尾斜杠）。
+        # mkForce（priority 50）压掉 nixpkgs 那条定义，最终值完全由下面决定；
+        # 我们的清单本身已含 cache.nixos.org，不会因此丢源。
+        substituters = lib.mkForce (
+          if nixSubstituters != null then nixSubstituters
+          else (import ../../lib/cache.nix).substituters
+        );
         # 信任的公钥（从 flake 继承；fallback 同上）
-        trusted-public-keys = if nixTrustedPublicKeys != null then nixTrustedPublicKeys
-          else (import ../../lib/cache.nix).trusted-public-keys;
+        # 同理必须 mkForce：nixpkgs 在同一处普通定义了 cache.nixos.org-1，
+        # 不压掉的后果是公钥重复（功能无害，但 /etc/nix/nix.conf 不干净）。
+        trusted-public-keys = lib.mkForce (
+          if nixTrustedPublicKeys != null then nixTrustedPublicKeys
+          else (import ../../lib/cache.nix).trusted-public-keys
+        );
         # 建连超时（秒）。Lix 的默认值是 0 = 无限等待：国内镜像被墙/黑洞时，
         # 每个缺失路径的 narinfo 查询都会挂到内核 TCP 超时（分钟级），
         # 表现就是"nix 卡住不动"而不是"快速失败换下一个源"。
