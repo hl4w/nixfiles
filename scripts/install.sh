@@ -123,6 +123,8 @@ usage() {
     echo "  -S, --shell         指定桌面 Shell: dms/noctalia (仅桌面/笔记本)"
     echo "  -P, --polkit-agent  指定 polkit 代理: kde/hyprland (仅桌面/笔记本，默认 kde)"
     echo "  -N, --name          指定 flake 配置名称（默认使用主机名）"
+    echo "  -R, --cache-region  指定二进制缓存源档位: cn/global（默认 cn）"
+    echo "                        global = 海外/公司外网只留官方源 cache.nixos.org"
     echo
     echo "示例:"
     echo "  $0 -y -U john -H my-desktop -Q secret -T desktop -W niri -S noctalia"
@@ -142,6 +144,10 @@ WINDOW_MANAGER=""
 DESKTOP_SHELL=""
 POLKIT_AGENT=""
 NON_INTERACTIVE="false"
+# 二进制缓存源档位: cn（默认，中科大 + 清华 + 官方）/ global（只留官方）
+# 只影响新生成的主机配置，见 host-config.sh 的注入逻辑与
+# modules/system/default.nix 的 nixfiles.cache.region option
+CACHE_REGION="cn"
 # 笔记本电源管理开关，默认关闭，由主机类型分支置为 true（避免未初始化变量）
 POWER_MANAGEMENT="false"
 
@@ -207,6 +213,14 @@ while [[ $# -gt 0 ]]; do
         -N|--name)
             [ -n "${2:-}" ] || error "选项 $1 缺少 flake 配置名称参数"
             FLAKE_NAME="$2"
+            shift 2
+            ;;
+        -R|--cache-region)
+            [ -n "${2:-}" ] || error "选项 $1 缺少档位参数（cn/global）"
+            case "$2" in
+                cn|global) CACHE_REGION="$2" ;;
+                *) error "无效的缓存源档位: $2（可选 cn / global）" ;;
+            esac
             shift 2
             ;;
         *)
@@ -725,6 +739,15 @@ if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
         error "主机 $HOSTNAME 的配置已存在且未被重写，本次指定的密码无法写入 hosts/$HOSTNAME/configuration.nix；请用 -f/--force 重写配置，或直接编辑该文件，或安装完成后再执行 passwd"
     fi
+fi
+
+# 同理：--cache-region 只有一个落点（新生成的 configuration.nix）。
+# 主机配置已存在且未加 -f 时不改文件（本脚本契约：绝不修改已跟踪文件），
+# 但必须给出可照抄的一行，否则用户会以为档位已经生效。
+if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
+    warn "主机 $HOSTNAME 的配置已存在且未被重写，--cache-region=global 未写入"
+    warn "  如需海外档，请手动在 hosts/$HOSTNAME/configuration.nix 里加一行："
+    warn "    nixfiles.cache.region = \"global\";"
 fi
 
 # 预置主机 + 用户显式传了桌面参数 → patch 现有 configuration.nix 中的 desktop 字段

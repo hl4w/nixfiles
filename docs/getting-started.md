@@ -35,12 +35,21 @@ done
 
 判读：`connect` 是跨境量级（如 150 ms 以上）、`remote_ip` 落在境内、响应头只有 `server: nginx` 这类而没有 `cf-ray` / `via` —— 说明该镜像没有就近节点，走它只会绕路。`nix-cache-info` 只有几百字节，**测不出带宽**，所以只用来判断"通不通、绕不绕"。
 
-结论落在 [`lib/cache.nix`](../lib/cache.nix) 的 `substituters`：
+结论有两种落法，按「只影响这一台」和「影响所有主机」区分：
 
-- 确定在国外用：改成只留 `[ "https://cache.nixos.org" ]`
-- 不确定或会两地跑：把它放到首位，例如 `[ "https://cache.nixos.org" "https://mirrors.ustc.edu.cn/nix-channels/store" ]`
+1. **只这一台（推荐）**：生成配置时指定档位，或手写一行 option。
 
-安装期的探测（`scripts/lib/nix-cache.sh`）只重排 **Live ISO** 里的 `/etc/nix/nix.conf`；装完之后系统的顺序来自 `lib/cache.nix`，所以要改这里才长期生效。
+   ```bash
+   # 新建主机：--cache-region=global 会在生成的 configuration.nix 里写入
+   #   nixfiles.cache.region = "global";
+   ./scripts/install.sh -y -U john -H my-pc -T desktop -W niri -S noctalia --cache-region=global
+   ```
+
+   已有主机配置不会被改写（脚本不碰已跟踪文件），手动加同一行即可；改回国内档把它删掉或写成 `"cn"`。
+
+2. **所有主机**：改 [`lib/cache.nix`](../lib/cache.nix) 的 `substituters`（确定在国外用就改成只留 `[ "https://cache.nixos.org" ]`；会两地跑就把官方源放首位）。
+
+`nixfiles.cache.region` 只切换清单，公钥不分档（镜像与官方公钥相同）；`"cn"` 是默认值，国内主机不必写。安装期的探测（`scripts/lib/nix-cache.sh`）只重排 **Live ISO** 里的 `/etc/nix/nix.conf`；装完之后系统的顺序由上面两种方式决定：主机档位优先，其次是 `lib/cache.nix`。
 
 ## 选哪条路径
 
@@ -155,6 +164,7 @@ sudo bash ./scripts/install.sh
 | `-S, --shell` | 桌面 Shell | `noctalia` / `dms`（`server` 时不用） |
 | `-P, --polkit-agent` | polkit 代理 | `kde`（默认）/ `hyprland` |
 | `-N, --name` | flake 配置名称 | 默认 = 主机名 |
+| `-R, --cache-region` | 二进制缓存源档位 | `cn`（默认）/ `global`（只留官方源） |
 | `-y, --yes` | 非交互：缺失的必需参数直接报错，绝不阻塞等待输入 | 布尔 |
 | `-f, --force` | 覆盖已存在的主机配置（旧目录改名成 `hosts/<主机名>_backup_<时间戳>`） | 布尔 |
 

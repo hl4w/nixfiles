@@ -35,12 +35,22 @@ done
 
 How to read it: a cross-border `connect` (say 150 ms or more), a `remote_ip` inside China, and headers with only `server: nginx` and no `cf-ray` / `via` mean that mirror has no nearby node and is pure detour. `nix-cache-info` is a few hundred bytes, so it **cannot measure bandwidth** — it only tells you reachability and detour.
 
-Act on it in `substituters` in [`lib/cache.nix`](../lib/cache.nix):
+There are two places to act, depending on whether the change is for one host or for all of them:
 
-- Definitely abroad: keep only `[ "https://cache.nixos.org" ]`
-- Mixed or unsure: put it first, e.g. `[ "https://cache.nixos.org" "https://mirrors.ustc.edu.cn/nix-channels/store" ]`
+1. **This host only (recommended)**: pass the tier when generating the config, or add one option line.
 
-The install-time probe (`scripts/lib/nix-cache.sh`) only reorders `/etc/nix/nix.conf` on the **Live ISO**; once the system is installed the order comes from `lib/cache.nix`, so this is the place that matters long-term.
+   ```bash
+   # New host: --cache-region=global writes
+   #   nixfiles.cache.region = "global";
+   # into the generated configuration.nix
+   ./scripts/install.sh -y -U john -H my-pc -T desktop -W niri -S noctalia --cache-region=global
+   ```
+
+   An existing host config is never rewritten (the script does not touch tracked files), so add the same line by hand; switch back by deleting it or setting `"cn"`.
+
+2. **All hosts**: edit `substituters` in [`lib/cache.nix`](../lib/cache.nix) (definitely abroad: keep only `[ "https://cache.nixos.org" ]`; mixed: put the official cache first).
+
+`nixfiles.cache.region` only switches the list; the public keys are shared (the mirrors serve the official signatures). `"cn"` is the default, so domestic hosts need no line at all. The install-time probe (`scripts/lib/nix-cache.sh`) only reorders `/etc/nix/nix.conf` on the **Live ISO**; after installation the order comes from the two mechanisms above — the host tier first, then `lib/cache.nix`.
 
 ## Which path to choose
 
@@ -155,6 +165,7 @@ Prompt order (new host): username → hostname → initial login password (**req
 | `-S, --shell` | Desktop shell | `noctalia` / `dms` (unused for `server`) |
 | `-P, --polkit-agent` | polkit agent | `kde` (default) / `hyprland` |
 | `-N, --name` | Flake config name | Default = hostname |
+| `-R, --cache-region` | Binary cache tier | `cn` (default) / `global` (official cache only) |
 | `-y, --yes` | Non-interactive: a missing required argument aborts instead of blocking on a prompt | Boolean |
 | `-f, --force` | Overwrite an existing host config (the old directory is renamed to `hosts/<hostname>_backup_<timestamp>`) | Boolean |
 

@@ -14,8 +14,10 @@
 #     HOSTNAME USERNAME_ESC INITIAL_PASSWORD INITIAL_PASSWORD_ESC
 #     HOST_TYPE_NAME WINDOW_MANAGER DESKTOP_SHELL POLKIT_AGENT
 #     POWER_MANAGEMENT GPU_TYPE GPU_IMPORTS GPU_KERNEL_PARAMS
-#     GIT_USERNAME_ESC GIT_EMAIL_ESC
+#     GIT_USERNAME_ESC GIT_EMAIL_ESC CACHE_REGION
 #   变量名保持与 install.sh 一致，避免出现第二套命名。
+#   CACHE_REGION 只在 "global" 时产生动作（写入 nixfiles.cache.region 一行），
+#   取值 "cn" 或未设置都等同于默认档，不写任何内容。
 
 # ------------------------------------------------------------
 # 写入 hosts/<host>/configuration.nix 与 home/hosts/<host>.nix
@@ -122,6 +124,25 @@ if [ "$HOST_TYPE_NAME" = "server" ]; then
     cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
 
   services.openssh.enable = true;
+EOF
+fi
+
+# 二进制缓存源分档（--cache-region=global 时注入）
+#
+# 只在 global 档写这一行：cn 是 option 默认值，写出来只是噪音，且会让国内
+# 主机的生成结果与历史配置产生无意义 diff。
+#
+# 注入的是 option 而不是 nix.settings.substituters 本身 —— 后者在
+# modules/system/default.nix 里已有唯一的 mkForce 定义，主机侧再写一份会
+# 同优先级拼接（listOf 的 merge 是 concatLists，不报错）产生重复源。
+if [ "${CACHE_REGION:-cn}" = "global" ]; then
+    cat >> "hosts/$HOSTNAME/configuration.nix" << 'EOF'
+
+  # 二进制缓存源分档：海外 / 公司外网只留官方源，避免每个缺失路径都先向
+  # 国内镜像付一次跨境往返（NAR 来自第一个返回 narinfo 的源）。
+  # 装机时按实测延迟选定；回国或网络环境变化后改成 "cn"（或删掉本行）即可，
+  # 取值只有 cn / global，见 modules/system/default.nix 的 option 说明。
+  nixfiles.cache.region = "global";
 EOF
 fi
 

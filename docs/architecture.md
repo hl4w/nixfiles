@@ -395,6 +395,10 @@ sudo chown -R "$USER" ~/nixfiles
 
 `flake.nix` 的 outputs 与 `modules/system/default.nix` 的 fallback 都 `import ./lib/cache.nix`，因此加镜像只需改这一个文件。
 
+`lib/cache.nix` 提供两档：`substituters`（国内，默认）与 `substitutersGlobal`（只留官方源）。选哪档由主机配置的 `nixfiles.cache.region = "cn" | "global"`（默认 `cn`）决定，`trusted-public-keys` 两档共用——国内镜像都是官方源的反代，签名仍是官方私钥，global 档不需要额外公钥。`install.sh --cache-region=global` 会在**新生成**的主机配置里写入这一行，已有配置不改写（只提示手加）。
+
+> 为什么必须走 option 而不是在主机里直接覆盖 `nix.settings.substituters`：该选项在 `modules/system/default.nix` 里已有唯一的 `mkForce` 定义（压掉 nixpkgs 的 `mkAfter`），主机侧再写一个 `mkForce` 会**同优先级拼接**（`listOf` 的 merge 是 `concatLists`，不报错）产生重复源。option 路线保持"单一定义"，优先级链不必调整。
+
 > `flake.nix` 的 `nixConfig` **不能**引用 `lib/cache.nix`：它在读取 flake 元数据阶段就要定值，写 `(import ./lib/cache.nix).substituters` 会报 `flake configuration setting 'extra-substituters' is a thunk`。因此该处的缓存源声明已整体删除（不改成字面量 —— 那会重新长出第三份需要手工同步的列表，而 `cache-sources-sync` check 只覆盖两个 setup-disk 的降级块）。
 >
 > 安装期间真正决定下载源的是 `scripts/lib/nix-cache.sh` 写入 `/etc/nix/nix.conf` 的那份配置——它是清单在 shell 侧的唯一副本，改 `lib/cache.nix` 时必须同步。

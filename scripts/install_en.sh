@@ -131,6 +131,8 @@ usage() {
     echo "  -S, --shell         Specify desktop shell: dms/noctalia (desktop/laptop only)"
     echo "  -P, --polkit-agent  Specify polkit agent: kde/hyprland (desktop/laptop only, default kde)"
     echo "  -N, --name          Specify flake configuration name (default: hostname)"
+    echo "  -R, --cache-region  Binary cache tier: cn/global (default cn)"
+    echo "                        global = keep only the official cache.nixos.org (abroad / corporate network)"
     echo
     echo "Examples:"
     echo "  $0 -y -U john -H my-desktop -N my-desktop-config -T desktop -W niri -S noctalia -P kde"
@@ -150,6 +152,10 @@ WINDOW_MANAGER=""
 DESKTOP_SHELL=""
 POLKIT_AGENT=""
 NON_INTERACTIVE="false"
+# Binary cache tier: cn (default, USTC + Tsinghua + official) / global (official only).
+# Only affects newly generated host configs; see the injection in host-config.sh and
+# the nixfiles.cache.region option in modules/system/default.nix.
+CACHE_REGION="cn"
 # Laptop power management flag, defaults to false so it is never uninitialized
 POWER_MANAGEMENT="false"
 
@@ -215,6 +221,14 @@ while [[ $# -gt 0 ]]; do
         -N|--name)
             [ -n "${2:-}" ] || error "Option $1 requires a flake configuration name argument"
             FLAKE_NAME="$2"
+            shift 2
+            ;;
+        -R|--cache-region)
+            [ -n "${2:-}" ] || error "Option $1 requires a tier argument (cn/global)"
+            case "$2" in
+                cn|global) CACHE_REGION="$2" ;;
+                *) error "Invalid cache region: $2 (expected cn or global)" ;;
+            esac
             shift 2
             ;;
         *)
@@ -766,6 +780,16 @@ if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
         error "Host $HOSTNAME already has a configuration that will not be rewritten, so the password given here cannot reach hosts/$HOSTNAME/configuration.nix; rerun with -f/--force, edit that file directly, or run passwd after installation"
     fi
+fi
+
+# Same reasoning for --cache-region: its only landing spot is a newly generated
+# configuration.nix. When the host config exists and -f was not given we never
+# touch the file (contract: no editing tracked files), but we must print the exact
+# line to add, otherwise the user assumes the tier took effect.
+if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
+    warn "Host $HOSTNAME keeps its existing configuration, so --cache-region=global was not written"
+    warn "  To use the global tier, add this line to hosts/$HOSTNAME/configuration.nix:"
+    warn "    nixfiles.cache.region = \"global\";"
 fi
 
 # =============================================

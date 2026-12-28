@@ -16,6 +16,26 @@
     '';
   };
 
+  options.nixfiles.cache.region = lib.mkOption {
+    type = lib.types.enum [ "cn" "global" ];
+    default = "cn";
+    description = ''
+      二进制缓存源分档。决定 nix.settings.substituters 用哪一份清单：
+
+        "cn"     → lib/cache.nix 的 substituters（中科大 + 清华 + 官方）
+        "global" → lib/cache.nix 的 substitutersGlobal（只留官方）
+
+      为什么需要分档：Nix 对每个缺失路径按 substituters 顺序查 narinfo，
+      第一个返回的源就是 NAR 的来源。国内镜像在境外基本只能走跨境链路，
+      排在前面意味着每个路径都要先付一次往返（不可达时还要先耗掉
+      connect-timeout），所以海外主机应切到 "global"。
+
+      判定依据通常是装机时的实测延迟，由 install.sh 的 --cache-region
+      写入本项（安装脚本只在生成/重写主机配置时注入，不会改既有文件）。
+      网络环境变化后手动改这一行即可。
+    '';
+  };
+
   # 导入子模块
   imports = [
     ./fonts.nix  # 字体配置模块
@@ -59,8 +79,23 @@
         # listOf str 的合并是拼接，结果就是官方源出现两次（一次带尾斜杠）。
         # mkForce（priority 50）压掉 nixpkgs 那条定义，最终值完全由下面决定；
         # 我们的清单本身已含 cache.nixos.org，不会因此丢源。
+        #
+        # 三支的优先级有意如此：
+        #   1) region = "global" 时不看 flake 传入的清单 —— 那是国内档，
+        #      海外主机用它会每个路径先跨境往返一次；region 是主机自己的
+        #      决定，应该压过全局默认值。
+        #   2) nixSubstituters 非 null 时才用它（经 flake specialArgs 下发，
+        #      内容仍是 lib/cache.nix 的 substituters）。
+        #   3) 不经 flake 直接 import 本模块时的 fallback。
+        #
+        # 注意：本项只能有这一个 mkForce 定义。主机侧若再写一个
+        # nix.settings.substituters = lib.mkForce [...]，同优先级会**拼接**
+        # （listOf 的 merge 是 concatLists，不报错），产生重复项 —— 切档请用
+        # nixfiles.cache.region，不要直接覆盖 substituters。
         substituters = lib.mkForce (
-          if nixSubstituters != null then nixSubstituters
+          if config.nixfiles.cache.region == "global" then
+            (import ../../lib/cache.nix).substitutersGlobal
+          else if nixSubstituters != null then nixSubstituters
           else (import ../../lib/cache.nix).substituters
         );
         # 信任的公钥（从 flake 继承；fallback 同上）

@@ -1,5 +1,8 @@
 # 二进制缓存源清单 —— Nix 侧唯一事实来源
 #
+# 两档：substituters（国内，默认）+ substitutersGlobal（海外只留官方）。
+# 选哪档由主机配置的 nixfiles.cache.region 决定，公钥两档共用。
+#
 # 被两处引用，不要在任何地方再抄一份清单：
 #   1) flake.nix 的 outputs let-block（经 specialArgs 下发给模块）
 #   2) modules/system/default.nix 的 fallback（不经 flake 直接引用该模块时）
@@ -32,8 +35,22 @@
     "https://cache.nixos.org"
   ];
 
+  # 海外 / 公司外网档：只留官方源，由主机配置的 nixfiles.cache.region = "global"
+  # 选用（见 modules/system/default.nix）。
+  #
+  # 为什么是"只留官方"而不是"把官方排前面"：Nix 对每个缺失路径按 substituters
+  # 顺序查 narinfo，第一个返回的源就是 NAR 的来源。国内镜像在境外基本只能走
+  # 跨境链路，排在前面意味着每个路径都要先付一次往返（不可达时还要先耗掉
+  # connect-timeout），而它们的 narinfo 内容与官方完全一样 —— 排第一不会更快，
+  # 只会更慢。真正需要"国内镜像 + 官方"的场景由 region = "cn" 覆盖。
+  substitutersGlobal = [ "https://cache.nixos.org" ];
+
   # 国内镜像都是 cache.nixos.org 的反代，narinfo 签名仍是官方私钥签的，
   # 所以这里不需要、也无法为镜像单独加公钥。
+  #
+  # 公钥不随 region 分档：global 档只下官方源，而这两把公钥里已含
+  # cache.nixos.org-1，多留一把 nix-community 的不会造成校验问题（它只在
+  # 命中该 cache 的路径时才被用到）。分两档会让公钥出现第三份副本。
   trusted-public-keys = [
     "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
     "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
