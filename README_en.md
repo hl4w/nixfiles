@@ -163,7 +163,7 @@ Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `i
 
 PRs and issues are welcome. Please read the architecture docs before contributing so you understand the strict system-level vs user-level boundary.
 
-- **File an Issue**: `.gitea/ISSUE_TEMPLATE/` ships three templates — Bug Report, Feature Request, and Question; Gitea shows a selector when you create a new issue. For install and config questions, check the [FAQ](docs/faq_en.md) first
+- **File an Issue**: for install and config questions, check the [FAQ](docs/faq_en.md) first; for bug reports, include the full `nixos-rebuild` / `nix eval` output and your host type (desktop/laptop/server)
 - **Submit a PR**: Commit messages must follow Conventional Commits (`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`)
 
 ## License

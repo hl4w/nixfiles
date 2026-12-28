@@ -163,7 +163,7 @@ sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER
 
 欢迎提交 Issue 或 PR。贡献前请先阅读架构文档，理解系统层与用户层的严格边界。
 
-- **提交 Issue**：`.gitea/ISSUE_TEMPLATE/` 提供 Bug 报告、功能请求、使用问题三种模板，新建 Issue 时 Gitea 会自动弹出选择器。安装与配置类问题请先查阅 [FAQ](docs/faq.md) 再提交
+- **提交 Issue**：安装与配置类问题请先查阅 [FAQ](docs/faq.md) 再提交；Bug 报告请附上 `nixos-rebuild` / `nix eval` 的完整报错与主机类型（desktop/laptop/server）
 - **提交 PR**：commit 需遵循 Conventional Commits 规范（`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`）
 
 ## 许可证
