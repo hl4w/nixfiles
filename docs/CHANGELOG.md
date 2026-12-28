@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [v26.05.05] - 2026-12-28
 > First release node under the rewritten version scheme: the first two segments are the NixOS generation and the last two digits the release sequence within it (scheme in the [glossary](glossary.md)). `v26.05.05` still pins `nixos-26.05`, and its sequence `05` carries on from the previous scheme's `v0.1.5`; the next release is `v26.05.06`.
 
+### 2026-12-29
+
+#### Removed
+- **`qutebrowser` removed** (`home/common/apps.nix`): dropped from `home.packages`, and with it the entire `nixpkgs.config.permittedInsecurePackages` block — `"qutebrowser-3.7.0"` was its only entry (upstream marks it insecure over *Still accepts eMudhra TLS certs*), so keeping the list would have left an empty declaration behind. A full-repo search found no other wiring: no `xdg.mimeApps` / `defaultApplications` entry, no autostart or anyrun `.desktop` item, no host-level enable switch, and no browser default to reassign — `niri.apps.browser` / `hyprland.apps.browser` default to `firefox` and `apps.nix` only ever installed the package. `scripts/check-combos.sh` loses the "bump the pinned insecure version after a `nix flake update`" caveat from its known-trade-offs list, and its failure hint now names only the dms-shell → dux-shell rename as an example of package-attribute drift
+- **Dangling references left by the deletion cleaned up** (`docs/customize{,_cn}.md`): the `home.packages` line reference re-anchored from `12-23` to `4-14`, and the `permittedInsecurePackages` paragraph no longer points at `home/common/apps.nix:4-10` — that block is gone. The advice itself ("declare it in the HM module, not at the system level") is kept; only the now-empty example pointer was dropped. Historical CHANGELOG entries that describe the old insecure-package pin are left as-is
+
 ### 2026-12-28
 
 #### Docs

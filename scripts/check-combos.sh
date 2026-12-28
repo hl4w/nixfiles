@@ -28,9 +28,6 @@
 #     而合成主机没有 hardware-configuration.nix，因此借一份现成的布局
 #   - inputMethodEngine 固定为 "pinyin"：避免为求值而拉取 WowType flake input。
 #     IME 档位不影响 WM / shell 的接线，对矩阵结论没有影响
-#   - home/common/apps.nix 里的 permittedInsecurePackages 写死了精确版本号
-#     （qutebrowser-3.x.y）。nixpkgs 升级后该行会过期，使本检查失败 ——
-#     这正是矩阵想捕获的漂移，改版本号即可
 #   - 只证明「能求值 + 能 instantiate」，不证明运行时正确（合成器 / Shell 起不来、
 #     键位冲突、插件加载失败都抓不到），后者只能靠真实装机验证
 set -uo pipefail
@@ -127,8 +124,8 @@ done
 echo
 if [ "$fail" -ne 0 ]; then
   echo "有组合求值失败。注意：这不一定是该组合本身的问题 ——" >&2
-  echo "也可能是 nixpkgs 升级后某个包属性 / 选项改名（例如 apps.nix 里的" >&2
-  echo "qutebrowser 版本号、或 dms-shell 更名 dux-shell）。按报错定位即可。" >&2
+  echo "也可能是 nixpkgs 升级后某个包属性 / 选项改名（例如 dms-shell 更名" >&2
+  echo "dux-shell）。按报错定位即可。" >&2
   exit 1
 fi
 echo "全部通过。"

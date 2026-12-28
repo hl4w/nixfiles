@@ -41,13 +41,13 @@ nix flake check --no-build && sudo nixos-rebuild switch --flake .#<主机名>  #
 
 ## 2. 装一个图形应用
 
-改 `home/common/apps.nix:12-23` 的 `home.packages`。
+改 `home/common/apps.nix:4-14` 的 `home.packages`。
 
 > **前置条件**：该主机的 `home/hosts/<host>.nix` 必须 import 过 `apps.nix`。`install_cn.sh` 生成的非 server 主机会自动加上这一行（`scripts/lib/host-config_cn.sh:149-152`）；server 主机和走精简入口 `lite.nix` 的主机没有，需要自己补 import。没 import 的话，写进 `apps.nix` 不会生效。
 
 只在某一台上装 GUI：不要改 `apps.nix`，直接写该主机 `home/hosts/<host>.nix` 的 `home.packages`（不经过 `apps.nix`，因此只对这一台生效）。
 
-非自由包：系统层已开 `nixpkgs.config.allowUnfree`（`modules/system/default.nix:88`）。但 Home Manager 用独立的 nixpkgs 实例，`permittedInsecurePackages` 这类必须在 HM 模块里声明，写在系统层不生效——范例见 `home/common/apps.nix:4-10`。
+非自由包：系统层已开 `nixpkgs.config.allowUnfree`（`modules/system/default.nix:88`）。但 Home Manager 用独立的 nixpkgs 实例，`permittedInsecurePackages` 这类必须在 HM 模块里声明，写在系统层不生效。
 
 ## 3. 跑一个后台服务
 

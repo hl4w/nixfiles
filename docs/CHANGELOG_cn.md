@@ -9,6 +9,12 @@
 ## [v26.05.05] - 2026-12-28
 > 版本号规则改写后的首个版本节点：前两段是 NixOS 发布代、末两位是代内发布序号（规则见[术语表](glossary_cn.md)）。`v26.05.05` 仍锁定 `nixos-26.05`，序号 `05` 承接旧规则时代的 `v0.1.5`，下一个版本是 `v26.05.06`。
 
+### 2026-12-29
+
+#### 移除
+- **移除 `qutebrowser`**（`home/common/apps.nix`）: 从 `home.packages` 删掉，并连带删掉整个 `nixpkgs.config.permittedInsecurePackages` 块 —— `"qutebrowser-3.7.0"` 是它唯一的条目（上游以 *Still accepts eMudhra TLS certs* 标记为 insecure），留着只会变成空声明。全仓库搜索确认没有其它接线：没有 `xdg.mimeApps` / `defaultApplications` 条目、没有 autostart 或 anyrun 的 `.desktop` 项、没有主机级开关，也不存在需要改指的默认浏览器 —— `niri.apps.browser` / `hyprland.apps.browser` 默认就是 `firefox`，`apps.nix` 只是把包装上而已。`scripts/check-combos.sh` 从「已知取舍」列表里删掉「`nix flake update` 后需同步放行版本号」这一条，失败提示中关于包属性漂移的例子只保留 dms-shell → dux-shell 更名
+- **清理删除后留下的悬空引用**（`docs/customize{,_cn}.md`）: `home.packages` 的行号引用由 `12-23` 重定位为 `4-14`；`permittedInsecurePackages` 那段不再指向 `home/common/apps.nix:4-10`（该块已不存在）。结论本身（「必须在 HM 模块里声明，写在系统层不生效」）保留，只去掉已空的范例指针。描述旧版 insecure 放行的历史 CHANGELOG 条目按惯例不回改
+
 ### 2026-12-28
 
 #### 文档
