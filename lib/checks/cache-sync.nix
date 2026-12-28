@@ -31,8 +31,8 @@ in
 {
   cache-sources-sync = pkgs.runCommand "cache-sources-sync" {
     meta.description = ''
-      校验 lib/cache.nix 与 scripts/setup-disk*.sh 降级 heredoc 的
-      substituters / trusted-public-keys 逐项一致
+      校验 lib/cache.nix 与四份 shell 侧副本（scripts/setup-disk*.sh 的降级 heredoc、
+      scripts/lib/nix-cache*.sh 的静态清单变量）的 substituters / trusted-public-keys 逐项一致
     '';
   } ''
     # 脚本会被读，所以要的是仓库源树（root 是 store 里的拷贝）

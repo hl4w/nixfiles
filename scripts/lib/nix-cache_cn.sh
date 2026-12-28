@@ -27,7 +27,7 @@
 # 与 lib/cache.nix 的 substitutersCN / trusted-public-keys 逐项保持一致
 # （只对应国内档；海外档 substitutersGlobal 由目标系统的 region option 决定，
 #  安装期不涉及 —— Live ISO 自身的出口位置由探测排序处理）
-NIX_CACHE_SUBSTITUTERS="https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org"
+NIX_CACHE_SUBSTITUTORS="https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org"
 NIX_CACHE_TRUSTED_PUBLIC_KEYS="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
 
 # ------------------------------------------------------------
@@ -189,9 +189,9 @@ nix_cache_write_live_conf() {
 
     # 探测一次延迟并据此排序；任何失败都落回静态清单
     info "探测镜像延迟（每源 ≤3s，NIX_CACHE_PROBE=off 可跳过）..."
-    substituters=$(nix_cache_probe_substituters "$NIX_CACHE_SUBSTITUTERS")
+    substituters=$(nix_cache_probe_substituters "$NIX_CACHE_SUBSTITUTORS")
     if [ -z "$substituters" ]; then
-        substituters="$NIX_CACHE_SUBSTITUTERS"
+        substituters="$NIX_CACHE_SUBSTITUTORS"
     fi
     info "substituters 顺序: $substituters"
 

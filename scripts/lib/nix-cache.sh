@@ -34,7 +34,7 @@
 # lib/cache.nix (domestic tier only; the overseas tier substitutersGlobal is
 # decided by the target system's region option and is not involved during
 # installation - where the Live ISO itself egresses is handled by the probe)
-NIX_CACHE_SUBSTITUTERS="https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org"
+NIX_CACHE_SUBSTITUTORS="https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org"
 NIX_CACHE_TRUSTED_PUBLIC_KEYS="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
 
 # ------------------------------------------------------------
@@ -206,9 +206,9 @@ nix_cache_write_live_conf() {
 
     # Probe latency once and order by it; any failure falls back to the static list
     info "Probing mirror latency (<=3s per source, NIX_CACHE_PROBE=off skips it)..."
-    substituters=$(nix_cache_probe_substituters "$NIX_CACHE_SUBSTITUTERS")
+    substituters=$(nix_cache_probe_substituters "$NIX_CACHE_SUBSTITUTORS")
     if [ -z "$substituters" ]; then
-        substituters="$NIX_CACHE_SUBSTITUTERS"
+        substituters="$NIX_CACHE_SUBSTITUTORS"
     fi
     info "substituters order: $substituters"
 
