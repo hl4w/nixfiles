@@ -127,10 +127,12 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   └── shortcuts_en.md   # 快捷键参考（英文）
 ├── flake.nix             # Flake 入口点
 ├── flake.lock            # 锁定版本
-├── README.md             # 项目概述（中文）
-├── README_en.md          # 项目概述（英文）
+├── README.md             # 项目概述（英文）
+├── README_cn.md          # 项目概述（中文）
 └── LICENSE               # 许可证
 ```
+
+> 命名例外：根目录 README 采用反向命名 —— `README.md` 为英文、`README_cn.md` 为中文；`docs/` 仍是中文裸名、英文 `_en`。托管端首页固定渲染 `README.md`，故英文占裸名；新增成对文档沿用 `docs/` 规则，不要以 README 为模板。
 
 ## 模块结构
 

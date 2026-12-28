@@ -127,10 +127,12 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   └── shortcuts_en.md   # Keyboard shortcuts reference (English)
 ├── flake.nix             # Flake entry point
 ├── flake.lock            # Locked versions
-├── README.md             # Project overview (Chinese)
-├── README_en.md          # Project overview (English)
+├── README.md             # Project overview (English)
+├── README_cn.md          # Project overview (Chinese)
 └── LICENSE               # License
 ```
+
+> Naming exception: the root README is named the other way round - `README.md` is English and `README_cn.md` is Chinese, while `docs/` keeps bare names for Chinese and `_en` for English. The forge always renders `README.md` as the landing page, so English takes the bare name; new doc pairs follow the `docs/` rule, not the README.
 
 ## Module Structure
 

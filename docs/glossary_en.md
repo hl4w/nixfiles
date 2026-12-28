@@ -1,8 +1,10 @@
 # Glossary
 
-This glossary defines the canonical terminology used throughout HL4W documentation. All English documents (README_en, `docs/*_en.md`) must follow this table; Chinese documents use the matching terms from [`glossary.md`](glossary.md).
+This glossary defines the canonical terminology used throughout HL4W documentation. All English documents (README, `docs/*_en.md`) must follow this table; Chinese documents use the matching terms from [`glossary.md`](glossary.md).
 
 > `docs/CHANGELOG.md` and `docs/CHANGELOG_EN.md` record historical facts and keep their original wording; they are not retrofitted.
+>
+> Naming exception: the root README is named the other way round - `README.md` is English and `README_cn.md` is Chinese, while `docs/` keeps bare names for Chinese and `_en` for English (the forge always renders `README.md` as the landing page, so English takes the bare name).
 
 ## Product and versioning
 
