@@ -4,7 +4,15 @@ All significant project changes will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-> Convention: the version number follows the pinned NixOS release generation (`v0.1.NN` ⇔ NixOS `26.NN`, see the [glossary](glossary.md)) and only changes when the generation changes. **Within a generation the number is frozen**; each commit opens a new section with the current date, and all changes made on the same day are grouped under that section.
+> Convention: the first two segments of the version follow the pinned NixOS release generation and the last two digits are this project's release sequence within that generation (`v26.05.NN`, see the [glossary](glossary.md)). The sequence increments with every tag and restarts at `01` when the generation changes. Each release gets a `## [version] - date` heading, and inside a release every commit opens a new section with the current date, grouping all changes made on the same day under that section.
+
+## [v26.05.05] - 2026-12-28
+> First release node under the rewritten version scheme: the first two segments are the NixOS generation and the last two digits the release sequence within it (scheme in the [glossary](glossary.md)). `v26.05.05` still pins `nixos-26.05`, and its sequence `05` carries on from the previous scheme's `v0.1.5`; the next release is `v26.05.06`.
+
+### 2026-12-28
+
+#### Docs
+- **Version scheme rewritten to the `v26.05.NN` form** (`flake.nix` header comment, `docs/architecture{,_cn}.md`, `docs/shortcuts{,_cn}.md`, `docs/glossary{,_cn}.md`, `docs/CHANGELOG{,_cn}.md`): the old rule `v0.1.NN` ⇔ NixOS `26.NN` kept the generation in the second segment and left the last digit without a per-generation sequence, so a whole generation could only ever carry one version number. The new scheme puts the generation in the first two segments and a zero-padded release sequence in the last two digits, so a generation can ship repeatedly. `v26.05.05` pins `nixos-26.05` and its sequence `05` carries on from the retired `v0.1.5` (the last digit of the old number was that sequence); the next release is `v26.05.06`, and a switch to `nixos-26.11` restarts the sequence at `v26.11.01`. The old explanation for the gaps is restated under the new rule: NixOS ships on a May / November cadence, so neither 26.04 nor 26.10 is a release generation and the second segment is always a real one such as `26.05` / `26.11` — under the new scheme a version number can no longer point at a generation that does not exist (the old-scheme missing `v0.1.4` / `v0.1.10` had the same cause). Tags `v0.1.1`–`v0.1.5` are all kept — neither deleted nor moved — and stand only as history of the previous scheme; historical CHANGELOG entries are left as-is by convention
 
 ## [v0.1.5] - 2026-12-24
 > Version node pinned to `nixos-26.05`: `v0.1.5` ⇔ NixOS 26.05 (scheme in the [glossary](glossary.md)). The number stays frozen within the 26.05 generation; the date sections below record every change made in that generation, by commit date.

@@ -1,6 +1,6 @@
 ﻿# HL4W 架构说明
 
-**Version: v0.1.5**（锁定 NixOS 26.05；版本号规则 `v0.1.NN` ⇔ NixOS `26.NN`，与 [flake.nix](../flake.nix) 头部注释保持一致）
+**Version: v26.05.05**（锁定 NixOS 26.05；版本号规则 `v26.05.NN`：前两段是所锁定的 NixOS 发布代，末两位是项目在该代内的发布序号，与 [flake.nix](../flake.nix) 头部注释保持一致）
 
 ## 概述
 

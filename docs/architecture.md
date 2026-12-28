@@ -1,6 +1,6 @@
 ﻿# HL4W Architecture
 
-**Version: v0.1.5** (pins NixOS 26.05; rule `v0.1.NN` ⇔ NixOS `26.NN`, kept in sync with the header comment in [flake.nix](../flake.nix))
+**Version: v26.05.05** (pins NixOS 26.05; rule `v26.05.NN`: the first two segments are the pinned NixOS generation and the last two digits are this project's release sequence within that generation, kept in sync with the header comment in [flake.nix](../flake.nix))
 
 ## Overview
 
