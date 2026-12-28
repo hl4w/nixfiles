@@ -140,7 +140,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 
 | Module | Description |
 |--------|-------------|
-| `system/default.nix` | Base system configuration (packages, timezone, locale, Nix settings with Chinese mirrors) |
+| `system/default.nix` | Base system configuration (packages, the `nixfiles.locale` language switch, Nix settings with Chinese mirrors). The language switch defaults to `en_US` and drives `i18n.defaultLocale`, whether fonts include CJK, `desktop.enableInputMethod`'s default and the SDDM date format; the time zone is the standard `time.timeZone` (`lib.mkDefault "UTC"`, written into the host config by `install.sh --timezone`); `environment.variables.LANG/LC_*` are gone — the locale is produced in exactly one place (`i18n`) |
 | `services/default.nix` | Service module entry (imports network, security, virtualisation) |
 | `services/network.nix` | Network configuration (NetworkManager, DNS) |
 | `services/security.nix` | Security settings (firewall, sudo) |
@@ -466,7 +466,7 @@ The desktop configuration module `modules/desktops/desktop.nix` supports dynamic
   desktop = {
     windowManager = "niri";        # Required (no default): "niri" or "hyprland"
     shell = "noctalia";            # Required (no default): "noctalia" or "dms"
-    enableInputMethod = true;      # Enable input method
+    enableInputMethod = true;      # Defaults to nixfiles.locale (zh_CN -> true, en_US -> false); can be overridden
     inputMethodEngine = "wowtype"; # Options: "wowtype" (full) or "pinyin" (minimal)
     polkitAgent = "kde";           # Options: "kde" or "hyprland"
     lockCommand = "noctalia-shell ipc call lockScreen lock"; # Optional: derived from desktop.shell by default; shared by the lock shortcut and the power menu

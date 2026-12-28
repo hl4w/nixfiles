@@ -14,6 +14,8 @@
 | [换锁屏命令 / 关掉锁屏键](#6-改桌面行为) | `desktop.lockCommand`（主机 `configuration.nix`）；`niri.apps.lock` / `hyprland.apps.lock` 设 `null` |
 | [换启动器 / 关掉 anyrun 说明行](#6-改桌面行为) | `launcherBackend = "rofi" / "anyrun"`（默认 anyrun）；说明行改 `home/common/anyrun/applications.ron` 的 `hide_description` |
 | [打开鼠标跟随（悬停聚焦）](#6-改桌面行为) | `niri.focusFollowsMouse = true` / `hyprland.followMouse = 1`（`home/hosts/<host>.nix`，默认关） |
+| [切换系统语言 / 关掉中文输入法](#7-换系统语言与时区) | `nixfiles.locale = "zh_CN" / "en_US"`（主机 `configuration.nix`）；单独关输入法写 `desktop.enableInputMethod = false` |
+| [改时区](#7-换系统语言与时区) | `time.timeZone = "Europe/Berlin"`（主机 `configuration.nix`，默认 `UTC`） |
 | [换默认编辑器](#4-换默认编辑器) | `home/common/` 的 `editor.nix`、`git.nix`、`shell.nix` |
 | [只给一台主机加](#5-只给某台主机加东西) | `hosts/<host>/configuration.nix` + `home/hosts/<host>.nix` |
 
@@ -127,6 +129,45 @@ niri.focusFollowsMouse = true;   # niri；focusFollowsMouseMaxScroll 默认 "0%"
 ```
 
 范例见 `home/hosts/demo.nix:49`。两个选项模型不同（布尔开关 vs 0~3 档位），不要互相照搬取值。
+
+## 7. 换系统语言与时区
+
+**系统语言**是系统选项 `nixfiles.locale`（`modules/system/default.nix`），取值只有 `"en_US"` 与 `"zh_CN"`，**默认 `en_US`**（`install_cn.sh --locale` 会在生成主机配置时写入）。它不是"界面文字翻译开关"，而是一个**联动开关**，同时决定四件事：
+
+| 跟随 `nixfiles.locale` 的东西 | `zh_CN` | `en_US` |
+|:---|:---|:---|
+| `i18n.defaultLocale`（系统消息 / 日期格式） | `zh_CN.UTF-8` | `en_US.UTF-8` |
+| CJK 字体（`modules/system/fonts.nix` 的 `cjk` 派生量） | 装 | 不装（省几十到上百 MB） |
+| `desktop.enableInputMethod` 默认值 | `true`（fcitx5） | `false` |
+| SDDM 登录页 locale / 日期格式 | `zh_CN` / `yyyy年M月d日 dddd` | `en_US` / `yyyy-MM-dd dddd` |
+
+要改语言就在主机 `configuration.nix` 写一行：
+
+```nix
+nixfiles.locale = "zh_CN";   # 或 "en_US"
+```
+
+**英文界面 + 中文输入**（常见组合）：`locale` 保持 `"en_US"`，显式打开输入法即可——字体侧的 `cjk` 派生量会因 `enableInputMethod = true` 自动补上 CJK 字体，候选窗不会变方块：
+
+```nix
+nixfiles.locale = "en_US";
+desktop.enableInputMethod = true;   # 显式覆盖默认值
+```
+
+反过来「中文界面 + 英文消息」这类分类错配**不要**再写 `environment.variables.LANG/LC_*`（那是旧做法，且 `LC_ALL` 会压掉一切分类）。用 nixpkgs 的官方机制，只在一处表达，且用到的 locale 会被自动构建：
+
+```nix
+nixfiles.locale = "zh_CN";
+i18n.extraLocaleSettings.LC_TIME = "en_US.UTF-8";   # 例：中文界面 + 美式日期
+```
+
+**时区**用标准选项 `time.timeZone`，模块里只是 `lib.mkDefault "UTC"`，所以主机里直接写普通定义即可（不需要 `mkForce`）；`install_cn.sh --timezone` 会在生成主机配置时写入当时选定的时区：
+
+```nix
+time.timeZone = "Europe/Berlin";
+```
+
+注意 **tty（Ctrl+Alt+F2 那层文本控制台）永远显示不了中文**，与 `nixfiles.locale` 无关——原因见 [FAQ](faq_cn.md#控制台tty为什么显示不了中文)。中文请用图形会话。
 
 ## 附录：自定义开关骨架
 

@@ -36,6 +36,30 @@
     '';
   };
 
+  options.nixfiles.locale = lib.mkOption {
+    type = lib.types.enum [ "en_US" "zh_CN" ];
+    default = "en_US";
+    description = ''
+      目标系统的界面语言。取值是 glibc locale 基名，模块内部拼成 "<locale>.UTF-8"。
+
+      为什么用一个 option 而不是分别赋值 i18n.defaultLocale / fonts.* /
+      desktop.enableInputMethod / SDDM 日期格式：这四件事必须同时一致，分开写
+      就能表达出「中文 locale + 没有 CJK 字体 = 候选窗全是方块」「英文界面 +
+      fcitx5 自启 = 白装一个守护进程」这类错配。单一开关让错配无法表达。
+
+      默认值是 "en_US"：全新安装不选语言即为英文。**这是相对旧版本的行为翻转**
+      ——旧版模块把 zh_CN 写死在 i18n.defaultLocale / environment.variables 里，
+      因此不写本项的老主机会变成英文；要恢复中文，在主机配置里补一行：
+
+        nixfiles.locale = "zh_CN";
+
+      （仓库自带的 demo 主机已显式写入，行为不变。）
+
+      由 install.sh / install_cn.sh 的 --locale 写入。注意：脚本自身的提示语言与
+      本项无关——英文入口始终全英文、_cn 入口始终中文。
+    '';
+  };
+
   # 导入子模块
   imports = [
     ./fonts.nix  # 字体配置模块
@@ -145,23 +169,33 @@
       grep = "grep --color=auto";  # 彩色 grep 输出
     };
 
-    # 系统本地化配置 - 完整中文支持
-    time.timeZone = "Asia/Shanghai";    # 时区：上海
+    # 系统本地化配置
+    #
+    # 语言只有一个事实来源：nixfiles.locale。i18n 模块会据此写
+    # /etc/locale.conf 并把 LANG 注入 environment.sessionVariables；
+    # 默认 locale 会自动进入 i18n.supportedLocales → glibcLocales.override，
+    # 需要额外 locale（例如「英文界面 + 中文时间」用 extraLocaleSettings 指定
+    # LC_TIME）时，nixpkgs 也会自动把它构建进来。因此本文件不再手写
+    # i18n.extraLocales 清单：那是第二份事实来源，且会让英文主机白构建一份
+    # 中文 locale。
+    #
+    # 时区不再写死。旧版固定 "Asia/Shanghai"；现在由 install.sh / install_cn.sh
+    # 的 --timezone 写入主机配置（默认取部署环境当前时区，Live ISO 通常是 UTC）。
+    # mkDefault 的优先级低于主机里的普通定义，所以主机那一行直接生效，不需要
+    # mkForce。没有主机行时回落到 UTC——这是显式的，而不是"静默假设部署者在上海"。
+    time.timeZone = lib.mkDefault "UTC";
     i18n = {
-      defaultLocale = "zh_CN.UTF-8";    # 默认语言：中文
-      # NixOS 24.11+ 已移除 i18n.locales，改用 extraLocales
-      # 每个条目必须是 "locale/charmap" 格式（如 "en_US.UTF-8/UTF-8"）；
-      # 裸写 "en_US.UTF-8" 会导致 glibc-locales 构建失败：
-      #   "Error: unsupported locales detected: en_US.UTF-8 ..."
-      extraLocales = [                  # 额外构建的语言环境
-        "zh_CN.UTF-8/UTF-8"
-        "en_US.UTF-8/UTF-8"
-      ];
+      defaultLocale = "${config.nixfiles.locale}.UTF-8";
     };
 
     # 控制台字体和键盘
     console = {
-      font = "Lat2-Terminus16";         # 控制台字体（英文）
+      # 控制台字体（拉丁字形）。中文选项不换它：vconsole 没有 fontconfig
+      # fallback，一个 PSF 必须自带全部字形，而 nixpkgs 没有开箱可用的中文 PSF
+      # （pkgs.unifont 只装 share/fonts；pkgs.uni-vga 的 PSF 由拉丁/西里尔字形
+      # 映射 bdf2psf 生成）。tty 下的中文显示因此不支持，中文场景请用图形会话。
+      # 详见 docs/faq_cn.md 的「控制台（tty）为什么显示不了中文」。
+      font = "Lat2-Terminus16";
       # 控制台键盘布局不再单独定义，统一从 services.xserver.xkb 派生
       # （唯一来源：modules/desktops/desktop.nix）。
       # ckbcomp 生成的 keymap 对多布局（如 "us,cn"）不一定被 loadkeys 接受；
@@ -169,13 +203,12 @@
       useXkbConfig = true;
     };
 
-    # 系统环境变量
-    environment.variables = {
-      LANG = "zh_CN.UTF-8";             # 语言环境变量
-      LC_ALL = "zh_CN.UTF-8";           # 所有本地化设置
-      LC_TIME = "zh_CN.UTF-8";          # 时间格式
-      LC_MESSAGES = "zh_CN.UTF-8";      # 消息语言
-    };
+    # 注意：这里不再定义 environment.variables.LANG / LC_ALL / LC_*。
+    # 旧版同时写 i18n.defaultLocale 和 environment.variables，产生两份 locale
+    # 事实来源：i18n 写 /etc/locale.conf + /etc/set-environment，environment.variables
+    # 写 /etc/environment，两份值可以不同；而 LC_ALL 会压倒一切 LC_* 分类，
+    # 使同一块里的 LC_TIME / LC_MESSAGES 形同虚设（"英文界面、中文时间"这类
+    # 错配正是这样产生的）。要混排分类，用 i18n.extraLocaleSettings 一处表达。
 
     # systemd-boot 自动限制配置数量
     # 保留最近 3 个系统版本的引导条目，由 systemd-boot 自身管理

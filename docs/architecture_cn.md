@@ -140,7 +140,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 
 | 模块 | 描述 |
 |------|------|
-| `system/default.nix` | 基础系统配置（包、时区、区域设置、带中国镜像的 Nix 设置） |
+| `system/default.nix` | 基础系统配置（包、`nixfiles.locale` 语言开关、带中国镜像的 Nix 设置）。语言开关默认 `en_US`，同时决定 `i18n.defaultLocale`、字体是否含 CJK、`desktop.enableInputMethod` 默认值与 SDDM 日期格式；时区用标准 `time.timeZone`（`lib.mkDefault "UTC"`，由 `install_cn.sh --timezone` 写入主机配置）；不再定义 `environment.variables.LANG/LC_*`（locale 只由 `i18n` 一处产生） |
 | `services/default.nix` | 服务模块入口（导入网络、安全、虚拟化） |
 | `services/network.nix` | 网络配置（NetworkManager、DNS） |
 | `services/security.nix` | 安全设置（防火墙、sudo） |
@@ -465,7 +465,7 @@ sudo chown -R "$USER" ~/nixfiles
   desktop = {
     windowManager = "niri";       # 必填（无默认值）: "niri" 或 "hyprland"
     shell = "noctalia";           # 必填（无默认值）: "noctalia" 或 "dms"
-    enableInputMethod = true;     # 是否启用输入法
+    enableInputMethod = true;     # 默认跟随 nixfiles.locale（zh_CN → true，en_US → false），可显式覆盖
     inputMethodEngine = "wowtype"; # 可选: "wowtype"（完整档）或 "pinyin"（最小档）
     polkitAgent = "kde";          # 可选: "kde" (polkit-kde-agent-1) 或 "hyprland" (hyprpolkitagent)
     lockCommand = "noctalia-shell ipc call lockScreen lock"; # 可选：默认按 desktop.shell 派生，锁屏快捷键与电源菜单共用

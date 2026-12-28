@@ -133,6 +133,11 @@ usage() {
     echo "  -N, --name          Specify flake configuration name (default: hostname)"
     echo "  -R, --cache-region  Binary cache tier: cn/global (default cn)"
     echo "                        global = keep only the official cache.nixos.org (abroad / corporate network)"
+    echo "  -L, --locale        Target system language: en_US/zh_CN (default en_US)"
+    echo "                        zh_CN = Chinese locale + CJK fonts + fcitx5 input method"
+    echo "                        Does not change this script's own prompt language"
+    echo "  -Z, --timezone      Target system time zone, e.g. Europe/Berlin (default: current environment's zone)"
+    echo "                        List the valid names with: timedatectl list-timezones"
     echo
     echo "Examples:"
     echo "  $0 -y -U john -H my-desktop -N my-desktop-config -T desktop -W niri -S noctalia -P kde"
@@ -156,6 +161,12 @@ NON_INTERACTIVE="false"
 # Only affects newly generated host configs; see the injection in host-config.sh and
 # the nixfiles.cache.region option in modules/system/default.nix.
 CACHE_REGION="cn"
+# Target system language / time zone. Empty = not decided yet: the interactive
+# path prompts, -y falls back to the defaults below (en_US, and whatever zone the
+# running environment is in — UTC on the Live ISO). Only affects the generated
+# host config; see nixfiles.locale / time.timeZone in modules/system/default.nix.
+LOCALE=""
+TIMEZONE=""
 # Laptop power management flag, defaults to false so it is never uninitialized
 POWER_MANAGEMENT="false"
 
@@ -229,6 +240,19 @@ while [[ $# -gt 0 ]]; do
                 cn|global) CACHE_REGION="$2" ;;
                 *) error "Invalid cache region: $2 (expected cn or global)" ;;
             esac
+            shift 2
+            ;;
+        -L|--locale)
+            [ -n "${2:-}" ] || error "Option $1 requires an argument (en_US/zh_CN)"
+            case "$2" in
+                en_US|zh_CN) LOCALE="$2" ;;
+                *) error "Invalid locale: $2 (expected en_US or zh_CN)" ;;
+            esac
+            shift 2
+            ;;
+        -Z|--timezone)
+            [ -n "${2:-}" ] || error "Option $1 requires a time zone argument (e.g. Europe/Berlin)"
+            TIMEZONE="$2"
             shift 2
             ;;
         *)
@@ -572,6 +596,75 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
 fi
 fi  # closes else branch of PREBUILT_HOST check
 
+# =============================================
+# Target system language / time zone
+#
+# Scope: the *installed* system only. This script's own prompts stay English
+# (install_cn.sh stays Chinese) — the two are independent, which is why the
+# option is called "target system language" everywhere in the UI.
+#
+# Priority: CLI flag (-L/-Z) > interactive prompt > default
+#   default locale   = en_US (a fresh install with no choice is English)
+#   default timezone = this environment's zone (UTC on the Live ISO)
+#
+# Pre-built host (config exists, no -f): the config will not be rewritten, so
+# asking would be a lie — use the defaults and let the later warn block print
+# the exact lines to add by hand.
+# =============================================
+# What the caller actually asked for, before any default is filled in. The
+# warn block further down only speaks up about explicitly requested values —
+# nagging "add nixfiles.locale = \"en_US\";" to someone who never asked would be
+# noise.
+LOCALE_REQUESTED="$LOCALE"
+TIMEZONE_REQUESTED="$TIMEZONE"
+
+if [ "$PREBUILT_HOST" = "true" ] && [ -z "$LOCALE" ] && [ -z "$TIMEZONE" ]; then
+    LOCALE="en_US"
+    TIMEZONE="$(host_config_detect_timezone)"
+    # A pre-built host config is not rewritten, so a bad detected zone must not
+    # abort the run: fall back to UTC. The warn block below prints the line to
+    # add when the file has no time.timeZone of its own.
+    host_config_valid_timezone "$TIMEZONE" || TIMEZONE="UTC"
+    info "Pre-built host detected: its configuration is not rewritten, so target language / time zone are not asked"
+else
+    if [ -z "$LOCALE" ]; then
+        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+            LOCALE="en_US"
+            info "Target system language not specified, using default: en_US"
+        else
+            echo
+            info "Select the target system language (does not change this script's own prompts):"
+            echo "  1) English (en_US, default)"
+            echo "  2) Simplified Chinese (zh_CN: Chinese locale + CJK fonts + fcitx5 input method)"
+            read -p "Enter choice (1/2, default 1): " -e LOCALE_CHOICE
+            case "$LOCALE_CHOICE" in
+                2|zh_CN) LOCALE="zh_CN" ;;
+                *) LOCALE="en_US" ;;
+            esac
+        fi
+    fi
+
+    if [ -z "$TIMEZONE" ]; then
+        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+            TIMEZONE="$(host_config_detect_timezone)"
+            info "Time zone not specified, using this environment's zone: $TIMEZONE"
+        else
+            TIMEZONE="$(host_config_prompt_timezone)"
+        fi
+    fi
+fi
+
+case "$LOCALE" in
+    en_US|zh_CN) ;;
+    *) error "Invalid locale: $LOCALE (expected en_US or zh_CN)" ;;
+esac
+
+# Validate here rather than at nixos-rebuild time: a typo like "Asia/Shangai"
+# would otherwise only surface as a missing /etc/localtime target after install.
+if ! host_config_valid_timezone "$TIMEZONE"; then
+    error "Invalid time zone: $TIMEZONE (list the valid names with: timedatectl list-timezones)"
+fi
+
 echo
 info "Configuration Summary:"
 echo "------------------------------------------"
@@ -583,6 +676,8 @@ echo "Host type:       $HOST_TYPE_NAME"
 echo "Window manager:  ${WINDOW_MANAGER:-none}"
 echo "Desktop shell:   ${DESKTOP_SHELL:-none}"
 echo "Polkit agent:    ${POLKIT_AGENT:-none}"
+echo "Target locale:   $LOCALE"
+echo "Target timezone: $TIMEZONE"
 echo "Git username:    $GIT_USERNAME"
 echo "Git email:       $GIT_EMAIL"
 echo "------------------------------------------"
@@ -790,6 +885,24 @@ if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
     warn "Host $HOSTNAME keeps its existing configuration, so --cache-region=global was not written"
     warn "  To use the global tier, add this line to hosts/$HOSTNAME/configuration.nix:"
     warn "    nixfiles.cache.region = \"global\";"
+fi
+
+# Same for --locale / --timezone: the only landing spot is a newly generated
+# configuration.nix. Detect the option by name (not by value) — the existing
+# file is authoritative, we only speak up when the line is entirely absent.
+if [ "$SKIP_CONFIG_GEN" = "true" ]; then
+    if [ -n "$LOCALE_REQUESTED" ] \
+        && ! grep -qE '^[[:space:]]*nixfiles\.locale[[:space:]]*=' "hosts/$HOSTNAME/configuration.nix"; then
+        warn "Host $HOSTNAME keeps its existing configuration, so --locale=$LOCALE_REQUESTED was not written"
+        warn "  Its language now follows the module default (en_US). To use $LOCALE_REQUESTED, add:"
+        warn "    nixfiles.locale = \"$LOCALE_REQUESTED\";"
+    fi
+    if [ -n "$TIMEZONE_REQUESTED" ] \
+        && ! grep -qE '^[[:space:]]*time\.timeZone[[:space:]]*=' "hosts/$HOSTNAME/configuration.nix"; then
+        warn "Host $HOSTNAME keeps its existing configuration, so --timezone=$TIMEZONE_REQUESTED was not written"
+        warn "  Without a line of its own it falls back to UTC. To use $TIMEZONE_REQUESTED, add:"
+        warn "    time.timeZone = \"$TIMEZONE_REQUESTED\";"
+    fi
 fi
 
 # =============================================

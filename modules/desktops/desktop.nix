@@ -26,8 +26,15 @@ in
 
     enableInputMethod = lib.mkOption {
       type = lib.types.bool;
-      default = true;
-      description = "是否启用输入法";
+      # 默认跟随目标系统语言：中文装 fcitx5（wowtype / pinyin 两档见
+      # modules/input-method/default.nix），英文整块跳过 —— 英文桌面机上
+      # fcitx5 内核 + GTK/Qt IM 模块 + configtool 是纯体积浪费，还会被
+      # niri / Hyprland 的 spawn-at-startup 拉起一个用不到的守护进程。
+      # 显式覆盖仍有效：「英文界面 + 中文输入」是常见组合，此时写
+      # enableInputMethod = true 即可；modules/system/fonts.nix 的 cjk 派生量
+      # 会一并补上 CJK 字体，不会出现候选窗全是方块。
+      default = config.nixfiles.locale == "zh_CN";
+      description = "是否启用输入法（默认跟随 nixfiles.locale；可显式覆盖）";
     };
 
     polkitAgent = lib.mkOption {

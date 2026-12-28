@@ -86,6 +86,13 @@
     password = "demo";
   };
 
+  # 目标系统语言：显式写中文。
+  # nixfiles.locale 的默认值是 "en_US"（全新安装不选语言即英文），demo 的目标是
+  # 「开箱即可输中文」，所以这里必须显式声明 —— 否则会跟随默认值变成英文界面、
+  # 英文 SDDM 日期格式，且默认关闭输入法（见 modules/system/default.nix）。
+  # 这一行同时决定：locale、是否装 CJK 字体、输入法默认开关、SDDM 日期格式。
+  nixfiles.locale = "zh_CN";
+
   # 中文输入法：demo 用最小档 —— fcitx5 + fcitx5-chinese-addons 拼音引擎，
   # 不构建 WowType 整句模型、不装输入法主题。
   # Wayland 原生应用（foot / GTK3 / Qt6）走 text-input-v3，由 fcitx5 自带的

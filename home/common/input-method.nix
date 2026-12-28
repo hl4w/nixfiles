@@ -12,25 +12,34 @@
 #   flavor: latte (浅) / frappe / macchiato / mocha (最深)
 #   accent: mauve / rosewater / pink / flamingo / red / maroon / peach /
 #           yellow / green / teal / sky / sapphire / blue / lavender
-{ lib, ... }:
+{ lib, osConfig, ... }:
 
 {
-  # ① 声明式配置输入法列表 + 默认引擎（替代手动 wowtype-config --add-to-group）
-  #    生成 ~/.config/fcitx5/profile — HM 完全覆盖，不是追加
-  i18n.inputMethod.fcitx5.settings.inputMethod = {
-    GroupOrder."0" = "Default";
-    "Groups/0" = {
-      Name = "Default";
-      "Default Layout" = "us";
-      DefaultIM = "wowtype";                 # ← WowType 设为默认引擎
+  # 与 NixOS 层的 lib.mkIf config.desktop.enableInputMethod 对齐：
+  # 系统层没启用输入法时（nixfiles.locale = "en_US" 的桌面机默认如此）
+  # 不再写这份用户态 profile / 主题，否则会留下一份指向未安装引擎（wowtype）的
+  # ~/.config/fcitx5/profile。旧版靠 demo 不 import 本文件来规避，install.sh
+  # 生成的主机（import home/common/default.nix）则绕不过去。
+  # osConfig.desktop 在 server 主机上整体不存在，用 attrByPath 安全取默认 false，
+  # 不能用 `osConfig.desktop.enableInputMethod or false`（缺 desktop 子树会报错）。
+  config = lib.mkIf (lib.attrByPath [ "desktop" "enableInputMethod" ] false osConfig) {
+    # ① 声明式配置输入法列表 + 默认引擎（替代手动 wowtype-config --add-to-group）
+    #    生成 ~/.config/fcitx5/profile — HM 完全覆盖，不是追加
+    i18n.inputMethod.fcitx5.settings.inputMethod = {
+      GroupOrder."0" = "Default";
+      "Groups/0" = {
+        Name = "Default";
+        "Default Layout" = "us";
+        DefaultIM = "wowtype";                 # ← WowType 设为默认引擎
+      };
+      "Groups/0/Items/0" = { Name = "keyboard-us"; Layout = ""; };
+      "Groups/0/Items/1" = { Name = "wowtype"; Layout = ""; };
     };
-    "Groups/0/Items/0" = { Name = "keyboard-us"; Layout = ""; };
-    "Groups/0/Items/1" = { Name = "wowtype"; Layout = ""; };
-  };
 
-  # ② classicui 主题（HM 原生方式替代 xdg.configFile."fcitx5/conf/classicui.conf"）
-  #    生成 ~/.config/fcitx5/conf/classicui.conf，INI [ClassicUI] section
-  #    mocha 是 Catppuccin 最深色 flavor，mauve 为 accent
-  i18n.inputMethod.fcitx5.settings.addons.classicui.globalSection.Theme =
-    "catppuccin-mocha-mauve";
+    # ② classicui 主题（HM 原生方式替代 xdg.configFile."fcitx5/conf/classicui.conf"）
+    #    生成 ~/.config/fcitx5/conf/classicui.conf，INI [ClassicUI] section
+    #    mocha 是 Catppuccin 最深色 flavor，mauve 为 accent
+    i18n.inputMethod.fcitx5.settings.addons.classicui.globalSection.Theme =
+      "catppuccin-mocha-mauve";
+  };
 }

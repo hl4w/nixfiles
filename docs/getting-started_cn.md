@@ -77,7 +77,7 @@ curl -fsSL -o setup-disk_cn.sh https://gitee.com/hl4w/nixfiles/raw/master/script
 sudo bash setup-disk_cn.sh /dev/nvme0n1 myhost myuser   # curl 落盘是 644，无执行位
 ```
 
-位置参数固定三个、顺序固定：`<磁盘> <主机名> <用户名>`，少一个就打印用法退出。交互依次是：清盘确认（`-f` / `-y` 跳过）→ 是否启用 LUKS2 加密（没传 `-y` 且没传 `-e` 才问，回车默认不启用；stdin 不是终端时 `read` 立刻读到 EOF、`REPLY` 为空，脚本按「否」处理，直接以不加密继续）→ 加密密码两遍（仅加密时，不能为空，不一致直接退出且未动分区表）→ 主机类型 / 窗口管理器 / 桌面 Shell（`hosts/<主机名>/configuration.nix` 已存在时整体跳过，传了 `-T`/`-W`/`-S` 的对应项不再问）→ 登录密码两遍（**必填**，预置主机自带 `password` 时跳过，也可用 `INITIAL_PASSWORD`）。
+位置参数固定三个、顺序固定：`<磁盘> <主机名> <用户名>`，少一个就打印用法退出。交互依次是：清盘确认（`-f` / `-y` 跳过）→ 是否启用 LUKS2 加密（没传 `-y` 且没传 `-e` 才问，回车默认不启用；stdin 不是终端时 `read` 立刻读到 EOF、`REPLY` 为空，脚本按「否」处理，直接以不加密继续）→ 加密密码两遍（仅加密时，不能为空，不一致直接退出且未动分区表）→ 主机类型 / 窗口管理器 / 桌面 Shell（`hosts/<主机名>/configuration.nix` 已存在时整体跳过，传了 `-T`/`-W`/`-S` 的对应项不再问）→ 目标系统语言与时区（见下面两行；时区是「常用城市短表 + `timedatectl list-timezones` 关键字搜索」）→ 登录密码两遍（**必填**，预置主机自带 `password` 时跳过，也可用 `INITIAL_PASSWORD`）。
 
 #### 参数表
 
@@ -91,6 +91,8 @@ sudo bash setup-disk_cn.sh /dev/nvme0n1 myhost myuser   # curl 落盘是 644，�
 | `-y, --yes` | 非交互：自动确认所有提示 | 布尔；没传的 `-T`/`-W`/`-S` 回落 `desktop`/`niri`/`noctalia` |
 | `-r, --repo-url` | 配置仓库 URL | 默认 `https://gitee.com/hl4w/nixfiles.git` |
 | `-R, --cache-region` | 二进制缓存源档位（透传给 `install_cn.sh`） | `cn`（默认）/ `global`（只留官方源） |
+| `-L, --locale` | 目标系统语言（透传给 `install_cn.sh`） | `en_US`（默认）/ `zh_CN`（中文 locale + 中文字体 + fcitx5）。**不改变**本脚本自身的提示语言 |
+| `-Z, --timezone` | 目标系统时区（透传给 `install_cn.sh`） | `timedatectl list-timezones` 里的任意名字；默认取当前环境时区（Live ISO 上通常是 `UTC`） |
 | `-h, --help` | 打印用法 | — |
 
 容易踩的点：
@@ -104,15 +106,15 @@ sudo bash setup-disk_cn.sh /dev/nvme0n1 myhost myuser   # curl 落盘是 644，�
 
 ### 3. 检查生成的配置
 
-脚本把仓库 clone 到 `/mnt/etc/nixos`，再调用 `install_cn.sh -y -H <主机名> -U <用户名> [-T … -W … -S … -Q <密码>]` 生成主机配置：
+脚本把仓库 clone 到 `/mnt/etc/nixos`，再调用 `install_cn.sh -y -H <主机名> -U <用户名> [-T … -W … -S … -L … -Z … -Q <密码>]` 生成主机配置：
 
 ```bash
 cd /mnt/etc/nixos
 ls hosts/myhost/                                   # 应有两个文件
-grep -nE 'hostName|password|windowManager|shell' hosts/myhost/configuration.nix
+grep -nE 'hostName|password|windowManager|shell|nixfiles\.locale|time\.timeZone' hosts/myhost/configuration.nix
 ```
 
-至少要看到 `networking.hostName = "myhost";`、明文 `password = "<你刚输入的密码>";`（见[常见误解](#常见误解)）、与所选组合一致的 `windowManager` / `shell`，以及带真实 UUID 的 `hardware-configuration.nix`（`nixos-generate-config --root /mnt` 生成，别手改分区名）。路径 A 不问 Git 身份：`-y` 下用户名默认取用户名、邮箱 `<用户名>@example.com`，要改就编辑 `home/hosts/myhost.nix` 里的 `programs.git.settings.user.*`。
+至少要看到 `networking.hostName = "myhost";`、明文 `password = "<你刚输入的密码>";`（见[常见误解](#常见误解)）、与所选组合一致的 `windowManager` / `shell`、与所选语言/时区一致的 `nixfiles.locale` / `time.timeZone`，以及带真实 UUID 的 `hardware-configuration.nix`（`nixos-generate-config --root /mnt` 生成，别手改分区名）。路径 A 不问 Git 身份：`-y` 下用户名默认取用户名、邮箱 `<用户名>@example.com`，要改就编辑 `home/hosts/myhost.nix` 里的 `programs.git.settings.user.*`。
 
 > **弱网 / 内网**：`wowtype` 输入来自 GitHub tarball，超时会让 eval 检查卡住；备好含 `flake.nix` 的 WowType 源码根目录，用 `sudo env WOWTYPE_SRC=/path/to/WowType bash setup-disk_cn.sh /dev/nvme0n1 myhost myuser` 覆盖——脚本会把 `--override-input wowtype path:…` 写进最后的 `nixos-install` 命令。
 

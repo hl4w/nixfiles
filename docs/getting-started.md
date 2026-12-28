@@ -78,7 +78,7 @@ curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/s
 sudo bash setup-disk.sh /dev/nvme0n1 myhost myuser   # curl saves it as 644, no exec bit
 ```
 
-Three positional arguments, fixed order: `<disk> <hostname> <username>`; a missing one prints usage and exits. The prompts, in order: wipe confirmation (`-f` / `-y` skips) → enable LUKS2 encryption (asked only when neither `-y` nor `-e` is passed; Enter means no — with a non-terminal stdin `read` hits EOF immediately, `REPLY` stays empty and the script treats it as "no", continuing unencrypted) → encryption password twice (only when encrypting; never empty, a mismatch aborts before the partition table is touched) → host type / window manager / desktop shell (skipped entirely when `hosts/<hostname>/configuration.nix` exists; a matching `-T`/`-W`/`-S` suppresses its prompt) → login password twice (**required**; skipped for preset hosts that ship `password`, and `INITIAL_PASSWORD` works too).
+Three positional arguments, fixed order: `<disk> <hostname> <username>`; a missing one prints usage and exits. The prompts, in order: wipe confirmation (`-f` / `-y` skips) → enable LUKS2 encryption (asked only when neither `-y` nor `-e` is passed; Enter means no — with a non-terminal stdin `read` hits EOF immediately, `REPLY` stays empty and the script treats it as "no", continuing unencrypted) → encryption password twice (only when encrypting; never empty, a mismatch aborts before the partition table is touched) → host type / window manager / desktop shell (skipped entirely when `hosts/<hostname>/configuration.nix` exists; a matching `-T`/`-W`/`-S` suppresses its prompt) → target system language and time zone (see the next two rows; the time-zone question offers a short city list plus keyword search over `timedatectl list-timezones`) → login password twice (**required**; skipped for preset hosts that ship `password`, and `INITIAL_PASSWORD` works too).
 
 #### Flags
 
@@ -92,6 +92,8 @@ Three positional arguments, fixed order: `<disk> <hostname> <username>`; a missi
 | `-y, --yes` | Non-interactive: answer every prompt | Boolean; unset `-T`/`-W`/`-S` fall back to `desktop`/`niri`/`noctalia` |
 | `-r, --repo-url` | Config repo URL | Defaults to `https://gitee.com/hl4w/nixfiles.git` |
 | `-R, --cache-region` | Binary cache tier (forwarded to `install.sh`) | `cn` (default) / `global` (official cache only) |
+| `-L, --locale` | Target system language (forwarded to `install.sh`) | `en_US` (default) / `zh_CN` (Chinese locale + CJK fonts + fcitx5). Does **not** change this script's own prompt language |
+| `-Z, --timezone` | Target system time zone (forwarded to `install.sh`) | Any name from `timedatectl list-timezones`; default = the current environment's zone (usually `UTC` on the Live ISO) |
 | `-h, --help` | Print usage | — |
 
 Easy to trip over:
@@ -105,15 +107,15 @@ Easy to trip over:
 
 ### 3. Review the generated config
 
-The script clones the repo to `/mnt/etc/nixos` and then calls `install.sh -y -H <hostname> -U <username> [-T … -W … -S … -Q <password>]` to generate the host config:
+The script clones the repo to `/mnt/etc/nixos` and then calls `install.sh -y -H <hostname> -U <username> [-T … -W … -S … -L … -Z … -Q <password>]` to generate the host config:
 
 ```bash
 cd /mnt/etc/nixos
 ls hosts/myhost/                                   # expect two files
-grep -nE 'hostName|password|windowManager|shell' hosts/myhost/configuration.nix
+grep -nE 'hostName|password|windowManager|shell|nixfiles\.locale|time\.timeZone' hosts/myhost/configuration.nix
 ```
 
-You must at least see `networking.hostName = "myhost";`, the plaintext `password = "<what you just typed>";` (see [misconceptions](#common-misconceptions)), the `windowManager` / `shell` pair matching your choices, and a `hardware-configuration.nix` with real UUIDs (produced by `nixos-generate-config --root /mnt` — do not hand-edit partition names). Path A never asks for a Git identity: with `-y` the name defaults to the username and the email to `<username>@example.com`; edit the two `programs.git.settings.user.*` lines in `home/hosts/myhost.nix` to change them.
+You must at least see `networking.hostName = "myhost";`, the plaintext `password = "<what you just typed>";` (see [misconceptions](#common-misconceptions)), the `windowManager` / `shell` pair matching your choices, `nixfiles.locale` / `time.timeZone` matching the language and zone you picked, and a `hardware-configuration.nix` with real UUIDs (produced by `nixos-generate-config --root /mnt` — do not hand-edit partition names). Path A never asks for a Git identity: with `-y` the name defaults to the username and the email to `<username>@example.com`; edit the two `programs.git.settings.user.*` lines in `home/hosts/myhost.nix` to change them.
 
 > **Slow or private networks**: the `wowtype` input comes from a GitHub tarball and a timeout stalls the `install.sh` eval check; prepare a WowType source tree containing `flake.nix` and override it with `sudo env WOWTYPE_SRC=/path/to/WowType bash setup-disk.sh /dev/nvme0n1 myhost myuser` — the script writes `--override-input wowtype path:…` into the final `nixos-install` command.
 

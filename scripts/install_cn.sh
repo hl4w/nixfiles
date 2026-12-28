@@ -125,6 +125,11 @@ usage() {
     echo "  -N, --name          指定 flake 配置名称（默认使用主机名）"
     echo "  -R, --cache-region  指定二进制缓存源档位: cn/global（默认 cn）"
     echo "                        global = 海外/公司外网只留官方源 cache.nixos.org"
+    echo "  -L, --locale        指定目标系统语言: en_US/zh_CN（默认 en_US）"
+    echo "                        zh_CN = 中文 locale + 中文字体 + fcitx5 输入法"
+    echo "                        只影响装出来的系统，不改变本脚本自身的提示语言"
+    echo "  -Z, --timezone      指定目标系统时区，如 Asia/Shanghai（默认取当前环境时区）"
+    echo "                        可用 timedatectl list-timezones 查看合法取值"
     echo
     echo "示例:"
     echo "  $0 -y -U john -H my-desktop -Q secret -T desktop -W niri -S noctalia"
@@ -148,6 +153,12 @@ NON_INTERACTIVE="false"
 # 只影响新生成的主机配置，见 host-config_cn.sh 的注入逻辑与
 # modules/system/default.nix 的 nixfiles.cache.region option
 CACHE_REGION="cn"
+# 目标系统语言 / 时区。空 = 尚未决定：交互路径会问，-y 走下面的默认值
+# （en_US；时区取当前环境，Live ISO 上通常是 UTC）。
+# 只影响生成的主机配置，见 modules/system/default.nix 的
+# nixfiles.locale / time.timeZone。
+LOCALE=""
+TIMEZONE=""
 # 笔记本电源管理开关，默认关闭，由主机类型分支置为 true（避免未初始化变量）
 POWER_MANAGEMENT="false"
 
@@ -221,6 +232,19 @@ while [[ $# -gt 0 ]]; do
                 cn|global) CACHE_REGION="$2" ;;
                 *) error "无效的缓存源档位: $2（可选 cn / global）" ;;
             esac
+            shift 2
+            ;;
+        -L|--locale)
+            [ -n "${2:-}" ] || error "选项 $1 缺少语言参数（en_US/zh_CN）"
+            case "$2" in
+                en_US|zh_CN) LOCALE="$2" ;;
+                *) error "无效的系统语言: $2（可选 en_US / zh_CN）" ;;
+            esac
+            shift 2
+            ;;
+        -Z|--timezone)
+            [ -n "${2:-}" ] || error "选项 $1 缺少时区参数（如 Asia/Shanghai）"
+            TIMEZONE="$2"
             shift 2
             ;;
         *)
@@ -550,6 +574,69 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
     esac
 fi
 
+# =============================================
+# 目标系统语言 / 时区
+#
+# 作用域：只影响**装出来的系统**。本脚本自身始终用中文提示（install.sh 始终
+# 英文），两者互不影响 —— 所以选项叫"目标系统语言"，脚本自身的提示语言不变。
+#
+# 优先级：命令行 -L/-Z > 交互提示 > 默认值
+#   默认语言 = en_US（全新安装不选就是英文）
+#   默认时区 = 当前环境的时区（Live ISO 上通常是 UTC）
+#
+# 预置主机（配置已存在且没加 -f）：文件不会被重写，问了也落不了地，
+# 因此不提问、直接用默认值，稍后由 warn 打出该手加的那一行。
+# =============================================
+# 记录调用方真正要求的值（在填默认值之前）。下面的 warn 只对"显式要求过"的
+# 值提示 —— 对没要求过的人唠叨「请加 nixfiles.locale = "en_US";」纯属噪音。
+LOCALE_REQUESTED="$LOCALE"
+TIMEZONE_REQUESTED="$TIMEZONE"
+
+if [ "$PREBUILT_HOST" = "true" ] && [ -z "$LOCALE" ] && [ -z "$TIMEZONE" ]; then
+    LOCALE="en_US"
+    TIMEZONE="$(host_config_detect_timezone)"
+    # 预置主机不重写配置，探测到的非法时区不能中断安装：回落 UTC。
+    host_config_valid_timezone "$TIMEZONE" || TIMEZONE="UTC"
+    info "检测到预置主机：配置文件不会被重写，因此不询问目标语言 / 时区"
+else
+    if [ -z "$LOCALE" ]; then
+        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+            LOCALE="en_US"
+            info "未指定目标系统语言，使用默认值: en_US"
+        else
+            echo
+            info "选择目标系统语言（不改变本脚本自身的提示语言）:"
+            echo "  1) English (en_US，默认)"
+            echo "  2) 简体中文 (zh_CN：中文 locale + 中文字体 + fcitx5 输入法)"
+            read -p "请输入选择 (1/2，默认 1): " -e LOCALE_CHOICE
+            case "$LOCALE_CHOICE" in
+                2|zh_CN) LOCALE="zh_CN" ;;
+                *) LOCALE="en_US" ;;
+            esac
+        fi
+    fi
+
+    if [ -z "$TIMEZONE" ]; then
+        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+            TIMEZONE="$(host_config_detect_timezone)"
+            info "未指定时区，使用当前环境时区: $TIMEZONE"
+        else
+            TIMEZONE="$(host_config_prompt_timezone)"
+        fi
+    fi
+fi
+
+case "$LOCALE" in
+    en_US|zh_CN) ;;
+    *) error "无效的系统语言: $LOCALE（可选 en_US / zh_CN）" ;;
+esac
+
+# 在这里校验，而不是等 nixos-rebuild：拼错时区（如 Asia/Shangai）装完才会
+# 表现为 /etc/localtime 指向不存在的文件。
+if ! host_config_valid_timezone "$TIMEZONE"; then
+    error "无效的时区: $TIMEZONE（可用 timedatectl list-timezones 查看合法取值）"
+fi
+
 echo
 info "配置摘要:"
 echo "------------------------------------------"
@@ -561,6 +648,8 @@ echo "主机类型：      $HOST_TYPE_NAME"
 echo "窗口管理器：    ${WINDOW_MANAGER:-无}"
 echo "桌面 Shell:      ${DESKTOP_SHELL:-无}"
 echo "polkit 代理:     ${POLKIT_AGENT:-无}"
+echo "目标语言：      $LOCALE"
+echo "目标时区：      $TIMEZONE"
 echo "Git 用户名：    $GIT_USERNAME"
 echo "Git 邮箱：      $GIT_EMAIL"
 echo "------------------------------------------"
@@ -748,6 +837,23 @@ if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
     warn "主机 $HOSTNAME 的配置已存在且未被重写，--cache-region=global 未写入"
     warn "  如需海外档，请手动在 hosts/$HOSTNAME/configuration.nix 里加一行："
     warn "    nixfiles.cache.region = \"global\";"
+fi
+
+# 同理：--locale / --timezone 的唯一落点也是新生成的 configuration.nix。
+# 按选项名（而不是按值）判断——现有文件为准，只在整行缺失时才提示。
+if [ "$SKIP_CONFIG_GEN" = "true" ]; then
+    if [ -n "$LOCALE_REQUESTED" ] \
+        && ! grep -qE '^[[:space:]]*nixfiles\.locale[[:space:]]*=' "hosts/$HOSTNAME/configuration.nix"; then
+        warn "主机 $HOSTNAME 的配置已存在且未被重写，--locale=$LOCALE_REQUESTED 未写入"
+        warn "  该主机现在跟随模块默认值（en_US）；如需 $LOCALE_REQUESTED，请手动加一行："
+        warn "    nixfiles.locale = \"$LOCALE_REQUESTED\";"
+    fi
+    if [ -n "$TIMEZONE_REQUESTED" ] \
+        && ! grep -qE '^[[:space:]]*time\.timeZone[[:space:]]*=' "hosts/$HOSTNAME/configuration.nix"; then
+        warn "主机 $HOSTNAME 的配置已存在且未被重写，--timezone=$TIMEZONE_REQUESTED 未写入"
+        warn "  不写这一行会回落 UTC；如需 $TIMEZONE_REQUESTED，请手动加一行："
+        warn "    time.timeZone = \"$TIMEZONE_REQUESTED\";"
+    fi
 fi
 
 # 预置主机 + 用户显式传了桌面参数 → patch 现有 configuration.nix 中的 desktop 字段

@@ -133,12 +133,13 @@ Two engine tiers exist: **WowType** (the default tier — sentence pinyin, an fc
 
 | Layer | File | What it does |
 |---|---|---|
-| **System** | `modules/input-method/default.nix` | Installs the fcitx5 framework and the pinyin engine; `enableInputMethod` (on by default) + `inputMethodEngine` (`wowtype` / `pinyin`). The wowtype tier additionally installs the WowType addon and the catppuccin-fcitx5 theme. The fcitx5 core, GTK/Qt IM modules and fcitx5-configtool all come from nixpkgs' `fcitx5-with-addons` wrapper |
-| **User (HM)** | `home/common/input-method.nix` | Writes `~/.config/fcitx5/profile` (WowType as default) and `~/.config/fcitx5/conf/classicui.conf` (Catppuccin theme); imported for the wowtype tier only — the pinyin tier writes its profile to the system-wide `/etc/xdg/fcitx5/profile` |
+| **System** | `modules/input-method/default.nix` | Installs the fcitx5 framework and the pinyin engine; `enableInputMethod` (defaults to following `nixfiles.locale`: `true` for `zh_CN`, `false` for `en_US`) + `inputMethodEngine` (`wowtype` / `pinyin`). The wowtype tier additionally installs the WowType addon and the catppuccin-fcitx5 theme. The fcitx5 core, GTK/Qt IM modules and fcitx5-configtool all come from nixpkgs' `fcitx5-with-addons` wrapper |
+| **User (HM)** | `home/common/input-method.nix` | Writes `~/.config/fcitx5/profile` (WowType as default) and `~/.config/fcitx5/conf/classicui.conf` (Catppuccin theme); guarded by `lib.mkIf osConfig.desktop.enableInputMethod`, so nothing is written when the system layer has the IME off. The pinyin tier writes its profile to the system-wide `/etc/xdg/fcitx5/profile` |
 
 #### Host toggle
 
-- On by default, using the full tier (`desktop.enableInputMethod = true`, `desktop.inputMethodEngine = "wowtype"`)
+- **Follows the system language**: `nixfiles.locale = "zh_CN"` → on, full tier (`desktop.enableInputMethod = true`, `desktop.inputMethodEngine = "wowtype"`); `"en_US"` → off (an English desktop machine has no use for fcitx5, saving the core + IM modules + configtool closure)
+- English UI with Chinese input: keep `nixfiles.locale = "en_US"` and write `desktop.enableInputMethod = true`; the font module then installs CJK fonts automatically
 - Demo host: on, but uses the minimal tier (`inputMethodEngine = "pinyin"` — no WowType model / theme / configtool)
 - To turn it off entirely: add `desktop.enableInputMethod = false` to `hosts/<your-host>/configuration.nix`
 - The fcitx5 process is started by niri's `spawn-at-startup` (generated in `home/common/niri-config.nix`), not by XDG autostart
@@ -446,6 +447,15 @@ fcitx5-diagnose
 echo $GTK_IM_MODULE   # should be fcitx
 echo $QT_IM_MODULE    # should be fcitx
 ```
+
+### Why the console (tty) cannot show Chinese
+
+Chinese text on the text console (Ctrl+Alt+F2) renders as blank boxes. That is **expected**, not a missing setting: the virtual console uses PSF bitmap fonts and has **no per-character fallback** like fontconfig — a single PSF must contain every glyph it is asked to draw. nixpkgs ships no usable CJK PSF:
+
+- `pkgs.unifont` (GNU Unifont, covers the BMP including CJK) installs `share/fonts` only (pcf / otf / bdf) — **no consolefonts**
+- `pkgs/uni-vga` does produce `share/consolefonts/u_vga16.psf.gz`, but it is generated from a Latin/Cyrillic glyph map (`bdf2psf -s UniCyrX.sfm`) and carries no CJK ranges
+
+Showing Chinese on the tty would mean building a custom derivation (Unifont's BDF + a CJK-bearing screen font map through `bdf2psf`, added to `console.packages` with `console.font` pointing at the result); the readability of 16×16 CJK bitmaps is not worth it, so this repo **deliberately does not** do it: `console.font` stays at the Latin `Lat2-Terminus16` regardless of `nixfiles.locale`. Use a graphical session (the Wayland desktop behind SDDM) for Chinese.
 
 ### Binary download is slow
 

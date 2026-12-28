@@ -52,6 +52,11 @@ usage() {
     echo "  -S, --shell         指定桌面 Shell: dms/noctalia"
     echo "  -R, --cache-region  指定二进制缓存源档位: cn/global（默认 cn）"
     echo "                        global = 海外/公司外网只留官方源 cache.nixos.org"
+    echo "  -L, --locale        指定目标系统语言: en_US/zh_CN（默认 en_US）"
+    echo "                        zh_CN = 中文 locale + 中文字体 + fcitx5 输入法"
+    echo "                        只影响装出来的系统，不改变本脚本自身的提示语言"
+    echo "  -Z, --timezone      指定目标系统时区，如 Asia/Shanghai（默认取当前环境时区）"
+    echo "                        可用 timedatectl list-timezones 查看合法取值"
     echo
     echo "说明:"
     echo "  未指定 -T/-W/-S 时，在交互终端中会提示选择（直接回车使用默认值）；"
@@ -147,6 +152,10 @@ WINDOW_MANAGER=""
 DESKTOP_SHELL=""
 # 二进制缓存源档位；空 = 不传，由 install_cn.sh 用默认值 cn
 CACHE_REGION=""
+# 目标系统语言 / 时区；空 = 不传（克隆仓库后再问，因为预置主机是否需要提问
+# 取决于 hosts/<名>/configuration.nix 是否已存在）
+LOCALE=""
+TIMEZONE=""
 
 # 解析命令行参数
 while [[ $# -gt 0 ]]; do
@@ -192,6 +201,16 @@ while [[ $# -gt 0 ]]; do
             CACHE_REGION="$2"
             shift 2
             ;;
+        -L|--locale)
+            [ -n "${2:-}" ] || error "选项 $1 缺少语言参数（en_US/zh_CN）"
+            LOCALE="$2"
+            shift 2
+            ;;
+        -Z|--timezone)
+            [ -n "${2:-}" ] || error "选项 $1 缺少时区参数（如 Asia/Shanghai）"
+            TIMEZONE="$2"
+            shift 2
+            ;;
         *)
             # 位置参数
             break
@@ -231,6 +250,16 @@ fi
 if [ -n "$CACHE_REGION" ]; then
     validate_choice "缓存源档位" "$CACHE_REGION" cn global
 fi
+if [ -n "$LOCALE" ]; then
+    validate_choice "系统语言" "$LOCALE" en_US zh_CN
+fi
+# 时区名来自 tz 数据库，完整校验在克隆后用 host_config_valid_timezone 做；
+# 这里先排掉明显非法的形状（含空格），避免拼错的值进到生成的 configuration.nix
+if [ -n "$TIMEZONE" ]; then
+    case "$TIMEZONE" in
+        ''|*' '*) error "无效的时区: $TIMEZONE（不能包含空格）" ;;
+    esac
+fi
 
 # HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL 的交互提示延后到仓库克隆之后：
 # 克隆完成后才能判断目标主机是否为仓库预置（如 demo），预置主机跳过交互。
@@ -254,6 +283,12 @@ if [ -n "$WINDOW_MANAGER" ]; then
 fi
 if [ -n "$DESKTOP_SHELL" ]; then
     info "  桌面 Shell:    $DESKTOP_SHELL"
+fi
+if [ -n "$LOCALE" ]; then
+    info "  目标语言:      $LOCALE"
+fi
+if [ -n "$TIMEZONE" ]; then
+    info "  时区:          $TIMEZONE"
 fi
 echo
 
@@ -856,6 +891,45 @@ NIXEOF
 fi
 
 # =============================================
+# 目标系统语言 / 时区的共享选择器
+#
+# 时区选择器放在 scripts/lib/host-config*_cn.sh 里（install_cn.sh 也用同一份），
+# 每种语言只留一份实现，而不是四个脚本各写一遍。必须在克隆之后 source。
+#
+# 守卫：仓库版本比脚本旧时没有该文件，退化为「直接输时区名」的简单提示，
+# 而不是在 set -e 下直接中断（与上面 nix-cache 的兜底同一理由）。
+# =============================================
+HOST_CONFIG_LIB="scripts/lib/host-config_cn.sh"
+if [ -f "$HOST_CONFIG_LIB" ]; then
+    # shellcheck source=scripts/lib/host-config_cn.sh
+    source "$HOST_CONFIG_LIB"
+else
+    warn "未找到 scripts/lib/host-config_cn.sh —— 仓库版本可能过旧"
+    warn "  时区改用简单输入（无关键字搜索、无 tz 数据库校验）"
+    host_config_detect_timezone() {
+        local tz="${TZ:-}"
+        [ -n "$tz" ] || tz="UTC"
+        printf '%s\n' "$tz"
+    }
+    host_config_valid_timezone() {
+        # 不用 `grep -q`：在 `set -o pipefail` 下提前退出会让 printf 收到 SIGPIPE
+        printf '%s\n' "$1" | grep -E '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)+$' >/dev/null
+    }
+    host_config_prompt_timezone() {
+        local default tz
+        default="$(host_config_detect_timezone)"
+        if [ ! -t 0 ]; then
+            printf '%s\n' "$default"
+            return 0
+        fi
+        printf "时区，如 Asia/Shanghai（留空 = %s）: " "$default" >&2
+        read -r tz || tz=""
+        [ -n "$tz" ] || tz="$default"
+        printf '%s\n' "$tz"
+    }
+fi
+
+# =============================================
 # 仓库预置主机检测：命中则跳过 HOST_TYPE/WM/SHELL 交互
 # 克隆完成后才能检查 hosts/$TARGET_HOSTNAME 是否存在
 # 预置主机（如 demo）已在仓库中写好 desktop.windowManager/shell，无需 setup-disk_cn.sh 传参
@@ -882,6 +956,43 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
             DESKTOP_SHELL="$(prompt_choice "选择桌面 Shell" noctalia noctalia dms)"
         fi
     fi
+fi
+
+# =============================================
+# 目标系统语言 / 时区
+#
+# 在这里问而不是交给 install_cn.sh：本流程始终以 -y 调用它（-y 即非交互），
+# 它没有机会提问，否则每台新装机器都会静默变成 en_US/UTC。
+#
+# 预置主机（配置已存在且不会被重写）跳过提问、两个值留空，
+# 由 install_cn.sh 打出「该手加哪一行」的 warn。
+# =============================================
+if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
+    if [ -z "$LOCALE" ]; then
+        LOCALE="$(prompt_choice "选择目标系统语言（不改变本脚本自身的提示语言）" en_US en_US zh_CN)"
+    fi
+    if [ "$LOCALE" = "zh_CN" ]; then
+        info "zh_CN：装出来的系统使用中文 locale + 中文字体 + fcitx5 输入法"
+    else
+        info "en_US：装出来的系统使用英文 locale，不装 CJK 字体，关闭输入法"
+    fi
+    if [ -z "$TIMEZONE" ]; then
+        # -y 必须保持非交互，即使 stdin 恰好是终端：选择器只判断 -t 0，
+        # 所以在这里先分流
+        if [ "$NON_INTERACTIVE" = "true" ]; then
+            TIMEZONE="$(host_config_detect_timezone)"
+            info "未指定时区，使用当前环境时区: $TIMEZONE"
+        else
+            TIMEZONE="$(host_config_prompt_timezone)"
+        fi
+    fi
+fi
+
+if [ -n "$LOCALE" ]; then
+    validate_choice "系统语言" "$LOCALE" en_US zh_CN
+fi
+if [ -n "$TIMEZONE" ] && ! host_config_valid_timezone "$TIMEZONE"; then
+    error "无效的时区: $TIMEZONE（可用 timedatectl list-timezones 查看合法取值）"
 fi
 
 # =============================================
@@ -956,6 +1067,14 @@ fi
 # 缓存源档位 —— 只在显式指定时透传，空则让 install_cn.sh 用默认值 cn
 if [ -n "$CACHE_REGION" ]; then
     INSTALL_ARGS+=(-R "$CACHE_REGION")
+fi
+# 目标系统语言 / 时区 —— 上面已问过（或由 -L/-Z 指定）。
+# 只有预置主机才会为空，此时由 install_cn.sh 打出该手加的那一行。
+if [ -n "$LOCALE" ]; then
+    INSTALL_ARGS+=(-L "$LOCALE")
+fi
+if [ -n "$TIMEZONE" ]; then
+    INSTALL_ARGS+=(-Z "$TIMEZONE")
 fi
 # 用户登录密码 —— 交互提示 / 环境变量统一通过 -Q 传给 install_cn.sh
 if [ -n "$INITIAL_PASSWORD" ]; then

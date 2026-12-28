@@ -20,7 +20,8 @@
 #   | imports 额外            | desktop.nix                   | desktop.nix + bluetooth.nix              | （无）              |
 #   | powerManagement         | —                             | enable + cpuFreqGovernor=powersave       | —                   |
 #   | services.openssh        | —                             | —                                        | enable = true       |
-#   | desktop.* config        | windowManager + shell + polkit + enableInputMethod=true | 同 desktop  | —   |
+#   | desktop.* config        | windowManager + shell + polkit + enableInputMethod（按 --locale 取 true/false） | 同 desktop  | —   |
+#   | nixfiles.locale / time.timeZone | 三种类型都写（--locale / --timezone） | 同 desktop                        | 同左                |
 #   | home/hosts 额外 import  | apps + GTK + wm.nix           | apps + GTK + wm.nix                      | （仅 common/default）|
 #
 # GPU 自动检测分支（install.sh 实现）：
@@ -91,9 +92,19 @@
   # AMD (gcn2/gcn3 + gcn4+)
   # boot.kernelParams = [ "amdgpu.si_support=1" "amdgpu.cik_support=1" ];
 
+  # ====== 目标系统语言与时区（三种主机类型都写）======
+  # nixfiles.locale 是联动开关：同时决定 i18n locale、是否装 CJK 字体、
+  # desktop.enableInputMethod 的默认值、SDDM 登录页日期格式。
+  # 默认值是 "en_US"；要中文界面 + 中文输入就写 "zh_CN"（demo 就是这样）。
+  nixfiles.locale = "zh_CN";
+  # 时区用标准选项；模块里只是 lib.mkDefault "UTC"，所以普通定义即可生效
+  # （不需要 mkForce）。合法取值: timedatectl list-timezones
+  time.timeZone = "Asia/Shanghai";
+
   # ====== desktop / laptop 桌面配置块（server 不写）======
   # install.sh 从命令行读取 WINDOW_MANAGER / DESKTOP_SHELL / POLKIT_AGENT 填充
-  # enableInputMethod = true 必须保留（否则 Fcitx5 不会自动启动）
+  # enableInputMethod 由 --locale 决定（zh_CN → true，en_US → false）；
+  # 手写时按自己的需要写：中文输入要 true，字体侧会自动补 CJK 字体
   desktop = {
     windowManager = "niri";          # 必填: niri / hyprland（无默认值）
     shell = "noctalia";              # 必填: noctalia / dms（无默认值）

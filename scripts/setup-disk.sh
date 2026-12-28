@@ -52,6 +52,11 @@ usage() {
     echo "  -S, --shell         Specify desktop shell: dms/noctalia"
     echo "  -R, --cache-region  Binary cache tier: cn/global (default cn)"
     echo "                        global = keep only the official cache.nixos.org (abroad / corporate network)"
+    echo "  -L, --locale        Target system language: en_US/zh_CN (default en_US)"
+    echo "                        zh_CN = Chinese locale + CJK fonts + fcitx5 input method"
+    echo "                        Does not change this script's own prompt language"
+    echo "  -Z, --timezone      Target system time zone, e.g. Europe/Berlin (default: current environment's zone)"
+    echo "                        List the valid names with: timedatectl list-timezones"
     echo ""
     echo "Notes:"
     echo "  If -T/-W/-S are omitted, an interactive terminal will prompt for them (Enter = default)."
@@ -149,6 +154,11 @@ WINDOW_MANAGER=""
 DESKTOP_SHELL=""
 # Binary cache tier; empty = not forwarded, so install.sh uses the default cn
 CACHE_REGION=""
+# Target system language / time zone; empty = not forwarded (asked after cloning,
+# because the prompts for pre-built hosts only make sense once we know whether
+# hosts/<name>/configuration.nix already exists).
+LOCALE=""
+TIMEZONE=""
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -194,6 +204,16 @@ while [[ $# -gt 0 ]]; do
             CACHE_REGION="$2"
             shift 2
             ;;
+        -L|--locale)
+            [ -n "${2:-}" ] || error "Option $1 requires an argument (en_US/zh_CN)"
+            LOCALE="$2"
+            shift 2
+            ;;
+        -Z|--timezone)
+            [ -n "${2:-}" ] || error "Option $1 requires a time zone argument (e.g. Europe/Berlin)"
+            TIMEZONE="$2"
+            shift 2
+            ;;
         *)
             # Positional arguments
             break
@@ -233,6 +253,17 @@ fi
 if [ -n "$CACHE_REGION" ]; then
     validate_choice "Cache region" "$CACHE_REGION" cn global
 fi
+if [ -n "$LOCALE" ]; then
+    validate_choice "Locale" "$LOCALE" en_US zh_CN
+fi
+# Time zone names come from the tz database; the full validation runs later
+# (host_config_valid_timezone), here we only reject the obviously wrong shape so
+# a typo cannot reach the target system's configuration.nix.
+if [ -n "$TIMEZONE" ]; then
+    case "$TIMEZONE" in
+        ''|*' '*) error "Invalid time zone: $TIMEZONE (must not contain spaces)" ;;
+    esac
+fi
 
 # HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL prompts are deferred until the repo is cloned:
 # only then can we check whether hosts/$TARGET_HOSTNAME is a prebuilt host (e.g. 'demo').
@@ -257,6 +288,12 @@ if [ -n "$WINDOW_MANAGER" ]; then
 fi
 if [ -n "$DESKTOP_SHELL" ]; then
     info "  Desktop shell:    $DESKTOP_SHELL"
+fi
+if [ -n "$LOCALE" ]; then
+    info "  Target language:  $LOCALE"
+fi
+if [ -n "$TIMEZONE" ]; then
+    info "  Time zone:        $TIMEZONE"
 fi
 echo
 
@@ -880,6 +917,47 @@ NIXEOF
 fi
 
 # =============================================
+# Shared pickers for the target system language / time zone
+#
+# The time-zone chooser lives in scripts/lib/host-config*.sh, which install.sh
+# also sources — one implementation per language instead of four. This has to
+# come after cloning (the file does not exist before that).
+#
+# Guard: a repo older than this script has no such file. Fall back to a plain
+# "type a zone name" prompt instead of dying under set -e (same reasoning as the
+# nix-cache fallback above).
+# =============================================
+HOST_CONFIG_LIB="scripts/lib/host-config.sh"
+if [ -f "$HOST_CONFIG_LIB" ]; then
+    # shellcheck source=scripts/lib/host-config.sh
+    source "$HOST_CONFIG_LIB"
+else
+    warn "scripts/lib/host-config.sh not found — repo is probably older than this script"
+    warn "  Falling back to a plain time zone prompt (no keyword search, no tzdb validation)"
+    host_config_detect_timezone() {
+        local tz="${TZ:-}"
+        [ -n "$tz" ] || tz="UTC"
+        printf '%s\n' "$tz"
+    }
+    host_config_valid_timezone() {
+        # No `grep -q`: under `set -o pipefail` an early exit SIGPIPEs printf.
+        printf '%s\n' "$1" | grep -E '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)+$' >/dev/null
+    }
+    host_config_prompt_timezone() {
+        local default tz
+        default="$(host_config_detect_timezone)"
+        if [ ! -t 0 ]; then
+            printf '%s\n' "$default"
+            return 0
+        fi
+        printf "Time zone, e.g. Europe/Berlin (empty = %s): " "$default" >&2
+        read -r tz || tz=""
+        [ -n "$tz" ] || tz="$default"
+        printf '%s\n' "$tz"
+    }
+fi
+
+# =============================================
 # Pre-built host detection — skip HOST_TYPE / WM / SHELL prompts
 # Only after cloning can we check whether hosts/$TARGET_HOSTNAME exists
 # Pre-built hosts (e.g. 'demo') already ship desktop.windowManager/shell in the repo,
@@ -907,6 +985,44 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
             DESKTOP_SHELL="$(prompt_choice "Select desktop shell" noctalia noctalia dms)"
         fi
     fi
+fi
+
+# =============================================
+# Target system language / time zone
+#
+# Asks here rather than in install.sh because install.sh is always called with
+# -y in this flow (non-interactive by definition), so it would never prompt and
+# every freshly installed system would silently be en_US/UTC.
+#
+# Pre-built hosts (config exists, will not be rewritten) skip the questions and
+# leave both values unset; install.sh then warns with the exact lines to add.
+# =============================================
+if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
+    if [ -z "$LOCALE" ]; then
+        LOCALE="$(prompt_choice "Select the target system language (does not change this script's prompts)" en_US en_US zh_CN)"
+    fi
+    if [ "$LOCALE" = "zh_CN" ]; then
+        info "zh_CN: Chinese locale + CJK fonts + fcitx5 input method on the installed system"
+    else
+        info "en_US: English locale, no CJK fonts, input method disabled on the installed system"
+    fi
+    if [ -z "$TIMEZONE" ]; then
+        # -y must stay non-interactive even when stdin happens to be a terminal:
+        # the picker only guards on -t 0, so decide here.
+        if [ "$NON_INTERACTIVE" = "true" ]; then
+            TIMEZONE="$(host_config_detect_timezone)"
+            info "Time zone not specified, using this environment's zone: $TIMEZONE"
+        else
+            TIMEZONE="$(host_config_prompt_timezone)"
+        fi
+    fi
+fi
+
+if [ -n "$LOCALE" ]; then
+    validate_choice "Locale" "$LOCALE" en_US zh_CN
+fi
+if [ -n "$TIMEZONE" ] && ! host_config_valid_timezone "$TIMEZONE"; then
+    error "Invalid time zone: $TIMEZONE (list the valid names with: timedatectl list-timezones)"
 fi
 
 # =============================================
@@ -984,6 +1100,14 @@ fi
 # Cache tier — forwarded only when explicitly given; empty lets install.sh default to cn
 if [ -n "$CACHE_REGION" ]; then
     INSTALL_ARGS+=(-R "$CACHE_REGION")
+fi
+# Target system language / time zone — asked above (or given via -L/-Z).
+# Empty only for pre-built hosts, where install.sh warns with the lines to add.
+if [ -n "$LOCALE" ]; then
+    INSTALL_ARGS+=(-L "$LOCALE")
+fi
+if [ -n "$TIMEZONE" ]; then
+    INSTALL_ARGS+=(-Z "$TIMEZONE")
 fi
 # User login password — passed via -Q from interactive prompt or env var
 if [ -n "$INITIAL_PASSWORD" ]; then

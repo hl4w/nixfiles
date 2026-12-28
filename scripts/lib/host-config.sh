@@ -18,8 +18,13 @@
 #     HOSTNAME USERNAME_ESC INITIAL_PASSWORD INITIAL_PASSWORD_ESC
 #     HOST_TYPE_NAME WINDOW_MANAGER DESKTOP_SHELL POLKIT_AGENT
 #     POWER_MANAGEMENT GPU_TYPE GPU_IMPORTS GPU_KERNEL_PARAMS
-#     GIT_USERNAME_ESC GIT_EMAIL_ESC
+#     GIT_USERNAME_ESC GIT_EMAIL_ESC CACHE_REGION LOCALE TIMEZONE
 #   Keeping the names identical stops a second naming scheme from creeping in.
+#   CACHE_REGION only acts on "global" (writes one nixfiles.cache.region line);
+#   "cn" or unset means the default tier and writes nothing.
+#   LOCALE / TIMEZONE are always written (nixfiles.locale / time.timeZone), and
+#   LOCALE also decides the enableInputMethod value of the generated desktop
+#   block. Defaults when unset: en_US / UTC.
 
 # ------------------------------------------------------------
 # Write hosts/<host>/configuration.nix and home/hosts/<host>.nix
@@ -103,13 +108,17 @@ fi
 
 # Add desktop config options (desktop/laptop only)
 if [ "$HOST_TYPE_NAME" != "server" ]; then
+    # Input method follows the target system language: zh_CN -> true, en_US -> false.
+    # Written explicitly (not left to the option default) so a generated host config
+    # says what it means and does not silently change when module defaults move.
+    if [ "${LOCALE:-en_US}" = "zh_CN" ]; then ENABLE_INPUT_METHOD=true; else ENABLE_INPUT_METHOD=false; fi
     cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
 
   # Desktop configuration
   desktop = {
     windowManager = "$WINDOW_MANAGER";
     shell = "$DESKTOP_SHELL";
-    enableInputMethod = true;
+    enableInputMethod = $ENABLE_INPUT_METHOD;
     polkitAgent = "${POLKIT_AGENT:-kde}";
   };
 EOF
@@ -131,6 +140,60 @@ if [ "$HOST_TYPE_NAME" = "server" ]; then
   services.openssh.enable = true;
 EOF
 fi
+
+# ------------------------------------------------------------
+# Binary cache tier (--cache-region=global only)
+#
+# Only the non-default tier writes a line: "cn" is the option default, so
+# writing it out is noise and would produce pointless diffs against existing
+# host configs.
+#
+# What gets injected is the option, not nix.settings.substituters itself --
+# the latter already has its single mkForce definition in
+# modules/system/default.nix, and a second host-side definition at the same
+# priority would be *concatenated* by listOf's merge (concatLists, no error),
+# duplicating sources.
+#
+# NOTE: this block used to exist only in host-config_cn.sh, so the English
+# entry point silently dropped --cache-region=global (install.sh only warned
+# when config generation was skipped). Both copies must stay in sync.
+# ------------------------------------------------------------
+if [ "${CACHE_REGION:-cn}" = "global" ]; then
+    cat >> "hosts/$HOSTNAME/configuration.nix" << 'EOF'
+
+  # Binary cache tier: abroad / corporate egress keeps only the official
+  # cache.nixos.org, so a missing path does not first pay a cross-border
+  # round trip to a domestic mirror (the NAR comes from whichever source
+  # answers narinfo first). Chosen at install time; set it back to "cn"
+  # (or delete the line) after moving back to China.
+  nixfiles.cache.region = "global";
+EOF
+fi
+
+# ------------------------------------------------------------
+# Target system language + time zone (--locale / --timezone)
+#
+# Both lines are written unconditionally, unlike cache.region above. The
+# difference is deliberate: "cn" is a repo-wide network tier with a sane
+# default, while language and time zone are facts about *this* machine that
+# the module can only guess. Writing them makes the generated config explain
+# itself ("why is this host English?" has no answer when the line is absent).
+#
+# Values are restricted to [A-Za-z0-9_/+:-] by the installer's validation
+# (locale is an enum, time zone is checked against `timedatectl
+# list-timezones`), so they are safe inside a Nix string literal.
+# ------------------------------------------------------------
+cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
+
+  # Target system language (written by install.sh --locale; option default en_US).
+  # One switch drives: i18n locale, whether CJK fonts are installed,
+  # desktop.enableInputMethod's default, and the SDDM date format.
+  nixfiles.locale = "${LOCALE:-en_US}";
+
+  # Time zone (written by install.sh --timezone; falls back to UTC when unset --
+  # the module no longer hardcodes Asia/Shanghai).
+  time.timeZone = "${TIMEZONE:-UTC}";
+EOF
 
 echo "}" >> "hosts/$HOSTNAME/configuration.nix"
 
@@ -249,4 +312,122 @@ host_config_generate_hardware() {
         warn "Hardware configuration was not generated, manual handling required"
     fi
     return 0
+}
+
+# ------------------------------------------------------------
+# Time zone helpers (shared by install.sh and setup-disk.sh)
+#
+# Both entry points need the same chooser: install.sh asks on its interactive
+# path, and setup-disk.sh asks *before* it calls install.sh with -y (which is
+# non-interactive by definition, so install.sh can never ask in the disk flow).
+# Keeping one copy per language here mirrors how the templates are shared.
+#
+# Contract: these functions print their result to stdout and nothing else —
+# all prompts and messages go to stderr, because the caller captures stdout:
+#   TIMEZONE="$(host_config_prompt_timezone)"
+# ------------------------------------------------------------
+
+# Default time zone = the deployment environment's current zone.
+# The Live ISO normally reports UTC, which is the honest default for a fresh
+# install (better than silently assuming the repo author's zone).
+# $TZ wins over the system value so automation can pin one without a flag.
+host_config_detect_timezone() {
+    local tz="${TZ:-}"
+    if [ -z "$tz" ] && command -v timedatectl >/dev/null 2>&1; then
+        tz="$(timedatectl show -p Timezone --value 2>/dev/null || true)"
+    fi
+    [ -n "$tz" ] || tz="UTC"
+    printf '%s\n' "$tz"
+}
+
+# Validate a zone name. Prefer the real tz database (timedatectl) so typos and
+# renamed zones are caught here instead of at `nixos-rebuild` time; fall back to
+# a shape check when timedatectl is unavailable (NixOS itself only requires
+# "non-empty, no spaces" for time.timeZone).
+host_config_valid_timezone() {
+    local tz="$1"
+    case "$tz" in
+        ''|*' '*) return 1 ;;
+    esac
+    if command -v timedatectl >/dev/null 2>&1 \
+        && timedatectl list-timezones 2>/dev/null | grep -Fx -- "$tz" >/dev/null; then
+        return 0
+    fi
+    # No tz database available (or the name is not in it): accept only a
+    # "Area/City" shape, which is what every real zone looks like.
+    # Note: no `grep -q` anywhere above — under `set -o pipefail` an early exit
+    # would SIGPIPE the producer and turn a valid zone into exit 141 (failure).
+    printf '%s\n' "$tz" | grep -E '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)+$' >/dev/null
+}
+
+# Interactive picker: a short list of common zones plus a keyword search.
+# Deliberately not a paged dump of `timedatectl list-timezones` (~600 lines):
+# paging in a bash prompt is unusable, and the search path covers the long tail.
+host_config_prompt_timezone() {
+    local default tz choice keyword hits
+    default="$(host_config_detect_timezone)"
+
+    if [ ! -t 0 ]; then
+        printf '%s\n' "$default"
+        return 0
+    fi
+
+    while true; do
+        echo >&2
+        echo "Select the time zone of the machine being installed:" >&2
+        echo "   1) Asia/Shanghai            7) Europe/Berlin" >&2
+        echo "   2) Asia/Tokyo               8) Europe/Paris" >&2
+        echo "   3) Asia/Singapore           9) America/New_York" >&2
+        echo "   4) Asia/Hong_Kong          10) America/Chicago" >&2
+        echo "   5) Asia/Taipei             11) America/Los_Angeles" >&2
+        echo "   6) Europe/London           12) Australia/Sydney" >&2
+        echo "   s) search by keyword (e.g. Europe/Berlin)" >&2
+        echo "   (Enter = current environment's zone: $default)" >&2
+        printf "Choice, full zone name, or s: " >&2
+        read -r choice || choice=""
+
+        case "$choice" in
+            "")
+                printf '%s\n' "$default"
+                return 0
+                ;;
+            1) tz="Asia/Shanghai" ;;
+            2) tz="Asia/Tokyo" ;;
+            3) tz="Asia/Singapore" ;;
+            4) tz="Asia/Hong_Kong" ;;
+            5) tz="Asia/Taipei" ;;
+            6) tz="Europe/London" ;;
+            7) tz="Europe/Berlin" ;;
+            8) tz="Europe/Paris" ;;
+            9) tz="America/New_York" ;;
+            10) tz="America/Chicago" ;;
+            11) tz="America/Los_Angeles" ;;
+            12) tz="Australia/Sydney" ;;
+            s|S)
+                printf "Keyword (e.g. Berlin, Tokyo, America): " >&2
+                read -r keyword || keyword=""
+                [ -n "$keyword" ] || continue
+                # Bounded output: a broad keyword ("America") matches hundreds of
+                # zones; showing everything would bury the prompt.
+                hits="$(timedatectl list-timezones 2>/dev/null | grep -i -- "$keyword" | head -n 20 || true)"
+                if [ -z "$hits" ]; then
+                    echo "No time zone matches '$keyword'" >&2
+                    continue
+                fi
+                printf '%s\n' "$hits" >&2
+                printf "Type the full zone name (empty = back): " >&2
+                read -r tz || tz=""
+                [ -n "$tz" ] || continue
+                ;;
+            *)
+                tz="$choice"
+                ;;
+        esac
+
+        if host_config_valid_timezone "$tz"; then
+            printf '%s\n' "$tz"
+            return 0
+        fi
+        echo "Invalid time zone: $tz  (list them with: timedatectl list-timezones)" >&2
+    done
 }

@@ -58,7 +58,8 @@ let
       # Locale 非空时，Qt 直接用该 locale 的 CLDR 数据做格式化，不依赖进程 locale；
       # Locale 留空才会回落到 Qt 默认 locale（= greeter 进程的 LANG/LC_*，
       # 由 SDDM daemon 从 systemd 环境透传，最终取决于 i18n.defaultLocale）。
-      # 这里显式钉住 zh_CN，绕开系统 locale/LOCALE_ARCHIVE 的不确定性。
+      # 因此这里仍显式写 Locale，只是取值改为跟随 nixfiles.locale，
+      # 让登录页与系统语言一致，同时绕开系统 locale/LOCALE_ARCHIVE 的不确定性。
       Locale = sddmCfg.locale;
       # DateFormat 是 Qt 日期格式串（不是 Locale.ShortFormat/LongFormat 枚举；
       # 只有值等于 "short" 或留空时主题才会改用 ShortFormat/LongFormat）
@@ -148,14 +149,22 @@ in
 
     locale = lib.mkOption {
       type = lib.types.str;
-      default = "zh_CN";
+      # 默认跟随 nixfiles.locale（"en_US" / "zh_CN"）。不再钉死 zh_CN：
+      # 英文目标系统如果这里仍是中文，开机第一屏就是"2026年12月28日 星期一"，
+      # 与系统语言明显不一致。主机仍可单独覆盖（例如英文系统要中文日期）。
+      default = config.nixfiles.locale;
       description = "登录界面日期/时间的 locale（主题 config 的 Locale，交给 Qt.locale() 解析）";
     };
 
     dateFormat = lib.mkOption {
       type = lib.types.str;
-      default = "yyyy年M月d日 dddd";
-      description = "登录界面日期格式（Qt 日期格式串；默认值对应中文显示，换 locale 时需同步调整）";
+      # 默认跟随 nixfiles.locale：中文用"年月日 + 星期"，英文用 ISO 风格。
+      # 这是 Qt 日期格式串，换 locale 时两者要一起看。
+      default =
+        if config.nixfiles.locale == "zh_CN"
+        then "yyyy年M月d日 dddd"
+        else "yyyy-MM-dd dddd";
+      description = "登录界面日期格式（Qt 日期格式串；默认随 nixfiles.locale 取值，可覆盖）";
     };
 
     blur = lib.mkOption {

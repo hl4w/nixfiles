@@ -14,10 +14,13 @@
 #     HOSTNAME USERNAME_ESC INITIAL_PASSWORD INITIAL_PASSWORD_ESC
 #     HOST_TYPE_NAME WINDOW_MANAGER DESKTOP_SHELL POLKIT_AGENT
 #     POWER_MANAGEMENT GPU_TYPE GPU_IMPORTS GPU_KERNEL_PARAMS
-#     GIT_USERNAME_ESC GIT_EMAIL_ESC CACHE_REGION
+#     GIT_USERNAME_ESC GIT_EMAIL_ESC CACHE_REGION LOCALE TIMEZONE
 #   变量名保持与 install_cn.sh 一致，避免出现第二套命名。
 #   CACHE_REGION 只在 "global" 时产生动作（写入 nixfiles.cache.region 一行），
 #   取值 "cn" 或未设置都等同于默认档，不写任何内容。
+#   LOCALE / TIMEZONE 无条件写入（nixfiles.locale / time.timeZone），
+#   LOCALE 还决定生成配置里 desktop.enableInputMethod 的取值。
+#   未设置时的默认值：en_US / UTC。
 
 # ------------------------------------------------------------
 # 写入 hosts/<host>/configuration.nix 与 home/hosts/<host>.nix
@@ -98,13 +101,17 @@ fi
 
 # 添加桌面配置选项（仅桌面/笔记本）
 if [ "$HOST_TYPE_NAME" != "server" ]; then
+    # 输入法跟随目标系统语言：zh_CN → true，en_US → false。
+    # 显式写出（而不是留给 option 默认值），这样生成的配置自解释，
+    # 也不会因为将来模块默认值变动而静默改行为。
+    if [ "${LOCALE:-en_US}" = "zh_CN" ]; then ENABLE_INPUT_METHOD=true; else ENABLE_INPUT_METHOD=false; fi
     cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
 
   # 桌面配置
   desktop = {
     windowManager = "$WINDOW_MANAGER";
     shell = "$DESKTOP_SHELL";
-    enableInputMethod = true;
+    enableInputMethod = $ENABLE_INPUT_METHOD;
     polkitAgent = "${POLKIT_AGENT:-kde}";
   };
 EOF
@@ -145,6 +152,29 @@ if [ "${CACHE_REGION:-cn}" = "global" ]; then
   nixfiles.cache.region = "global";
 EOF
 fi
+
+# ------------------------------------------------------------
+# 目标系统语言与时区（--locale / --timezone 写入）
+#
+# 与上面 cache.region 不同：这两行无条件写，不判断"是否等于默认值"。
+# 差别是有意的 —— "cn" 是仓库级的网络档位、有合理默认；而语言与时区是
+# 这台机器自己的事实，模块只能猜。写出来配置才自解释（"这台机器为什么是
+# 英文" 在缺行时无从回答）。
+#
+# 取值由安装脚本校验为枚举 / 合法时区名（字符集 [A-Za-z0-9_/+:-]），
+# 因此放进 Nix 字符串字面量是安全的。
+# ------------------------------------------------------------
+cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
+
+  # 目标系统语言（install_cn.sh --locale 写入；选项默认值 en_US）。
+  # 一个开关同时决定：i18n locale、是否装 CJK 字体、desktop.enableInputMethod
+  # 的默认值、SDDM 登录页日期格式。
+  nixfiles.locale = "${LOCALE:-en_US}";
+
+  # 时区（install_cn.sh --timezone 写入；未提供时回落 UTC ——
+  # 模块不再写死 Asia/Shanghai）。
+  time.timeZone = "${TIMEZONE:-UTC}";
+EOF
 
 echo "}" >> "hosts/$HOSTNAME/configuration.nix"
 
@@ -262,4 +292,118 @@ host_config_generate_hardware() {
         warn "硬件配置未生成，后续需要手动处理"
     fi
     return 0
+}
+
+# ------------------------------------------------------------
+# 时区辅助函数（install_cn.sh 与 setup-disk_cn.sh 共用）
+#
+# 两个入口都需要同一个选择器：install_cn.sh 在自己的交互路径里问，
+# setup-disk_cn.sh 则在调用 `install_cn.sh -y` **之前**问 —— -y 本身就是
+# 非交互，磁盘装机流程里 install_cn.sh 没有机会发问。
+# 与模板一样，每种语言各留一份。
+#
+# 约定：这些函数只把结果打到 stdout，提示与消息全部走 stderr，
+# 因为调用方是捕获 stdout 的：
+#   TIMEZONE="$(host_config_prompt_timezone)"
+# ------------------------------------------------------------
+
+# 默认时区 = 部署环境当前的时区。
+# Live ISO 上通常是 UTC —— 对全新安装来说这是诚实的默认值，
+# 比"静默假设部署者在上海"好。$TZ 优先于系统值，便于自动化固定。
+host_config_detect_timezone() {
+    local tz="${TZ:-}"
+    if [ -z "$tz" ] && command -v timedatectl >/dev/null 2>&1; then
+        tz="$(timedatectl show -p Timezone --value 2>/dev/null || true)"
+    fi
+    [ -n "$tz" ] || tz="UTC"
+    printf '%s\n' "$tz"
+}
+
+# 校验时区名。有 tz 数据库（timedatectl）时按真实列表校验，
+# 拼错 / 改名在这里就拦住，而不是等到 nixos-rebuild；
+# 没有 timedatectl 时退化为形状校验（NixOS 对 time.timeZone 只要求"非空、无空格"）。
+host_config_valid_timezone() {
+    local tz="$1"
+    case "$tz" in
+        ''|*' '*) return 1 ;;
+    esac
+    if command -v timedatectl >/dev/null 2>&1 \
+        && timedatectl list-timezones 2>/dev/null | grep -Fx -- "$tz" >/dev/null; then
+        return 0
+    fi
+    # 注意：上面都不能用 `grep -q` —— 在 `set -o pipefail` 下 grep 提前退出会让
+    # 上游被 SIGPIPE 打断，合法时区反而被判成 141（失败）。
+    printf '%s\n' "$tz" | grep -E '^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)+$' >/dev/null
+}
+
+# 交互选择：常用时区短表 + 关键字搜索。
+# 刻意不做 `timedatectl list-timezones`（约 600 行）的分页 —— 在 bash 提示里
+# 翻页没法用，长尾交给搜索路径覆盖。
+host_config_prompt_timezone() {
+    local default tz choice keyword hits
+    default="$(host_config_detect_timezone)"
+
+    if [ ! -t 0 ]; then
+        printf '%s\n' "$default"
+        return 0
+    fi
+
+    while true; do
+        echo >&2
+        echo "选择目标机器的时区：" >&2
+        echo "   1) Asia/Shanghai            7) Europe/Berlin" >&2
+        echo "   2) Asia/Tokyo               8) Europe/Paris" >&2
+        echo "   3) Asia/Singapore           9) America/New_York" >&2
+        echo "   4) Asia/Hong_Kong          10) America/Chicago" >&2
+        echo "   5) Asia/Taipei             11) America/Los_Angeles" >&2
+        echo "   6) Europe/London           12) Australia/Sydney" >&2
+        echo "   s) 关键字搜索（如 Berlin、Tokyo、America）" >&2
+        echo "   （回车 = 当前环境时区：$default）" >&2
+        printf "选择序号、完整时区名，或 s: " >&2
+        read -r choice || choice=""
+
+        case "$choice" in
+            "")
+                printf '%s\n' "$default"
+                return 0
+                ;;
+            1) tz="Asia/Shanghai" ;;
+            2) tz="Asia/Tokyo" ;;
+            3) tz="Asia/Singapore" ;;
+            4) tz="Asia/Hong_Kong" ;;
+            5) tz="Asia/Taipei" ;;
+            6) tz="Europe/London" ;;
+            7) tz="Europe/Berlin" ;;
+            8) tz="Europe/Paris" ;;
+            9) tz="America/New_York" ;;
+            10) tz="America/Chicago" ;;
+            11) tz="America/Los_Angeles" ;;
+            12) tz="Australia/Sydney" ;;
+            s|S)
+                printf "关键字（如 Berlin、Tokyo、America）: " >&2
+                read -r keyword || keyword=""
+                [ -n "$keyword" ] || continue
+                # 上限 20 行：宽泛关键字（如 America）能匹配上百个时区，
+                # 全打出来会把提示行挤出屏幕
+                hits="$(timedatectl list-timezones 2>/dev/null | grep -i -- "$keyword" | head -n 20 || true)"
+                if [ -z "$hits" ]; then
+                    echo "没有匹配 '$keyword' 的时区" >&2
+                    continue
+                fi
+                printf '%s\n' "$hits" >&2
+                printf "输入完整时区名（留空 = 返回）: " >&2
+                read -r tz || tz=""
+                [ -n "$tz" ] || continue
+                ;;
+            *)
+                tz="$choice"
+                ;;
+        esac
+
+        if host_config_valid_timezone "$tz"; then
+            printf '%s\n' "$tz"
+            return 0
+        fi
+        echo "无效的时区: $tz（可用 timedatectl list-timezones 查看）" >&2
+    done
 }

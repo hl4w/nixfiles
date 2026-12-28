@@ -25,7 +25,7 @@ Do **not** deploy the demo preset directly in the following cases — run `sudo 
 
 ## Install Script Behavior Matrix
 
-demo is a repo-prebuilt host: `hosts/demo/configuration.nix` already sets `desktop.windowManager = "niri"`, `desktop.shell = "noctalia"`, and `password = "demo"`. `setup-disk.sh` and `install.sh` both handle prebuilt hosts specially, and their behavior depends on the flags you pass:
+demo is a repo-prebuilt host: `hosts/demo/configuration.nix` already sets `desktop.windowManager = "niri"`, `desktop.shell = "noctalia"`, and `password = "demo"`. It writes no `time.timeZone`, so the demo machine runs in **UTC** — the module only sets `lib.mkDefault "UTC"`; add the option to your own host config for local time. `setup-disk.sh` and `install.sh` both handle prebuilt hosts specially, and their behavior depends on the flags you pass:
 
 | Command example | Interactive prompts | Final desktop combo | Other demo slimming (enableInputMethod=false / docker=false, etc.) |
 |----------------|--------------------|---------------------|---|
@@ -50,10 +50,11 @@ The patch function handles both the per-line style demo uses and the block style
 
 ```nix
 # Style A (demo uses this)
+nixfiles.locale = "zh_CN";   # demo writes Chinese explicitly: the option defaults to en_US and also decides fonts / IME / SDDM date format
 desktop.windowManager = "niri";
 desktop.shell = "noctalia";
 
-# Style B (install.sh generates this)
+# Style B (install.sh generates this; enableInputMethod follows --locale)
 desktop = {
   windowManager = "niri";
   shell = "noctalia";

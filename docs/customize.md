@@ -14,6 +14,8 @@ How to add software, services and change defaults after the install. Installing 
 | [Change the lock command / drop the lock binding](#6-change-desktop-behaviour) | `desktop.lockCommand` (host `configuration.nix`); set `niri.apps.lock` / `hyprland.apps.lock` to `null` |
 | [Swap the launcher / turn off anyrun descriptions](#6-change-desktop-behaviour) | `launcherBackend = "rofi" / "anyrun"` (anyrun by default); descriptions via `hide_description` in `home/common/anyrun/applications.ron` |
 | [Turn on focus-follows-mouse](#6-change-desktop-behaviour) | `niri.focusFollowsMouse = true` / `hyprland.followMouse = 1` (`home/hosts/<host>.nix`; off by default) |
+| [Change the system language / disable the Chinese IME](#7-change-system-language-and-time-zone) | `nixfiles.locale = "zh_CN" / "en_US"` (host `configuration.nix`); to only drop the IME write `desktop.enableInputMethod = false` |
+| [Change the time zone](#7-change-system-language-and-time-zone) | `time.timeZone = "Europe/Berlin"` (host `configuration.nix`; defaults to `UTC`) |
 | [Change the default editor](#4-change-the-default-editor) | `editor.nix`, `git.nix`, `shell.nix` under `home/common/` |
 | [Add something to one host](#5-add-something-to-one-host-only) | `hosts/<host>/configuration.nix` + `home/hosts/<host>.nix` |
 
@@ -127,6 +129,45 @@ niri.focusFollowsMouse = true;   # niri; focusFollowsMouseMaxScroll defaults to 
 ```
 
 See `home/hosts/demo.nix:49` for an example. The two options use different models (a boolean switch vs a 0–3 tier), so do not copy values between them.
+
+## 7. Change system language and time zone
+
+**System language** is the option `nixfiles.locale` (`modules/system/default.nix`), with exactly two values, `"en_US"` and `"zh_CN"`, **defaulting to `en_US`** (`install.sh --locale` writes it when generating a host config). It is not a "translate the UI strings" switch but a **coupling switch** that decides four things at once:
+
+| Driven by `nixfiles.locale` | `zh_CN` | `en_US` |
+|:---|:---|:---|
+| `i18n.defaultLocale` (system messages / date formats) | `zh_CN.UTF-8` | `en_US.UTF-8` |
+| CJK fonts (the `cjk` derivation in `modules/system/fonts.nix`) | installed | not installed (saves tens to hundreds of MB) |
+| `desktop.enableInputMethod` default | `true` (fcitx5) | `false` |
+| SDDM login locale / date format | `zh_CN` / `yyyy年M月d日 dddd` | `en_US` / `yyyy-MM-dd dddd` |
+
+To change it, write one line in the host's `configuration.nix`:
+
+```nix
+nixfiles.locale = "zh_CN";   # or "en_US"
+```
+
+**English UI + Chinese input** (a very common combination): keep `locale = "en_US"` and switch the IME on explicitly — the `cjk` derivation in the font module follows `enableInputMethod`, so CJK fonts are pulled in and the candidate window will not render as tofu:
+
+```nix
+nixfiles.locale = "en_US";
+desktop.enableInputMethod = true;   # override the default
+```
+
+For mixed categories (for example Chinese UI with US date formats) do **not** go back to `environment.variables.LANG/LC_*` — that is the old approach, and `LC_ALL` overrides every category. Use the nixpkgs mechanism, expressed in exactly one place, which also installs the locale automatically:
+
+```nix
+nixfiles.locale = "zh_CN";
+i18n.extraLocaleSettings.LC_TIME = "en_US.UTF-8";   # Chinese UI + US date format
+```
+
+**Time zone** is the standard `time.timeZone` option; the module only sets `lib.mkDefault "UTC"`, so a plain definition in the host wins (no `mkForce` needed). `install.sh --timezone` writes the zone you picked when it generates the host config:
+
+```nix
+time.timeZone = "Europe/Berlin";
+```
+
+Note that the **text console (tty, e.g. Ctrl+Alt+F2) can never display Chinese**, regardless of `nixfiles.locale` — see the [FAQ](faq.md#why-the-console-tty-cannot-show-chinese) for the reason. Use a graphical session for Chinese.
 
 ## Appendix: custom option skeleton
 
