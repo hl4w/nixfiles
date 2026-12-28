@@ -795,48 +795,19 @@ swapon "$SWAP_DEV"
 success "Partition and mount complete!"
 
 # =============================================
-# Inject Nix daemon config into the Live ISO
+# Inject Nix daemon config into the Live ISO — see right after "Clone config repository"
 # ---------------------------------------------
 # The Live ISO ships with a bare /etc/nix/nix.conf that only enables
-# cache.nixos.org. nixos-install inherits the running daemon's config,
-# so we must inject substituters / trusted-public-keys / experimental-features
-# BEFORE pulling packages.
+# cache.nixos.org. nixos-install inherits the running daemon's config, so the
+# substituters / trusted-public-keys / experimental-features must be written
+# BEFORE any packages are pulled.
 #
-# The final installed system's nix.conf is handled by
-# modules/system/default.nix (nix.settings.substituters) after the first
-# nixos-rebuild — setup-disk.sh does NOT need to write /mnt/etc/nix/nix.conf.
+# That logic now lives in scripts/lib/nix-cache.sh (one of the two places the
+# mirror list is allowed to exist — the other is lib/cache.nix) and is sourced
+# after cloning below. The only step affected by the move is the
+# `nix-env -iA nixos.git` right after this comment (the Live ISO usually ships
+# git already; if it does not, one package comes from the ISO's default cache).
 # =============================================
-NIX_CONF="/etc/nix/nix.conf"
-info "Writing Nix cache config into Live ISO (Mirror-first)..."
-mkdir -p /etc/nix 2>/dev/null || true
-# NixOS Live ISO uses overlayfs: the directory /etc/nix is writable (creating new
-# files works — touch passes), but files that come from the underlying squashfs image
-# are read-only. Overwriting such an existing file with `cat >` fails with
-# 'Read-only file system', even though rm -f succeeds because unlink on overlayfs
-# just creates a whiteout in the upper layer. So remove any pre-existing nix.conf
-# first, then write the new one.
-if [ -e "$NIX_CONF" ] && ! rm -f "$NIX_CONF" 2>/dev/null; then
-    # rm also failed — the whole mount is unwritable; mount tmpfs as last resort
-    warn "Cannot remove existing $NIX_CONF, mounting tmpfs to make /etc/nix writable"
-    mount -t tmpfs tmpfs /etc/nix 2>/dev/null \
-        || error "Cannot make /etc/nix writable — check if the Live ISO was booted in a writable mode"
-fi
-
-# Overwrite: Live ISO's nix.conf is the upstream template with no custom substituters.
-# Chinese mirrors are tried first, with the official cache as fallback.
-cat > "$NIX_CONF" << 'NIXEOF'
-# --- gitea-nixfiles setup-disk_en.sh injected cache config ---
-substituters = https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
-experimental-features = nix-command flakes
-NIXEOF
-
-# Restart the daemon so it reloads the new config (nix-daemon is already running on Live ISO)
-if command -v systemctl &> /dev/null && systemctl is-active --quiet nix-daemon 2>/dev/null; then
-    systemctl restart nix-daemon 2>/dev/null \
-        || warn "nix-daemon restart failed (harmless; new config is picked up on next fetch)"
-fi
-info "Nix cache config applied: $NIX_CONF"
 
 # Install git (the installer media usually ships it already)
 if ! command -v git &> /dev/null; then
@@ -856,6 +827,19 @@ else
     # speeds up cloning noticeably on slow networks
     git clone --depth 1 "$REPO_URL" .
 fi
+
+# =============================================
+# Write the Live ISO's Nix cache config
+# ---------------------------------------------
+# The list and the writer live in scripts/lib/nix-cache.sh (the only shell-side
+# copy), so this has to run after cloning — the file does not exist before that.
+# The installed system's /mnt/etc/nixos config is taken over by nix.settings in
+# modules/system/default.nix on the first nixos-rebuild; nothing is written to
+# /mnt here.
+# =============================================
+# shellcheck source=scripts/lib/nix-cache.sh
+source scripts/lib/nix-cache.sh
+nix_cache_write_live_conf
 
 # =============================================
 # Pre-built host detection — skip HOST_TYPE / WM / SHELL prompts

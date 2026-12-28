@@ -224,16 +224,17 @@ The repository is structured around **two orthogonal dimensions** — window man
 
 ### Global Configuration (nixConfig + outputs)
 
-- **Binary Cache Substituters** (highest to lowest priority):
+- **Binary Cache Substituters** (matching order, highest to lowest):
   - USTC mirror (recommended): `https://mirrors.ustc.edu.cn/nix-channels/store`
   - Tsinghua mirror: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
-  - BFSU mirror: `https://mirrors.bfsu.edu.cn/nix-channels/store`
   - Official (fallback): `https://cache.nixos.org`
-  - Custom: prepend your own mirror to `flake.nix` `nixConfig.substituters`
+  - Custom: edit [`lib/cache.nix`](../lib/cache.nix) — the single source of truth for the list. Both `nixConfig` and the outputs in `flake.nix` import it, so never keep another copy of the URLs there
+  - Why only three: every substituter needs its own narinfo lookup per missing path (a 404 is still an HTTP round trip), so more mirrors raise tail latency on slow links. Nix does no latency probing — extra mirrors never make it faster, only add lookups
+- **Connection timeout**: `nix.settings.connect-timeout = 10` (seconds). Lix defaults to `0` = no limit, so a blocked/blackholed mirror makes every missing path hang until the kernel TCP timeout instead of failing over quickly
 - **Signature key three-layer delivery path**:
   - **Layer 1: flake.nix outputs let-block** — injected as the specialArgs `nixSubstituters` / `nixTrustedPublicKeys`
   - **Layer 2: modules/system/default.nix** — `nix.settings` consumes those specialArgs and writes them into the deployed system's `/etc/nix/nix.conf` (declarative)
-  - **Live ISO**: when `/etc/nix/nix.conf` is missing, the daemon reads `substituters` and `experimental-features` straight from the flake's `nixConfig` (neither is restricted, so delivery works). `trusted-public-keys` IS restricted — a flake cannot deliver it, so write `/etc/nix/nix.conf` by hand or let modules/system/default.nix set it declaratively after deploy
+  - **Live ISO**: when `/etc/nix/nix.conf` is missing, the daemon reads `substituters` and `experimental-features` straight from the flake's `nixConfig` (neither is restricted, so delivery works). `trusted-public-keys` IS restricted — a flake cannot deliver it, so write `/etc/nix/nix.conf` by hand or let modules/system/default.nix set it declaratively after deploy. The actual install path is `scripts/setup-disk{,_en}.sh` sourcing `scripts/lib/nix-cache.sh` after cloning, which writes the Live environment's `/etc/nix/nix.conf` (the only shell-side copy; keep it in sync with `lib/cache.nix`)
   - `nixConfig` deliberately omits `trusted-public-keys` — it is a restricted setting, so flake-level delivery is silently dropped by Nix 8.x+ with an `ignoring untrusted flake configuration setting` warning
 - **Experimental Features**: Enables `nix-command` and `flakes` (`nixConfig.experimental-features` is not restricted, so flake delivery works)
 - **Store Optimization**: `auto-optimise-store` is restricted as well and therefore cannot be shipped through the flake's nixConfig (it would print an "ignoring the client-specified setting" warning); `modules/system/default.nix` sets it instead
@@ -380,23 +381,25 @@ The script guides you through:
 
 ### Chinese Mirror Configuration
 
-Binary packages are pulled from Chinese mirrors for faster downloads:
+Binary packages are pulled from Chinese mirrors for faster downloads. The list lives in exactly one place — `lib/cache.nix`:
 
 ```nix
-nixConfig = {
-  # Append semantics: never overrides the user's own caches
-  extra-substituters = [
+# lib/cache.nix — the single source of truth for the mirror list
+{
+  substituters = [
     "https://mirrors.ustc.edu.cn/nix-channels/store"  # USTC (recommended)
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # Tsinghua
-    "https://mirrors.bfsu.edu.cn/nix-channels/store"  # BFSU
     "https://cache.nixos.org"  # Official (fallback)
   ];
-};
+}
 ```
+
+`nixConfig` and the outputs in `flake.nix` both `import ./lib/cache.nix`, and the fallback in `modules/system/default.nix` uses it too — adding a mirror means editing that one file.
 
 > A flake's `nixConfig` takes effect only with `accept-flake-config = true` (or an
 > interactive confirmation). During installation, the substituters that actually matter
-> come from `/etc/nix/nix.conf`, written by `scripts/lib/nix-cache.sh`.
+> come from `/etc/nix/nix.conf`, written by `scripts/lib/nix-cache.sh` — the only
+> shell-side copy of the list, which must be kept in sync with `lib/cache.nix`.
 
 ### Wallpaper Auto-color System
 

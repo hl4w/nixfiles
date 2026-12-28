@@ -270,17 +270,16 @@ desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
 
 ### 如何配置中国镜像？
 
-镜像源清单与生效条件见 [架构：中国镜像配置](architecture.md#中国镜像配置)——安装期真正生效的是 `/etc/nix/nix.conf`（由 `scripts/lib/nix-cache.sh` 写入），`flake.nix` 的 `nixConfig` 只是兜底。检查当前值：`nix show-config | grep substituters`。
+镜像源清单只在一处维护：Nix 侧是 `lib/cache.nix`，安装期 shell 侧是对应的 `scripts/lib/nix-cache.sh`（两者必须同步）。生效条件见 [架构：中国镜像配置](architecture.md#中国镜像配置)——部署后真正生效的是 `/etc/nix/nix.conf`（由 `modules/system/default.nix` 的 `nix.settings` 写入），安装期由 `scripts/setup-disk{,_en}.sh` 在 clone 仓库之后 source `scripts/lib/nix-cache.sh` 写入 Live 环境的同名文件，`flake.nix` 的 `nixConfig` 只是带 `accept-flake-config` 时的兜底。检查当前值：`nix show-config | grep substituters`。
 
 ### 如何让 Live ISO 首次 rebuild 速度更快？
 
-首次 rebuild 时，系统会按优先级从 `nixConfig.substituters` 定义的缓存源拉取二进制包：
+首次 rebuild 时，系统按顺序从 `lib/cache.nix` 定义的缓存源拉取二进制包：
 
 ```nix
 substituters = [
   "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大（推荐）
   "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华
-  "https://mirrors.bfsu.edu.cn/nix-channels/store"  # 北外
   "https://cache.nixos.org"  # 官方（备用）
 ];
 trusted-public-keys = [
@@ -289,7 +288,7 @@ trusted-public-keys = [
 ];
 ```
 
-在 Live ISO 上首次 rebuild 前，`/etc/nix/nix.conf` 还不存在，daemon 会从 flake 的 `nixConfig` 读取 substituters 和 experimental-features（非 restricted，可以下发）。系统部署完成后，`modules/system/default.nix` 的 `nix.settings` 会声明式写入最终配置，覆盖 daemon 级的临时值。
+安装期的下载源由 `scripts/lib/nix-cache.sh` 写入 Live 环境的 `/etc/nix/nix.conf`（在 clone 仓库之后、`install.sh` 之前）；系统部署完成后，`modules/system/default.nix` 的 `nix.settings` 声明式接管最终配置。镜像不可达时的等待上限由 `nix.settings.connect-timeout = 10` 决定——Lix 的默认值是 `0`（无限等待），不设它时一个被墙的镜像会让 nix 长时间卡住而不是快速跳过。
 
 如果 rebuild 非常慢（例如下载 WowType 等 GitHub 包），可以手动在 Live ISO 上写入 `/etc/nix/nix.conf`，加入自定义镜像：
 

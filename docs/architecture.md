@@ -224,16 +224,17 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 
 ### 全局配置 (nixConfig + outputs)
 
-- **二进制缓存源**（即 substituters，优先级从高到低）:
+- **二进制缓存源**（即 substituters，命中顺序从高到低）:
   - 中科大镜像（推荐）: `https://mirrors.ustc.edu.cn/nix-channels/store`
   - 清华镜像: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
-  - 北外镜像: `https://mirrors.bfsu.edu.cn/nix-channels/store`
   - 官方源（备用）: `https://cache.nixos.org`
-  - 自定义: 在 `flake.nix` `nixConfig.substituters` 最前面加自己的镜像即可
+  - 自定义: 改 [`lib/cache.nix`](../lib/cache.nix)——清单的唯一事实来源，`flake.nix` 的 `nixConfig` 与 outputs 都从它 `import`，不要在 flake.nix 里再写一份地址
+  - 为什么只留 3 个: 每个 substituter 都要为每个缺失路径单独查一次 narinfo（404 也是一次 HTTP 往返），镜像越多弱网尾延迟越高；Nix 不做延迟测速，加镜像不会自动变快，只会多一轮查询
+- **建连超时**: `nix.settings.connect-timeout = 10`（秒）。Lix 的默认值是 `0` = 无限等待——镜像被墙/黑洞时，每个缺失路径的 narinfo 查询都会挂到内核 TCP 超时，表现为「nix 卡住不动」而不是快速换下一个源
 - **签名 key 的三层下发路径**:
   - **第 1 层: flake.nix outputs let-block** — 作为 specialArgs 注入 `nixSubstituters` / `nixTrustedPublicKeys`
   - **第 2 层: modules/system/default.nix** — `nix.settings` 消费 specialArgs，写入部署后的系统 `/etc/nix/nix.conf`（声明式）
-  - **Live ISO**: `/etc/nix/nix.conf` 不存在时，daemon 直接从 flake 的 `nixConfig` 读取 substituters 与 experimental-features（非 restricted，可以下发）。trusted-public-keys 属于 restricted setting，flake 无法下发，需手动写入 `/etc/nix/nix.conf`，或等 deploy 之后由 modules/system/default.nix 声明式写入
+  - **Live ISO**: `/etc/nix/nix.conf` 不存在时，daemon 直接从 flake 的 `nixConfig` 读取 substituters 与 experimental-features（非 restricted，可以下发）。trusted-public-keys 属于 restricted setting，flake 无法下发，需手动写入 `/etc/nix/nix.conf`，或等 deploy 之后由 modules/system/default.nix 声明式写入。实际装机路径由 `scripts/setup-disk{,_en}.sh` 在 clone 仓库之后 `source scripts/lib/nix-cache.sh` 写入 Live 环境的 `/etc/nix/nix.conf`（shell 侧唯一副本，清单与 `lib/cache.nix` 手工同步）
   - `nixConfig` 里**不写** `trusted-public-keys` —— 该设置属于 restricted setting，flake 级下发会被 Nix 8.x+ 静默忽略，并打印 `ignoring untrusted flake configuration setting` 警告
 - **实验性功能**: 启用 `nix-command` 与 `flakes`（`nixConfig.experimental-features` 非 restricted，可由 flake 下发）
 - **存储优化**: `auto-optimise-store` 属于 restricted setting，不能由 flake 的 nixConfig 下发（会输出 "ignoring the client-specified setting" 警告），因此改由系统配置 `modules/system/default.nix` 设置
@@ -379,22 +380,23 @@ sudo chown -R "$USER" ~/nixfiles
 
 ### 中国镜像配置
 
-二进制包从中国镜像下载，以提升下载速度：
+二进制包从中国镜像下载，以提升下载速度。清单只在一处维护——`lib/cache.nix`：
 
 ```nix
-nixConfig = {
-  # 追加语义：不覆盖用户已有缓存
-  extra-substituters = [
+# lib/cache.nix —— 缓存源清单的唯一事实来源
+{
+  substituters = [
     "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大（推荐）
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华
-    "https://mirrors.bfsu.edu.cn/nix-channels/store"  # 北外
     "https://cache.nixos.org"  # 官方（备用）
   ];
-};
+}
 ```
 
+`flake.nix` 的 `nixConfig` 与 outputs 都 `import ./lib/cache.nix`，`modules/system/default.nix` 的 fallback 也引用它，因此加镜像只需改这一个文件。
+
 > flake 的 `nixConfig` 仅在 `accept-flake-config = true`（或经交互确认）时生效。
-> 安装期间真正决定下载源的是 `scripts/lib/nix-cache.sh` 写入 `/etc/nix/nix.conf` 的那份配置。
+> 安装期间真正决定下载源的是 `scripts/lib/nix-cache.sh` 写入 `/etc/nix/nix.conf` 的那份配置——它是清单在 shell 侧的唯一副本，改 `lib/cache.nix` 时必须同步。
 
 ### 壁纸自动取色系统
 

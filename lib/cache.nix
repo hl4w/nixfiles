@@ -1,0 +1,32 @@
+# 二进制缓存源清单 —— Nix 侧唯一事实来源
+#
+# 被三处引用，不要在任何地方再抄一份清单：
+#   1) flake.nix 的 nixConfig.extra-substituters（仅 --accept-flake-config 时生效的兜底）
+#   2) flake.nix 的 outputs let-block（经 specialArgs 下发给模块）
+#   3) modules/system/default.nix 的 fallback（不经 flake 直接引用该模块时）
+#
+# shell 侧另有一份对应实现 scripts/lib/nix-cache.sh：安装期决定下载源的是
+# Live ISO 的 /etc/nix/nix.conf，而那段逻辑必须在 clone 仓库之前就可用，
+# 无法读取本文件。改动清单时两处必须同步（这是全仓库唯一允许的重复）。
+#
+# 为什么只留 3 个地址：
+#   每个 substituter 都要为每个缺失路径单独查一次 narinfo（404 也是一次
+#   HTTP 往返），镜像越多，弱网下的尾部延迟越高。中科大 + 清华 + 官方源
+#   已经覆盖"国内加速 + 官方兜底"；再多的镜像只会增加查询次数，不带来
+#   自动择优（Nix 不做延迟测速，见 docs/architecture.md 的镜像小节）。
+{
+  # 顺序 = 同 priority 时的命中顺序（这几个都是 cache.nixos.org 的反代，
+  # narinfo 里的 Priority 字段一致），因此把中科大放第一位。
+  substituters = [
+    "https://mirrors.ustc.edu.cn/nix-channels/store"
+    "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
+    "https://cache.nixos.org"
+  ];
+
+  # 国内镜像都是 cache.nixos.org 的反代，narinfo 签名仍是官方私钥签的，
+  # 所以这里不需要、也无法为镜像单独加公钥。
+  trusted-public-keys = [
+    "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+    "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+  ];
+}

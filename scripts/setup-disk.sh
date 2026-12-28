@@ -775,46 +775,18 @@ swapon "$SWAP_DEV"
 success "分区和挂载完成！"
 
 # =============================================
-# 写入 Live ISO 的 nix daemon 配置
+# 写入 Live ISO 的 nix daemon 配置 —— 见下方「克隆配置仓库」之后
 # ---------------------------------------------
 # Live ISO 自带的 /etc/nix/nix.conf 通常只启用官方源 cache.nixos.org，
-# 国内镜像并未启用。nixos-install 继承运行中 daemon 的配置，
-# 因此必须在拉取软件包之前，把 substituters / trusted-public-keys /
-# experimental-features 写入 Live ISO 的 nix.conf。
+# 国内镜像并未启用。nixos-install 继承运行中 daemon 的配置，因此必须在
+# 拉取软件包之前把 substituters / trusted-public-keys / experimental-features
+# 写进 Live ISO 的 nix.conf。
 #
-# 目标机 /mnt/etc/nixos 的配置由 modules/system/default.nix 中的
-# nix.settings.substituters 接管（首次 nixos-rebuild 后自动生效），
-# setup-disk.sh 无需额外写入 /mnt 下的 nix.conf。
+# 这段逻辑现在放在 scripts/lib/nix-cache.sh（清单唯一事实来源之一，另一处是
+# lib/cache.nix），由本脚本在 clone 之后 source —— 所以它挪到了下面。
+# 唯一因此受影响的是紧随其后的 `nix-env -iA nixos.git`（Live ISO 通常已自带
+# git，走不到这步；真走到就用 ISO 默认源装一个包，可接受）。
 # =============================================
-NIX_CONF="/etc/nix/nix.conf"
-info "写入 Live ISO 的 Nix 缓存配置（国内镜像优先）..."
-mkdir -p /etc/nix 2>/dev/null || true
-# Live ISO 的 overlayfs 特性：/etc/nix 目录可写（新建文件能成功），
-# 但由 squashfs 带下来的已有文件 nix.conf 为只读，直接覆盖会失败。
-# 先 unlink 掉已有文件（rm -f 在 overlayfs 上只是在 upper 层打 whiteout），
-# 再写入新文件，即可避开"只读文件"问题。
-if [ -e "$NIX_CONF" ] && ! rm -f "$NIX_CONF" 2>/dev/null; then
-    # rm 也失败——这个挂载点完全不允许修改，挂 tmpfs 兜底
-    warn "无法删除已有的 $NIX_CONF，挂 tmpfs 提供可写层"
-    mount -t tmpfs tmpfs /etc/nix 2>/dev/null \
-        || error "无法让 /etc/nix 变得可写——请检查 Live ISO 是否以可写模式启动"
-fi
-
-# 覆盖式写入：Live ISO 的 nix.conf 是默认模板，没有自定义 substituters。
-# 国内镜像优先，官方源作为兜底。
-cat > "$NIX_CONF" << 'NIXEOF'
-# --- gitea-nixfiles setup-disk.sh 注入的缓存配置 ---
-substituters = https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://mirrors.bfsu.edu.cn/nix-channels/store https://cache.nixos.org
-trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
-experimental-features = nix-command flakes
-NIXEOF
-
-# 重启 daemon 让它读新配置（Live ISO 里 nix-daemon 已经在跑）
-if command -v systemctl &> /dev/null && systemctl is-active --quiet nix-daemon 2>/dev/null; then
-    systemctl restart nix-daemon 2>/dev/null \
-        || warn "nix-daemon 重启失败（不影响，下次拉包自动读取新配置）"
-fi
-info "Nix 缓存配置已生效: $NIX_CONF"
 
 # 安装 git（安装介质通常已自带）
 if ! command -v git &> /dev/null; then
@@ -833,6 +805,18 @@ else
     # --depth 1：只取最新一次提交，安装阶段无需历史，可显著加快国内网络克隆
     git clone --depth 1 "$REPO_URL" .
 fi
+
+# =============================================
+# 写入 Live ISO 的 Nix 缓存配置
+# ---------------------------------------------
+# 清单与写文件逻辑集中在 scripts/lib/nix-cache.sh（shell 侧唯一副本），
+# 只能放在 clone 之后 —— 之前 /mnt/etc/nixos 里还没有仓库，那份 lib 不存在。
+# 目标机 /mnt/etc/nixos 的配置由 modules/system/default.nix 的 nix.settings
+# 接管（首次 nixos-rebuild 后自动生效），这里不写 /mnt 下的 nix.conf。
+# =============================================
+# shellcheck source=scripts/lib/nix-cache.sh
+source scripts/lib/nix-cache.sh
+nix_cache_write_live_conf
 
 # =============================================
 # 仓库预置主机检测：命中则跳过 HOST_TYPE/WM/SHELL 交互

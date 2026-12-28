@@ -270,17 +270,16 @@ desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
 
 ### How do I configure Chinese mirrors?
 
-The mirror list and when it takes effect live in [Architecture: Chinese mirror configuration](architecture_en.md#chinese-mirror-configuration) — during install the effective source is `/etc/nix/nix.conf` (written by `scripts/lib/nix-cache.sh`), while `nixConfig` in `flake.nix` is only a fallback. Check the current value with `nix show-config | grep substituters`.
+The mirror list lives in exactly one place per side: `lib/cache.nix` for Nix, and the matching `scripts/lib/nix-cache.sh` for the installer shell (both must be kept in sync). When they take effect is described in [Architecture: Chinese mirror configuration](architecture_en.md#chinese-mirror-configuration) — after deployment the effective source is `/etc/nix/nix.conf` (written by `nix.settings` in `modules/system/default.nix`); during install `scripts/setup-disk{,_en}.sh` sources `scripts/lib/nix-cache.sh` right after cloning and writes the same file in the Live environment; `nixConfig` in `flake.nix` is only a fallback for `accept-flake-config`. Check the current value with `nix show-config | grep substituters`.
 
 ### How to speed up Live ISO first rebuild?
 
-On the first rebuild, the system pulls binaries from the substituters defined in `nixConfig.substituters`, in priority order:
+On the first rebuild, binaries are pulled in order from the substituters defined in `lib/cache.nix`:
 
 ```nix
 substituters = [
   "https://mirrors.ustc.edu.cn/nix-channels/store"  # USTC (recommended)
   "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # Tsinghua
-  "https://mirrors.bfsu.edu.cn/nix-channels/store"  # BFSU
   "https://cache.nixos.org"  # Official (fallback)
 ];
 trusted-public-keys = [
@@ -289,7 +288,7 @@ trusted-public-keys = [
 ];
 ```
 
-On the Live ISO before the first rebuild, `/etc/nix/nix.conf` does not exist yet, so the daemon reads `substituters` and `experimental-features` from the flake's `nixConfig` (not restricted, so these can be passed down). After deployment, `nix.settings` in `modules/system/default.nix` declares the final configuration and overrides those daemon-level temporary values.
+During install the substituters are written into the Live environment's `/etc/nix/nix.conf` by `scripts/lib/nix-cache.sh` (after cloning, before `install.sh`); once the system is deployed, `nix.settings` in `modules/system/default.nix` takes over declaratively. How long nix waits on an unreachable mirror is decided by `nix.settings.connect-timeout = 10` — Lix defaults to `0` (no limit), and without it a blocked mirror makes nix hang instead of skipping to the next source.
 
 If the rebuild is very slow (for example downloading WowType and other GitHub packages), write `/etc/nix/nix.conf` manually on the Live ISO to add a custom mirror:
 

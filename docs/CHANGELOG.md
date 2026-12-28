@@ -12,7 +12,11 @@
 ### 2026-12-28
 
 #### 变更
+- **缓存源清单收敛到 `lib/cache.nix`、镜像砍到 3 个、补 `connect-timeout`**（新增 `lib/cache.nix`、新增 `scripts/lib/nix-cache.sh`，改 `flake.nix`、`modules/system/default.nix`、`scripts/setup-disk{,_en}.sh`）：① 清单此前有 4 份——`flake.nix` 的 `nixConfig.extra-substituters`、`flake.nix` outputs 的 let-block、`modules/system/default.nix` 的 fallback、`setup-disk{,_en}.sh` 的内联 heredoc，改一次要动四处。现在 Nix 侧只剩 `lib/cache.nix`（`nixConfig` 与 outputs 都 `import` 它，模块 fallback 也引用它）；shell 侧恢复 `scripts/lib/nix-cache.sh`，两个 setup-disk 脚本在 clone 仓库之后 `source` 并调用 `nix_cache_write_live_conf`，内联 heredoc 删除。那段逻辑原先必须在 clone **之前**执行才无法 source，现在改为 clone 之后写：副作用只有「Live ISO 恰好没带 git」这条兜底路径上的 `nix-env -iA nixos.git` 会走 ISO 默认源装一个包，可接受。② 去掉北外（`mirrors.bfsu.edu.cn`）：每个 substituter 都要为每个缺失路径单独查一次 narinfo（404 也是一次 HTTP 往返），中科大 + 清华 + 官方源已覆盖「国内加速 + 官方兜底」；Nix 按 narinfo 的 `Priority` 选源、不做延迟测速，多列镜像不会自动变快，只多一轮查询。③ `nix.settings.connect-timeout = 10`：Lix 的默认值是 `0`（无限等待），镜像被墙/黑洞时每个缺失路径都会挂到内核 TCP 超时，表现为 nix 长时间卡住而不是快速跳过；`install.sh` 里的 `--option connect-timeout 60` 是给 flake 输入（GitHub tarball）的客户端参数，与镜像查询无关
 - **anyrun 关闭 Desktop Actions 展开，消除「同一应用出现多条相似项」**（`home/common/anyrun/applications.ron`）：现象是搜 `firefox` 时同时出现 `Firefox` 与 `New Profile`（实际为 `Profile Manager`）一类条目。根因不是同一份 `.desktop` 被多个 `XDG_DATA_DIRS` 目录重复扫到——v25.12.0 的 `plugins/applications/src/scrubber.rs` 用 `format!("{}{}", name, icon)` 作 `HashMap` 键（不是 desktop ID、也不是文件路径），同名同图标的副本会被合并、`$XDG_DATA_HOME` 那轮最后处理并覆盖前者；真正的原因是 `desktop_actions: true`：插件把每个 `[Desktop Action …]` 段展开成独立条目（`name` 取动作的 `Name`，`icon` 与 `desc` 复用父条目，`is_action = true`），`lib.rs` 的 `get_matches` 又对 `is_action` 的分数 `*= 2`，这些动作行因此挤进 `max_entries: 6`，在敲应用名（`desc` 即父条目名，也参与打分）时与主条目并列显示。改为 `desktop_actions: false`；代价是失去 Firefox 的 New Window / New Private Window / Profile Manager 三个快捷项（nixpkgs 26.05 的 firefox 桌面文件由 `wrapper.nix` 的 `makeDesktopItem` 生成这三段）。没有走「用同名 `.desktop` 覆盖」这条路：插件不读 `Hidden`，`NoDisplay=true` 只是让该文件不被收录、不会顶掉已收录的系统条目，弱于它的过滤只能改源码或换启动器
+
+#### 文档
+- **`docs/{architecture,faq}{,_en}.md` 对齐新的镜像结构**：镜像列表由 4 项改 3 项（去掉北外），示例从 `nixConfig` 改为 `lib/cache.nix` 本体，并写明「flake 的 `nixConfig` 与 outputs、模块 fallback 都 import 它，加镜像只改这一个文件」；补 `connect-timeout = 10` 与「为什么不再加镜像」（每个 substituter 每个缺失路径各查一次 narinfo、Nix 不测速）两段；`scripts/lib/nix-cache.sh` 的描述由「安装期写入」细化为「clone 仓库后 source 写入 Live 环境」，与代码一致
 
 ### 2026-12-27
 

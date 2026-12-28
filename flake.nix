@@ -39,14 +39,12 @@
   # 缓存源在安装期真正的生效路径是 (3) 而非 nixConfig：决定下载源的是 daemon 读取的
   # /etc/nix/nix.conf。本块只是"别人手动 nixos-install --flake 且带
   # accept-flake-config 时"的兜底 —— 不传该开关时这两项会被忽略。
+  #
+  # 清单本体在 lib/cache.nix（唯一事实来源），本块与 outputs 都引用它，
+  # 不要在 flake.nix 里再写一遍地址。
   nixConfig = {
     # 二进制缓存源（国内镜像加速，官方源作为兜底）
-    extra-substituters = [
-      "https://mirrors.ustc.edu.cn/nix-channels/store"
-      "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
-      "https://mirrors.bfsu.edu.cn/nix-channels/store"
-      "https://cache.nixos.org"
-    ];
+    extra-substituters = (import ./lib/cache.nix).substituters;
 
     # 实验性功能（flakes + nix-command 是必需的）
     experimental-features = [ "nix-command" "flakes" ];
@@ -79,17 +77,10 @@
   outputs = { self, nixpkgs, home-manager, ... }@inputs: let
     inherit (nixpkgs) lib;
 
-    # 缓存源 —— outputs 内的模块（modules/system/default.nix）消费这两项
-    substituters = [
-      "https://mirrors.ustc.edu.cn/nix-channels/store"
-      "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
-      "https://mirrors.bfsu.edu.cn/nix-channels/store"
-      "https://cache.nixos.org"
-    ];
-    trusted-public-keys = [
-      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-      "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-    ];
+    # 缓存源 —— outputs 内的模块（modules/system/default.nix）消费这两项。
+    # 清单与公钥的唯一事实来源是 lib/cache.nix，这里只做转发，
+    # 避免 flake.nix 的 nixConfig 与 outputs 各持一份地址列表。
+    inherit (import ./lib/cache.nix) substituters trusted-public-keys;
 
     # ------------------------------------------------------------
     # 主机自动发现

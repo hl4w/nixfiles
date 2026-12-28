@@ -51,16 +51,19 @@
       package = pkgs.lix;
       settings = {
         # 二进制缓存源（从 flake 继承；这里的 fallback 仅在不经 flake 引用本模块时生效）
-        substituters = if nixSubstituters != null then nixSubstituters else [
-          "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大镜像
-          "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华镜像
-          "https://cache.nixos.org"  # 官方源
-        ];
+        # 清单唯一事实来源: lib/cache.nix（与 scripts/lib/nix-cache.sh 同步）
+        substituters = if nixSubstituters != null then nixSubstituters
+          else (import ../../lib/cache.nix).substituters;
         # 信任的公钥（从 flake 继承；fallback 同上）
-        trusted-public-keys = if nixTrustedPublicKeys != null then nixTrustedPublicKeys else [
-          "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-          "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-        ];
+        trusted-public-keys = if nixTrustedPublicKeys != null then nixTrustedPublicKeys
+          else (import ../../lib/cache.nix).trusted-public-keys;
+        # 建连超时（秒）。Lix 的默认值是 0 = 无限等待：国内镜像被墙/黑洞时，
+        # 每个缺失路径的 narinfo 查询都会挂到内核 TCP 超时（分钟级），
+        # 表现就是"nix 卡住不动"而不是"快速失败换下一个源"。
+        # 10s 让不可达的 substituter 立刻让位给后面的源。
+        # 注意 install.sh 里另传了一份 --option connect-timeout 60，那是给
+        # flake 输入（github tarball）的客户端参数，与此处的镜像查询无关。
+        connect-timeout = 10;
         auto-optimise-store = true;          # 自动优化 Nix store
         experimental-features = [ "nix-command" "flakes" ];  # 启用 Nix 命令和 Flakes
       };
