@@ -8,7 +8,7 @@
 #   表达式，Nix 也不该去解析 shell。约定：正式清单只存在于这两处，改动时
 #   必须同步。例外是 setup-disk{,_en}.sh 里那份**降级兜底**清单：仅当本文件
 #   缺失（仓库版本比安装脚本旧，clone 之后才发现）时使用，属版本错配路径，
-#   不是常规路径；它的公钥与 substituters 必须与 lib/cache.nix 逐字一致，
+#   不是常规路径；它的公钥与 substitutersCN 必须与 lib/cache.nix 逐字一致，
 #   否则签名校验会失败。
 #
 #   此前 setup-disk{,_en}.sh 各自内联一份 heredoc，形成 4 份副本，而文档
@@ -24,7 +24,9 @@
 #   调用方必须先定义 info / warn / error。
 
 # 静态清单（顺序 = 探测全部失败时的回落顺序）
-# 与 lib/cache.nix 的 substituters / trusted-public-keys 逐项保持一致
+# 与 lib/cache.nix 的 substitutersCN / trusted-public-keys 逐项保持一致
+# （只对应国内档；海外档 substitutersGlobal 由目标系统的 region option 决定，
+#  安装期不涉及 —— Live ISO 自身的出口位置由探测排序处理）
 NIX_CACHE_SUBSTITUTERS="https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org"
 NIX_CACHE_TRUSTED_PUBLIC_KEYS="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
 

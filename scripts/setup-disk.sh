@@ -817,7 +817,7 @@ fi
 # 守卫：仓库版本比脚本旧（远端缺 scripts/lib/nix-cache.sh）时，裸 `source`
 # 在 set -e 下会直接终止——而那已经是分区之后。这里改为写入下面这份内置
 # 静态清单并告警：慢一点，但装得下去。它是全仓库唯一的降级副本，公钥与
-# substituters 必须与 lib/cache.nix 逐字一致，否则签名校验会失败。
+# substitutersCN 必须与 lib/cache.nix 逐字一致，否则签名校验会失败。
 # =============================================
 # shellcheck source=scripts/lib/nix-cache.sh
 if [ -f scripts/lib/nix-cache.sh ]; then

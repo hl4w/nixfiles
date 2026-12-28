@@ -841,7 +841,7 @@ fi
 # scripts/lib/nix-cache.sh), a bare `source` would abort under set -e — and by
 # then the disk is already partitioned. Fall back to the list embedded below and
 # warn: slower, but the install completes. It is the only degraded copy in the
-# repo, so its keys and substituters must stay byte-identical to lib/cache.nix —
+# repo, so its keys and substitutersCN must stay byte-identical to lib/cache.nix —
 # a single wrong character breaks signature verification.
 # =============================================
 # shellcheck source=scripts/lib/nix-cache.sh

@@ -48,7 +48,7 @@ There are two places to act, depending on whether the change is for one host or 
 
    An existing host config is never rewritten (the script does not touch tracked files), so add the same line by hand; switch back by deleting it or setting `"cn"`.
 
-2. **All hosts**: edit `substituters` in [`lib/cache.nix`](../lib/cache.nix) (definitely abroad: keep only `[ "https://cache.nixos.org" ]`; mixed: put the official cache first).
+2. **All hosts**: edit `substitutersCN` in [`lib/cache.nix`](../lib/cache.nix) (definitely abroad: keep only `[ "https://cache.nixos.org" ]`; mixed: put the official cache first).
 
 `nixfiles.cache.region` only switches the list; the public keys are shared (the mirrors serve the official signatures). `"cn"` is the default, so domestic hosts need no line at all. The install-time probe (`scripts/lib/nix-cache.sh`) only reorders `/etc/nix/nix.conf` on the **Live ISO**; after installation the order comes from the two mechanisms above — the host tier first, then `lib/cache.nix`.
 

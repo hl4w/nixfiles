@@ -22,7 +22,7 @@
     description = ''
       二进制缓存源分档。决定 nix.settings.substituters 用哪一份清单：
 
-        "cn"     → lib/cache.nix 的 substituters（中科大 + 清华 + 官方）
+        "cn"     → lib/cache.nix 的 substitutersCN（中科大 + 清华 + 官方）
         "global" → lib/cache.nix 的 substitutersGlobal（只留官方）
 
       为什么需要分档：Nix 对每个缺失路径按 substituters 顺序查 narinfo，
@@ -85,7 +85,7 @@
         #      海外主机用它会每个路径先跨境往返一次；region 是主机自己的
         #      决定，应该压过全局默认值。
         #   2) nixSubstituters 非 null 时才用它（经 flake specialArgs 下发，
-        #      内容仍是 lib/cache.nix 的 substituters）。
+        #      内容是 lib/cache.nix 的 substitutersCN）。
         #   3) 不经 flake 直接 import 本模块时的 fallback。
         #
         # 注意：本项只能有这一个 mkForce 定义。主机侧若再写一个
@@ -96,7 +96,7 @@
           if config.nixfiles.cache.region == "global" then
             (import ../../lib/cache.nix).substitutersGlobal
           else if nixSubstituters != null then nixSubstituters
-          else (import ../../lib/cache.nix).substituters
+          else (import ../../lib/cache.nix).substitutersCN
         );
         # 信任的公钥（从 flake 继承；fallback 同上）
         # 同理必须 mkForce：nixpkgs 在同一处普通定义了 cache.nixos.org-1，

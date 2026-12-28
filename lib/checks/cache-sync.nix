@@ -22,7 +22,7 @@ let
   # 期望值来自唯一事实来源；这里只做转发，不复制清单
   args = lib.concatMapStringsSep " "
     (s: "--substituter ${lib.escapeShellArg s}")
-    cache.substituters
+    cache.substitutersCN
     + " "
     + lib.concatMapStringsSep " "
       (k: "--key ${lib.escapeShellArg k}")

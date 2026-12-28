@@ -1,7 +1,9 @@
 # 二进制缓存源清单 —— Nix 侧唯一事实来源
 #
-# 两档：substituters（国内，默认）+ substitutersGlobal（海外只留官方）。
-# 选哪档由主机配置的 nixfiles.cache.region 决定，公钥两档共用。
+# 两档：substitutersCN（国内，默认）+ substitutersGlobal（海外只留官方）。
+# 档名显式带地区后缀，与 substitutersGlobal 对称；将来若加第三档直接平铺，
+# 不必改默认档的名字。选哪档由主机配置的 nixfiles.cache.region 决定，
+# 公钥两档共用。
 #
 # 被两处引用，不要在任何地方再抄一份清单：
 #   1) flake.nix 的 outputs let-block（经 specialArgs 下发给模块）
@@ -29,7 +31,7 @@
 {
   # 顺序 = 同 priority 时的命中顺序（这几个都是 cache.nixos.org 的反代，
   # narinfo 里的 Priority 字段一致），因此把中科大放第一位。
-  substituters = [
+  substitutersCN = [
     "https://mirrors.ustc.edu.cn/nix-channels/store"
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
     "https://cache.nixos.org"

@@ -274,10 +274,10 @@ desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
 
 ### 如何让 Live ISO 首次 rebuild 速度更快？
 
-首次 rebuild 时，系统按顺序从 `lib/cache.nix` 定义的缓存源拉取二进制包：
+首次 rebuild 时，系统按顺序从 `lib/cache.nix` 的 `substitutersCN` 拉取二进制包（海外档另见 `substitutersGlobal`）：
 
 ```nix
-substituters = [
+substitutersCN = [
   "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大（推荐）
   "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华
   "https://cache.nixos.org"  # 官方（备用）

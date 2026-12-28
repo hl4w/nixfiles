@@ -77,7 +77,9 @@
     # 缓存源 —— outputs 内的模块（modules/system/default.nix）消费这两项。
     # 清单与公钥的唯一事实来源是 lib/cache.nix，这里只做转发，
     # 避免 flake.nix 的 nixConfig 与 outputs 各持一份地址列表。
-    inherit (import ./lib/cache.nix) substituters trusted-public-keys;
+    # 字段名是 substitutersCN（国内档）—— 海外档 substitutersGlobal 由模块按
+    # 主机的 nixfiles.cache.region 自行选取，不经 flake 下发。
+    inherit (import ./lib/cache.nix) substitutersCN trusted-public-keys;
 
     # ------------------------------------------------------------
     # 主机自动发现
@@ -128,7 +130,7 @@
       # 向所有 NixOS 模块注入参数
       specialArgs = {
         inherit inputs;
-        nixSubstituters = substituters;
+        nixSubstituters = substitutersCN;
         nixTrustedPublicKeys = trusted-public-keys;
       };
     };

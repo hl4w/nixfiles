@@ -274,10 +274,10 @@ The mirror list lives in exactly one place per side: `lib/cache.nix` for Nix, an
 
 ### How to speed up Live ISO first rebuild?
 
-On the first rebuild, binaries are pulled in order from the substituters defined in `lib/cache.nix`:
+On the first rebuild, binaries are pulled in order from `substitutersCN` in `lib/cache.nix` (the abroad tier is `substitutersGlobal`):
 
 ```nix
-substituters = [
+substitutersCN = [
   "https://mirrors.ustc.edu.cn/nix-channels/store"  # USTC (recommended)
   "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # Tsinghua
   "https://cache.nixos.org"  # Official (fallback)

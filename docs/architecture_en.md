@@ -262,7 +262,7 @@ mkHost = name: nixpkgs.lib.nixosSystem {
         # host configuration.nix overrides sync to both sides.
       ]; }
   ];
-  specialArgs = { inherit inputs; nixSubstituters = substituters; nixTrustedPublicKeys = trusted-public-keys; };
+  specialArgs = { inherit inputs; nixSubstituters = substitutersCN; nixTrustedPublicKeys = trusted-public-keys; };
 };
 
 nixosConfigurations = lib.foldl' (acc: name: acc // { ${name} = mkHost name; }) {} (lib.attrNames hostDirs);
@@ -386,21 +386,22 @@ Binary packages are pulled from Chinese mirrors for faster downloads. The list l
 ```nix
 # lib/cache.nix — the single source of truth for the mirror list
 {
-  substituters = [
+  substitutersCN = [
     "https://mirrors.ustc.edu.cn/nix-channels/store"  # USTC (recommended)
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # Tsinghua
     "https://cache.nixos.org"  # Official (fallback)
   ];
+  substitutersGlobal = [ "https://cache.nixos.org" ];  # abroad: official only
 }
 ```
 
 The outputs in `flake.nix` and the fallback in `modules/system/default.nix` both `import ./lib/cache.nix` — adding a mirror means editing that one file.
 
-`lib/cache.nix` ships two tiers: `substituters` (domestic, the default) and `substitutersGlobal` (official cache only). Which one applies is decided per host by `nixfiles.cache.region = "cn" | "global"` (default `cn`); `trusted-public-keys` is shared, since the domestic mirrors re-serve the official signatures and the global tier needs no extra key. `install.sh --cache-region=global` writes that line into a **newly generated** host config and never rewrites an existing one (it only prints the line to add).
+`lib/cache.nix` ships two tiers: `substitutersCN` (domestic, the default) and `substitutersGlobal` (official cache only). Which one applies is decided per host by `nixfiles.cache.region = "cn" | "global"` (default `cn`); `trusted-public-keys` is shared, since the domestic mirrors re-serve the official signatures and the global tier needs no extra key. `install.sh --cache-region=global` writes that line into a **newly generated** host config and never rewrites an existing one (it only prints the line to add).
 
 > Why an option instead of overriding `nix.settings.substituters` in the host: that option already has a single `mkForce` definition in `modules/system/default.nix` (to defeat nixpkgs' `mkAfter`), and a second `mkForce` in a host config would **concatenate at the same priority** (`listOf` merges with `concatLists`, no error) and duplicate sources. The option route keeps one definition and leaves the priority chain untouched.
 
-> The `nixConfig` in `flake.nix` **cannot** reference `lib/cache.nix`: it must be fully determined while the flake metadata is read, so `(import ./lib/cache.nix).substituters` fails with `flake configuration setting 'extra-substituters' is a thunk`. The cache declaration there has therefore been removed entirely (not turned into a literal — that would regrow a third list needing manual sync, while the `cache-sources-sync` check only covers the two setup-disk fallback blocks).
+> The `nixConfig` in `flake.nix` **cannot** reference `lib/cache.nix`: it must be fully determined while the flake metadata is read, so `(import ./lib/cache.nix).substitutersCN` fails with `flake configuration setting 'extra-substituters' is a thunk`. The cache declaration there has therefore been removed entirely (not turned into a literal — that would regrow a third list needing manual sync, while the `cache-sources-sync` check only covers the two setup-disk fallback blocks).
 >
 > During installation, the substituters that actually matter come from `/etc/nix/nix.conf`, written by `scripts/lib/nix-cache.sh` — the only shell-side copy of the list, which must be kept in sync with `lib/cache.nix`.
 
