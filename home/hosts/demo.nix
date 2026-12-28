@@ -5,7 +5,8 @@
 #     → 跳过 editor.nix 的 Neovim 插件集（treesitter/LSP 配置）
 #       （本文件仍装裸 neovim，供 Mod+C 用；Hyprland 主机对应 SUPER+C）
 #     → 跳过 pywal + wallpaper-watcher（系统层 desktop.wallpaperColor 同样关闭）
-#     → 跳过 input-method（那份是 WowType 的 HM profile；demo 用系统层 pinyin 档）
+#     → 跳过 input-method（那份是 WowType 的 HM profile；demo 走 en_US 默认值，
+#       系统层输入法本就是关的，HM 侧也没有可写的 profile）
 #   - cli.nix 在 demo 上只留基线段：devTools.enable = false
 #     → 无 yazi / dust / duf / tokei / hyperfine / procs / home-manager CLI
 #   - apps.nix 从未 import → 无 vlc / keepassxc / evince / loupe 等重包

@@ -127,7 +127,7 @@ Focus-follows-mouse is off by default (`niri.focusFollowsMouse = false` / `hyprl
 
 ### How do I configure input method (Chinese)?
 
-Two engine tiers exist: **WowType** (the default tier — sentence pinyin, an fcitx5 addon from the flake input `wowtype`) and **pinyin** (the minimal tier — only the pinyin engine shipped with `fcitx5-chinese-addons`; the demo host uses this tier). The default engine and the input method list are fully declarative — everything works after a rebuild, with **zero manual commands**.
+Two engine tiers exist: **WowType** (the default tier — sentence pinyin, an fcitx5 addon from the flake input `wowtype`) and **pinyin** (the minimal tier — only the pinyin engine shipped with `fcitx5-chinese-addons`). Both are only installed when the input method is on, i.e. when `nixfiles.locale = "zh_CN"`. The default engine and the input method list are fully declarative — everything works after a rebuild, with **zero manual commands**.
 
 #### Two-layer responsibility split
 
@@ -140,7 +140,7 @@ Two engine tiers exist: **WowType** (the default tier — sentence pinyin, an fc
 
 - **Follows the system language**: `nixfiles.locale = "zh_CN"` → on, full tier (`desktop.enableInputMethod = true`, `desktop.inputMethodEngine = "wowtype"`); `"en_US"` → off (an English desktop machine has no use for fcitx5, saving the core + IM modules + configtool closure)
 - English UI with Chinese input: keep `nixfiles.locale = "en_US"` and write `desktop.enableInputMethod = true`; the font module then installs CJK fonts automatically
-- Demo host: on, but uses the minimal tier (`inputMethodEngine = "pinyin"` — no WowType model / theme / configtool)
+- Demo host: off — it keeps the `en_US` default, so it has no fcitx5 and no CJK fonts (smallest install). Add `nixfiles.locale = "zh_CN";` (plus `desktop.inputMethodEngine = "pinyin";` for the minimal tier) to try Chinese input there
 - To turn it off entirely: add `desktop.enableInputMethod = false` to `hosts/<your-host>/configuration.nix`
 - The fcitx5 process is started by niri's `spawn-at-startup` (generated in `home/common/niri-config.nix`), not by XDG autostart
 

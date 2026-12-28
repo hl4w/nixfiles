@@ -1,6 +1,6 @@
 # Demo 精简版主机测试指南
 
-仓库预置了 **demo** 精简版主机（SDDM + Niri + Noctalia Shell；中文输入采用最小档的 fcitx5 pinyin，不含开发工具包、Docker、壁纸取色链路、系统固件、完整字体集、本地文档、启动动画与图形文件管理器，适合在虚拟机中快速体验）。磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读取 DMI 与 `/dev` 设备路径，自动选择匹配的磁盘模块。
+仓库预置了 **demo** 精简版主机（SDDM + Niri + Noctalia Shell；英文系统，不启用输入法、不装 CJK 字体，不含开发工具包、Docker、壁纸取色链路、系统固件、完整字体集、本地文档、启动动画与图形文件管理器，适合在虚拟机中快速体验）。磁盘布局由 `modules/hardware/disk-auto.nix` **在求值期自动探测 hypervisor**：读取 DMI 与 `/dev` 设备路径，自动选择匹配的磁盘模块。
 
 ## 可直接运行的 Hypervisor
 
@@ -50,7 +50,6 @@ patch 函数同时兼容 demo 的行级写法与 install_cn.sh 生成的块级�
 
 ```nix
 # 格式 A（demo 用）
-nixfiles.locale = "zh_CN";   # demo 显式写中文：选项默认是 en_US，且它同时决定字体/输入法/SDDM 日期
 desktop.windowManager = "niri";
 desktop.shell = "noctalia";
 

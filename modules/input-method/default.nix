@@ -32,7 +32,7 @@ in
     description = ''
       输入法引擎档位：
       - "wowtype" 整句拼音（flake input）+ Catppuccin 主题 + WowType 命令行工具
-      - "pinyin"  仅 fcitx5-chinese-addons 自带拼音引擎（闭包最小，VM/demo 用）
+      - "pinyin"  仅 fcitx5-chinese-addons 自带拼音引擎（闭包最小，VM / 精简主机用）
       fcitx5 内核、GTK/Qt IM 模块、fcitx5-configtool 由 nixpkgs 的
       fcitx5-with-addons 包装提供，两档相同。
     '';

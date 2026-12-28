@@ -189,7 +189,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 | `theme-niri.nix` | Niri 窗口配色（`xdg.configFile."niri/config.kdl"` 追加 `general { accent = ...; inactive_window_opacity = ... }` KDL 块，与 `niri.nix` 同一 configFile 深层合并；laptop 主机导入） |
 | `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成模糊背景 `~/.cache/blurred_wallpaper.png`（75% + blur 50x30）并写入 rofi 背景变量文件 `~/.cache/current_wallpaper.rasi`） |
 | `wallpaper-watcher.nix` | 壁纸变化监听器用户服务（自动更新配色） |
-| `input-method.nix` | WowType 档的用户级 Fcitx5 配置（`i18n.inputMethod.fcitx5.settings` 生成 `~/.config/fcitx5/profile` 与 classicui Catppuccin 主题）；demo 用系统层 pinyin 档，不导入本文件 |
+| `input-method.nix` | WowType 档的用户级 Fcitx5 配置（`i18n.inputMethod.fcitx5.settings` 生成 `~/.config/fcitx5/profile` 与 classicui Catppuccin 主题）；demo 主机沿用 `en_US` 默认值，输入法关闭，因此不导入本文件 |
 
 ### 文档 (`docs/`)
 

@@ -127,7 +127,7 @@ nix flake check --no-build
 
 ### 如何配置输入法（中文）？
 
-输入法引擎分两档：**WowType**（默认档，整句拼音，fcitx5 addon，来自 flake 输入 `wowtype`）和 **pinyin**（最小档，只使用 `fcitx5-chinese-addons` 自带的拼音引擎，demo 主机采用这一档）。默认引擎与输入法列表完全由声明式配置生成，rebuild 后自动生效，**无需手动执行任何命令**。
+输入法引擎分两档：**WowType**（默认档，整句拼音，fcitx5 addon，来自 flake 输入 `wowtype`）和 **pinyin**（最小档，只使用 `fcitx5-chinese-addons` 自带的拼音引擎）。两档都只在输入法开启时安装，即 `nixfiles.locale = "zh_CN"` 时。默认引擎与输入法列表完全由声明式配置生成，rebuild 后自动生效，**无需手动执行任何命令**。
 
 #### 两层配置分工
 
@@ -140,7 +140,7 @@ nix flake check --no-build
 
 - **默认跟随系统语言**：`nixfiles.locale = "zh_CN"` → 开启并使用完整档（`desktop.enableInputMethod = true`、`desktop.inputMethodEngine = "wowtype"`）；`"en_US"` → 关闭（英文桌面机不需要 fcitx5，省掉内核 + IM 模块 + configtool 的闭包）
 - 「英文界面 + 中文输入」：`nixfiles.locale = "en_US"` 同时显式写 `desktop.enableInputMethod = true`，字体模块会自动补 CJK 字体
-- Demo 主机开启，但采用最小档（`inputMethodEngine = "pinyin"`：不安装 WowType 模型 / 主题 / 配置工具）
+- Demo 主机关闭 —— 它沿用 `en_US` 默认值，因此没有 fcitx5、也不装 CJK 字体（安装量最小）。想在那台机器上体验中文输入，加 `nixfiles.locale = "zh_CN";`（要最小档再补 `desktop.inputMethodEngine = "pinyin";`）
 - 想彻底关闭：在 `hosts/<你的主机>/configuration.nix` 里写 `desktop.enableInputMethod = false`
 - fcitx5 进程由 niri 的 `spawn-at-startup` 拉起（由 `home/common/niri-config.nix` 生成），不依赖 XDG autostart
 

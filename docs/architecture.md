@@ -189,7 +189,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `theme-niri.nix` | Niri window colors (appends `general { accent = ...; inactive_window_opacity = ... }` KDL block via `xdg.configFile."niri/config.kdl"`, deep-merged with `niri.nix` on the same configFile; laptop host) |
 | `pywal.nix` | pywal color service (oneshot + `RemainAfterExit`; `wal -R` first, falling back to `wal -i`; after extraction it generates the blurred background `~/.cache/blurred_wallpaper.png` (75% + blur 50x30) and writes the rofi background variable file `~/.cache/current_wallpaper.rasi`) |
 | `wallpaper-watcher.nix` | Wallpaper change watcher user service (auto-update colors) |
-| `input-method.nix` | User-level Fcitx5 config for the wowtype tier (`i18n.inputMethod.fcitx5.settings` writes `~/.config/fcitx5/profile` plus the classicui Catppuccin theme); the demo host uses the system-level pinyin tier and does not import this file |
+| `input-method.nix` | User-level Fcitx5 config for the wowtype tier (`i18n.inputMethod.fcitx5.settings` writes `~/.config/fcitx5/profile` plus the classicui Catppuccin theme); the demo host runs the `en_US` default, so it has the input method disabled and does not import this file |
 
 ### Documentation (`docs/`)
 

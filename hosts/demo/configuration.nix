@@ -3,12 +3,13 @@
 # 硬件支持: vmwgfx (VMware) + virtio (QEMU) + modesetting (fallback)
 #
 # ============== Demo 精简模式 ==============
-# Demo 的目标是让体验者最快看到 Niri + Noctalia 桌面，并且开箱即可输入中文。
+# Demo 的目标是让体验者最快看到 Niri + Noctalia 桌面，并把闭包压到最小
+# （英文系统、不装输入法、不装 CJK 字体，装机下载量最小）。
 # 砍掉的都是「非桌面必需」的重包:
-#   - desktop.inputMethodEngine = "pinyin"
-#       → 只装 fcitx5-chinese-addons 自带拼音引擎；跳过 WowType 整句模型与
-#         Catppuccin 输入法主题（fcitx5 内核/IM 模块/configtool 由 nixpkgs
-#         的 fcitx5-with-addons 包装统一带上，两档相同）
+#   - nixfiles.locale 保持模块默认 "en_US"
+#       → 英文界面与英文 SDDM 日期；desktop.enableInputMethod 默认随之为 false，
+#         于是不装 fcitx5 全套（内核 / GTK+Qt IM 模块 / configtool / 中文引擎），
+#         也不构建 WowType flake input；fonts 的 cjk 派生量为 false，不装 Noto CJK
 #   - devTools.enable = false
 #       → 跳过系统级 nil / nixpkgs-fmt / highlight，HM 侧跳过
 #         yazi / tokei / hyperfine / procs / home-manager CLI
@@ -22,15 +23,17 @@
 #   - hardware.enableRedistributableFirmware = false
 #       → 不装 linux-firmware（VM 用 virtio/vmwgfx，不需要真实硬件固件）
 #   - fonts.minimal = true
-#       → 只装 Noto CJK 无衬线 + Emoji + Nerd Font，跳过衬线 / 思源 / 文泉驿 / 多款编程字体
+#       → 最小字体集：英文只装 Emoji + Nerd Font + Noto Sans（拉丁正文）；
+#         CJK 派生量为 false，故不含 Noto CJK / 思源 / 文泉驿 / 衬线 / 多款编程字体
 #   - documentation.enable = false
 #       → 不装 man 页与 NixOS 手册，关闭 command-not-found 数据库
 #   - boot.plymouth.enable = false → 不装启动动画（VM 启动本来就快）
 #   - 不装图形文件管理器（nemo），niri 的 Mod+E 不生成绑定
 #   - home.packages 精简为 rofi + firefox + neovim
 #
-# 体验者升级到正式主机时：install.sh 生成的配置默认 inputMethodEngine = "wowtype"，
-# devTools / wallpaperColor 全开，Docker 按需显式 true
+# 体验者升级到正式主机时：install.sh 的 --locale 决定语言（只有 zh_CN 才装
+# CJK 字体与 fcitx5，且默认 wowtype 档），devTools / wallpaperColor 全开，
+# Docker 按需显式 true
 # ==============================================
 #
 # 磁盘布局（fileSystems / swapDevices）:
@@ -86,20 +89,12 @@
     password = "demo";
   };
 
-  # 目标系统语言：显式写中文。
-  # nixfiles.locale 的默认值是 "en_US"（全新安装不选语言即英文），demo 的目标是
-  # 「开箱即可输中文」，所以这里必须显式声明 —— 否则会跟随默认值变成英文界面、
-  # 英文 SDDM 日期格式，且默认关闭输入法（见 modules/system/default.nix）。
-  # 这一行同时决定：locale、是否装 CJK 字体、输入法默认开关、SDDM 日期格式。
-  nixfiles.locale = "zh_CN";
-
-  # 中文输入法：demo 用最小档 —— fcitx5 + fcitx5-chinese-addons 拼音引擎，
-  # 不构建 WowType 整句模型、不装输入法主题。
-  # Wayland 原生应用（foot / GTK3 / Qt6）走 text-input-v3，由 fcitx5 自带的
-  # waylandim 前端接管；fcitx5 进程由 home/common/niri-config.nix 生成的
-  # spawn-at-startup 拉起（niri 不跑 XDG autostart）。
-  desktop.enableInputMethod = true;
-  desktop.inputMethodEngine = "pinyin";
+  # 语言与输入法：demo 刻意全部走模块默认值，不写任何相关选项。
+  # nixfiles.locale 默认 "en_US" → desktop.enableInputMethod 也默认 false，
+  # 因此不装 fcitx5 全套与 CJK 字体，装机下载量最小。
+  # 想在 demo 里体验中文输入，在 rebuild 前加这两行即可：
+  #   nixfiles.locale = "zh_CN";              # 中文 locale + CJK 字体 + 默认开输入法
+  #   desktop.inputMethodEngine = "pinyin";   # 最小档拼音，不构建 WowType 模型
 
   # Demo 精简开关（见文件头说明）
   devTools.enable = false;                  # 系统级 nil / nixpkgs-fmt / highlight
@@ -107,7 +102,7 @@
 
   # Demo 第 1 档精简（VM 适配，几乎不损桌面体验）
   hardware.enableRedistributableFirmware = lib.mkForce false;  # VM 不加载真实硬件固件，去掉 linux-firmware
-  fonts.minimal = true;                                        # 只装 Noto CJK 无衬线 + Emoji + Nerd Font
+  fonts.minimal = true;                                        # 最小字体集：Emoji + Nerd Font + Noto Sans（英文无 CJK）
   documentation.enable = false;                                # 不装 man 页与 NixOS 手册
   documentation.nixos.enable = false;
   programs.command-not-found.enable = false;                   # 不建 command-not-found 数据库
