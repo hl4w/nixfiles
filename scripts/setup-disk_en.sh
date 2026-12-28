@@ -836,23 +836,10 @@ fi
 # The installed system's /mnt/etc/nixos config is taken over by nix.settings in
 # modules/system/default.nix on the first nixos-rebuild; nothing is written to
 # /mnt here.
-#
-# Guard: when the cloned repo is older than this script (no
-# scripts/lib/nix-cache.sh), a bare `source` would abort under set -e — and by
-# then the disk is already partitioned. Warn only: never abort, and never
-# duplicate the mirror list here — this run simply falls back to the Live ISO's
-# default substituters (cache.nixos.org). Slower, but the install completes, and
-# the list still lives in exactly two places (lib/cache.nix, nix-cache.sh).
 # =============================================
 # shellcheck source=scripts/lib/nix-cache.sh
-if [ -f scripts/lib/nix-cache.sh ]; then
-    source scripts/lib/nix-cache.sh
-    nix_cache_write_live_conf
-else
-    warn "scripts/lib/nix-cache.sh not found — repo is probably older than this script; mirror acceleration is off"
-    warn "  This run falls back to the Live ISO's default substituter (cache.nixos.org) — noticeably slower, install continues"
-    warn "  The canonical list lives in lib/cache.nix and scripts/lib/nix-cache.sh; use -r to point at a revision that has them"
-fi
+source scripts/lib/nix-cache.sh
+nix_cache_write_live_conf
 
 # =============================================
 # Pre-built host detection — skip HOST_TYPE / WM / SHELL prompts
