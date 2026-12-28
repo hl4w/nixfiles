@@ -794,7 +794,7 @@ success "分区和挂载完成！"
 # 拉取软件包之前把 substituters / trusted-public-keys / experimental-features
 # 写进 Live ISO 的 nix.conf。
 #
-# 这段逻辑现在放在 scripts/lib/nix-cache.sh（清单唯一事实来源之一，另一处是
+# 这段逻辑现在放在 scripts/lib/nix-cache_cn.sh（清单唯一事实来源之一，另一处是
 # lib/cache.nix），由本脚本在 clone 之后 source —— 所以它挪到了下面。
 # 唯一因此受影响的是紧随其后的 `nix-env -iA nixos.git`（Live ISO 通常已自带
 # git，走不到这步；真走到就用 ISO 默认源装一个包，可接受）。
@@ -821,27 +821,28 @@ fi
 # =============================================
 # 写入 Live ISO 的 Nix 缓存配置
 # ---------------------------------------------
-# 清单与写文件逻辑集中在 scripts/lib/nix-cache.sh（shell 侧唯一副本），
+# 清单与写文件逻辑集中在 scripts/lib/nix-cache_cn.sh（shell 侧两份副本之一，
+# 另一份是英文安装脚本用的 nix-cache.sh），
 # 只能放在 clone 之后 —— 之前 /mnt/etc/nixos 里还没有仓库，那份 lib 不存在。
 # 目标机 /mnt/etc/nixos 的配置由 modules/system/default.nix 的 nix.settings
 # 接管（首次 nixos-rebuild 后自动生效），这里不写 /mnt 下的 nix.conf。
 #
-# 守卫：仓库版本比脚本旧（远端缺 scripts/lib/nix-cache.sh）时，裸 `source`
+# 守卫：仓库版本比脚本旧（远端缺 scripts/lib/nix-cache_cn.sh）时，裸 `source`
 # 在 set -e 下会直接终止——而那已经是分区之后。这里改为写入下面这份内置
 # 静态清单并告警：慢一点，但装得下去。它是全仓库唯一的降级副本，公钥与
 # substitutersCN 必须与 lib/cache.nix 逐字一致，否则签名校验会失败。
 # =============================================
-# shellcheck source=scripts/lib/nix-cache.sh
-if [ -f scripts/lib/nix-cache.sh ]; then
-    source scripts/lib/nix-cache.sh
+# shellcheck source=scripts/lib/nix-cache_cn.sh
+if [ -f scripts/lib/nix-cache_cn.sh ]; then
+    source scripts/lib/nix-cache_cn.sh
     nix_cache_write_live_conf
 else
-    warn "未找到 scripts/lib/nix-cache.sh —— 仓库版本可能过旧，改用脚本内置的静态镜像清单"
-    warn "  正常路径见 lib/cache.nix / scripts/lib/nix-cache.sh；可用 -r 指向含该文件的版本"
+    warn "未找到 scripts/lib/nix-cache_cn.sh —— 仓库版本可能过旧，改用脚本内置的静态镜像清单"
+    warn "  正常路径见 lib/cache.nix / scripts/lib/nix-cache_cn.sh；可用 -r 指向含该文件的版本"
     mkdir -p /etc/nix 2>/dev/null || true
     rm -f /etc/nix/nix.conf 2>/dev/null || true
     if ! cat > /etc/nix/nix.conf << 'NIXEOF'
-# --- nixfiles 内置兜底缓存配置（未找到 scripts/lib/nix-cache.sh）---
+# --- nixfiles 内置兜底缓存配置（未找到 scripts/lib/nix-cache_cn.sh）---
 substituters = https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org
 trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes

@@ -236,7 +236,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 - **签名 key 的三层下发路径**:
   - **第 1 层: flake.nix outputs let-block** — 作为 specialArgs 注入 `nixSubstituters` / `nixTrustedPublicKeys`
   - **第 2 层: modules/system/default.nix** — `nix.settings` 消费 specialArgs，写入部署后的系统 `/etc/nix/nix.conf`（声明式）
-  - **Live ISO**: `/etc/nix/nix.conf` 不存在时，daemon 直接从 flake 的 `nixConfig` 读取 substituters 与 experimental-features（非 restricted，可以下发）。trusted-public-keys 属于 restricted setting，flake 无法下发，需手动写入 `/etc/nix/nix.conf`，或等 deploy 之后由 modules/system/default.nix 声明式写入。实际装机路径由 `scripts/setup-disk{,_cn}.sh` 在 clone 仓库之后 `source scripts/lib/nix-cache.sh` 写入 Live 环境的 `/etc/nix/nix.conf`（shell 侧唯一副本，清单与 `lib/cache.nix` 手工同步）
+  - **Live ISO**: `/etc/nix/nix.conf` 不存在时，daemon 直接从 flake 的 `nixConfig` 读取 substituters 与 experimental-features（非 restricted，可以下发）。trusted-public-keys 属于 restricted setting，flake 无法下发，需手动写入 `/etc/nix/nix.conf`，或等 deploy 之后由 modules/system/default.nix 声明式写入。实际装机路径由 `scripts/setup-disk{,_cn}.sh` 在 clone 仓库之后 `source scripts/lib/nix-cache_cn.sh`（英文安装脚本用 `nix-cache.sh`）写入 Live 环境的 `/etc/nix/nix.conf`（shell 侧有两份副本，两份都要与 `lib/cache.nix` 手工同步）
   - `nixConfig` 里**不写** `trusted-public-keys` —— 该设置属于 restricted setting，flake 级下发会被 Nix 8.x+ 静默忽略，并打印 `ignoring untrusted flake configuration setting` 警告
 - **实验性功能**: 启用 `nix-command` 与 `flakes`（`nixConfig.experimental-features` 非 restricted，可由 flake 下发）
 - **存储优化**: `auto-optimise-store` 属于 restricted setting，不能由 flake 的 nixConfig 下发（会输出 "ignoring the client-specified setting" 警告），因此改由系统配置 `modules/system/default.nix` 设置
@@ -404,7 +404,7 @@ sudo chown -R "$USER" ~/nixfiles
 
 > `flake.nix` 的 `nixConfig` **不能**引用 `lib/cache.nix`：它在读取 flake 元数据阶段就要定值，写 `(import ./lib/cache.nix).substitutersCN` 会报 `flake configuration setting 'extra-substituters' is a thunk`。因此该处的缓存源声明已整体删除（不改成字面量 —— 那会重新长出第三份需要手工同步的列表，而 `cache-sources-sync` check 只覆盖两个 setup-disk 的降级块）。
 >
-> 安装期间真正决定下载源的是 `scripts/lib/nix-cache.sh` 写入 `/etc/nix/nix.conf` 的那份配置——它是清单在 shell 侧的唯一副本，改 `lib/cache.nix` 时必须同步。
+> 安装期间真正决定下载源的是 `scripts/lib/nix-cache_cn.sh` 写入 `/etc/nix/nix.conf` 的那份配置——它是清单在 shell 侧的两份副本之一（另一份是英文安装脚本用的 `nix-cache.sh`），改 `lib/cache.nix` 时两份都要同步。
 
 ### 壁纸自动取色系统
 

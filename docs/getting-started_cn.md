@@ -49,7 +49,7 @@ done
 
 2. **所有主机**：改 [`lib/cache.nix`](../lib/cache.nix) 的 `substitutersCN`（确定在国外用就改成只留 `[ "https://cache.nixos.org" ]`；会两地跑就把官方源放首位）。
 
-`nixfiles.cache.region` 只切换清单，公钥不分档（镜像与官方公钥相同）；`"cn"` 是默认值，国内主机不必写。安装期的探测（`scripts/lib/nix-cache.sh`）只重排 **Live ISO** 里的 `/etc/nix/nix.conf`；装完之后系统的顺序由上面两种方式决定：主机档位优先，其次是 `lib/cache.nix`。
+`nixfiles.cache.region` 只切换清单，公钥不分档（镜像与官方公钥相同）；`"cn"` 是默认值，国内主机不必写。安装期的探测（`scripts/lib/nix-cache_cn.sh`）只重排 **Live ISO** 里的 `/etc/nix/nix.conf`；装完之后系统的顺序由上面两种方式决定：主机档位优先，其次是 `lib/cache.nix`。
 
 ## 选哪条路径
 

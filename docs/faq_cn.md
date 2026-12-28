@@ -270,7 +270,7 @@ desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
 
 ### 如何配置中国镜像？
 
-镜像源清单只在一处维护：Nix 侧是 `lib/cache.nix`，安装期 shell 侧是对应的 `scripts/lib/nix-cache.sh`（两者必须同步）。生效条件见 [架构：中国镜像配置](architecture_cn.md#中国镜像配置)——部署后真正生效的是 `/etc/nix/nix.conf`（由 `modules/system/default.nix` 的 `nix.settings` 写入），安装期由 `scripts/setup-disk{,_cn}.sh` 在 clone 仓库之后 source `scripts/lib/nix-cache.sh` 写入 Live 环境的同名文件；`flake.nix` 的 `nixConfig` 里**不再**声明缓存源（它不能引用 `import` 出来的 thunk，会报 `is a thunk`，写字面量又会多出一份需要手工同步的副本）。检查当前值：`nix show-config | grep substituters`。
+镜像源清单只在一处维护：Nix 侧是 `lib/cache.nix`，安装期 shell 侧是对应的 `scripts/lib/nix-cache_cn.sh`（两者必须同步）。生效条件见 [架构：中国镜像配置](architecture_cn.md#中国镜像配置)——部署后真正生效的是 `/etc/nix/nix.conf`（由 `modules/system/default.nix` 的 `nix.settings` 写入），安装期由 `scripts/setup-disk{,_cn}.sh` 在 clone 仓库之后 source `scripts/lib/nix-cache_cn.sh` 写入 Live 环境的同名文件；`flake.nix` 的 `nixConfig` 里**不再**声明缓存源（它不能引用 `import` 出来的 thunk，会报 `is a thunk`，写字面量又会多出一份需要手工同步的副本）。检查当前值：`nix show-config | grep substituters`。
 
 ### 如何让 Live ISO 首次 rebuild 速度更快？
 
@@ -288,7 +288,7 @@ trusted-public-keys = [
 ];
 ```
 
-安装期的下载源由 `scripts/lib/nix-cache.sh` 写入 Live 环境的 `/etc/nix/nix.conf`（在 clone 仓库之后、`install_cn.sh` 之前）；系统部署完成后，`modules/system/default.nix` 的 `nix.settings` 声明式接管最终配置。镜像不可达时的等待上限由 `nix.settings.connect-timeout = 10` 决定——Lix 的默认值是 `0`（无限等待），不设它时一个被墙的镜像会让 nix 长时间卡住而不是快速跳过。
+安装期的下载源由 `scripts/lib/nix-cache_cn.sh` 写入 Live 环境的 `/etc/nix/nix.conf`（在 clone 仓库之后、`install_cn.sh` 之前）；系统部署完成后，`modules/system/default.nix` 的 `nix.settings` 声明式接管最终配置。镜像不可达时的等待上限由 `nix.settings.connect-timeout = 10` 决定——Lix 的默认值是 `0`（无限等待），不设它时一个被墙的镜像会让 nix 长时间卡住而不是快速跳过。
 
 如果 rebuild 非常慢（例如下载 WowType 等 GitHub 包），可以手动在 Live ISO 上写入 `/etc/nix/nix.conf`，加入自定义镜像：
 

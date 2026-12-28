@@ -35,7 +35,7 @@
   # 改成字面量不可取：那会在 flake.nix 里重新长出第三份需要手工同步的地址
   # 列表，而新加的 cache-sources-sync check 只覆盖两个 setup-disk 的降级块，
   # 盯不住这里。所以这两项直接删掉 —— 安装期真正的生效路径并不依赖它：
-  #   1) Live ISO: scripts/lib/nix-cache.sh 写 /etc/nix/nix.conf，daemon 直接读
+  #   1) Live ISO: scripts/lib/nix-cache_cn.sh 写 /etc/nix/nix.conf，daemon 直接读
   #   2) 目标系统: outputs -> specialArgs -> nix.settings -> /etc/nix/nix.conf
   # 它原本只在「手动跑 nixos-install --accept-flake-config」时才起作用，而
   # 那一步的包下载走的是 daemon 配置，本来也用不到它；install.sh 的 eval 虽然

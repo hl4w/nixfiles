@@ -1,61 +1,76 @@
 #!/usr/bin/env bash
-# 共享库：Live 安装介质的 Nix 缓存配置
+# Shared library: Nix cache configuration for the Live install medium
 #
-# 为什么单独成文件：
-#   安装期真正决定下载源的是 Live ISO 的 /etc/nix/nix.conf（nixos-install
-#   继承运行中 daemon 的配置），不是目标系统的 nix.settings。这份清单在
-#   Nix 侧另有一份 lib/cache.nix，两者无法互相引用 —— shell 读不了 Nix
-#   表达式，Nix 也不该去解析 shell。约定：正式清单只存在于这两处，改动时
-#   必须同步。例外是 setup-disk{,_cn}.sh 里那份**降级兜底**清单：仅当本文件
-#   缺失（仓库版本比安装脚本旧，clone 之后才发现）时使用，属版本错配路径，
-#   不是常规路径；它的公钥与 substitutersCN 必须与 lib/cache.nix 逐字一致，
-#   否则签名校验会失败。
+# Why a separate file:
+#   What actually decides the download source during installation is the Live
+#   ISO's /etc/nix/nix.conf (nixos-install inherits the running daemon's
+#   configuration), not the target system's nix.settings. This list has a
+#   sibling on the Nix side, lib/cache.nix, and the two cannot reference each
+#   other - shell cannot read Nix expressions, and Nix should not parse shell.
+#   Convention: the canonical lists exist only in these two places and must be
+#   changed together. The exception is the **fallback** list inside
+#   setup-disk{,_cn}.sh: it is used only when this file is missing (the repo is
+#   older than the install script, discovered after cloning), which is a
+#   version-mismatch path, not the normal one; its keys and substituters must
+#   match lib/cache.nix byte for byte, otherwise signature verification fails.
 #
-#   此前 setup-disk{,_cn}.sh 各自内联一份 heredoc，形成 4 份副本，而文档
-#   一直写着"由 scripts/lib/nix-cache.sh 写入"——这就是那处漂移的根源。
-#   现在两个脚本在 clone 仓库之后 source 本文件，内联副本已删除。
+#   Previously each setup-disk{,_cn}.sh carried its own inline heredoc, giving
+#   four copies, while the docs kept saying "written by
+#   scripts/lib/nix-cache.sh" - that drift was the root cause. Now both scripts
+#   source this file after cloning the repo, and the inline copies are gone.
 #
-# 探测（可选，默认开启）：
-#   写配置前并发探测三个源的 /nix-cache-info，按实测延迟重排顺序。
-#   只影响本次安装的 Live 环境，不改 lib/cache.nix、不生成 Nix 文件、
-#   不动目标系统配置；NIX_CACHE_PROBE=off 可跳过探测直接用静态顺序。
+# Probing (optional, on by default):
+#   Before writing the config, probe all three sources' /nix-cache-info
+#   concurrently and reorder by measured latency. This only affects the Live
+#   environment of the current install: it does not touch lib/cache.nix, does
+#   not generate Nix files and does not modify the target system.
+#   NIX_CACHE_PROBE=off skips probing and uses the static order.
 #
-# 约定（本文件只定义函数，不执行任何动作）：
-#   调用方必须先定义 info / warn / error。
+# Convention (this file only defines functions, it performs no action):
+#   The caller must define info / warn / error first.
 
-# 静态清单（顺序 = 探测全部失败时的回落顺序）
-# 与 lib/cache.nix 的 substitutersCN / trusted-public-keys 逐项保持一致
-# （只对应国内档；海外档 substitutersGlobal 由目标系统的 region option 决定，
-#  安装期不涉及 —— Live ISO 自身的出口位置由探测排序处理）
+# Static list (order = fallback order when probing fails completely)
+# Kept item-by-item identical to substitutersCN / trusted-public-keys in
+# lib/cache.nix (domestic tier only; the overseas tier substitutersGlobal is
+# decided by the target system's region option and is not involved during
+# installation - where the Live ISO itself egresses is handled by the probe)
 NIX_CACHE_SUBSTITUTERS="https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org"
 NIX_CACHE_TRUSTED_PUBLIC_KEYS="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
 
 # ------------------------------------------------------------
-# 探测镜像并返回排序后的 substituters（空格分隔的单行）
+# Probe the mirrors and return the ordered substituters (single space-separated line)
 #
-# 规则：
-#   1. 可达（HTTP 200）优先于不可达；可达的按 time_total 升序
-#   2. 官方源 cache.nixos.org 参与同一套分组排序，但有阈值保护：
-#      只有官方比最快的镜像**至少快 2 倍**（official*2 <= fastest_mirror）
-#      时才前置；否则仍排在可达镜像之后（原位置）。理由见下方 THRESHOLD。
-#   3. 任何异常（无 curl / DNS 失败 / 全部超时 / 结果数量对不上）
-#      → 原样返回静态顺序，绝不返回空列表
-#   4. NIX_CACHE_PROBE=off 直接返回静态顺序
+# Rules:
+#   1. Reachable (HTTP 200) before unreachable; reachable ones sorted by
+#      ascending time_total
+#   2. The official cache cache.nixos.org takes part in the same grouped sort
+#      but is protected by a threshold: it is hoisted only when it is **at
+#      least twice as fast** as the fastest mirror (official*2 <=
+#      fastest_mirror); otherwise it stays behind the reachable mirrors (its
+#      original position). Rationale in THRESHOLD below.
+#   3. Any anomaly (no curl / DNS failure / all timeouts / count mismatch)
+#      -> return the static order unchanged, never an empty list
+#   4. NIX_CACHE_PROBE=off returns the static order directly
 #
-# 作用范围（重要）：这里排出的顺序只用于 Live ISO 的 /etc/nix/nix.conf，
-# 影响的是本次 nixos-install 的下载。部署之后的系统顺序来自
-# modules/system/default.nix 的 nix.settings（即 lib/cache.nix 的静态列表），
-# 与本函数无关 —— 海外/公司外网环境想长期改用官方源，要改 lib/cache.nix。
+# Scope (important): the order produced here is used only for the Live ISO's
+# /etc/nix/nix.conf and affects this nixos-install download. After deployment
+# the order comes from nix.settings in modules/system/default.nix (i.e. the
+# static list in lib/cache.nix) and has nothing to do with this function - to
+# switch to the official cache permanently abroad or on a corporate egress,
+# edit lib/cache.nix.
 #
-# THRESHOLD 为什么是 2 倍:
-#   /nix-cache-info 只有几百字节，time_total 主要体现 DNS + 握手 + RTT，
-#   测不出 NAR 吞吐。把"官方 RTT 略低"当成"更快"会让国内用户把跨境链路
-#   当成提速（低 RTT、低带宽），代价很大；反过来，官方明显更慢时它本来就
-#   排在后面，不需要额外规则。所以只在差距足够大（≥2 倍）时才让官方前置，
-#   把"抖动导致的偶发 RTT 领先"挡在外面。
+# Why THRESHOLD is 2x:
+#   /nix-cache-info is only a few hundred bytes, so time_total mostly reflects
+#   DNS + handshake + RTT and cannot measure NAR throughput. Treating "slightly
+#   lower RTT for the official cache" as "faster" would push domestic users
+#   onto a cross-border link (low RTT, low bandwidth) at high cost; conversely,
+#   an official cache that is clearly slower already belongs at the back and
+#   needs no extra rule. So the official cache is hoisted only when the gap is
+#   large enough (>= 2x), which keeps jitter-induced RTT wins out.
 #
-# 耗时：三个请求并发、各自 -m 3（DNS/TLS 都计入 -m），最坏 ≈ 3s。
-# 输出失败时也只会落回静态顺序，不阻断安装。
+# Cost: three requests concurrently, -m 3 each (DNS/TLS included), worst case
+# ~3s. On failure it still falls back to the static order and never blocks the
+# install.
 # ------------------------------------------------------------
 nix_cache_probe_substituters() {
     local static_list="$1"
@@ -82,11 +97,11 @@ nix_cache_probe_substituters() {
     for s in $static_list; do
         i=$((i + 1))
         total=$((total + 1))
-        # 每源只探一次：-o /dev/null 不落盘，-w 只取 http_code 与总耗时
+        # One probe per source: -o /dev/null writes nothing, -w keeps only http_code and total time
         ( curl -sS -o /dev/null -m 3 -w '%{http_code} %{time_total}' \
               "$s/nix-cache-info" > "$probe_dir/r$i" 2>/dev/null || true ) &
     done
-    wait || true   # 任一探测失败都不影响流程
+    wait || true   # a failed probe must not affect the flow
 
     : > "$probe_dir/ranked"
     i=0
@@ -101,12 +116,12 @@ nix_cache_probe_substituters() {
         if [ "$code" = "200" ] && [ "$t" != "$line" ]; then
             printf '0 %s %s %s\n' "$t" "$i" "$s" >> "$probe_dir/ranked"
         else
-            # 非 200 / 超时 / 无输出：排到最后，但保留在列表里
+            # non-200 / timeout / no output: last, but still in the list
             printf '1 999 %s %s\n' "$i" "$s" >> "$probe_dir/ranked"
         fi
     done
 
-    # 官方源摘出来：位置由上面的 2 倍阈值决定，不是固定末尾
+    # Pull the official cache out: its position is decided by the 2x threshold above, not fixed at the end
     official=""
     case "$static_list" in
         *cache.nixos.org*) official="https://cache.nixos.org" ;;
@@ -117,7 +132,7 @@ nix_cache_probe_substituters() {
         ordered=$(printf '%s\n' "$ordered" | grep -v -F -x "$official" || true)
     fi
 
-    # 官方源是否前置：只有「可达」且「比最快镜像至少快 2 倍」才前置
+    # Hoist the official cache: only when it is reachable AND at least twice as fast as the fastest mirror
     official_front=0
     if [ -n "$official" ]; then
         metrics=$(awk -v off="$official" '
@@ -137,7 +152,7 @@ nix_cache_probe_substituters() {
             m_time=${metrics#* }
             if [ "$o_flag" = "0" ]; then
                 if [ "$m_time" = "-" ]; then
-                    # 没有任何可达镜像：官方是唯一可用源，直接前置
+                    # no reachable mirror at all: the official cache is the only usable source, hoist it
                     official_front=1
                 elif awk -v o="$o_time" -v m="$m_time" 'BEGIN { exit !(o * 2 <= m) }'; then
                     official_front=1
@@ -146,8 +161,9 @@ nix_cache_probe_substituters() {
         fi
     fi
 
-    # 展平成单行：nix.conf 是逐行解析的，值里出现换行会把后面的 URL 当成
-    # 一个"未知选项"静默忽略掉，等于悄悄丢掉镜像
+    # Flatten to one line: nix.conf is parsed line by line, so a newline inside
+    # the value turns the remaining URLs into an "unknown option" that is
+    # silently ignored - i.e. the mirrors are quietly dropped
     ordered=$(printf '%s\n' "$ordered" | tr '\n' ' ' || true)
     while [ "${ordered% }" != "$ordered" ]; do
         ordered=${ordered% }
@@ -164,7 +180,7 @@ nix_cache_probe_substituters() {
     count=$(printf '%s\n' "$ordered" | wc -w 2>/dev/null | tr -d ' ' || true)
     rm -rf "$probe_dir" 2>/dev/null || true
 
-    # 结果为空或数量与静态清单对不上 → 一律回落静态顺序
+    # Empty result or count mismatch against the static list -> always fall back to the static order
     if [ -z "$ordered" ] || [ "${count:-0}" -ne "$total" ]; then
         printf '%s\n' "$static_list"
         return 0
@@ -175,50 +191,52 @@ nix_cache_probe_substituters() {
 }
 
 # ------------------------------------------------------------
-# 写入 Live ISO 的 /etc/nix/nix.conf 并重启 daemon
+# Write the Live ISO's /etc/nix/nix.conf and restart the daemon
 #
-# 只影响当前运行的安装介质；目标机的 /etc/nix/nix.conf 由
-# modules/system/default.nix 的 nix.settings 声明式接管（首次
-# nixos-rebuild 后生效），这里不写 /mnt 下的任何 nix.conf。
+# Only the currently running install medium is affected; the target machine's
+# /etc/nix/nix.conf is taken over declaratively by nix.settings in
+# modules/system/default.nix (effective after the first nixos-rebuild), and no
+# nix.conf under /mnt is written here.
 # ------------------------------------------------------------
 nix_cache_write_live_conf() {
     local nix_conf="/etc/nix/nix.conf"
     local substituters
 
-    info "写入 Live ISO 的 Nix 缓存配置（国内镜像优先）..."
+    info "Writing the Live ISO Nix cache configuration (domestic mirrors first)..."
 
-    # 探测一次延迟并据此排序；任何失败都落回静态清单
-    info "探测镜像延迟（每源 ≤3s，NIX_CACHE_PROBE=off 可跳过）..."
+    # Probe latency once and order by it; any failure falls back to the static list
+    info "Probing mirror latency (<=3s per source, NIX_CACHE_PROBE=off skips it)..."
     substituters=$(nix_cache_probe_substituters "$NIX_CACHE_SUBSTITUTERS")
     if [ -z "$substituters" ]; then
         substituters="$NIX_CACHE_SUBSTITUTERS"
     fi
-    info "substituters 顺序: $substituters"
+    info "substituters order: $substituters"
 
     mkdir -p /etc/nix 2>/dev/null || true
 
-    # Live ISO 的 overlayfs：/etc/nix 目录可写（新建文件能成功），但由
-    # squashfs 带下来的已有 nix.conf 是只读文件，直接覆盖会失败。unlink
-    # 在 overlayfs 上只在上层打 whiteout，所以先 rm -f 再写。
+    # Live ISO overlayfs: the /etc/nix directory is writable (creating a new
+    # file works), but the existing nix.conf shipped in the squashfs is a
+    # read-only file, so overwriting it fails. On overlayfs unlink only puts a
+    # whiteout in the upper layer, hence rm -f before writing.
     if [ -e "$nix_conf" ] && ! rm -f "$nix_conf" 2>/dev/null; then
-        # rm 也失败 —— 这个挂载点完全不允许修改，挂 tmpfs 兜底
-        warn "无法删除已有的 $nix_conf，挂 tmpfs 提供可写层"
+        # rm failed too - this mount point does not allow modification at all, fall back to tmpfs
+        warn "Cannot remove the existing $nix_conf, mounting tmpfs to provide a writable layer"
         mount -t tmpfs tmpfs /etc/nix 2>/dev/null \
-            || error "无法让 /etc/nix 变得可写——请检查 Live ISO 是否以可写模式启动"
+            || error "Cannot make /etc/nix writable - check that the Live ISO booted in writable mode"
     fi
 
-    # 覆盖式写入：Live ISO 的 nix.conf 是上游默认模板，没有自定义 substituters
+    # Overwrite: the Live ISO's nix.conf is the upstream default template with no custom substituters
     cat > "$nix_conf" << EOF
-# --- nixfiles 注入的缓存配置（清单见 lib/cache.nix）---
+# --- cache configuration injected by nixfiles (list lives in lib/cache.nix) ---
 substituters = $substituters
 trusted-public-keys = $NIX_CACHE_TRUSTED_PUBLIC_KEYS
 experimental-features = nix-command flakes
 EOF
 
-    # 重启 daemon 让它读新配置（Live ISO 里 nix-daemon 已经在跑）
+    # Restart the daemon so it reads the new config (nix-daemon already runs on the Live ISO)
     if command -v systemctl &> /dev/null && systemctl is-active --quiet nix-daemon 2>/dev/null; then
         systemctl restart nix-daemon 2>/dev/null \
-            || warn "nix-daemon 重启失败（不影响，下次拉包自动读取新配置）"
+            || warn "Failed to restart nix-daemon (harmless, the next package pull reads the new config)"
     fi
-    info "Nix 缓存配置已生效: $nix_conf"
+    info "Nix cache configuration applied: $nix_conf"
 }

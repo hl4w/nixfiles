@@ -71,7 +71,7 @@
       package = pkgs.lix;
       settings = {
         # 二进制缓存源（从 flake 继承；这里的 fallback 仅在不经 flake 引用本模块时生效）
-        # 清单唯一事实来源: lib/cache.nix（与 scripts/lib/nix-cache.sh 同步）
+        # 清单唯一事实来源: lib/cache.nix（与 scripts/lib/nix-cache{,_cn}.sh 同步）
         #
         # 必须 mkForce：nixpkgs 的 nixos/modules/config/nix.nix 用
         #   substituters = mkAfter [ "https://cache.nixos.org/" ];
