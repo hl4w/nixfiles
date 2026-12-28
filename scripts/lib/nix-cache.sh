@@ -5,8 +5,11 @@
 #   安装期真正决定下载源的是 Live ISO 的 /etc/nix/nix.conf（nixos-install
 #   继承运行中 daemon 的配置），不是目标系统的 nix.settings。这份清单在
 #   Nix 侧另有一份 lib/cache.nix，两者无法互相引用 —— shell 读不了 Nix
-#   表达式，Nix 也不该去解析 shell。约定：清单只允许存在于这两处，改动时
-#   必须同步。
+#   表达式，Nix 也不该去解析 shell。约定：正式清单只存在于这两处，改动时
+#   必须同步。例外是 setup-disk{,_en}.sh 里那份**降级兜底**清单：仅当本文件
+#   缺失（仓库版本比安装脚本旧，clone 之后才发现）时使用，属版本错配路径，
+#   不是常规路径；它的公钥与 substituters 必须与 lib/cache.nix 逐字一致，
+#   否则签名校验会失败。
 #
 #   此前 setup-disk{,_en}.sh 各自内联一份 heredoc，形成 4 份副本，而文档
 #   一直写着"由 scripts/lib/nix-cache.sh 写入"——这就是那处漂移的根源。
@@ -99,7 +102,7 @@ nix_cache_probe_substituters() {
 
     # 展平成单行：nix.conf 是逐行解析的，值里出现换行会把后面的 URL 当成
     # 一个"未知选项"静默忽略掉，等于悄悄丢掉镜像
-    ordered=$(printf '%s\n' "$ordered" | tr '\n' ' ')
+    ordered=$(printf '%s\n' "$ordered" | tr '\n' ' ' || true)
     while [ "${ordered% }" != "$ordered" ]; do
         ordered=${ordered% }
     done
@@ -156,7 +159,7 @@ nix_cache_write_live_conf() {
 
     # 覆盖式写入：Live ISO 的 nix.conf 是上游默认模板，没有自定义 substituters
     cat > "$nix_conf" << EOF
-# --- gitea-nixfiles 注入的缓存配置（清单见 lib/cache.nix）---
+# --- nixfiles 注入的缓存配置（清单见 lib/cache.nix）---
 substituters = $substituters
 trusted-public-keys = $NIX_CACHE_TRUSTED_PUBLIC_KEYS
 experimental-features = nix-command flakes

@@ -813,10 +813,34 @@ fi
 # 只能放在 clone 之后 —— 之前 /mnt/etc/nixos 里还没有仓库，那份 lib 不存在。
 # 目标机 /mnt/etc/nixos 的配置由 modules/system/default.nix 的 nix.settings
 # 接管（首次 nixos-rebuild 后自动生效），这里不写 /mnt 下的 nix.conf。
+#
+# 守卫：仓库版本比脚本旧（远端缺 scripts/lib/nix-cache.sh）时，裸 `source`
+# 在 set -e 下会直接终止——而那已经是分区之后。这里改为写入下面这份内置
+# 静态清单并告警：慢一点，但装得下去。它是全仓库唯一的降级副本，公钥与
+# substituters 必须与 lib/cache.nix 逐字一致，否则签名校验会失败。
 # =============================================
 # shellcheck source=scripts/lib/nix-cache.sh
-source scripts/lib/nix-cache.sh
-nix_cache_write_live_conf
+if [ -f scripts/lib/nix-cache.sh ]; then
+    source scripts/lib/nix-cache.sh
+    nix_cache_write_live_conf
+else
+    warn "未找到 scripts/lib/nix-cache.sh —— 仓库版本可能过旧，改用脚本内置的静态镜像清单"
+    warn "  正常路径见 lib/cache.nix / scripts/lib/nix-cache.sh；可用 -r 指向含该文件的版本"
+    mkdir -p /etc/nix 2>/dev/null || true
+    rm -f /etc/nix/nix.conf 2>/dev/null || true
+    if ! cat > /etc/nix/nix.conf << 'NIXEOF'
+# --- nixfiles 内置兜底缓存配置（未找到 scripts/lib/nix-cache.sh）---
+substituters = https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+experimental-features = nix-command flakes
+NIXEOF
+    then
+        warn "写入 /etc/nix/nix.conf 失败，安装继续（本次退回 ISO 默认源）"
+    fi
+    if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet nix-daemon 2>/dev/null; then
+        systemctl restart nix-daemon 2>/dev/null || true
+    fi
+fi
 
 # =============================================
 # 仓库预置主机检测：命中则跳过 HOST_TYPE/WM/SHELL 交互

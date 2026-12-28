@@ -836,10 +836,36 @@ fi
 # The installed system's /mnt/etc/nixos config is taken over by nix.settings in
 # modules/system/default.nix on the first nixos-rebuild; nothing is written to
 # /mnt here.
+#
+# Guard: when the cloned repo is older than this script (no
+# scripts/lib/nix-cache.sh), a bare `source` would abort under set -e — and by
+# then the disk is already partitioned. Fall back to the list embedded below and
+# warn: slower, but the install completes. It is the only degraded copy in the
+# repo, so its keys and substituters must stay byte-identical to lib/cache.nix —
+# a single wrong character breaks signature verification.
 # =============================================
 # shellcheck source=scripts/lib/nix-cache.sh
-source scripts/lib/nix-cache.sh
-nix_cache_write_live_conf
+if [ -f scripts/lib/nix-cache.sh ]; then
+    source scripts/lib/nix-cache.sh
+    nix_cache_write_live_conf
+else
+    warn "scripts/lib/nix-cache.sh not found — repo is probably older than this script; using the built-in static mirror list"
+    warn "  The canonical list lives in lib/cache.nix / scripts/lib/nix-cache.sh; use -r to point at a revision that has them"
+    mkdir -p /etc/nix 2>/dev/null || true
+    rm -f /etc/nix/nix.conf 2>/dev/null || true
+    if ! cat > /etc/nix/nix.conf << 'NIXEOF'
+# --- nixfiles built-in fallback cache config (scripts/lib/nix-cache.sh missing) ---
+substituters = https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org
+trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
+experimental-features = nix-command flakes
+NIXEOF
+    then
+        warn "Failed to write /etc/nix/nix.conf; continuing with the ISO's default substituters"
+    fi
+    if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet nix-daemon 2>/dev/null; then
+        systemctl restart nix-daemon 2>/dev/null || true
+    fi
+fi
 
 # =============================================
 # Pre-built host detection — skip HOST_TYPE / WM / SHELL prompts
