@@ -19,6 +19,29 @@ Turn this repo into a machine you can log into: which path to take, what each st
 | Network / privilege | Online throughout (`nixos-install` downloads and builds the whole desktop closure); wired NICs get DHCP, wireless connects with `nmtui` in the installer. The media drops you into a root shell, on an existing system use `sudo` |
 | Memory | ≥ 4 GiB — the first build compiles many packages in parallel and gets OOM-killed on small machines |
 
+## Abroad or on a corporate network: check the mirrors first
+
+The default list is USTC + Tsinghua + the official cache ([`lib/cache.nix`](../lib/cache.nix)) and is tuned for networks in China. From abroad or behind a corporate egress, those mirrors may be a detour or unreachable, and `nixos-install` downloads every package from whichever source answers first. Measure before committing:
+
+```bash
+for s in https://mirrors.ustc.edu.cn/nix-channels/store \
+         https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store \
+         https://cache.nixos.org; do
+  curl -sS -o /dev/null -m 5 -w "%{url_effective} ip=%{remote_ip} connect=%{time_connect}s ttfb=%{time_starttransfer}s\n" \
+    "$s/nix-cache-info"
+  curl -sSI -m 5 "$s/nix-cache-info" | grep -iE '^(server|via|cf-ray|x-cache|age):'
+done
+```
+
+How to read it: a cross-border `connect` (say 150 ms or more), a `remote_ip` inside China, and headers with only `server: nginx` and no `cf-ray` / `via` mean that mirror has no nearby node and is pure detour. `nix-cache-info` is a few hundred bytes, so it **cannot measure bandwidth** — it only tells you reachability and detour.
+
+Act on it in `substituters` in [`lib/cache.nix`](../lib/cache.nix):
+
+- Definitely abroad: keep only `[ "https://cache.nixos.org" ]`
+- Mixed or unsure: put it first, e.g. `[ "https://cache.nixos.org" "https://mirrors.ustc.edu.cn/nix-channels/store" ]`
+
+The install-time probe (`scripts/lib/nix-cache.sh`) only reorders `/etc/nix/nix.conf` on the **Live ISO**; once the system is installed the order comes from `lib/cache.nix`, so this is the place that matters long-term.
+
 ## Which path to choose
 
 - **Path A · `setup-disk.sh`**: fresh install from the media, the script partitions; the last command is `nixos-install --flake .#<hostname>`; on failure wipe the disk and rerun.

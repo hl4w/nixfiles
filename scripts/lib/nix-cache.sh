@@ -33,10 +33,24 @@ NIX_CACHE_TRUSTED_PUBLIC_KEYS="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZP
 #
 # 规则：
 #   1. 可达（HTTP 200）优先于不可达；可达的按 time_total 升序
-#   2. 官方源 cache.nixos.org 恒在末尾 —— 它是正确性兜底，不参与速度排序
+#   2. 官方源 cache.nixos.org 参与同一套分组排序，但有阈值保护：
+#      只有官方比最快的镜像**至少快 2 倍**（official*2 <= fastest_mirror）
+#      时才前置；否则仍排在可达镜像之后（原位置）。理由见下方 THRESHOLD。
 #   3. 任何异常（无 curl / DNS 失败 / 全部超时 / 结果数量对不上）
 #      → 原样返回静态顺序，绝不返回空列表
 #   4. NIX_CACHE_PROBE=off 直接返回静态顺序
+#
+# 作用范围（重要）：这里排出的顺序只用于 Live ISO 的 /etc/nix/nix.conf，
+# 影响的是本次 nixos-install 的下载。部署之后的系统顺序来自
+# modules/system/default.nix 的 nix.settings（即 lib/cache.nix 的静态列表），
+# 与本函数无关 —— 海外/公司外网环境想长期改用官方源，要改 lib/cache.nix。
+#
+# THRESHOLD 为什么是 2 倍:
+#   /nix-cache-info 只有几百字节，time_total 主要体现 DNS + 握手 + RTT，
+#   测不出 NAR 吞吐。把"官方 RTT 略低"当成"更快"会让国内用户把跨境链路
+#   当成提速（低 RTT、低带宽），代价很大；反过来，官方明显更慢时它本来就
+#   排在后面，不需要额外规则。所以只在差距足够大（≥2 倍）时才让官方前置，
+#   把"抖动导致的偶发 RTT 领先"挡在外面。
 #
 # 耗时：三个请求并发、各自 -m 3（DNS/TLS 都计入 -m），最坏 ≈ 3s。
 # 输出失败时也只会落回静态顺序，不阻断安装。
@@ -44,6 +58,7 @@ NIX_CACHE_TRUSTED_PUBLIC_KEYS="cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZP
 nix_cache_probe_substituters() {
     local static_list="$1"
     local probe_dir i s line code t total official ordered count
+    local metrics o_flag o_time m_time official_front
 
     if [ "${NIX_CACHE_PROBE:-on}" = "off" ]; then
         printf '%s\n' "$static_list"
@@ -89,7 +104,7 @@ nix_cache_probe_substituters() {
         fi
     done
 
-    # 官方源摘出来，等其余排完再追加到末尾
+    # 官方源摘出来：位置由上面的 2 倍阈值决定，不是固定末尾
     official=""
     case "$static_list" in
         *cache.nixos.org*) official="https://cache.nixos.org" ;;
@@ -100,6 +115,35 @@ nix_cache_probe_substituters() {
         ordered=$(printf '%s\n' "$ordered" | grep -v -F -x "$official" || true)
     fi
 
+    # 官方源是否前置：只有「可达」且「比最快镜像至少快 2 倍」才前置
+    official_front=0
+    if [ -n "$official" ]; then
+        metrics=$(awk -v off="$official" '
+            $4 == off { oflag = $1; ot = $2 }
+            $4 != off && $1 == 0 { if (mt == "" || $2 + 0 < mt + 0) mt = $2 }
+            END {
+                if (oflag == "") oflag = "-"
+                if (ot == "") ot = "-"
+                if (mt == "") mt = "-"
+                print oflag, ot, mt
+            }
+        ' "$probe_dir/ranked" 2>/dev/null || true)
+        if [ -n "$metrics" ]; then
+            o_flag=${metrics%% *}
+            metrics=${metrics#* }
+            o_time=${metrics%% *}
+            m_time=${metrics#* }
+            if [ "$o_flag" = "0" ]; then
+                if [ "$m_time" = "-" ]; then
+                    # 没有任何可达镜像：官方是唯一可用源，直接前置
+                    official_front=1
+                elif awk -v o="$o_time" -v m="$m_time" 'BEGIN { exit !(o * 2 <= m) }'; then
+                    official_front=1
+                fi
+            fi
+        fi
+    fi
+
     # 展平成单行：nix.conf 是逐行解析的，值里出现换行会把后面的 URL 当成
     # 一个"未知选项"静默忽略掉，等于悄悄丢掉镜像
     ordered=$(printf '%s\n' "$ordered" | tr '\n' ' ' || true)
@@ -108,7 +152,11 @@ nix_cache_probe_substituters() {
     done
 
     if [ -n "$official" ]; then
-        ordered="${ordered:+$ordered }$official"
+        if [ "$official_front" -eq 1 ]; then
+            ordered="${official}${ordered:+ $ordered}"
+        else
+            ordered="${ordered:+$ordered }$official"
+        fi
     fi
 
     count=$(printf '%s\n' "$ordered" | wc -w 2>/dev/null | tr -d ' ' || true)

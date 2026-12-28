@@ -19,6 +19,29 @@
 | 网络 / 权限 | 装机全程联网（`nixos-install` 要下载并构建整个桌面闭包）。有线自动 DHCP；无线在安装介质里用 `nmtui` 连。安装介质登录后默认就是 root shell，已有系统用 `sudo` |
 | 内存 | ≥ 4 GiB，首次构建要并行编译大量包，过小容易在构建阶段被 OOM 杀掉 |
 
+## 海外 / 公司外网：先确认镜像该不该用
+
+清单默认是中科大 + 清华 + 官方源（[`lib/cache.nix`](../lib/cache.nix)），面向国内网络。在海外或公司外网环境，这两个国内镜像可能反而绕远甚至不可达，而 `nixos-install` 会把每个包都从先命中的那个源下载。先花几秒实测：
+
+```bash
+for s in https://mirrors.ustc.edu.cn/nix-channels/store \
+         https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store \
+         https://cache.nixos.org; do
+  curl -sS -o /dev/null -m 5 -w "%{url_effective} ip=%{remote_ip} connect=%{time_connect}s ttfb=%{time_starttransfer}s\n" \
+    "$s/nix-cache-info"
+  curl -sSI -m 5 "$s/nix-cache-info" | grep -iE '^(server|via|cf-ray|x-cache|age):'
+done
+```
+
+判读：`connect` 是跨境量级（如 150 ms 以上）、`remote_ip` 落在境内、响应头只有 `server: nginx` 这类而没有 `cf-ray` / `via` —— 说明该镜像没有就近节点，走它只会绕路。`nix-cache-info` 只有几百字节，**测不出带宽**，所以只用来判断"通不通、绕不绕"。
+
+结论落在 [`lib/cache.nix`](../lib/cache.nix) 的 `substituters`：
+
+- 确定在国外用：改成只留 `[ "https://cache.nixos.org" ]`
+- 不确定或会两地跑：把它放到首位，例如 `[ "https://cache.nixos.org" "https://mirrors.ustc.edu.cn/nix-channels/store" ]`
+
+安装期的探测（`scripts/lib/nix-cache.sh`）只重排 **Live ISO** 里的 `/etc/nix/nix.conf`；装完之后系统的顺序来自 `lib/cache.nix`，所以要改这里才长期生效。
+
 ## 选哪条路径
 
 - **路径 A · `setup-disk.sh`**：从安装介质全新装机，脚本负责分区，最后一条命令是 `nixos-install --flake .#<主机名>`；失败就清盘重跑。
