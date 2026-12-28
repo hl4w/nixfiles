@@ -2,8 +2,16 @@
 // 字段集与上游 plugins/applications/README.md 的示例一致（全部写出来，
 // 避免 RON 反序列化时因缺字段失败）。
 Config(
-    // 同时列出 desktop 文件里的 Desktop Actions（例如「新建窗口」）
-    desktop_actions: true,
+    // 关闭 Desktop Actions 展开：打开时插件会把 desktop 文件里每个
+    // [Desktop Action …] 段都当成独立条目（v25.12.0 scrubber.rs 的 action 分支，
+    // 名字取 action 的 Name，icon/desc 复用父条目），而 lib.rs 的 get_matches
+    // 又对 is_action 的分数 *= 2，这些动作行会挤占下面 max_entries 的名额 ——
+    // 搜 firefox 时「Firefox」旁边会多出 New Window / New Private Window /
+    // Profile Manager（即现象里的「New Profile」）这类同源条目。
+    // 去重键是 Name + Icon，挡不住它们（动作名与父条目不同）；写同名
+    // .desktop 用 Hidden/NoDisplay 覆盖也无效（插件不读 Hidden，NoDisplay 只是
+    // 丢弃该文件、不会顶掉已收录的条目），所以只能在这里关掉。
+    desktop_actions: false,
     max_entries: 6,
     // 关键：false = 在应用名**下面**渲染第二行说明（.desktop 的 Comment）。
     // 上游默认 true（只显示名字），这里特意打开。

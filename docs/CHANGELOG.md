@@ -9,6 +9,11 @@
 ## [v0.1.5] - 2026-12-24
 > 锁定 `nixos-26.05` 的版本节点：`v0.1.5` ⇔ NixOS 26.05（规则见[术语表](glossary.md)）。该版本号在 26.05 代内冻结，以下日期小节按提交日期记录整代内的全部改动。
 
+### 2026-12-28
+
+#### 变更
+- **anyrun 关闭 Desktop Actions 展开，消除「同一应用出现多条相似项」**（`home/common/anyrun/applications.ron`）：现象是搜 `firefox` 时同时出现 `Firefox` 与 `New Profile`（实际为 `Profile Manager`）一类条目。根因不是同一份 `.desktop` 被多个 `XDG_DATA_DIRS` 目录重复扫到——v25.12.0 的 `plugins/applications/src/scrubber.rs` 用 `format!("{}{}", name, icon)` 作 `HashMap` 键（不是 desktop ID、也不是文件路径），同名同图标的副本会被合并、`$XDG_DATA_HOME` 那轮最后处理并覆盖前者；真正的原因是 `desktop_actions: true`：插件把每个 `[Desktop Action …]` 段展开成独立条目（`name` 取动作的 `Name`，`icon` 与 `desc` 复用父条目，`is_action = true`），`lib.rs` 的 `get_matches` 又对 `is_action` 的分数 `*= 2`，这些动作行因此挤进 `max_entries: 6`，在敲应用名（`desc` 即父条目名，也参与打分）时与主条目并列显示。改为 `desktop_actions: false`；代价是失去 Firefox 的 New Window / New Private Window / Profile Manager 三个快捷项（nixpkgs 26.05 的 firefox 桌面文件由 `wrapper.nix` 的 `makeDesktopItem` 生成这三段）。没有走「用同名 `.desktop` 覆盖」这条路：插件不读 `Hidden`，`NoDisplay=true` 只是让该文件不被收录、不会顶掉已收录的系统条目，弱于它的过滤只能改源码或换启动器
+
 ### 2026-12-27
 
 #### 变更

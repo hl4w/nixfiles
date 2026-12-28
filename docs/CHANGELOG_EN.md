@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [v0.1.5] - 2026-12-24
 > Version node pinned to `nixos-26.05`: `v0.1.5` ⇔ NixOS 26.05 (scheme in the [glossary](glossary_en.md)). The number stays frozen within the 26.05 generation; the date sections below record every change made in that generation, by commit date.
 
+### 2026-12-28
+
+#### Changed
+- **Desktop Action expansion turned off in anyrun, removing the "one app, several similar rows" effect** (`home/common/anyrun/applications.ron`): searching `firefox` showed `Firefox` alongside a `New Profile` row (actually `Profile Manager`). The cause is not the same `.desktop` file being scanned from several `XDG_DATA_DIRS` directories — in v25.12.0 `plugins/applications/src/scrubber.rs` keys its `HashMap` on `format!("{}{}", name, icon)` (neither the desktop ID nor the file path), so copies sharing a name and icon collapse and the `$XDG_DATA_HOME` pass runs last and overwrites the earlier ones. The real cause is `desktop_actions: true`: every `[Desktop Action …]` section becomes its own entry (`name` from the action, `icon` and `desc` borrowed from the parent entry, `is_action = true`), and `get_matches` in `lib.rs` applies `score *= 2` to actions, so those rows crowd into `max_entries: 6` and sit next to the main entry when the app name is typed (`desc`, i.e. the parent name, is scored too). Set to `desktop_actions: false`; the cost is losing Firefox's New Window / New Private Window / Profile Manager shortcuts (nixpkgs 26.05 generates those three sections via `makeDesktopItem` in `wrapper.nix`). The "shadow it with a same-name `.desktop`" route was not taken: the plugin never reads `Hidden`, and `NoDisplay=true` merely keeps that file from being loaded instead of overriding an already-collected system entry — anything finer needs a source patch or a different launcher
+
 ### 2026-12-27
 
 #### Changed
