@@ -9,6 +9,9 @@
     <a href="https://github.com/hl4w/nixfiles/releases"><img src="https://img.shields.io/github/v/release/hl4w/nixfiles?include_prereleases&label=release&style=flat-square&color=3584e4&labelColor=1e1e1e" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-1e1e1e?style=flat-square&color=3d3d3d&labelColor=1e1e1e&logo=gnu&logoColor=ff7800" /></a>
   </div>
+  <p style="margin-top: 8px">
+    <a href="./README_en.md">English</a>
+  </p>
   <p style="margin-top: 16px">
     <a href="#核心特性">核心特性</a> ·
     <a href="#项目结构">项目结构</a> ·
