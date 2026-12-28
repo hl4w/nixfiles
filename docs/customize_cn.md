@@ -41,7 +41,7 @@ nix flake check --no-build && sudo nixos-rebuild switch --flake .#<主机名>  #
 
 改 `home/common/apps.nix:12-23` 的 `home.packages`。
 
-> **前置条件**：该主机的 `home/hosts/<host>.nix` 必须 import 过 `apps.nix`。`install.sh` 生成的非 server 主机会自动加上这一行（`scripts/lib/host-config.sh:149-152`）；server 主机和走精简入口 `lite.nix` 的主机没有，需要自己补 import。没 import 的话，写进 `apps.nix` 不会生效。
+> **前置条件**：该主机的 `home/hosts/<host>.nix` 必须 import 过 `apps.nix`。`install_cn.sh` 生成的非 server 主机会自动加上这一行（`scripts/lib/host-config_cn.sh:149-152`）；server 主机和走精简入口 `lite.nix` 的主机没有，需要自己补 import。没 import 的话，写进 `apps.nix` 不会生效。
 
 只在某一台上装 GUI：不要改 `apps.nix`，直接写该主机 `home/hosts/<host>.nix` 的 `home.packages`（不经过 `apps.nix`，因此只对这一台生效）。
 
@@ -60,7 +60,7 @@ nix flake check --no-build && sudo nixos-rebuild switch --flake .#<主机名>  #
 | 多台共用、默认启用 | 新建 `modules/services/foo.nix`，在 `modules/services/default.nix` 的 `imports` 加一行 |
 | 多台共用、默认关闭 | 同上，但选项写 `lib.mkDefault false`，由主机覆盖（范例：`modules/services/virtualisation.nix:8-9`） |
 
-> `modules/services/default.nix` 由 `hosts/common/default.nix:15` 引入，等于所有主机都会加载；只想给一台，就在那台的 `configuration.nix` 里 `imports` 新模块。单机开关的例子：蓝牙 `hardware.bluetooth.enable` 只出现在 `install.sh` 生成的 laptop 主机上（`modules/hardware/bluetooth.nix`，`scripts/lib/host-config.sh:42-44`），别的机器要自己 import。
+> `modules/services/default.nix` 由 `hosts/common/default.nix:15` 引入，等于所有主机都会加载；只想给一台，就在那台的 `configuration.nix` 里 `imports` 新模块。单机开关的例子：蓝牙 `hardware.bluetooth.enable` 只出现在 `install_cn.sh` 生成的 laptop 主机上（`modules/hardware/bluetooth.nix`，`scripts/lib/host-config_cn.sh:42-44`），别的机器要自己 import。
 
 ### 用户服务
 
@@ -119,7 +119,7 @@ niri.apps.launcherBackend = "rofi";   # 回退到 rofi 启动器；电源菜单�
 
 anyrun 自身的两个旋钮在它的配置里：**说明行**看 `home/common/anyrun/applications.ron` 的 `hide_description`（`false` = 应用名下面显示一行说明，`true` = 只显示应用名）；**弹出位置**看 `home/common/anyrun/config.ron` 的 `y`（默认 `Fraction(0.3)`，即屏幕高度 30% 处；`Fraction(0.5)` 是正中）。
 
-**鼠标跟随聚焦**：`niri.focusFollowsMouse`（`home/common/niri.nix:139-152`，默认 `false`）与 `hyprland.followMouse`（`home/common/hyprland.nix:126-144`，默认 `0` = 关闭）默认都不跟随；`install.sh` 生成的主机配置不写任何 `niri.*` / `hyprland.*` 选项，所以默认行为是「点击才聚焦」。要打开就在该主机的 `home/hosts/<host>.nix` 里写：
+**鼠标跟随聚焦**：`niri.focusFollowsMouse`（`home/common/niri.nix:139-152`，默认 `false`）与 `hyprland.followMouse`（`home/common/hyprland.nix:126-144`，默认 `0` = 关闭）默认都不跟随；`install_cn.sh` 生成的主机配置不写任何 `niri.*` / `hyprland.*` 选项，所以默认行为是「点击才聚焦」。要打开就在该主机的 `home/hosts/<host>.nix` 里写：
 
 ```nix
 niri.focusFollowsMouse = true;   # niri；focusFollowsMouseMaxScroll 默认 "0%"，只聚焦已可见窗口

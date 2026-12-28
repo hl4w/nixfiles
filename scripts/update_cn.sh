@@ -17,8 +17,8 @@ if [ -z "$BASH_VERSION" ]; then
 fi
 set -e
 
-# Explicitly enable flakes / nix-command so the script works even when the
-# target system has not enabled them in nix.conf
+# 显式启用 flakes / nix-command，避免目标系统未启用时
+# 报 experimental Nix feature 'nix-command' is disabled
 NIX=(nix --extra-experimental-features "nix-command flakes")
 
 RED='\033[0;31m'
@@ -40,22 +40,24 @@ error() {
 }
 
 usage() {
-    echo "Usage: $0 [options]"
+    echo "用法: $0 [选项]"
     echo
-    echo "Options:"
-    echo "  -h, --help          Show this help message"
-    echo "  -H, --hostname      Specify hostname (default: current hostname)"
+    echo "选项:"
+    echo "  -h, --help          显示此帮助信息"
+    echo "  -H, --hostname      指定主机名（默认使用当前主机名）"
     echo
-    echo "Examples:"
+    echo "示例:"
     echo "  $0"
     echo "  $0 -H my-desktop"
     exit 0
 }
 
-# Defaults: prefer $HOSTNAME, fall back to the hostname command
+# 默认值：优先使用 $HOSTNAME，退化到 hostname 命令
 TARGET_HOSTNAME="${HOSTNAME:-$(hostname 2>/dev/null || true)}"
+# 当前用户：用于生成 Home Manager 命令提示
+CURRENT_USER="${USER:-$(id -un)}"
 
-# Parse command line arguments
+# 解析命令行参数
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)
@@ -63,19 +65,19 @@ while [[ $# -gt 0 ]]; do
             ;;
         -H|--hostname)
             if [ -z "${2:-}" ]; then
-                error "Option $1 requires a hostname argument"
+                error "选项 $1 缺少主机名参数"
             fi
             TARGET_HOSTNAME="$2"
             shift 2
             ;;
         *)
-            error "Unknown option: $1"
+            error "未知选项: $1"
             ;;
     esac
 done
 
 if [ -z "$TARGET_HOSTNAME" ]; then
-    error "Unable to determine hostname, specify one with -H <hostname>"
+    error "无法确定主机名，请使用 -H <hostname> 指定"
 fi
 
 info "=========================================="
@@ -83,22 +85,22 @@ info "        HL4W NixOS Update Utility"
 info "=========================================="
 echo
 
-info "Updating flake inputs..."
+info "更新 flake 依赖..."
 "${NIX[@]}" flake update
 
-info "Building system configuration..."
-info "Target host: $TARGET_HOSTNAME"
-# nixosConfigurations build outputs require the full attribute path;
-# `nix build .#host` only works when flakes expose packages.<system>.<host>
+info "构建系统配置..."
+info "目标主机: $TARGET_HOSTNAME"
+# nixosConfigurations 的构建产物需走完整属性路径；
+# `nix build .#host` 只在 flakes 暴露 packages.<system>.<host> 时才有效
 "${NIX[@]}" build ".#nixosConfigurations.\"${TARGET_HOSTNAME}\".config.system.build.toplevel"
 
 echo
 info "=========================================="
-info "           Update Complete!"
+info "           更新完成!"
 info "=========================================="
 echo
-info "Next steps to deploy the update:"
+info "接下来可以运行以下命令部署更新:"
 echo "  sudo nixos-rebuild switch --flake .#$TARGET_HOSTNAME"
 echo
-info "Note: Home Manager is integrated as a NixOS module — no separate home-manager switch is needed."
-info "nixos-rebuild switch automatically activates the HM user configuration."
+info "注意: Home Manager 已作为 NixOS 模块集成，"
+info "不需要单独运行 home-manager switch —— nixos-rebuild switch 会自动激活 HM 配置。"

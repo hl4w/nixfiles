@@ -29,7 +29,7 @@
 #   - 不装图形文件管理器（nemo），niri 的 Mod+E 不生成绑定
 #   - home.packages 精简为 rofi + firefox + neovim
 #
-# 体验者升级到正式主机时：install.sh 生成的配置默认 inputMethodEngine = "wowtype"，
+# 体验者升级到正式主机时：install_cn.sh 生成的配置默认 inputMethodEngine = "wowtype"，
 # devTools / wallpaperColor 全开，Docker 按需显式 true
 # ==============================================
 #
@@ -69,12 +69,12 @@
 
   networking.hostName = "demo";
 
-  # Demo 用户（仓库预置，install.sh 生成的新主机会覆盖此块）
+  # Demo 用户（仓库预置，install_cn.sh 生成的新主机会覆盖此块）
   #
   # 密码说明：
   #   - 手动部署路径（clone 后直接 nixos-install）→ 用这里写的 "demo"
-  #   - setup-disk.sh 路径                       → 被 install.sh 覆盖，用交互输入的密码
-  #   - install.sh 更新模式（配置已存在）          → 留空密码则生成 password=null，保留 shadow 中已有密码
+  #   - setup-disk_cn.sh 路径                       → 被 install_cn.sh 覆盖，用交互输入的密码
+  #   - install_cn.sh 更新模式（配置已存在）          → 留空密码则生成 password=null，保留 shadow 中已有密码
   #   - nixos-rebuild                            → 不覆盖已写入 shadow 的密码
   users.users.demo = {
     isNormalUser = true;
@@ -113,7 +113,7 @@
   desktop.shell = "noctalia";
 
   # 磁盘参数（只影响引导方式与 swap 派生，不参与运行时 fileSystems ——
-  # 那部分仍由 disk-auto.nix / disk-qemu.nix 提供；分区由 scripts/setup-disk.sh 完成）。
+  # 那部分仍由 disk-auto.nix / disk-qemu.nix 提供；分区由 scripts/setup-disk_cn.sh 完成）。
   # demo 是 virtio VM（无序列号 → 没有 by-id 链接）；真实主机请改成：
   #   disk.device = "/dev/disk/by-id/ata-<型号>_<序列号>";
   # 固定端口的 VM 也可以写 by-path（更稳）：/dev/disk/by-path/pci-0000:00:05.0

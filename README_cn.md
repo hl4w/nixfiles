@@ -23,7 +23,7 @@
 </div>
 
 > [!TIP]
-> **最快上手**：UEFI 启动 NixOS ISO（当前 nixpkgs 稳定版）→ `setup-disk.sh` 分区并生成配置 → `nixos-install` 装系统 → `reboot`。
+> **最快上手**：UEFI 启动 NixOS ISO（当前 nixpkgs 稳定版）→ `setup-disk_cn.sh` 分区并生成配置 → `nixos-install` 装系统 → `reboot`。
 > 完整前置条件、参数表与故障分诊见 **[快速上手](docs/getting-started_cn.md)**；只想先看桌面，见 [Demo 完整步骤](docs/demo_cn.md)。
 
 ---
@@ -34,7 +34,7 @@
 
 - **双窗口管理器** — Hyprland / Niri，两者快捷键完全一致。
 - **双桌面 Shell** — Noctalia / DMS Shell，可与任一窗口管理器自由组合。
-- **一键装机** — `setup-disk.sh` 负责分区、格式化与挂载，自动注入 Live ISO 的 Nix 缓存配置（国内镜像 + 官方源），再调用 install.sh 生成主机配置。
+- **一键装机** — `setup-disk_cn.sh` 负责分区、格式化与挂载，自动注入 Live ISO 的 Nix 缓存配置（国内镜像 + 官方源），再调用 install_cn.sh 生成主机配置。
 - **新增主机** — 无需改动 `flake.nix`：由 `builtins.readDir` 自动发现主机配置并生成 `nixosConfigurations`。
 - **中文开箱即用** — 内置 Fcitx5 + WowType 输入法，并预置 Noto CJK / 思源等字体。
 - **主题统一** — 可在主机层覆盖。
@@ -47,7 +47,7 @@
 .
 ├── hosts/               # 主机配置（系统级，NixOS 原生选项）
 │   ├── demo/            # 预置精简版（SDDM + Niri + Noctalia，无开发工具/Docker）
-│   └── <host>/          # 新主机（install.sh 生成）
+│   └── <host>/          # 新主机（install_cn.sh 生成）
 ├── modules/             # 可复用系统模块
 │   ├── desktops/        # hyprland / niri / sddm / unified-theme / theme-options
 │   ├── hardware/        # nvidia / sound / disk-auto / qemu-guest-agent
@@ -55,7 +55,7 @@
 │   └── system/          # default（系统基础）/ fonts / Lix
 ├── home/                # Home Manager 用户配置（用户级，HM 专属选项）
 │   ├── common/          # hyprland / niri / foot / theme-hyprland / gtk / anyrun / rofi / shell ...
-│   └── hosts/           # 主机特定用户配置（install.sh 生成）
+│   └── hosts/           # 主机特定用户配置（install_cn.sh 生成）
 ├── scripts/             # 安装与维护脚本（中英文各一套）
 ├── flake.nix            # 入口：builtins.readDir 自动发现 hosts/*
 └── flake.lock           # 已入库的依赖锁定
@@ -84,9 +84,9 @@
 | 主机 | 架构 | 类型 | 说明 |
 |:---|:---|:---|:---|
 | 💻 Demo | `x86_64-linux` | VM 精简版 | NixOS + SDDM + Niri + Noctalia |
-| 🖥️ Desktop | `x86_64-linux` | 台式机 | 占位项，由 install.sh 生成 |
-| 💾 Laptop | `x86_64-linux` | 笔记本 | 占位项，由 install.sh 生成 |
-| 🗄️ Server | `x86_64-linux` | 服务器 | 占位项，由 install.sh 生成 |
+| 🖥️ Desktop | `x86_64-linux` | 台式机 | 占位项，由 install_cn.sh 生成 |
+| 💾 Laptop | `x86_64-linux` | 笔记本 | 占位项，由 install_cn.sh 生成 |
+| 🗄️ Server | `x86_64-linux` | 服务器 | 占位项，由 install_cn.sh 生成 |
 
 ## 快速安装
 
@@ -99,8 +99,8 @@
 
 ```bash
 lsblk -o NAME,SIZE,MODEL,TYPE                                   # ① 确认目标盘，别选 U 盘
-curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-sudo bash setup-disk.sh /dev/nvme0n1 <hostname> <username>      # ② 分区 + 生成配置（会清空该盘）
+curl -fsSL -o setup-disk_cn.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk_cn.sh
+sudo bash setup-disk_cn.sh /dev/nvme0n1 <hostname> <username>      # ② 分区 + 生成配置（会清空该盘）
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>    # ③ 装系统，完成后 reboot
 ```
 
@@ -112,12 +112,12 @@ cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>    # ③ 装系统�
 
 ```bash
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
-sudo bash ./scripts/install.sh                  # 交互生成主机配置
+sudo bash ./scripts/install_cn.sh                  # 交互生成主机配置
 sudo nixos-rebuild switch --flake .#<hostname>
-sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER，不归还属主会导致 git 操作 permission denied
+sudo chown -R "$USER" ~/nixfiles                # install_cn.sh 不感知 SUDO_USER，不归还属主会导致 git 操作 permission denied
 ```
 
-安装只有这两条路径：`setup-disk.sh`（全新装机）与 `install.sh`（已有 NixOS）。**上面只是速查**，参数与交互细节以 **[快速上手](docs/getting-started_cn.md)** 为准（前置条件、两个脚本的完整参数表、装机交互顺序与故障分诊都在那里）。
+安装只有这两条路径：`setup-disk_cn.sh`（全新装机）与 `install_cn.sh`（已有 NixOS）。**上面只是速查**，参数与交互细节以 **[快速上手](docs/getting-started_cn.md)** 为准（前置条件、两个脚本的完整参数表、装机交互顺序与故障分诊都在那里）。
 
 ## 组件
 
@@ -139,7 +139,7 @@ sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER
 | Docker | 默认关闭 | 主机覆盖 | `modules/services/virtualisation.nix` · **主机** `virtualisation.docker.enable = true` |
 | NVIDIA | 默认关闭（open-kernel-module RTX 40+ 支持） | 主机覆盖 | `modules/hardware/nvidia.nix` · **主机** `hardware.nvidia.enable = true` |
 | 字体 | Noto Sans / Serif CJK · JetBrains Mono | 系统级 | `modules/system/fonts.nix` |
-| 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 | 安装时 | `setup-disk.sh -e` |
+| 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 | 安装时 | `setup-disk_cn.sh -e` |
 
 > **层级说明**：系统级包写入 `modules/**.nix` 的 `system.packages`，由所有用户共享；用户级包写入 `home/common/*.nix` 的 `home.packages`，随当前用户的 Home Manager 配置生效。标记为 `mkDefault = false` 的条目（Docker、NVIDIA）无需修改模块文件，只在主机自己的 `configuration.nix` 中覆盖即可。
 

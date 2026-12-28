@@ -17,7 +17,7 @@ set -uo pipefail
 ROOT=""
 EXPECTED_SUB=()
 EXPECTED_KEYS=()
-FILES=(scripts/setup-disk.sh scripts/setup-disk_en.sh)
+FILES=(scripts/setup-disk.sh scripts/setup-disk.sh)
 FAILED=0
 
 fail() { echo "FAIL  $*"; FAILED=1; }

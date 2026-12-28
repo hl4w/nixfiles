@@ -42,7 +42,7 @@ done
    ```bash
    # 新建主机：--cache-region=global 会在生成的 configuration.nix 里写入
    #   nixfiles.cache.region = "global";
-   ./scripts/install.sh -y -U john -H my-pc -T desktop -W niri -S noctalia --cache-region=global
+   ./scripts/install_cn.sh -y -U john -H my-pc -T desktop -W niri -S noctalia --cache-region=global
    ```
 
    已有主机配置不会被改写（脚本不碰已跟踪文件），手动加同一行即可；改回国内档把它删掉或写成 `"cn"`。
@@ -53,10 +53,10 @@ done
 
 ## 选哪条路径
 
-- **路径 A · `setup-disk.sh`**：从安装介质全新装机，脚本负责分区，最后一条命令是 `nixos-install --flake .#<主机名>`；失败就清盘重跑。
-- **路径 B · `install.sh`**：已有 NixOS，只重建配置，最后一条命令是 `nixos-rebuild switch --flake .#<主机名>`；失败可 `nixos-rebuild switch --rollback`。
+- **路径 A · `setup-disk_cn.sh`**：从安装介质全新装机，脚本负责分区，最后一条命令是 `nixos-install --flake .#<主机名>`；失败就清盘重跑。
+- **路径 B · `install_cn.sh`**：已有 NixOS，只重建配置，最后一条命令是 `nixos-rebuild switch --flake .#<主机名>`；失败可 `nixos-rebuild switch --rollback`。
 
-两条路径共用同一份 `hosts/<主机名>/configuration.nix`，换路径不用改配置；`fileSystems` 都由 `install.sh` 生成的 `hosts/<主机名>/hardware-configuration.nix` 提供。
+两条路径共用同一份 `hosts/<主机名>/configuration.nix`，换路径不用改配置；`fileSystems` 都由 `install_cn.sh` 生成的 `hosts/<主机名>/hardware-configuration.nix` 提供。
 
 两条路径都会让你选窗口管理器（`niri` / `hyprland`）与桌面 Shell（`noctalia` / `dms`）。四种组合中，**Niri + Noctalia** 与 **Niri + DMS** 有真机验证记录；**Hyprland + Noctalia**、**Hyprland + DMS** 可用但还没有真机跑起来的记录，遇到问题欢迎反馈。注意 `lib/checks` 里的 `hyprland-config` / `niri-config` 只是静态校验（`Hyprland --verify-config`，沙箱里跑不通时降级为 `luac -p`，只验 Lua 语法），不等于运行验证。
 
@@ -73,8 +73,8 @@ lsblk -o NAME,SIZE,MODEL,TYPE
 ### 2. 取脚本并执行
 
 ```bash
-curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
-sudo bash setup-disk.sh /dev/nvme0n1 myhost myuser   # curl 落盘是 644，无执行位
+curl -fsSL -o setup-disk_cn.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk_cn.sh
+sudo bash setup-disk_cn.sh /dev/nvme0n1 myhost myuser   # curl 落盘是 644，无执行位
 ```
 
 位置参数固定三个、顺序固定：`<磁盘> <主机名> <用户名>`，少一个就打印用法退出。交互依次是：清盘确认（`-f` / `-y` 跳过）→ 是否启用 LUKS2 加密（没传 `-y` 且没传 `-e` 才问，回车默认不启用；stdin 不是终端时 `read` 立刻读到 EOF、`REPLY` 为空，脚本按「否」处理，直接以不加密继续）→ 加密密码两遍（仅加密时，不能为空，不一致直接退出且未动分区表）→ 主机类型 / 窗口管理器 / 桌面 Shell（`hosts/<主机名>/configuration.nix` 已存在时整体跳过，传了 `-T`/`-W`/`-S` 的对应项不再问）→ 登录密码两遍（**必填**，预置主机自带 `password` 时跳过，也可用 `INITIAL_PASSWORD`）。
@@ -90,13 +90,13 @@ sudo bash setup-disk.sh /dev/nvme0n1 myhost myuser   # curl 落盘是 644，无�
 | `-f, --force-reformat` | 跳过清盘确认，并额外用 `sgdisk --zap-all` 清残留 GPT（含备份头） | 布尔；**不**跳过清理后的复检 |
 | `-y, --yes` | 非交互：自动确认所有提示 | 布尔；没传的 `-T`/`-W`/`-S` 回落 `desktop`/`niri`/`noctalia` |
 | `-r, --repo-url` | 配置仓库 URL | 默认 `https://gitee.com/hl4w/nixfiles.git` |
-| `-R, --cache-region` | 二进制缓存源档位（透传给 `install.sh`） | `cn`（默认）/ `global`（只留官方源） |
+| `-R, --cache-region` | 二进制缓存源档位（透传给 `install_cn.sh`） | `cn`（默认）/ `global`（只留官方源） |
 | `-h, --help` | 打印用法 | — |
 
 容易踩的点：
 - `-e` 只有开/关，**没有**非交互密码参数——加密密码始终在终端敲两遍；`-y` 且没传 `-e` 时直接按不加密继续。
 - `-y` 只决定「问不问」，`-f` 只决定「清盘前是否再确认 / 是否加强清除」，互不影响；**加不加 `-f` 都会复检**，仍有挂载、swap 或文件系统签名时报错退出。
-- `-y` **不会**跳过密码：stdin 是终端时照样提示；不是终端（CI / 管道）时必须给 `INITIAL_PASSWORD`，否则直接报错退出（不允许空密码）：`sudo env INITIAL_PASSWORD='your-password' bash setup-disk.sh -y /dev/nvme0n1 myhost myuser`。
+- `-y` **不会**跳过密码：stdin 是终端时照样提示；不是终端（CI / 管道）时必须给 `INITIAL_PASSWORD`，否则直接报错退出（不允许空密码）：`sudo env INITIAL_PASSWORD='your-password' bash setup-disk_cn.sh -y /dev/nvme0n1 myhost myuser`。
 
 #### 脚本创建的分区
 
@@ -104,7 +104,7 @@ sudo bash setup-disk.sh /dev/nvme0n1 myhost myuser   # curl 落盘是 644，无�
 
 ### 3. 检查生成的配置
 
-脚本把仓库 clone 到 `/mnt/etc/nixos`，再调用 `install.sh -y -H <主机名> -U <用户名> [-T … -W … -S … -Q <密码>]` 生成主机配置：
+脚本把仓库 clone 到 `/mnt/etc/nixos`，再调用 `install_cn.sh -y -H <主机名> -U <用户名> [-T … -W … -S … -Q <密码>]` 生成主机配置：
 
 ```bash
 cd /mnt/etc/nixos
@@ -114,11 +114,11 @@ grep -nE 'hostName|password|windowManager|shell' hosts/myhost/configuration.nix
 
 至少要看到 `networking.hostName = "myhost";`、明文 `password = "<你刚输入的密码>";`（见[常见误解](#常见误解)）、与所选组合一致的 `windowManager` / `shell`，以及带真实 UUID 的 `hardware-configuration.nix`（`nixos-generate-config --root /mnt` 生成，别手改分区名）。路径 A 不问 Git 身份：`-y` 下用户名默认取用户名、邮箱 `<用户名>@example.com`，要改就编辑 `home/hosts/myhost.nix` 里的 `programs.git.settings.user.*`。
 
-> **弱网 / 内网**：`wowtype` 输入来自 GitHub tarball，超时会让 eval 检查卡住；备好含 `flake.nix` 的 WowType 源码根目录，用 `sudo env WOWTYPE_SRC=/path/to/WowType bash setup-disk.sh /dev/nvme0n1 myhost myuser` 覆盖——脚本会把 `--override-input wowtype path:…` 写进最后的 `nixos-install` 命令。
+> **弱网 / 内网**：`wowtype` 输入来自 GitHub tarball，超时会让 eval 检查卡住；备好含 `flake.nix` 的 WowType 源码根目录，用 `sudo env WOWTYPE_SRC=/path/to/WowType bash setup-disk_cn.sh /dev/nvme0n1 myhost myuser` 覆盖——脚本会把 `--override-input wowtype path:…` 写进最后的 `nixos-install` 命令。
 
 ### 4. 装系统
 
-`setup-disk.sh` 只做到「分区 + 配置就绪」，**系统还没写进磁盘**，必须再跑：
+`setup-disk_cn.sh` 只做到「分区 + 配置就绪」，**系统还没写进磁盘**，必须再跑：
 
 ```bash
 cd /mnt/etc/nixos
@@ -147,7 +147,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfi
 ### 2. 运行安装脚本
 
 ```bash
-sudo bash ./scripts/install.sh
+sudo bash ./scripts/install_cn.sh
 ```
 
 交互顺序（新建主机）：用户名 → 主机名 → 初始登录密码（**新建必填**；`hosts/<主机名>/configuration.nix` 已存在时可选，留空 = 保留 shadow 里现有密码）→ flake 配置名称（默认 = 主机名）→ Git 用户名（留空 = 用户名）→ Git 邮箱（留空 = `<用户名>@example.com`）→ 主机类型 → 窗口管理器 → 桌面 Shell → polkit 代理（默认 1 = kde）→ 配置摘要确认 + 自动检测 GPU。
@@ -174,7 +174,7 @@ sudo bash ./scripts/install.sh
 - **`-f`**：只有显式传了才重写，旧配置改名备份而非删除；对预置主机（如 `demo`）加 `-f` 会丢掉它的精简配置。
 - **`-Q`**：只决定 `nixos-install` 写进 `/etc/shadow` 的初始值，之后用 `passwd` 改；配置已存在且未被重写时，传不同密码会被拒绝（脚本不改已跟踪文件）——请用 `-f`、手工编辑该文件，或装完 `passwd`。
 
-`install.sh` 生成 `hosts/<主机名>/configuration.nix`（`users.users` / `home-manager.users` / GPU 导入 / 类型差异）与 `home/hosts/<主机名>.nix`，探测当前系统补 `hardware-configuration.nix`（`/mnt` 已挂载时用 `--root /mnt`），只对**新生成**的文件 `git add`（不是 commit）；从不改 `flake.nix`（`builtins.readDir ./hosts` 自动发现），也不碰已跟踪的 `hosts/common/`、`home/common/`、`modules/`。
+`install_cn.sh` 生成 `hosts/<主机名>/configuration.nix`（`users.users` / `home-manager.users` / GPU 导入 / 类型差异）与 `home/hosts/<主机名>.nix`，探测当前系统补 `hardware-configuration.nix`（`/mnt` 已挂载时用 `--root /mnt`），只对**新生成**的文件 `git add`（不是 commit）；从不改 `flake.nix`（`builtins.readDir ./hosts` 自动发现），也不碰已跟踪的 `hosts/common/`、`home/common/`、`modules/`。
 
 ### 3. 检查生成结果
 
@@ -204,7 +204,7 @@ Home Manager 用户配置随系统重建一起激活，没有单独的 `home-man
 ### 5. 收尾
 
 ```bash
-# install.sh 不感知 SUDO_USER 也不做 chown：sudo 会把 hosts/…、home/hosts/…、.git/index 变成 root 所有，之后 git add/commit 报 permission denied
+# install_cn.sh 不感知 SUDO_USER 也不做 chown：sudo 会把 hosts/…、home/hosts/…、.git/index 变成 root 所有，之后 git add/commit 报 permission denied
 sudo chown -R "$USER" ~/nixfiles
 ```
 
@@ -251,17 +251,17 @@ pgrep -a fcitx5
 | 分区 / LVM | `parted` 报 `unable to inform the kernel of the change`；`pvcreate` 报 `Can't initialize … without -ff` | 前者可忽略（GPT 已写入，脚本随后用 `partprobe` / `partx` / `blockdev --rereadpt` 重读，节点一直不出现就 `lsblk` 确认后重跑）；后者是盘上还有卷组：`sudo vgs` → `sudo vgremove -f <vg>` → `sudo pvremove -ff -y <分区>` |
 | 加密 | 两次密码不一致 / 密码为空 | 脚本直接报错退出，此时还没动分区表，重跑即可。开机先输的是**加密密码**，与登录密码无关 |
 | 克隆仓库 | `git clone` 失败或极慢 | 默认源是 Gitee；换 GitHub 用 `-r https://github.com/hl4w/nixfiles.git`。弱网按[路径 A 第 3 步](#3-检查生成的配置)用 `WOWTYPE_SRC` |
-| install.sh eval 检查 | `⏱ eval 超时（120s）—— 已跳过，继续安装` | 不是错误，装机继续（首次求值要从 GitHub 拉取 `nixpkgs` / `home-manager` 等输入，见 `flake.lock`；网络不可达或过慢就会撞上这个 120s 上限）。想等更久：`EVAL_TIMEOUT=600`；非超时的 eval 报错同样不阻断 |
-| install.sh 密码 | `主机 X 的配置已存在且未被重写，本次指定的密码无法写入`、`生成的 hosts/… 没有有效密码，已中止` | 前者用 `-f` 重写、手工编辑该文件或装完 `passwd`；后者是拦截——空密码装完登不进，补 `-Q` 或交互输入 |
+| install_cn.sh eval 检查 | `⏱ eval 超时（120s）—— 已跳过，继续安装` | 不是错误，装机继续（首次求值要从 GitHub 拉取 `nixpkgs` / `home-manager` 等输入，见 `flake.lock`；网络不可达或过慢就会撞上这个 120s 上限）。想等更久：`EVAL_TIMEOUT=600`；非超时的 eval 报错同样不阻断 |
+| install_cn.sh 密码 | `主机 X 的配置已存在且未被重写，本次指定的密码无法写入`、`生成的 hosts/… 没有有效密码，已中止` | 前者用 `-f` 重写、手工编辑该文件或装完 `passwd`；后者是拦截——空密码装完登不进，补 `-Q` 或交互输入 |
 | nixos-install | 构建失败 / 中途卡死 | 先怀疑空间与内存（Nix store 要十几 GiB）；真正的错误在终端上方最后一段构建日志里 |
 | 装完之后 · git 操作 | `git -C /etc/nixos …` 报「检测到可疑的仓库所有权」/ `detected dubious ownership` | `/etc/nixos` 是 root clone 的：`sudo chown -R "$USER" /etc/nixos`。`safe.directory` 只绕过检查、文件仍归 root，不推荐 |
 | 装完进不去（登录循环 / 黑屏掉 tty） | 登录界面循环回到登录页、tty 也进不去；或黑屏直接掉到 tty | 切 tty（Ctrl+Alt+F2）用同一账号查 `journalctl -b -u sddm -n 50`、`journalctl -b -p err`；VM 先确认固件 UEFI、显存与 3D 加速已开（见 [demo_cn.md](demo_cn.md)）。密码忘了从安装介质恢复：挂载根分区（加密盘先解锁并 `vgchange -ay`）→ `sudo nixos-enter --root /mnt` → `passwd <用户>` |
 
 ## 常见误解
 
-- **「`setup-disk.sh` 跑完就装好了」** —— 它只分区、挂载、clone 并生成配置，没跑 `nixos-install --flake .#<主机名>` 重启后什么都不会发生。
+- **「`setup-disk_cn.sh` 跑完就装好了」** —— 它只分区、挂载、clone 并生成配置，没跑 `nixos-install --flake .#<主机名>` 重启后什么都不会发生。
 - **「加密密码就是登录密码」** —— 两个值、两个时机：前者解锁磁盘（引导阶段），后者登录桌面。
-- **「密码留空也能装」** —— 不行。新建主机必须有非空密码，`install.sh` 生成后还会校验一次，空密码账号被锁成 `!`，装完谁都登不进。
+- **「密码留空也能装」** —— 不行。新建主机必须有非空密码，`install_cn.sh` 生成后还会校验一次，空密码账号被锁成 `!`，装完谁都登不进。
 - **「密码只是本地文件」** —— 登录密码以明文写进 `hosts/<主机名>/configuration.nix`，并被 `git add` 进索引（不是 commit）；按[首次登录后必做](#首次登录后必做)处理。
 
 ## 下一步

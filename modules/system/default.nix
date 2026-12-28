@@ -30,7 +30,7 @@
       排在前面意味着每个路径都要先付一次往返（不可达时还要先耗掉
       connect-timeout），所以海外主机应切到 "global"。
 
-      判定依据通常是装机时的实测延迟，由 install.sh 的 --cache-region
+      判定依据通常是装机时的实测延迟，由 install_cn.sh 的 --cache-region
       写入本项（安装脚本只在生成/重写主机配置时注入，不会改既有文件）。
       网络环境变化后手动改这一行即可。
     '';
@@ -109,7 +109,7 @@
         # 每个缺失路径的 narinfo 查询都会挂到内核 TCP 超时（分钟级），
         # 表现就是"nix 卡住不动"而不是"快速失败换下一个源"。
         # 10s 让不可达的 substituter 立刻让位给后面的源。
-        # 注意 install.sh 里另传了一份 --option connect-timeout 60，那是给
+        # 注意 install_cn.sh 里另传了一份 --option connect-timeout 60，那是给
         # flake 输入（github tarball）的客户端参数，与此处的镜像查询无关。
         connect-timeout = 10;
         auto-optimise-store = true;          # 自动优化 Nix store

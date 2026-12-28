@@ -2,7 +2,7 @@
 
 > 最后更新: 2026-12-01 | NixOS / Home Manager release-26.05
 
-本表依据仓库中**实际存在的硬件模块**编写，不虚构支持项。标注「已验证」的条目已在 silas 的物理机或 VMware 虚拟机上跑通 Hyprland + dms + NixOS 重建；标注「理论支持」的条目在 install.sh 中有对应的检测逻辑与模块声明，但未在真实硬件上实测。
+本表依据仓库中**实际存在的硬件模块**编写，不虚构支持项。标注「已验证」的条目已在 silas 的物理机或 VMware 虚拟机上跑通 Hyprland + dms + NixOS 重建；标注「理论支持」的条目在 install_cn.sh 中有对应的检测逻辑与模块声明，但未在真实硬件上实测。
 
 ## 架构
 
@@ -15,10 +15,10 @@
 
 | 厂商 / 型号 | 状态 | 驱动 | 模块 | 备注 |
 |---|---|---|---|---|
-| **Intel 核显（Gen11+，Ice Lake 及更新）** | ✅ 理论支持 | `i915`（内核内置） | 无额外模块 | install.sh 检测到 Intel 时不追加额外参数，沿用内核默认配置。Haswell / Broadwell / Skylake 等老核显同样使用 i915，理论可用但未实测 |
-| **AMD 核显（RDNA 2+，Ryzen 5000 APU 及更新）** | ✅ 理论支持 | `amdgpu`（内核内置） | 无额外模块 | install.sh 检测到 AMD 时追加 `amdgpu.si_support=1` / `amdgpu.cik_support=1`（兼容旧 GCN1/2） |
+| **Intel 核显（Gen11+，Ice Lake 及更新）** | ✅ 理论支持 | `i915`（内核内置） | 无额外模块 | install_cn.sh 检测到 Intel 时不追加额外参数，沿用内核默认配置。Haswell / Broadwell / Skylake 等老核显同样使用 i915，理论可用但未实测 |
+| **AMD 核显（RDNA 2+，Ryzen 5000 APU 及更新）** | ✅ 理论支持 | `amdgpu`（内核内置） | 无额外模块 | install_cn.sh 检测到 AMD 时追加 `amdgpu.si_support=1` / `amdgpu.cik_support=1`（兼容旧 GCN1/2） |
 | **AMD 独显（RDNA 1/2/3/4）** | ✅ 理论支持 | `amdgpu` | 同上 | GCN 3+ 原生支持 amdgpu；GCN 1/2 需上述内核参数 |
-| **NVIDIA RTX 40 系列** | ✅ 理论支持 | open-kernel-module | `modules/hardware/nvidia.nix` | `hardware.nvidia.open = true`；install.sh 检测到 NVIDIA 时自动启用 |
+| **NVIDIA RTX 40 系列** | ✅ 理论支持 | open-kernel-module | `modules/hardware/nvidia.nix` | `hardware.nvidia.open = true`；install_cn.sh 检测到 NVIDIA 时自动启用 |
 | **NVIDIA RTX 30 系列及更老** | ⚠️ 理论支持（专有驱动） | proprietary | `modules/hardware/nvidia.nix` | `hardware.nvidia.open = false`；比 open-kernel-module 稳定，但缺少 Wayland DMA-BUF 零拷贝 |
 | **VMware 虚拟显卡** | ✅ 已验证 | `vmwgfx`（Mesa svga Gallium） | `hosts/common/hardware-common.nix` | Hyprland 3D 加速可用；宿主机需勾选「Accelerate 3D graphics」 |
 | **QEMU/KVM 虚拟显卡** | ✅ 理论支持 | `virtio`（Mesa virgl） | `hosts/common/hardware-common.nix` | VirtIO-GPU + VirGL 3D 加速；需 QEMU 4.2+ |
@@ -50,14 +50,14 @@
 
 | 状态 | 模块 | 备注 |
 |---|---|---|
-| ✅ 理论支持 | `modules/hardware/bluetooth.nix` | `hardware.bluetooth.enable = true`（mkDefault false）；install.sh 检测到 laptop 类型时自动启用 |
+| ✅ 理论支持 | `modules/hardware/bluetooth.nix` | `hardware.bluetooth.enable = true`（mkDefault false）；install_cn.sh 检测到 laptop 类型时自动启用 |
 
 ## 存储
 
 | 类型 | 状态 | 备注 |
 |---|---|---|
 | **SATA SSD / HDD（AHCI）** | ✅ 已验证 | ahci 内核驱动，所有 NixOS 安装的基础 |
-| **NVMe SSD（PCIe 3.0/4.0）** | ✅ 已验证 | nvme 内核驱动；install.sh 默认将其识别为根分区 |
+| **NVMe SSD（PCIe 3.0/4.0）** | ✅ 已验证 | nvme 内核驱动；install_cn.sh 默认将其识别为根分区 |
 | **USB 存储（UASP / Bulk）** | ✅ 理论支持 | usb-storage / uas 内核驱动 |
 
 ## 虚拟机 Guest Agent

@@ -49,20 +49,20 @@
 
 | 规范术语（中） | 英文规范术语 | 代码 / 标识符 | 说明 | 避免写法 |
 |---------------|-------------|--------------|------|----------|
-| 安装脚本 | installation script | `scripts/install.sh` | 生成主机与用户配置 | 部署脚本（指本脚本时） |
-| 磁盘安装脚本 | disk setup script | `scripts/setup-disk.sh` | 分区、格式化、挂载（加密可选） | 装机脚本、格式化脚本 |
+| 安装脚本 | installation script | `scripts/install_cn.sh` | 生成主机与用户配置 | 部署脚本（指本脚本时） |
+| 磁盘安装脚本 | disk setup script | `scripts/setup-disk_cn.sh` | 分区、格式化、挂载（加密可选） | 装机脚本、格式化脚本 |
 | 安装介质 | installer image | NixOS ISO | 用于全新安装的 NixOS 镜像 | 安装盘、安装 U 盘 |
 | 壁纸取色 | wallpaper color extraction | `wal`（pywal） | 从壁纸提取颜色 | 抽色、抓取壁纸颜色 |
-| 应用配色 | apply color scheme | `wal -R`、`wallpaper-color.sh` | 将已有配色写入各应用 | 更新配色（混用） |
+| 应用配色 | apply color scheme | `wal -R`、`wallpaper-color_cn.sh` | 将已有配色写入各应用 | 更新配色（混用） |
 | 系统代 | generation | `nixos-rebuild` 代、`home-manager` 代 | 系统 / 用户配置的一代快照 | 旧版本、版本号（指代 generation 时） |
-| 旧系统代 | old generation | `clean.sh -g` | 非当前代的系统快照 | 旧代、历史版本 |
+| 旧系统代 | old generation | `clean_cn.sh -g` | 非当前代的系统快照 | 旧代、历史版本 |
 | 占位符 | placeholder | `youruser`、`Your Name` | 待替换的模板值 | 变量、占位字段 |
 | 磁盘加密 | disk encryption | LUKS2、`cryptsetup` | 本项目使用 LUKS2 容器 | 硬盘加密（混用）、加密盘 |
 | 逻辑卷 | logical volume (LV) | `lvcreate`、`root`/`swap` | LVM 逻辑卷（本项目磁盘只划分 EFI 与数据两个分区；数据分区先创建 LVM VG，再划分为 root / swap 两个 LV，`/home` 位于 `/` 下） | 分区（指 LV 时） |
 
 ## 书写规范
 
-- 代码、命令、路径与选项名一律使用反引号，如 `scripts/install.sh`、`programs.dms-shell`、`home.stateVersion`。
+- 代码、命令、路径与选项名一律使用反引号，如 `scripts/install_cn.sh`、`programs.dms-shell`、`home.stateVersion`。
 - 中文文档使用全角标点；英文文档使用半角标点，并以单个空格分隔句子。
 - 组合表述统一为固定顺序：**DMS Shell / Noctalia Shell**、**Hyprland / Niri**、**GTK / Qt**。
 - 版本号统一写作小写 `v` + 三段式（占位形式 `vX.Y.Z`）。

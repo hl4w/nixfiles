@@ -2,18 +2,18 @@
 # 主机 configuration.nix —— 纯参考模板
 # ========================================================================
 #
-# install.sh 不使用本文件 —— 主机配置由脚本内联拼接生成。
+# install_cn.sh 不使用本文件 —— 主机配置由脚本内联拼接生成。
 # 本文件仅作为「手写新建主机」的起点；脚本生成的流程见 docs/getting-started_cn.md 路径 B。
-# 本文件的结构与字段必须与 install.sh 的实际输出保持一致，
+# 本文件的结构与字段必须与 install_cn.sh 的实际输出保持一致，
 # 否则会误导手写新建的用户遗漏关键字段。
 #
 # 两种新建主机的做法（注意：与快速上手里的「路径 A / 路径 B」不是同一组概念）：
-#   推荐（脚本）: sudo bash scripts/install.sh -U 用户名 -H 主机名 -T laptop ...
-#                → install.sh 自动处理全部类型差异 + GPU 检测
+#   推荐（脚本）: sudo bash scripts/install_cn.sh -U 用户名 -H 主机名 -T laptop ...
+#                → install_cn.sh 自动处理全部类型差异 + GPU 检测
 #   手写        : 参考本文件结构，手动创建 hosts/<host>/configuration.nix
 #                + home/hosts/<host>.nix，flake.nix 会自动发现
 #
-# 三种主机类型的完整差异（install.sh 已自动实现，列出来供手动参考）：
+# 三种主机类型的完整差异（install_cn.sh 已自动实现，列出来供手动参考）：
 #
 #   | 差异点                  | desktop                       | laptop                                   | server              |
 #   |-------------------------|-------------------------------|------------------------------------------|---------------------|
@@ -23,7 +23,7 @@
 #   | desktop.* config        | windowManager + shell + polkit + enableInputMethod=true | 同 desktop  | —   |
 #   | home/hosts 额外 import  | apps + GTK + wm.nix           | apps + GTK + wm.nix                      | （仅 common/default）|
 #
-# GPU 自动检测分支（install.sh 实现）：
+# GPU 自动检测分支（install_cn.sh 实现）：
 #   nvidia  → imports 加 nvidia.nix + boot.kernelParams = [ nvidia_drm.modeset=1 nvidia_drm.fbdev=1 ]
 #   amd     → boot.kernelParams = [ amdgpu.si_support=1 amdgpu.cik_support=1 ]
 #   intel   → 无 GPU 相关 imports / params
@@ -39,7 +39,7 @@
 { pkgs, ... }:
 
 {
-  # ====== 必须的导入（install.sh 第一行固定）======
+  # ====== 必须的导入（install_cn.sh 第一行固定）======
   imports = [
     ../common/default.nix
     # hardware-configuration.nix 由 nixos-generate-config 生成
@@ -55,7 +55,7 @@
     # 【laptop 笔记本额外】WiFi 省电 + 蓝牙服务
     # ../../modules/hardware/bluetooth.nix
 
-    # 【NVIDIA 显卡】install.sh 自动检测后加；手动请自行判断
+    # 【NVIDIA 显卡】install_cn.sh 自动检测后加；手动请自行判断
     # ../../modules/hardware/nvidia.nix
 
     # 【server 服务器】以上 desktop.nix / bluetooth.nix / nvidia.nix 都不加
@@ -63,7 +63,7 @@
 
   networking.hostName = "your-hostname";
 
-  # ====== 用户声明下沉到每台主机（install.sh 直接写 users.users.$USERNAME_ESC）======
+  # ====== 用户声明下沉到每台主机（install_cn.sh 直接写 users.users.$USERNAME_ESC）======
   # 改为你的真实用户名。这里的 key 必须和下面 home-manager.users.<key> 一致。
   users.users.youruser = {
     isNormalUser = true;
@@ -72,7 +72,7 @@
     #   extraGroups = [ ... "docker" ];
     shell = pkgs.zsh;
 
-    # 初始登录密码 —— install.sh 每次都会写这一项，手写时不要漏：
+    # 初始登录密码 —— install_cn.sh 每次都会写这一项，手写时不要漏：
     #   给了密码 → password = "明文";（明文进 hosts/<host>/configuration.nix，并被 git add 进索引）
     #   没给密码 → password = null;（沿用 shadow 里已有密码，只适用于已存在的账号）
     # 新建账号既不写也不给值 → nixos-install 会把账号锁成 "!"，装完谁都登不进。
@@ -85,28 +85,28 @@
   # 下面路径里的 <your-hostname> 必须和 networking.hostName 一致
   home-manager.users.youruser = import ../../home/hosts/your-hostname.nix;
 
-  # ====== 硬件内核参数（GPU 自动检测示例，install.sh 自动加）======
+  # ====== 硬件内核参数（GPU 自动检测示例，install_cn.sh 自动加）======
   # NVIDIA (legacy proprietary: RTX < 30) —— fbdev=1 不能漏
   # boot.kernelParams = [ "nvidia_drm.modeset=1" "nvidia_drm.fbdev=1" ];
   # AMD (gcn2/gcn3 + gcn4+)
   # boot.kernelParams = [ "amdgpu.si_support=1" "amdgpu.cik_support=1" ];
 
   # ====== desktop / laptop 桌面配置块（server 不写）======
-  # install.sh 从命令行读取 WINDOW_MANAGER / DESKTOP_SHELL / POLKIT_AGENT 填充
+  # install_cn.sh 从命令行读取 WINDOW_MANAGER / DESKTOP_SHELL / POLKIT_AGENT 填充
   # enableInputMethod = true 必须保留（否则 Fcitx5 不会自动启动）
   desktop = {
     windowManager = "niri";          # 必填: niri / hyprland（无默认值）
     shell = "noctalia";              # 必填: noctalia / dms（无默认值）
     enableInputMethod = true;
-    polkitAgent = "kde";             # kde / hyprland（install.sh 默认 kde）
+    polkitAgent = "kde";             # kde / hyprland（install_cn.sh 默认 kde）
   };
 
-  # ====== laptop 电源管理块（install.sh 仅 HOST_TYPE=laptop 时加）======
+  # ====== laptop 电源管理块（install_cn.sh 仅 HOST_TYPE=laptop 时加）======
   # powerManagement = {
   #   enable = true;
   #   cpuFreqGovernor = "powersave";
   # };
 
-  # ====== server SSH（install.sh 仅 HOST_TYPE=server 时加）======
+  # ====== server SSH（install_cn.sh 仅 HOST_TYPE=server 时加）======
   # services.openssh.enable = true;
 }

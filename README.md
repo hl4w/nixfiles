@@ -99,8 +99,8 @@ Boot the NixOS installer image (UEFI):
 
 ```bash
 lsblk -o NAME,SIZE,MODEL,TYPE                                   # ① pick the target disk, not the USB stick
-curl -fsSL -o setup-disk_en.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk_en.sh
-sudo bash setup-disk_en.sh /dev/nvme0n1 <hostname> <username>   # ② partition + generate config (wipes that disk)
+curl -fsSL -o setup-disk.sh https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh
+sudo bash setup-disk.sh /dev/nvme0n1 <hostname> <username>   # ② partition + generate config (wipes that disk)
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>    # ③ install the system, then reboot
 ```
 
@@ -112,12 +112,12 @@ cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>    # ③ install th
 
 ```bash
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
-sudo bash ./scripts/install_en.sh               # interactively generates the host config
+sudo bash ./scripts/install.sh               # interactively generates the host config
 sudo nixos-rebuild switch --flake .#<hostname>
-sudo chown -R "$USER" ~/nixfiles                # install_en.sh has no SUDO_USER awareness; otherwise git operations fail with permission denied
+sudo chown -R "$USER" ~/nixfiles                # install.sh has no SUDO_USER awareness; otherwise git operations fail with permission denied
 ```
 
-Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `install_en.sh` (existing NixOS). **The above is a quick reference only** — flags and prompt details are authoritative in **[Getting Started](docs/getting-started.md)** (prerequisites, the full flag tables for both scripts, prompt order and failure triage).
+Installation has only these two paths: `setup-disk.sh` (fresh install) and `install.sh` (existing NixOS). **The above is a quick reference only** — flags and prompt details are authoritative in **[Getting Started](docs/getting-started.md)** (prerequisites, the full flag tables for both scripts, prompt order and failure triage).
 
 ## Components
 

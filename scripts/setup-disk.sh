@@ -17,7 +17,7 @@ if [ -z "$BASH_VERSION" ]; then
 fi
 set -euo pipefail
 
-# 颜色输出
+# Color output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -39,35 +39,36 @@ confirm() {
 }
 
 usage() {
-    echo "用法: $0 [选项] <磁盘设备> <主机名> <用户名>"
-    echo
-    echo "选项:"
-    echo "  -h, --help          显示此帮助信息"
-    echo "  -y, --yes           非交互式模式，自动确认所有提示"
-    echo "  -f, --force-reformat 跳过清盘确认，并追加更彻底的 GPT 残留清除（不忽略复检失败）"
-    echo "  -e, --crypto        使用 LUKS2 加密（默认不加密）"
-    echo "  -r, --repo-url      指定配置仓库 URL"
-    echo "  -T, --host-type     指定主机类型: desktop/laptop/server"
-    echo "  -W, --wm            指定窗口管理器: hyprland/niri"
-    echo "  -S, --shell         指定桌面 Shell: dms/noctalia"
-    echo "  -R, --cache-region  指定二进制缓存源档位: cn/global（默认 cn）"
-    echo "                        global = 海外/公司外网只留官方源 cache.nixos.org"
-    echo
-    echo "说明:"
-    echo "  未指定 -T/-W/-S 时，在交互终端中会提示选择（直接回车使用默认值）；"
-    echo "  使用 -y 或 stdin 非终端时按默认值 desktop/niri/noctalia 处理。"
-    echo
-    echo "  -y 只决定「是否询问」，-f 只决定「清盘前是否再确认 / 是否加强清除」，两者独立；"
-    echo "  无论是否 -f，清理后都会复检该盘：仍有挂载 / swap / 文件系统签名残留时，"
-    echo "  脚本会列出占用者并报错退出，不会带着残留继续分区。"
-    echo
-    echo "示例:"
+    echo "Usage: $0 [options] <disk device> <hostname> <username>"
+    echo ""
+    echo "Options:"
+    echo "  -h, --help          Show this help message"
+    echo "  -y, --yes           Non-interactive mode, auto-confirm all prompts"
+    echo "  -f, --force-reformat Skip the wipe confirmation and zap leftover GPT headers (does NOT skip the post-cleanup re-check)"
+    echo "  -e, --crypto        Use LUKS2 encryption (off by default)"
+    echo "  -r, --repo-url      Specify config repository URL"
+    echo "  -T, --host-type     Specify host type: desktop/laptop/server"
+    echo "  -W, --wm            Specify window manager: hyprland/niri"
+    echo "  -S, --shell         Specify desktop shell: dms/noctalia"
+    echo "  -R, --cache-region  Binary cache tier: cn/global (default cn)"
+    echo "                        global = keep only the official cache.nixos.org (abroad / corporate network)"
+    echo ""
+    echo "Notes:"
+    echo "  If -T/-W/-S are omitted, an interactive terminal will prompt for them (Enter = default)."
+    echo "  With -y or non-TTY stdin, the defaults desktop/niri/noctalia are used."
+    echo ""
+    echo "  -y only controls whether prompts are asked; -f only controls the pre-wipe confirmation"
+    echo "  and how hard the wipe is. They are independent. Either way the disk is re-checked after"
+    echo "  cleanup: any leftover mount / swap / filesystem signature aborts the run and lists the"
+    echo "  processes holding the device, instead of failing later inside parted/mkfs."
+    echo ""
+    echo "Examples:"
     echo "  $0 -y /dev/nvme0n1 my-desktop john"
     echo "  $0 -y -T desktop -W niri -S noctalia /dev/nvme0n1 my-desktop john"
     exit 0
 }
 
-# 根据设备名推导分区名：nvme/mmcblk/loop 需要 p1，sda/vda 直接用 1
+# Derive partition name: nvme/mmcblk/loop devices need "p1", sda/vda use "1"
 part_name() {
     local disk="$1" index="$2"
     case "$disk" in
@@ -76,8 +77,8 @@ part_name() {
     esac
 }
 
-# 校验显式传入的取值是否在允许列表内
-# 用法: validate_choice <名称> <取值> <允许值...>
+# Validate that an explicitly provided value is in the allowed list
+# Usage: validate_choice <name> <value> <allowed...>
 validate_choice() {
     local name="$1" value="$2"
     shift 2
@@ -85,19 +86,20 @@ validate_choice() {
     for allowed in "$@"; do
         [ "$value" = "$allowed" ] && return 0
     done
-    error "$name 取值无效: $value（可选: $*）"
+    error "$name has an invalid value: $value (allowed: $*)"
 }
 
-# 交互式选择：仅在交互终端且非 -y 模式时提示，结果输出到 stdout
-# 用法: prompt_choice <提示语> <默认值> <可选值...>
+# Interactive selection: only prompts on an interactive terminal and outside -y mode;
+# the chosen value is printed to stdout
+# Usage: prompt_choice <prompt> <default> <options...>
 prompt_choice() {
     local prompt="$1" default="$2" choice opt i
     shift 2
     local options=("$@")
 
-    # 非交互模式或 stdin 不是终端时直接返回默认值，避免自动化流程卡住
+    # Non-interactive mode or non-TTY stdin: fall back to the default so automation never stalls
     if [ "$NON_INTERACTIVE" = true ] || [ ! -t 0 ]; then
-        warn "未指定，使用默认值: $default" >&2
+        warn "Not specified, using default: $default" >&2
         echo "$default"
         return 0
     fi
@@ -107,37 +109,37 @@ prompt_choice() {
         i=1
         for opt in "${options[@]}"; do
             if [ "$opt" = "$default" ]; then
-                echo "  $i) $opt（默认）" >&2
+                echo "  $i) $opt (default)" >&2
             else
                 echo "  $i) $opt" >&2
             fi
             i=$((i + 1))
         done
-        printf "请选择 [1-%d，直接回车使用默认值 %s]: " "${#options[@]}" "$default" >&2
+        printf "Select [1-%d, press Enter to use default %s]: " "${#options[@]}" "$default" >&2
         read -r choice || choice=""
 
-        # 空输入：使用默认值
+        # Empty input: use the default
         if [ -z "$choice" ]; then
             echo "$default"
             return 0
         fi
-        # 数字编号
+        # Numeric index
         if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#options[@]}" ]; then
             echo "${options[$((choice - 1))]}"
             return 0
         fi
-        # 直接输入名称
+        # Literal name
         for opt in "${options[@]}"; do
             if [ "$choice" = "$opt" ]; then
                 echo "$opt"
                 return 0
             fi
         done
-        warn "无效选择: $choice，请重新输入" >&2
+        warn "Invalid choice: $choice, please try again" >&2
     done
 }
 
-# 默认值
+# Defaults
 NON_INTERACTIVE=false
 FORCE_REFORMAT=false
 USE_ENCRYPTION=false
@@ -145,10 +147,10 @@ REPO_URL="https://gitee.com/hl4w/nixfiles.git"
 HOST_TYPE=""
 WINDOW_MANAGER=""
 DESKTOP_SHELL=""
-# 二进制缓存源档位；空 = 不传，由 install.sh 用默认值 cn
+# Binary cache tier; empty = not forwarded, so install.sh uses the default cn
 CACHE_REGION=""
 
-# 解析命令行参数
+# Parse command line arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)
@@ -164,44 +166,44 @@ while [[ $# -gt 0 ]]; do
             ;;
         -e|--crypto)
             USE_ENCRYPTION=true
-            info "启用 LUKS2 磁盘加密"
+            info "Enabling LUKS2 disk encryption"
             shift
             ;;
         -r|--repo-url)
-            [ -n "${2:-}" ] || error "选项 $1 缺少参数"
+            [ -n "${2:-}" ] || error "Option $1 requires an argument"
             REPO_URL="$2"
             shift 2
             ;;
         -T|--host-type)
-            [ -n "${2:-}" ] || error "选项 $1 缺少参数"
+            [ -n "${2:-}" ] || error "Option $1 requires an argument"
             HOST_TYPE="$2"
             shift 2
             ;;
         -W|--wm)
-            [ -n "${2:-}" ] || error "选项 $1 缺少参数"
+            [ -n "${2:-}" ] || error "Option $1 requires an argument"
             WINDOW_MANAGER="$2"
             shift 2
             ;;
         -S|--shell)
-            [ -n "${2:-}" ] || error "选项 $1 缺少参数"
+            [ -n "${2:-}" ] || error "Option $1 requires an argument"
             DESKTOP_SHELL="$2"
             shift 2
             ;;
         -R|--cache-region)
-            [ -n "${2:-}" ] || error "选项 $1 缺少档位参数（cn/global）"
+            [ -n "${2:-}" ] || error "Option $1 requires a tier argument (cn/global)"
             CACHE_REGION="$2"
             shift 2
             ;;
         *)
-            # 位置参数
+            # Positional arguments
             break
             ;;
     esac
 done
 
-# 检查位置参数
+# Check positional arguments
 if [ $# -ne 3 ]; then
-    echo "错误: 缺少必需参数" >&2
+    echo "Error: missing required arguments" >&2
     echo >&2
     usage
 fi
@@ -210,76 +212,78 @@ DISK="$1"
 TARGET_HOSTNAME="$2"
 TARGET_USERNAME="$3"
 
-# 前置校验：root 权限、设备存在且为块设备
+# Pre-flight checks: root privileges, device exists and is a block device
 if [ "$(id -u)" != "0" ]; then
-    error "必须以 root 用户运行此脚本"
+    error "This script must be run as root"
 fi
 
-[ -e "$DISK" ] || error "磁盘设备不存在: $DISK"
-[ -b "$DISK" ] || error "指定的路径不是块设备: $DISK"
+[ -e "$DISK" ] || error "Disk device does not exist: $DISK"
+[ -b "$DISK" ] || error "Path is not a block device: $DISK"
 
-# 校验显式传入的取值，避免把非法值静默传给 install.sh
+# Validate explicitly provided values so invalid ones are not silently forwarded to install.sh
 if [ -n "$HOST_TYPE" ]; then
-    validate_choice "主机类型" "$HOST_TYPE" desktop laptop server
+    validate_choice "Host type" "$HOST_TYPE" desktop laptop server
 fi
 if [ -n "$WINDOW_MANAGER" ]; then
-    validate_choice "窗口管理器" "$WINDOW_MANAGER" hyprland niri
+    validate_choice "Window manager" "$WINDOW_MANAGER" hyprland niri
 fi
 if [ -n "$DESKTOP_SHELL" ]; then
-    validate_choice "桌面 Shell" "$DESKTOP_SHELL" dms noctalia
+    validate_choice "Desktop shell" "$DESKTOP_SHELL" dms noctalia
 fi
 if [ -n "$CACHE_REGION" ]; then
-    validate_choice "缓存源档位" "$CACHE_REGION" cn global
+    validate_choice "Cache region" "$CACHE_REGION" cn global
 fi
 
-# HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL 的交互提示延后到仓库克隆之后：
-# 克隆完成后才能判断目标主机是否为仓库预置（如 demo），预置主机跳过交互。
+# HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL prompts are deferred until the repo is cloned:
+# only then can we check whether hosts/$TARGET_HOSTNAME is a prebuilt host (e.g. 'demo').
+# Prebuilt hosts skip these prompts entirely.
 
-# 显示配置摘要
+# Show configuration summary
 info "=========================================="
 info "      HL4W NixOS Disk Setup Utility"
 info "=========================================="
 echo
-info "配置参数:"
-info "  磁盘设备:      $DISK"
-info "  主机名:        $TARGET_HOSTNAME"
-info "  用户名:        $TARGET_USERNAME"
-info "  加密:          $(if [ "$USE_ENCRYPTION" = true ]; then echo "启用"; else echo "禁用"; fi)"
-info "  仓库 URL:      $REPO_URL"
+info "Configuration parameters:"
+info "  Disk device:      $DISK"
+info "  Hostname:         $TARGET_HOSTNAME"
+info "  Username:         $TARGET_USERNAME"
+info "  Encryption:       $(if [ "$USE_ENCRYPTION" = true ]; then echo "enabled"; else echo "disabled"; fi)"
+info "  Repository URL:   $REPO_URL"
 if [ -n "$HOST_TYPE" ]; then
-    info "  主机类型:      $HOST_TYPE"
+    info "  Host type:        $HOST_TYPE"
 fi
 if [ -n "$WINDOW_MANAGER" ]; then
-    info "  窗口管理器:    $WINDOW_MANAGER"
+    info "  Window manager:   $WINDOW_MANAGER"
 fi
 if [ -n "$DESKTOP_SHELL" ]; then
-    info "  桌面 Shell:    $DESKTOP_SHELL"
+    info "  Desktop shell:    $DESKTOP_SHELL"
 fi
 echo
 
-# 清盘确认
-# -f/--force-reformat 表示「已知盘上有数据，直接清空」，跳过本步确认。
-# 跳过确认不影响下面的「清理结果复检」：复检照常执行，异常时照样报错退出。
+# Wipe confirmation
+# -f/--force-reformat means "the disk holds data, wipe it" and skips this confirmation.
+# Skipping it does not affect the post-cleanup re-check below, which still runs and
+# still aborts on leftovers.
 if [ "$FORCE_REFORMAT" = true ]; then
-    warn "已指定 --force-reformat：跳过清盘确认，直接清空 $DISK"
-elif ! confirm "此操作将清除 $DISK 上的所有数据！继续?"; then
-    info "操作已取消"
+    warn "--force-reformat given: skipping the wipe confirmation and clearing $DISK directly"
+elif ! confirm "This operation will erase ALL DATA on $DISK! Continue?"; then
+    info "Operation cancelled"
     exit 0
 fi
 
-# 卸载已挂载的分区，并清理所有 LVM / LUKS 残留
-# 真实环境可能存在非默认名称的 VG / cryptsetup mapping，清理范围不能限于脚本自建的
-# 所有操作都加 timeout：stale mount / 断开的设备会让 umount 卡住 2 分钟
-info "清理已有挂载、LVM 和 LUKS 设备..."
-# 打印设备/挂载点的占用者，供失败时给出可执行线索
+# Unmount any mounted partitions and clean up every LVM / LUKS remnant
+# Wrap every step in timeout: stale mounts / disconnected devices can make umount
+# hang for 2+ minutes
+info "Cleaning existing mounts, LVM and LUKS devices..."
+# Print who holds a device / mountpoint, so failures are actionable
 report_busy() {
     local what="$1" child child_path mp
     echo >&2
-    echo "占用者诊断: $what" >&2
+    echo "Busy-resource diagnostics: $what" >&2
     echo "  findmnt -R $what:" >&2
     timeout 5 findmnt -R "$what" 2>&1 | sed 's/^/    /' >&2 || true
-    # $what 本身不是挂载点时（如 /dev/vg 这类 LVM 卷组路径），
-    # findmnt -R 没有输出，需再扫它名下所有子设备的挂载点
+    # When $what is not a mountpoint itself (e.g. an LVM volume-group path like /dev/vg),
+    # findmnt -R prints nothing, so walk every child device of that node and check each
     if [ -b "$what" ] || [ -d "$what" ]; then
         local any_child=false
         for child in $(timeout 5 lsblk -sno NAME "$what" 2>/dev/null); do
@@ -288,11 +292,11 @@ report_busy() {
             mp="$(timeout 5 findmnt -no TARGET -S "$child_path" 2>/dev/null)"
             if [ -n "$mp" ]; then
                 any_child=true
-                echo "    $child_path 挂载于: $mp" >&2
+                echo "    $child_path is mounted at: $mp" >&2
             fi
         done
         if [ "$any_child" = true ]; then
-            echo "  （$what 下有子设备仍挂载，见上方）" >&2
+            echo "  ($what has child devices still mounted — see above)" >&2
         fi
     fi
     echo "  fuser -vm $what:" >&2
@@ -301,34 +305,35 @@ report_busy() {
         echo "  lsof $what:" >&2
         timeout 5 lsof "$what" 2>&1 | sed 's/^/    /' >&2 || true
     else
-        echo "  lsof: 未安装（NixOS ISO 可能没有）" >&2
+        echo "  lsof: not installed (the NixOS ISO may not ship it)" >&2
     fi
     echo >&2
 }
 
-# 沿底层设备链判断 $1（设备路径，如 /dev/vg/root 或 /dev/mapper/cryptroot）
-# 是否包含 $2（目标盘，如 /dev/sda）。
-# dm/LVM/LUKS/BTRFS 子设备的挂载点不会出现在简单的 `lsblk $DISK` 输出中，
-# 但向上追溯它们的设备链，最终必然包含目标盘。
-# 用法: is_under_disk /dev/vg/root /dev/sda → 返回 0（是）或 1（否）
+# Walk the block-device ancestry of $1 (e.g. /dev/vg/root or /dev/mapper/cryptroot)
+# to decide whether it sits on top of $2 (the target disk, e.g. /dev/sda).
+# Mounts of dm/LVM/LUKS children never show up in a plain `lsblk $DISK` output,
+# but their ancestry chain always contains the target disk.
+# Usage: is_under_disk /dev/vg/root /dev/sda → returns 0 (yes) or 1 (no)
 is_under_disk() {
     local dev="$1" disk="$2" disk_base
     disk_base="$(basename "$disk")"
     timeout 5 lsblk -sno NAME "$dev" 2>/dev/null | grep -Fq "$disk_base"
 }
 
-# 卸载 $1 并验证结果；仍被占用则打印占用者并退出（此时尚未做任何擦除）
+# Unmount $1 and verify the result; abort with diagnostics if still busy
 umount_or_die() {
     local target="$1" i rc
-    # stale mount / 内核状态异常时 findmnt -R 会无限期 hang，因此必须加 timeout。
-    # 正常情况 findmnt 瞬间返回非 0（没有挂载），timeout 不会介入；
-    # timeout 超时则保守地按"有挂载"处理，让后续 umount 重试循环跑起来。
+    # findmnt -R can hang indefinitely on stale mounts or a wedged kernel — always timeout.
+    # On a healthy system findmnt returns non-zero instantly when nothing is mounted,
+    # so timeout never fires; when it does fire (rc 124), treat conservatively as "mounted"
+    # and let the umount retry loop run rather than silently skipping.
     timeout 5 findmnt -R "$target" >/dev/null 2>&1 || {
         rc=$?
         if [ "$rc" -eq 124 ]; then
-            warn "findmnt -R $target 超时（内核状态可能异常），仍尝试卸载"
+            warn "findmnt -R $target timed out (kernel may be wedged); attempting umount anyway"
         else
-            return 0   # 正常的"本来就没挂载"，退出码 ≠ 124
+            return 0   # clean "nothing mounted" case, exit code ≠ 124
         fi
     }
     for i in 1 2 3; do
@@ -336,61 +341,64 @@ umount_or_die() {
         timeout 5 umount -R -l "$target" 2>/dev/null && break
         sleep 1
     done
-    # 复验同样加 timeout
+    # Same timeout on post-verify
     if timeout 5 findmnt -R "$target" >/dev/null 2>&1; then
         report_busy "$target"
-        echo "  处理办法：" >&2
-        echo "    1) 退出占用进程 —— 注意 shell 的 cwd 在 $target 下也会导致 busy" >&2
-        echo "    2) 确认无写入后强制结束：sudo fuser -kvm $target" >&2
-        echo "    3) 手工卸载后重跑本脚本：sudo umount -R $target" >&2
-        error "无法卸载 $target：仍被占用（尚未删除分区表、尚未擦除任何签名）"
+        echo "  How to fix:" >&2
+        echo "    1) Exit the processes holding it — a shell whose cwd is under $target counts too" >&2
+        echo "    2) Once you are sure nothing is writing: sudo fuser -kvm $target" >&2
+        echo "    3) Unmount manually and re-run: sudo umount -R $target" >&2
+        error "Cannot unmount $target: still busy (partition table untouched, nothing wiped)"
     fi
 }
 
-# 停用卷组：先尝试温和的 vgchange -an，失败则打印诊断并改用 vgchange -an -ff 强制停用
-# "LV 未挂载但被进程直接打开"的场景适合用 -ff：上层闸门已确认所有关联挂载点
-# 全部卸载，不会产生双重错误。
+# Deactivate a volume group; try plain vgchange -an first, then fall back to -an -ff.
+# -ff is safe here when an LV is "open" without being mounted — the gate above already
+# verified every mountpoint backed by $DISK is gone, so we are not tearing down a
+# live filesystem. -ff only forces past "open device" refcounts.
 deactivate_vg_or_die() {
     local vg="$1" lv
     if timeout 15 vgchange -an "$vg"; then
         return 0
     fi
-    # 温和停用失败，先打印诊断确认现场
+    # Plain deactivate failed — print diagnostics before forcing
     echo >&2
-    echo "vgchange -an $vg 失败，尝试强制停用 (-ff) 之前的诊断：" >&2
-    echo "  当前 VG 状态：" >&2
+    echo "vgchange -an $vg failed, diagnostics before trying forced deactivation (-ff):" >&2
+    echo "  Current VG state:" >&2
     timeout 5 vgs -o vg_name,vg_attr,lv_name,lv_attr 2>&1 | sed 's/^/    /' >&2 || true
-    echo "  每个 LV 的挂载点 / open 状态：" >&2
+    echo "  Per-LV mountpoint / open state:" >&2
     for lv in /dev/"$vg"/* /dev/mapper/"$vg"-*; do
         [ -b "$lv" ] || continue
         if timeout 5 findmnt -S "$lv" >/dev/null 2>&1; then
-            echo "    $lv 仍挂载于: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
+            echo "    $lv is still mounted at: $(timeout 5 findmnt -no TARGET -S "$lv" 2>/dev/null)" >&2
         else
-            echo "    $lv 无挂载点，但 LV 属性里有 'o' 标志 = 被进程直接打开" >&2
+            echo "    $lv has no mountpoint, but LV attr carries 'o' = held open by a process" >&2
         fi
     done
-    # 强制停用：vgchange -an -ff 对"未挂载但被打开"的 LV 有效。
-    # 闸门已确认所有关联挂载点全部卸载，此处不会误伤活动文件系统。
-    warn "温和停用失败，尝试 vgchange -an -ff 强制停用"
+    # Forced deactivation: vgchange -an -ff works on LVs that are open but unmounted.
+    # The gate above already confirmed every mountpoint backed by $DISK is gone,
+    # so this cannot tear down a live filesystem.
+    warn "Plain deactivation failed, attempting forced vgchange -an -ff"
     if timeout 15 vgchange -an -ff "$vg"; then
-        info "强制停用 $vg 成功"
+        info "Forced deactivation of $vg succeeded"
         return 0
     fi
-    # 强制停用同样失败，已无可降级的手段
+    # Even -ff failed — give up
     report_busy "/dev/$vg"
     echo >&2
-    echo "  手工处理（在其他终端或 Live ISO shell 执行）：" >&2
-    echo "    sudo umount -R /dev/$vg/*              # 先卸所有挂载的逻辑卷" >&2
-    echo "    sudo vgchange -an $vg                  # 再试温和停用" >&2
-    echo "    sudo vgchange -an -ff $vg              # 不行再强制" >&2
+    echo "  Manual recovery (run from another tty or the Live ISO shell):" >&2
+    echo "    sudo umount -R /dev/$vg/*              # unmount every LV first" >&2
+    echo "    sudo vgchange -an $vg                  # try plain deactivation again" >&2
+    echo "    sudo vgchange -an -ff $vg              # then forced" >&2
     if ! command -v fuser >/dev/null 2>&1; then
-        echo "    Live ISO 没装 psmisc(fuser)，可以：sudo nix-env -iA nixos.psmisc" >&2
+        echo "    psmisc (fuser) is not installed on this ISO: sudo nix-env -iA nixos.psmisc" >&2
     fi
-    error "vgchange -an/-an -ff $vg 都失败"
+    error "vgchange -an and -an -ff both failed for $vg"
 }
 
-# ── 第一步：精确关闭属于目标盘的 swap ─────────────────────────────
-# swapoff -a 会关掉系统上所有 swap（包括其他盘上的），所以先按设备链精确处理
+# ── Step 1: precisely close swap belonging to the target disk ───────
+# swapoff -a would close ALL swap on the system (including other disks'),
+# so target only swap whose ancestry chain reaches our $DISK first
 if command -v swapon >/dev/null 2>&1; then
     local_swaps_to_close=""
     for swdev in $(timeout 5 swapon --show=NAME --noheadings 2>/dev/null); do
@@ -399,41 +407,44 @@ if command -v swapon >/dev/null 2>&1; then
         fi
     done
     for swdev in $local_swaps_to_close; do
-        info "关闭关联 swap: $swdev"
-        timeout 10 swapoff "$swdev" 2>/dev/null || warn "swapoff $swdev 失败（可能已被卸载）"
+        info "Closing associated swap: $swdev"
+        timeout 10 swapoff "$swdev" 2>/dev/null || warn "swapoff $swdev failed (it may already be offline)"
     done
 fi
-# 兜底：best-effort 关闭全部 swap（可能含不属于目标盘的条目）
+# Best-effort fallback: close every swap we can (|| true is intentional)
 timeout 10 swapoff -a 2>/dev/null || true
 
-# ── 第二步：卸载所有与目标盘关联的挂载点 ───────────────────────────
-# 只扫 `lsblk $DISK` 的直接挂载并不够：dm 子设备（LVM LV、LUKS 容器）的挂载点
-# 不会出现在 `lsblk /dev/sda` 的输出里。因此改为遍历全部挂载点，
-# 再用 is_under_disk 按底层设备链过滤。
-# 覆盖 LVM LV 挂 /mnt、LUKS 容器挂 /mnt、直接分区挂 /mnt 等所有场景。
-# 先显式兜底 /mnt（上次安装中断后遗留的默认挂载点）。
+# ── Step 2: unmount everything backed by the target disk ──────────────
+# A plain `lsblk $DISK` only lists direct partitions: mounts of dm children
+# (LVM LVs, LUKS containers) never appear there. So instead walk every
+# mountpoint on the system and filter by ancestry chain.
+# Covers an LVM LV mounted at /mnt, a LUKS container mounted at /mnt and a
+# direct partition mounted at /mnt — every scenario.
+# Start with an explicit safeguard for /mnt (the default mountpoint left
+# behind by an interrupted install).
 umount_or_die /mnt
 
 if command -v findmnt >/dev/null 2>&1; then
-    # findmnt -lno TARGET：-l 强制列表模式（不输出树形 ├─└─ 前缀），
-    # -n 省略表头。缺少 -l 时 NixOS ISO 会返回 "├─/dev" 这类脏字符串。
+    # findmnt -lno TARGET: -l forces list mode (no tree prefixes like ├─└─),
+    # -n omits the header. Without -l the NixOS ISO was returning dirty strings
+    # like "├─/dev" that then fail findmnt -no SOURCE <mp> lookups.
     for mp in $(timeout 5 findmnt -lno TARGET 2>/dev/null | sort -u); do
         [ -z "$mp" ] && continue
-        # 跳过虚拟挂载点（cgroup、tmpfs 等）——findmnt 对它们的 source 不是 /dev/xxx
+        # Skip virtual mounts (cgroup, tmpfs ...) — their source is not /dev/xxx
         src_dev="$(timeout 5 findmnt -no SOURCE "$mp" 2>/dev/null)"
         [ -z "$src_dev" ] && continue
         [[ "$src_dev" != /dev/* ]] && continue
         if is_under_disk "$src_dev" "$DISK"; then
-            info "卸载关联挂载点: $mp (source: $src_dev)"
+            info "Unmounting associated mountpoint: $mp (source: $src_dev)"
             umount_or_die "$mp"
         fi
     done
 fi
 
-# ── 第三步：闸门——验证已无关联挂载/swap，才允许继续 ─────────────────
-# 旧检查只用 `lsblk -nlo MOUNTPOINT "$DISK"`，只能看到直接挂在 $DISK 分区上的
-# 挂载，dm 子设备（LVM/LUKS）的挂载全部漏掉。
-# 现改为同样遍历所有挂载点与所有 swap，按设备链过滤。
+# ── Step 3: gate — verify nothing left before we allow wiping ─────────
+# The previous gate used `lsblk -nlo MOUNTPOINT "$DISK"` — same blind spot:
+# it only sees mounts of direct partitions, completely missing dm children.
+# Fix: walk all mountpoints + all swap entries, filter by ancestry.
 local_residual=false
 if command -v findmnt >/dev/null 2>&1; then
     for mp in $(timeout 5 findmnt -lno TARGET 2>/dev/null | sort -u); do
@@ -444,7 +455,7 @@ if command -v findmnt >/dev/null 2>&1; then
         if is_under_disk "$src_dev" "$DISK"; then
             local_residual=true
             echo >&2
-            echo "闸门检测到关联挂载仍存在: $mp (source: $src_dev)" >&2
+            echo "Gate: associated mount still present: $mp (source: $src_dev)" >&2
             report_busy "$mp"
         fi
     done
@@ -454,302 +465,311 @@ if command -v swapon >/dev/null 2>&1; then
         if is_under_disk "$swdev" "$DISK"; then
             local_residual=true
             echo >&2
-            echo "闸门检测到关联 swap 仍活动: $swdev" >&2
+            echo "Gate: associated swap still active: $swdev" >&2
             timeout 5 swapon --show=NAME,UUID 2>&1 | sed 's/^/    /' >&2
         fi
     done
 fi
 if [ "$local_residual" = true ]; then
-    error "磁盘 $DISK 上仍有挂载点或活动 swap（尚未删除分区表、尚未擦除任何签名）"
+    error "$DISK still has mounted filesystems or active swap (partition table untouched, nothing wiped)"
 fi
 
-# ── 第四步：停用所有 LVM 卷组；失败立即停，不降级 ────────────────────
+# ── Step 4: deactivate every LVM volume group; fail fast, no downgrade
 if command -v vgchange >/dev/null 2>&1; then
     for stale_vg in $(timeout 10 vgs --noheadings -o vg_name 2>/dev/null | awk '{print $1}'); do
         deactivate_vg_or_die "$stale_vg"
     done
 fi
-# ── 第五步：关闭所有 LUKS 映射 ─────────────────────────────────────
+# ── Step 5: close every LUKS mapping (whatever they're named)
 if command -v cryptsetup >/dev/null 2>&1; then
     for mapping in $(ls /dev/mapper 2>/dev/null | grep -v '^control$'); do
         timeout 3 cryptsetup luksClose "$mapping" 2>/dev/null || true
     done
 fi
 
-# 擦除旧分区表与文件系统签名
-# 顺序要求：dd 擦除前 1MiB 必须排在 wipefs 之前——wipefs 会触发 udev 读取分区表，
-# 此时若 GPT 头仍在，内核可能重新识别出旧分区
-info "擦除旧分区表与文件系统签名..."
-# 1. dd 先擦 GPT 头（前 1MiB = protective MBR + GPT header + GPT partition array 开头）
+# Wipe the old partition table and filesystem signatures
+# Order matters: dd first (zeroes the GPT header before udev re-reads it), then
+# partx to force the kernel to drop old partition nodes, then wipefs for
+# filesystem signatures
+info "Wiping old partition table and filesystem signatures..."
+# 1. dd first — wipe GPT header (1 MiB covers protective MBR + GPT header + start of GPT array)
 timeout 5 dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
-# 2. 强制内核丢弃这块盘上所有旧分区节点（partx 比 blockdev 更彻底）
+# 2. Force kernel to drop old partition nodes (partx is more thorough than blockdev)
 timeout 3 partx -d "$DISK" 2>/dev/null || true
 timeout 3 blockdev --rereadpt "$DISK" 2>/dev/null || true
-# 3. 再 wipefs 清所有文件系统签名（ext4/vfat/LVM2_member/LUKS...）
+# 3. Then wipefs for all filesystem signatures (ext4/vfat/LVM2_member/LUKS...)
 timeout 10 wipefs -af "$DISK" 2>/dev/null || true
-# 4. 逐分区擦除，并摘除残留的 LVM / LUKS 元数据
-#    wipefs -a "$DISK" 只处理整盘（即分区表自身），不会递归进入分区。
-#    上次安装中断后 /dev/sda2 上仍留着 LVM2_member（卷组 vg），
-#    pvcreate 会因"该盘属于已存在的卷组"而拒绝：Can't initialize ... without -ff。
-#    因此此处按分区逐个清理；失败时明确报错，不用 || true 吞掉。
-#    本段与 -f/--force-reformat 无关：残留 PV 属于必须清理的中间状态，不是用户数据。
+# 4. Wipe each partition and drop leftover LVM / LUKS metadata
+#    wipefs -a "$DISK" only touches the whole disk (the partition table) and does
+#    NOT recurse into partitions. An interrupted install leaves LVM2_member on
+#    /dev/sda2 (volume group "vg"), and pvcreate then refuses with:
+#    "Can't initialize physical volume ... without -ff".
+#    So each partition is cleaned here and failures are reported, never swallowed
+#    with || true.
+#    This is independent of -f/--force-reformat: -f only skips the confirmation
+#    prompt and enables stronger wiping (sgdisk --zap-all).
 if command -v pvs >/dev/null 2>&1; then
     for pv in $(timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
         stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$pv" 2>/dev/null | awk '{print $1}')"
         if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$stale_vg"; then
-            warn "分区 $pv 仍属于卷组 $stale_vg，先停用并删除"
-            timeout 10 vgchange -an "$stale_vg" || error "无法停用残留的卷组 $stale_vg（先手工 umount 其逻辑卷后重跑）"
-            timeout 10 vgremove -f "$stale_vg" || error "无法删除残留卷组 $stale_vg：可能有进程占用其逻辑卷（见 lsof /dev/$stale_vg/*）"
+            warn "Partition $pv still belongs to volume group $stale_vg — deactivating and removing"
+            timeout 10 vgchange -an "$stale_vg" || error "Cannot deactivate leftover volume group $stale_vg (unmount its logical volumes, then re-run)"
+            timeout 10 vgremove -f "$stale_vg" || error "Cannot remove leftover volume group $stale_vg: a logical volume may still be in use (see lsof /dev/$stale_vg/*)"
         fi
-        timeout 10 pvremove -ff -y "$pv" || error "无法摘除 $pv 上的 LVM 元数据（用 pvs 查看残留状态）"
-        info "已摘除 $pv 上的 LVM 元数据"
+        timeout 10 pvremove -ff -y "$pv" || error "Cannot drop LVM metadata on $pv (inspect with pvs)"
+        info "Dropped LVM metadata on $pv"
     done
 fi
 
-# 逐分区 wipefs（覆盖残留 LUKS 容器头 / 旧文件系统）
+# wipefs each partition (covers leftover LUKS headers / stale filesystems)
 for part in $(timeout 5 lsblk -nlo NAME,TYPE "$DISK" 2>/dev/null | awk '$2 == "part" {print $1}'); do
     if ! timeout 10 wipefs -a "/dev/$part" >/dev/null 2>&1; then
-        warn "/dev/$part 上有签名但擦除失败，后续复检会拦截"
+        warn "/dev/$part has a signature that could not be wiped; the re-check below will stop the run"
     fi
 done
-# 5. --force-reformat 时额外清除备份 GPT 头：上次安装中断遗留的 backup header
-#    会让后续 mklabel/mkpart 报 "unable to inform the kernel" 或直接失败
+# 5. With --force-reformat, also zap the backup GPT header: a backup header left by an
+#    interrupted install makes the following mklabel/mkpart report
+#    "unable to inform the kernel" or fail outright.
 if [ "$FORCE_REFORMAT" = true ] && command -v sgdisk >/dev/null 2>&1; then
-    info "强制清除残留 GPT（含备份头）..."
+    info "Force-clearing leftover GPT (including backup header)..."
     timeout 10 sgdisk --zap-all "$DISK" >/dev/null 2>&1 || true
 fi
 sync
 
 # =============================================
-# 清理结果复检（必须在分区之前执行）
-# 上面的清理命令全部是 best-effort（|| true）：盘上若仍有挂载 / swap / 文件系统
-# 签名，继续往下跑只会在 parted / mkfs 处报 "device or resource busy"，
-# 而那时磁盘已擦了一半，用户很难判断处于什么状态。
-# 因此在此显式复检，失败时打印占用者并退出。
-# -f 不会跳过这一步：它只影响「清盘前确认」与「清除强度」。
+# Post-cleanup re-check (must run before partitioning)
+# Every cleanup command above is best-effort (|| true): if a mount, an active
+# swap or a filesystem signature is left on the disk, the run only fails later
+# inside parted/mkfs with "device or resource busy" — by then the disk is
+# half-wiped and the user cannot tell what state it is in. Hence the explicit
+# check here, which aborts and names the holders.
+# -f does NOT skip this step; it only affects the pre-wipe confirmation and
+# wipe strength.
 # =============================================
 verify_disk_clean() {
     local problems=() mps sw sig
 
-    # 1. 该盘（含所有分区）不能有挂载点
+    # 1. No mount point on the disk or any of its partitions
     mps="$(timeout 5 lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^[[:space:]]*$' || true)"
     if [ -n "$mps" ]; then
-        problems+=("仍有分区处于挂载状态: $(echo "$mps" | tr '\n' ' ')")
+        problems+=("partition(s) still mounted: $(echo "$mps" | tr '\n' ' ')")
     fi
 
-    # 2. 该盘上不能有活动 swap
+    # 2. No active swap on the disk
     sw="$(timeout 5 swapon --show=NAME --noheadings 2>/dev/null | grep -F "$DISK" || true)"
     if [ -n "$sw" ]; then
-        problems+=("仍有活动 swap: $(echo "$sw" | tr '\n' ' ')")
+        problems+=("active swap remains: $(echo "$sw" | tr '\n' ' ')")
     fi
 
-    # 3. 不能残留文件系统 / 分区表签名（wipefs -n = 只探测不修改）
-    #    必须连分区一起探测：整盘 wipefs 看不到分区内的 LVM2_member / LUKS
+    # 3. No leftover filesystem / partition-table signatures (wipefs -n = probe only)
+    #    Partitions must be probed too: a whole-disk wipefs cannot see LVM2_member / LUKS
     sig="$( { timeout 10 wipefs -n "$DISK" 2>/dev/null
               for p in $(timeout 5 lsblk -nlo NAME,TYPE "$DISK" 2>/dev/null | awk '$2 == "part" {print $1}'); do
                   timeout 10 wipefs -n "/dev/$p" 2>/dev/null
               done; } | grep -E '^/dev/' || true)"
     if [ -n "$sig" ]; then
-        problems+=("仍检测到文件系统/分区表签名:"$'\n'"$(echo "$sig" | sed 's/^/      /')")
+        problems+=("filesystem/partition-table signature(s) still present:"$'\n'"$(echo "$sig" | sed 's/^/      /')")
     fi
 
     if [ ${#problems[@]} -gt 0 ]; then
         echo >&2
-        echo -e "${RED}[ERROR]${NC} 磁盘清理不彻底，已停止（尚未做任何分区操作）：" >&2
+        echo -e "${RED}[ERROR]${NC} Disk cleanup incomplete, aborting (no partitioning has been done yet):" >&2
         local p
         for p in "${problems[@]}"; do
             echo "  - $p" >&2
         done
         echo >&2
-        echo "可能的占用者：" >&2
+        echo "Possible holders:" >&2
         timeout 5 fuser -vm "$DISK" 2>&1 | sed 's/^/  /' >&2 || true
         echo >&2
-        echo "处理办法：" >&2
-        echo "  1) 退出占用该盘的 shell / 文件管理器（cwd 在 /mnt 下也会导致 umount 失败）" >&2
-        echo "  2) 手动清理后重跑：sudo umount -R /mnt; sudo swapoff -a; sudo vgchange -an; sudo wipefs -af $DISK" >&2
-        echo "  3) 分区内仍有 LVM 残留时：sudo vgremove -f <vg名>; sudo pvremove -ff -y <分区>" >&2
-        echo "  4) 确认盘上没有需要保留的数据时，加 -f 让脚本做更强的清理" >&2
-        error "磁盘 $DISK 复检未通过"
+        echo "How to fix:" >&2
+        echo "  1) Close whatever holds the disk (a shell or file manager with cwd under /mnt also blocks umount)" >&2
+        echo "  2) Clean manually and re-run: sudo umount -R /mnt; sudo swapoff -a; sudo vgchange -an; sudo wipefs -af $DISK" >&2
+        echo "  3) If LVM metadata remains inside a partition: sudo vgremove -f <vg>; sudo pvremove -ff -y <partition>" >&2
+        echo "  4) If nothing on the disk needs to be kept, add -f to let the script wipe harder" >&2
+        error "Re-check failed for $DISK"
     fi
-    info "复检通过：$DISK 上无挂载、无 swap、无残留签名"
+    info "Re-check passed: no mounts, no swap and no leftover signatures on $DISK"
 }
 
 verify_disk_clean
 
 # =============================================
-# 创建 GPT 分区表：parted + 强制内核刷新
+# Create GPT partition table — parted + forced kernel refresh
 #
-# parted 在 mklabel/mkpart 时会打印 "unable to inform the kernel of the
-# change, probably because it/they are in use"，但这只是警告：
-# parted 已成功把 GPT 写入磁盘，仅内核拒绝了 ioctl 请求。
-# 真正的麻烦在于内核仍缓存旧分区表，后续步骤因此找不到 /dev/sda1。
+# parted may print "unable to inform the kernel of the change, probably
+# because it/they are in use" after mklabel/mkpart, but this is a warning only:
+# parted already wrote the GPT to disk; the kernel merely rejected the ioctl.
+# The real problem is that the kernel keeps the stale partition table cached,
+# so subsequent steps cannot find /dev/sda1.
 #
-# 处理方式：parted 执行完毕（带警告也不影响）后，按以下顺序强制内核丢弃
-# 旧分区节点并重新读取：
-#   1. partprobe  先正常尝试一次
-#   2. partx -d   删除 /sys/block/xxx/xxxY（Y=所有分区号），并逐分区补删
-#   3. partprobe + blockdev --rereadpt 让内核重新读取 GPT
-#   4. udevadm settle 等待 udev 创建设备节点
+# Solution: after parted runs (warning or not), force the kernel to drop the old
+# partition nodes and re-read the on-disk GPT in this order:
+#   1. partprobe                try the normal path first
+#   2. partx -d                 remove /sys/block/xxx/xxxY (all partition numbers)
+#                               and delete each partition node as a supplement
+#   3. partprobe + blockdev --rereadpt  make the kernel re-read the GPT
+#   4. udevadm settle           wait for udev to create the device nodes
 #
-# EFI 分区大小按磁盘容量分档：
-#   ≥ 10GiB → 512MiB | 2-10GiB → 256MiB | 512MiB-2GiB → 128MiB | < 512MiB → 32MiB
+# EFI partition size scales with disk capacity:
+#   ≥ 10 GiB → 512 MiB | 2-10 GiB → 256 MiB | 512 MiB-2 GiB → 128 MiB | < 512 MiB → 32 MiB
 # =============================================
 
-# 获取磁盘大小并动态算 EFI 分区大小
+# Detect disk size and compute EFI partition size
 DISK_SIZE_BYTES="$(blockdev --getsize64 "$DISK")"
 DISK_SIZE_MIB=$(( DISK_SIZE_BYTES / 1024 / 1024 ))
-if [ "$DISK_SIZE_MIB" -ge 10240 ]; then        # ≥ 10GiB
+if [ "$DISK_SIZE_MIB" -ge 10240 ]; then        # ≥ 10 GiB
     EFI_SIZE_MIB=512
-elif [ "$DISK_SIZE_MIB" -ge 2048 ]; then       # 2-10GiB
+elif [ "$DISK_SIZE_MIB" -ge 2048 ]; then       # 2-10 GiB
     EFI_SIZE_MIB=256
-elif [ "$DISK_SIZE_MIB" -ge 512 ]; then        # 512MiB-2GiB
+elif [ "$DISK_SIZE_MIB" -ge 512 ]; then        # 512 MiB-2 GiB
     EFI_SIZE_MIB=128
-else                                           # < 512MiB (极小型 VM 测试盘)
+else                                           # < 512 MiB
     EFI_SIZE_MIB=32
 fi
-info "磁盘容量: ${DISK_SIZE_MIB}MiB → EFI 分区: ${EFI_SIZE_MIB}MiB"
+info "Disk: ${DISK_SIZE_MIB} MiB → EFI: ${EFI_SIZE_MIB} MiB"
 
-# parted 分区创建 —— 加 "unit MiB" 避免 1MiB/512MiB 这种字符串在不同 locale 下解析出错
-info "创建 GPT 分区表..."
+# parted with explicit "unit MiB" — avoids locale-dependent parsing of 1MiB/512MiB strings
+info "Creating GPT partition table..."
 parted -s "$DISK" -- unit MiB mklabel gpt
 
-info "创建 EFI 分区 (${EFI_SIZE_MIB}MiB)..."
+info "Creating EFI partition (${EFI_SIZE_MIB} MiB)..."
 parted -s "$DISK" -- unit MiB mkpart ESP fat32 1MiB "${EFI_SIZE_MIB}MiB"
 parted -s "$DISK" -- set 1 esp on
 
-info "创建数据分区..."
+info "Creating data partition..."
 parted -s "$DISK" -- unit MiB mkpart primary "${EFI_SIZE_MIB}MiB" 100%
 
-# parted 可能报 "unable to inform the kernel of the change"，可以忽略：
-# 磁盘上的 GPT 已经改好，接下来强制内核同步：
-info "刷新内核分区表（强制）..."
+# parted may warn that the kernel refused the change, which is fine: the GPT is
+# already on disk. Now force the kernel to catch up:
+info "Forcing kernel partition-table refresh..."
 
-# 先让 partprobe 处理一次（如果内核还能接受）
+# First try: partprobe (may work if kernel state is clean enough now)
 partprobe "$DISK" 2>/dev/null || true
 
-# 强制删除内核缓存的全部旧分区
-# partx -d "$DISK" = 删除整个磁盘的所有分区映射
-# 再按分区号逐个删除，作为补充
+# Brute force: remove EVERY old partition node that the kernel knows about,
+# forcing it to re-read the GPT from disk
 SYSFS_BLOCK="/sys/block/$(basename "$DISK")"
 partx -d "$DISK" 2>/dev/null || true
 for p in "$SYSFS_BLOCK"/$(basename "$DISK")*; do
     [ -d "$p" ] || continue
     pnum="${p##*}"                      # sda1 → 1
-    # 优先用 partx（兼容性最好）
+    # per-partition partx (most compatible)
     partx -d -p "$pnum" "$DISK" 2>/dev/null || true
-    # 再写 sysfs 单分区节点（echo 0 → 内核忽略此分区）
-    # 用 group command 包装：重定向自身报错也会被 2>/dev/null 吞掉，
-    # 避免 QEMU live ISO / 新内核对 sysfs 显示可写却拒绝写入时冒出 Permission denied
+    # sysfs per-partition node (echo 0 → kernel ignores this partition)
+    # group command: 2>/dev/null also swallows redirect failures themselves,
+    # so QEMU live ISO / newer kernels that reject sysfs writes as root
+    # don't emit "Permission denied"
     { [ -w "$p/partition" ] && echo 0 > "$p/partition"; } 2>/dev/null || true
 done
 
-# 告诉内核重新读磁盘上的 GPT
+# Now ask kernel nicely to read the new on-disk GPT
 partprobe "$DISK" 2>/dev/null || true
 blockdev --rereadpt "$DISK" 2>/dev/null || true
 udevadm settle 2>/dev/null || true
 
-# 再保险等 2 秒
+# Safety margin for udev to create nodes
 sleep 2
 
-# 分区设备节点解析
+# Device node resolution
 EFI_PART="$(part_name "$DISK" 1)"
 DATA_PART="$(part_name "$DISK" 2)"
-# fallback: 如果 part_name helper 没定义或失败，直接拼路径
+# fallback: if part_name helper unavailable, concatenate directly
 if [ -z "$EFI_PART" ]; then
     EFI_PART="${DISK}1"
     DATA_PART="${DISK}2"
 fi
 
-# 额外等待设备节点出现（udev 有时慢半拍）
+# Wait for device nodes to appear (udev can lag)
 for i in 1 2 3 4 5; do
     if [ -b "$EFI_PART" ] && [ -b "$DATA_PART" ]; then
         break
     fi
-    info "等待分区设备节点出现... ($i/5)"
+    info "Waiting for partition device nodes... ($i/5)"
     sleep 1
 done
 
-info "EFI 分区:  $EFI_PART"
-info "数据分区: $DATA_PART"
+info "EFI partition:  $EFI_PART"
+info "Data partition: $DATA_PART"
 
-[ -b "$EFI_PART" ] || error "EFI 分区设备未出现: $EFI_PART"
-[ -b "$DATA_PART" ] || error "数据分区设备未出现: $DATA_PART"
+[ -b "$EFI_PART" ] || error "EFI partition device did not appear: $EFI_PART"
+[ -b "$DATA_PART" ] || error "Data partition device did not appear: $DATA_PART"
 
-# 格式化 EFI 分区
-info "格式化 EFI 分区..."
+# Format EFI partition
+info "Formatting EFI partition..."
 mkfs.fat -F 32 -n BOOT "$EFI_PART"
 
-# 交互询问是否加密（仅在非 -y 模式下；-e/--crypto 已显式设置则跳过）
+# Interactive encryption prompt (only when NOT in -y mode and -e/--crypto not already set)
 if [ "$NON_INTERACTIVE" = false ] && [ "$USE_ENCRYPTION" = false ]; then
     echo
     warn "==========================================================="
-    warn "  是否对数据分区启用 LUKS2 加密？"
-    warn "  加密后开机需要输入密码才能解锁磁盘。"
-    warn "  建议: 笔记本电脑 / 便携设备 → 加密；VM / 服务器 → 按需。"
+    warn "  Enable LUKS2 encryption for the data partition?"
+    warn "  You will need to enter a password at boot to unlock it."
+    warn "  Recommendation: laptop / portable device → encrypt;"
+    warn "                  VM / server → optional."
     warn "==========================================================="
     echo
-    if confirm "启用磁盘加密?"; then
+    if confirm "Enable disk encryption?"; then
         USE_ENCRYPTION=true
-        info "已启用加密模式"
+        info "Encryption enabled"
     else
-        info "跳过加密（磁盘将以明文存储）"
+        info "Skipping encryption (disk will store data in plaintext)"
     fi
     echo
 fi
 
 if [ "$USE_ENCRYPTION" = true ]; then
-    # 读取并确认加密密码，避免输入错误导致系统无法启动
-    read -rsp "输入加密密码: " CRYPT_PASSWORD
+    # Ask for the passphrase twice to avoid an unbootable system
+    read -rsp "Enter encryption password: " CRYPT_PASSWORD
     echo
-    read -rsp "再次确认密码: " CRYPT_PASSWORD_CONFIRM
+    read -rsp "Confirm encryption password: " CRYPT_PASSWORD_CONFIRM
     echo
 
     if [ "$CRYPT_PASSWORD" != "$CRYPT_PASSWORD_CONFIRM" ]; then
-        error "两次输入的密码不一致"
+        error "Passwords do not match"
     fi
-    [ -n "$CRYPT_PASSWORD" ] || error "加密密码不能为空"
+    [ -n "$CRYPT_PASSWORD" ] || error "Encryption password must not be empty"
 
-    info "创建加密分区..."
-    # 幂等：上次中断可能在 $DATA_PART 上留下 LUKS2 头，先明确擦除再加密
+    info "Creating encrypted partition..."
+    # Idempotent: an interrupted run may have left a LUKS2 header on $DATA_PART
     if cryptsetup isLuks "$DATA_PART" 2>/dev/null; then
-        warn "$DATA_PART 上残留 LUKS 容器，先擦除后再重新加密"
+        warn "$DATA_PART already holds a LUKS container — wiping it before re-encrypting"
     fi
-    timeout 10 wipefs -a "$DATA_PART" || error "无法擦除 $DATA_PART 上的残留签名"
+    timeout 10 wipefs -a "$DATA_PART" || error "Cannot wipe leftover signatures on $DATA_PART"
     printf '%s' "$CRYPT_PASSWORD" | cryptsetup luksFormat -q --type=luks2 --key-file=- "$DATA_PART" \
-        || error "luksFormat 失败: $DATA_PART"
+        || error "luksFormat failed: $DATA_PART"
     printf '%s' "$CRYPT_PASSWORD" | cryptsetup luksOpen --key-file=- "$DATA_PART" cryptroot \
-        || error "luksOpen 失败: $DATA_PART"
+        || error "luksOpen failed: $DATA_PART"
     unset CRYPT_PASSWORD CRYPT_PASSWORD_CONFIRM
 
     PV_DEV="/dev/mapper/cryptroot"
 else
-    info "非加密模式：直接在数据分区上创建 LVM 物理卷"
+    info "Unencrypted mode: creating an LVM physical volume on the data partition"
     PV_DEV="$DATA_PART"
 fi
 
-# 两种模式统一使用 LVM：/ 与 swap 均为逻辑卷，/home 位于 / 下，不再划分独立分区
-info "创建 LVM 物理卷与卷组..."
-
-# 幂等预清理：上次安装中断会在 $PV_DEV 上留下 PV 元数据 / 卷组 vg，
-# 导致 pvcreate 拒绝覆盖（Can't initialize physical volume ... without -ff）。
-# 与 -f/--force-reformat 无关：-f 只影响「清盘前确认」与「清除强度（sgdisk --zap-all）」。
+# Both modes use LVM: / and swap are logical volumes; /home lives under / with no separate partition
+info "Creating LVM physical volume and volume group..."
+# Idempotent pre-clean: an interrupted run leaves PV metadata / volume group "vg"
+# on $PV_DEV, and pvcreate then refuses (Can't initialize physical volume ... without -ff).
+# Unrelated to -f/--force-reformat: -f only skips confirmation and enables sgdisk --zap-all.
 if command -v pvs >/dev/null 2>&1; then
-    # pvs --noheadings 输出带前导空格，必须 awk '{print $1}' trim 后再比
+    # pvs --noheadings outputs leading spaces; awk '{print $1}' trims safely
     if timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$PV_DEV"; then
-        warn "$PV_DEV 上仍有 LVM 物理卷元数据，先摘除"
+        warn "$PV_DEV still holds LVM physical volume metadata — dropping it first"
         stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$PV_DEV" 2>/dev/null | awk '{print $1}')"
         if [ -n "$stale_vg" ] && timeout 10 vgs --noheadings -o vg_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$stale_vg"; then
-            timeout 10 vgchange -an "$stale_vg" || error "无法停用卷组 $stale_vg（先手工 umount 其逻辑卷后重跑）"
-            timeout 10 vgremove -f "$stale_vg" || error "无法删除残留卷组 $stale_vg：可能有进程占用其逻辑卷"
+            timeout 10 vgchange -an "$stale_vg" || error "Cannot deactivate volume group $stale_vg (unmount its logical volumes, then re-run)"
+            timeout 10 vgremove -f "$stale_vg" || error "Cannot remove leftover volume group $stale_vg: a logical volume may still be in use"
         fi
-        timeout 10 pvremove -ff -y "$PV_DEV" || error "无法摘除 $PV_DEV 上的 LVM 元数据（用 pvs 查看残留状态）"
+        timeout 10 pvremove -ff -y "$PV_DEV" || error "Cannot drop LVM metadata on $PV_DEV (inspect with pvs)"
     fi
 fi
 
-pvcreate -y "$PV_DEV" || error "pvcreate 失败: $PV_DEV（若提示 without -ff，说明还有未摘除的卷组）"
-vgcreate vg "$PV_DEV" || error "vgcreate 失败: $PV_DEV"
+pvcreate -y "$PV_DEV" || error "pvcreate failed: $PV_DEV (if it mentions 'without -ff', a volume group is still attached)"
+vgcreate vg "$PV_DEV" || error "vgcreate failed: $PV_DEV"
 
-# swap 大小随磁盘容量调整：取磁盘容量的 10%，限制在 2GiB~16GiB
+# Swap size scales with the disk: 10% of capacity, clamped to 2GiB-16GiB
 PV_SIZE_BYTES="$(blockdev --getsize64 "$PV_DEV")"
 SWAP_MB=$(( PV_SIZE_BYTES / 1024 / 1024 / 10 ))
 if [ "$SWAP_MB" -gt 16384 ]; then
@@ -759,7 +779,7 @@ if [ "$SWAP_MB" -lt 2048 ]; then
     SWAP_MB=2048
 fi
 
-info "创建逻辑卷 (swap ${SWAP_MB}MiB / root 占满剩余空间)..."
+info "Creating logical volumes (swap ${SWAP_MB}MiB / root fills the remainder)..."
 lvcreate -y -L "${SWAP_MB}M" vg -n swap
 lvcreate -y -l 100%FREE vg -n root
 
@@ -767,87 +787,92 @@ ROOT_DEV="/dev/vg/root"
 SWAP_DEV="/dev/vg/swap"
 
 for dev in "$ROOT_DEV" "$SWAP_DEV"; do
-    [ -b "$dev" ] || error "逻辑卷未出现: $dev"
+    [ -b "$dev" ] || error "Logical volume did not appear: $dev"
 done
 
-# 格式化文件系统（每个设备只格式化一次）
-info "格式化文件系统..."
+# Format filesystems (each device formatted exactly once)
+info "Formatting filesystems..."
 mkfs.ext4 -F -L nixos "$ROOT_DEV"
 mkswap -L swap "$SWAP_DEV"
 
-# 挂载分区
-info "挂载分区..."
+# Mount partitions
+info "Mounting partitions..."
 mount "$ROOT_DEV" /mnt
 mkdir -p /mnt/boot
 mount "$EFI_PART" /mnt/boot
 
-# swap 使用 LVM 逻辑卷
+# Swap lives on the LVM logical volume
 swapon "$SWAP_DEV"
 
-success "分区和挂载完成！"
+success "Partition and mount complete!"
 
 # =============================================
-# 写入 Live ISO 的 nix daemon 配置 —— 见下方「克隆配置仓库」之后
+# Inject Nix daemon config into the Live ISO — see right after "Clone config repository"
 # ---------------------------------------------
-# Live ISO 自带的 /etc/nix/nix.conf 通常只启用官方源 cache.nixos.org，
-# 国内镜像并未启用。nixos-install 继承运行中 daemon 的配置，因此必须在
-# 拉取软件包之前把 substituters / trusted-public-keys / experimental-features
-# 写进 Live ISO 的 nix.conf。
+# The Live ISO ships with a bare /etc/nix/nix.conf that only enables
+# cache.nixos.org. nixos-install inherits the running daemon's config, so the
+# substituters / trusted-public-keys / experimental-features must be written
+# BEFORE any packages are pulled.
 #
-# 这段逻辑现在放在 scripts/lib/nix-cache.sh（清单唯一事实来源之一，另一处是
-# lib/cache.nix），由本脚本在 clone 之后 source —— 所以它挪到了下面。
-# 唯一因此受影响的是紧随其后的 `nix-env -iA nixos.git`（Live ISO 通常已自带
-# git，走不到这步；真走到就用 ISO 默认源装一个包，可接受）。
+# That logic now lives in scripts/lib/nix-cache.sh (one of the two places the
+# mirror list is allowed to exist — the other is lib/cache.nix) and is sourced
+# after cloning below. The only step affected by the move is the
+# `nix-env -iA nixos.git` right after this comment (the Live ISO usually ships
+# git already; if it does not, one package comes from the ISO's default cache).
 # =============================================
 
-# 安装 git（安装介质通常已自带）
+# Install git (the installer media usually ships it already)
 if ! command -v git &> /dev/null; then
-    info "安装 git..."
+    info "Installing git..."
     nix-env -iA nixos.git -q
 fi
 
-# 克隆配置仓库
-info "克隆配置仓库..."
+# Clone config repository
+info "Cloning config repository..."
 mkdir -p /mnt/etc/nixos
 cd /mnt/etc/nixos
 if [ -d .git ]; then
-    info "检测到已有仓库，执行 git pull..."
+    info "Existing repository detected, running git pull..."
     git pull --ff-only
 else
-    # --depth 1：只取最新一次提交，安装阶段无需历史，可显著加快国内网络克隆
+    # --depth 1: fetch only the latest commit; install needs no history and this
+    # speeds up cloning noticeably on slow networks
     git clone --depth 1 "$REPO_URL" .
 fi
 
 # =============================================
-# 写入 Live ISO 的 Nix 缓存配置
+# Write the Live ISO's Nix cache config
 # ---------------------------------------------
-# 清单与写文件逻辑集中在 scripts/lib/nix-cache.sh（shell 侧唯一副本），
-# 只能放在 clone 之后 —— 之前 /mnt/etc/nixos 里还没有仓库，那份 lib 不存在。
-# 目标机 /mnt/etc/nixos 的配置由 modules/system/default.nix 的 nix.settings
-# 接管（首次 nixos-rebuild 后自动生效），这里不写 /mnt 下的 nix.conf。
+# The list and the writer live in scripts/lib/nix-cache.sh (the only shell-side
+# copy), so this has to run after cloning — the file does not exist before that.
+# The installed system's /mnt/etc/nixos config is taken over by nix.settings in
+# modules/system/default.nix on the first nixos-rebuild; nothing is written to
+# /mnt here.
 #
-# 守卫：仓库版本比脚本旧（远端缺 scripts/lib/nix-cache.sh）时，裸 `source`
-# 在 set -e 下会直接终止——而那已经是分区之后。这里改为写入下面这份内置
-# 静态清单并告警：慢一点，但装得下去。它是全仓库唯一的降级副本，公钥与
-# substitutersCN 必须与 lib/cache.nix 逐字一致，否则签名校验会失败。
+# Guard: when the cloned repo is older than this script (no
+# scripts/lib/nix-cache.sh), a bare `source` would abort under set -e — and by
+# then the disk is already partitioned. Fall back to the list embedded below and
+# warn: slower, but the install completes. It is the only degraded copy in the
+# repo, so its keys and substitutersCN must stay byte-identical to lib/cache.nix —
+# a single wrong character breaks signature verification.
 # =============================================
 # shellcheck source=scripts/lib/nix-cache.sh
 if [ -f scripts/lib/nix-cache.sh ]; then
     source scripts/lib/nix-cache.sh
     nix_cache_write_live_conf
 else
-    warn "未找到 scripts/lib/nix-cache.sh —— 仓库版本可能过旧，改用脚本内置的静态镜像清单"
-    warn "  正常路径见 lib/cache.nix / scripts/lib/nix-cache.sh；可用 -r 指向含该文件的版本"
+    warn "scripts/lib/nix-cache.sh not found — repo is probably older than this script; using the built-in static mirror list"
+    warn "  The canonical list lives in lib/cache.nix / scripts/lib/nix-cache.sh; use -r to point at a revision that has them"
     mkdir -p /etc/nix 2>/dev/null || true
     rm -f /etc/nix/nix.conf 2>/dev/null || true
     if ! cat > /etc/nix/nix.conf << 'NIXEOF'
-# --- nixfiles 内置兜底缓存配置（未找到 scripts/lib/nix-cache.sh）---
+# --- nixfiles built-in fallback cache config (scripts/lib/nix-cache.sh missing) ---
 substituters = https://mirrors.ustc.edu.cn/nix-channels/store https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store https://cache.nixos.org
 trusted-public-keys = cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY= nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs=
 experimental-features = nix-command flakes
 NIXEOF
     then
-        warn "写入 /etc/nix/nix.conf 失败，安装继续（本次退回 ISO 默认源）"
+        warn "Failed to write /etc/nix/nix.conf; continuing with the ISO's default substituters"
     fi
     if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet nix-daemon 2>/dev/null; then
         systemctl restart nix-daemon 2>/dev/null || true
@@ -855,44 +880,46 @@ NIXEOF
 fi
 
 # =============================================
-# 仓库预置主机检测：命中则跳过 HOST_TYPE/WM/SHELL 交互
-# 克隆完成后才能检查 hosts/$TARGET_HOSTNAME 是否存在
-# 预置主机（如 demo）已在仓库中写好 desktop.windowManager/shell，无需 setup-disk.sh 传参
-# 用户显式传入 -T/-W/-S 时，仍按用户指定的值传递
+# Pre-built host detection — skip HOST_TYPE / WM / SHELL prompts
+# Only after cloning can we check whether hosts/$TARGET_HOSTNAME exists
+# Pre-built hosts (e.g. 'demo') already ship desktop.windowManager/shell in the repo,
+# so setup-disk.sh does not need to pass them — install.sh will also skip config generation
+# If the user explicitly provided -T/-W/-S on the CLI, those values are still forwarded
 # =============================================
 SKIP_PRESET_HOST_PROMPTS="false"
 if [ -f "hosts/${TARGET_HOSTNAME}/configuration.nix" ]; then
     if [ -z "$HOST_TYPE" ] && [ -z "$WINDOW_MANAGER" ] && [ -z "$DESKTOP_SHELL" ]; then
         SKIP_PRESET_HOST_PROMPTS="true"
-        info "检测到仓库预置主机 hosts/${TARGET_HOSTNAME} —— 跳过主机类型 / 窗口管理器 / Shell 提示"
+        info "Repository pre-built host detected at hosts/${TARGET_HOSTNAME} — skipping host type / window manager / shell prompts"
     fi
 fi
 
 if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
-    # 非预置主机：需要交互（或 -y 模式下回落到推荐默认值）
+    # Not a pre-built host: need interactive prompts (or recommended defaults on -y / non-TTY)
     if [ -z "$HOST_TYPE" ]; then
-        HOST_TYPE="$(prompt_choice "选择主机类型" desktop desktop laptop server)"
+        HOST_TYPE="$(prompt_choice "Select host type" desktop desktop laptop server)"
     fi
     if [ "$HOST_TYPE" != "server" ]; then
         if [ -z "$WINDOW_MANAGER" ]; then
-            WINDOW_MANAGER="$(prompt_choice "选择窗口管理器" niri niri hyprland)"
+            WINDOW_MANAGER="$(prompt_choice "Select window manager" niri niri hyprland)"
         fi
         if [ -z "$DESKTOP_SHELL" ]; then
-            DESKTOP_SHELL="$(prompt_choice "选择桌面 Shell" noctalia noctalia dms)"
+            DESKTOP_SHELL="$(prompt_choice "Select desktop shell" noctalia noctalia dms)"
         fi
     fi
 fi
 
 # =============================================
-# 用户登录密码：与磁盘加密密码相互独立
-# 取值优先级：环境变量 INITIAL_PASSWORD > 预置密码（hosts/$HOSTNAME/configuration.nix）> 交互提示
-# Demo 等预置主机的仓库配置已写好 password = "demo"，无需交互输入
+# User login password: independent of the disk encryption password
+# Priority: env var INITIAL_PASSWORD > preset password (hosts/$HOSTNAME/configuration.nix) > interactive prompt
+# Pre-built hosts like 'demo' ship with password = "demo" in the repo, no interactive input needed
 # =============================================
 
-# 检测目标主机 configuration.nix 是否带预置密码（非 null、非空）
-# 契约：找到 → 输出密码并返回 0；未找到（文件不存在 / 无 password 行 / password=null）
-#       → 不输出并返回 1。调用方只能依赖返回码：新建主机的配置文件此时尚不存在，
-#       一旦误判为「有预置密码」，密码交互会被跳过，最终写出 password = null。
+# Detect whether the target host configuration.nix has a preset password (non-null, non-empty)
+# Contract: found → echo the value and return 0; not found (no file / no password line /
+# password=null) → echo nothing and return 1. Callers must rely on the status only: a new
+# host has no config file yet, and mistaking that for "preset password found" skips the
+# password prompt and ends up writing password = null.
 detect_preset_password() {
     local cfg="hosts/${TARGET_HOSTNAME}/configuration.nix"
     [ -f "$cfg" ] || return 1
@@ -907,39 +934,41 @@ detect_preset_password() {
 
 PRESET_PASSWORD=""
 if [ -n "${INITIAL_PASSWORD:-}" ]; then
-    info "使用环境变量 INITIAL_PASSWORD"
+    info "Using INITIAL_PASSWORD from environment"
 elif PRESET_PASSWORD=$(detect_preset_password); then
-    info "检测到 hosts/${TARGET_HOSTNAME}/configuration.nix 有预置密码，跳过交互输入"
+    info "Preset password found in hosts/${TARGET_HOSTNAME}/configuration.nix, skipping interactive prompt"
     INITIAL_PASSWORD="$PRESET_PASSWORD"
 elif [ -t 0 ]; then
     echo
-    info "设置用户登录密码（用于 SDDM/tty 登录，必填）"
+    info "Set the user login password (required, for SDDM/tty login)"
     while true; do
-        read -rsp "初始登录密码：" INITIAL_PASSWORD
+        read -rsp "Initial login password: " INITIAL_PASSWORD
         echo
         if [ -n "$INITIAL_PASSWORD" ]; then
-            read -rsp "再次确认密码：" INITIAL_PASSWORD_CONFIRM
+            read -rsp "Confirm password: " INITIAL_PASSWORD_CONFIRM
             echo
             if [ "$INITIAL_PASSWORD" = "$INITIAL_PASSWORD_CONFIRM" ]; then
                 break
             fi
-            warn "两次输入的密码不一致，请重试"
+            warn "Passwords do not match, please retry"
             INITIAL_PASSWORD=""
         else
-            warn "密码不能为空"
+            warn "Password cannot be empty"
         fi
     done
 else
-    error "非交互模式下必须设置 INITIAL_PASSWORD 环境变量（全新装机不允许空密码）"
+    error "INITIAL_PASSWORD env var must be set in non-interactive mode (fresh install does not allow empty password)"
 fi
 
-# 运行安装脚本（使用数组传参，避免 eval 注入）
-info "运行安装脚本..."
+# Run install script (array arguments, no eval injection risk)
+info "Running install script..."
 if [ -n "${WOWTYPE_SRC:-}" ]; then
-    info "WOWTYPE_SRC 已启用：用本地源码覆盖 wowtype 输入（$WOWTYPE_SRC）"
+    info "WOWTYPE_SRC is set: overriding the wowtype input with local sources ($WOWTYPE_SRC)"
 else
-    info "wowtype 输入将从 github 拉取；弱网/内网可用 WOWTYPE_SRC=/path 覆盖"
+    info "The wowtype input will be fetched from github; on weak networks / intranets use WOWTYPE_SRC=/path"
 fi
+# The English entry point must call the English installer: pointing it at
+# install.sh here used to yield Chinese prompts
 chmod +x scripts/install.sh
 
 INSTALL_ARGS=(-y -H "$TARGET_HOSTNAME" -U "$TARGET_USERNAME")
@@ -952,33 +981,34 @@ fi
 if [ -n "$DESKTOP_SHELL" ]; then
     INSTALL_ARGS+=(-S "$DESKTOP_SHELL")
 fi
-# 缓存源档位 —— 只在显式指定时透传，空则让 install.sh 用默认值 cn
+# Cache tier — forwarded only when explicitly given; empty lets install.sh default to cn
 if [ -n "$CACHE_REGION" ]; then
     INSTALL_ARGS+=(-R "$CACHE_REGION")
 fi
-# 用户登录密码 —— 交互提示 / 环境变量统一通过 -Q 传给 install.sh
+# User login password — passed via -Q from interactive prompt or env var
 if [ -n "$INITIAL_PASSWORD" ]; then
     INSTALL_ARGS+=(-Q "$INITIAL_PASSWORD")
 fi
 
 ./scripts/install.sh "${INSTALL_ARGS[@]}"
 
-success "安装配置完成！"
+success "Installation configuration complete!"
 info "=========================================="
-info "配置仓库位置: /mnt/etc/nixos（已由脚本自动克隆并生成主机配置）"
+info "Repository location: /mnt/etc/nixos (auto-cloned and host-config generated by the script)"
 info "=========================================="
-info "下一步操作（在 /mnt/etc/nixos 下执行）:"
-info "  1. 检查 hosts/$TARGET_HOSTNAME/hardware-configuration.nix"
-info "     - 确认磁盘 UUID 和挂载点正确"
-info "     - 如果使用加密，确保 luks 配置正确"
-# 若本次用 WOWTYPE_SRC 覆盖了 flake 输入，后续 nixos-install 必须带同样的覆盖，
-# 否则它会重新去 github 拉 tarball（弱网/内网场景会再次卡住）。
+info "Next steps (run from /mnt/etc/nixos):"
+info "  1. Review hosts/$TARGET_HOSTNAME/hardware-configuration.nix"
+info "     - Confirm disk UUIDs and mount points are correct"
+info "     - If using encryption, ensure luks config is correct"
+# If WOWTYPE_SRC overrode the flake input here, nixos-install must repeat the
+# same override, otherwise it re-downloads the tarball from github and stalls
+# again on weak networks / intranets.
 INSTALL_NEXT_ARGS=""
 if [ -n "${WOWTYPE_SRC:-}" ]; then
     INSTALL_NEXT_ARGS=" --override-input wowtype path:$WOWTYPE_SRC"
 fi
-info "  2. 安装系统:"
+info "  2. Install the system:"
 info "       cd /mnt/etc/nixos"
 info "       sudo nixos-install --flake .#$TARGET_HOSTNAME$INSTALL_NEXT_ARGS"
-info "  3. 重启系统: reboot"
+info "  3. Reboot system: reboot"
 info "=========================================="

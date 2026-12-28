@@ -15,7 +15,7 @@ let
   sddmCfg = config.desktop.sddm;
 
   # 「第一个普通用户」推导家目录（builtins.attrNames 已排序，结果确定）。
-  # 不写死用户名：install.sh 生成的主机用户名各不相同。
+  # 不写死用户名：install_cn.sh 生成的主机用户名各不相同。
   normalUsers = lib.filter
     (u: (config.users.users.${u}.isNormalUser or false))
     (lib.attrNames config.users.users);

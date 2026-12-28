@@ -15,11 +15,11 @@ cp -r ~/.local/share ~/.local/share.backup
 
 ### 步骤 2：装好系统并生成主机配置
 
-已有 NixOS 用 `install.sh`，全新机器用 `setup-disk.sh`；两个脚本入库权限是 644，必须用 `bash` 调用，且只写配置、**不部署**。完整前置条件、参数表、生成结果核对与故障分诊见 [快速上手](getting-started_cn.md)。
+已有 NixOS 用 `install_cn.sh`，全新机器用 `setup-disk_cn.sh`；两个脚本入库权限是 644，必须用 `bash` 调用，且只写配置、**不部署**。完整前置条件、参数表、生成结果核对与故障分诊见 [快速上手](getting-started_cn.md)。
 
 ### 步骤 3：核对硬件配置里的设备路径
 
-`install.sh` 调 `nixos-generate-config`（装了 `/mnt` 时带 `--root /mnt`）生成 `hardware-configuration.nix`；没生成成功就手动补（命令见[路径 B 第 3 步](getting-started_cn.md#3-检查生成结果)），并记得 `git add`——flake 只读已跟踪文件。里面的 `device` 是**文件系统 UUID**，不是 LVM 路径：
+`install_cn.sh` 调 `nixos-generate-config`（装了 `/mnt` 时带 `--root /mnt`）生成 `hardware-configuration.nix`；没生成成功就手动补（命令见[路径 B 第 3 步](getting-started_cn.md#3-检查生成结果)），并记得 `git add`——flake 只读已跟踪文件。里面的 `device` 是**文件系统 UUID**，不是 LVM 路径：
 
 ```bash
 grep -n 'device' hosts/<hostname>/hardware-configuration.nix

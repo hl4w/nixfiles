@@ -1,14 +1,14 @@
 # SATA 磁盘布局（通用）
 #
-# 设备用 setup-disk.sh 建文件系统时打的 label 定位，不用 /dev/sdaN:
+# 设备用 setup-disk_cn.sh 建文件系统时打的 label 定位，不用 /dev/sdaN:
 #   /dev/disk/by-label/nixos — root (ext4)
 #   /dev/disk/by-label/BOOT  — /boot (vfat, EFI)
 #
 # 为什么不用 /dev/sdaN:
-#   setup-disk.sh 的分区顺序是「分区1=ESP(vfat) / 分区2=root(ext4)」，
+#   setup-disk_cn.sh 的分区顺序是「分区1=ESP(vfat) / 分区2=root(ext4)」，
 #   按分区号猜测会把根分区指向 ESP。by-label 与分区编号无关。
 #
-# 不再声明 swapDevices: setup-disk.sh 不建 swap 分区。
+# 不再声明 swapDevices: setup-disk_cn.sh 不建 swap 分区。
 #
 # 适用 hypervisor:
 #   VMware 默认虚拟 SCSI 控制器 (vmw_pvscsi) → /dev/sdX

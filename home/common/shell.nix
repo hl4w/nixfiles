@@ -6,7 +6,7 @@ let
   wpEnabled = osConfig.desktop.wallpaperColor.enable;
 
   # wp-* alias 共用的脚本（从仓库 scripts/ 读取，不走 pkgs.wallpaper-color）
-  wpScript = pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh);
+  wpScript = pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color_cn.sh);
 
   # starship 配色：pywal 开启时读 colors.sh 的 $colorN 环境变量（运行时由 pywal export）；
   # 关闭时回退静态 Catppuccin Mocha 色系（starship 直接写 #hex 生效）

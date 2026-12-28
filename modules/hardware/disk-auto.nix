@@ -79,7 +79,7 @@ in {
 
   # ===== 构建期保险 =====
   # 根分区被解析成 vfat，说明 fileSystems 落到了本模块选出的 disk-*.nix
-  # 猜测值上，而不是真实的硬件配置。setup-disk.sh 的布局是
+  # 猜测值上，而不是真实的硬件配置。setup-disk_cn.sh 的布局是
   # 「分区1=ESP(vfat) / 分区2=root(ext4)」—— 把 ESP 当根时，内核会用
   # -t ext4 去挂一个 vfat 分区，initrd 阶段必然失败并进入 emergency mode；
   # 又因为 quiet/splash 压制了日志，表现成「开机黑屏、进不去系统」。
@@ -89,7 +89,7 @@ in {
     message = ''
       根分区被解析成 vfat（device = ${config.fileSystems."/".device}）。
       这说明 fileSystems 用的是 disk-*.nix 的猜测值，而不是真实硬件配置。
-      setup-disk.sh 建的是「分区1=ESP(vfat) / 分区2=root(ext4)」，
+      setup-disk_cn.sh 建的是「分区1=ESP(vfat) / 分区2=root(ext4)」，
       拿 vfat 分区当根一定会在 initrd 阶段挂载失败并进入 emergency mode。
 
       修法:

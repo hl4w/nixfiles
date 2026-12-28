@@ -87,18 +87,18 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   └── README.md         # Secrets management documentation (.gitignore excludes *.age / *.key)
 ├── scripts/              # Utility scripts
 │   ├── install.sh        # Interactive installation script
-│   ├── install_en.sh     # Installation script (English)
+│   ├── install.sh     # Installation script (English)
 │   ├── update.sh         # Update flake and rebuild
-│   ├── update_en.sh      # Update script (English)
+│   ├── update.sh      # Update script (English)
 │   ├── clean.sh          # Clean nix store and old generations
-│   ├── clean_en.sh       # Cleanup script (English)
+│   ├── clean.sh       # Cleanup script (English)
 │   ├── setup-disk.sh     # Partitioning, formatting, mounting and config deployment (enable encryption with -e)
-│   ├── setup-disk_en.sh  # Same (English)
+│   ├── setup-disk.sh  # Same (English)
 │   ├── check-combos.sh   # Manual eval-only combination matrix (regression net for combos without a host; not a flake output)
 │   ├── wallpaper-color.sh # Wallpaper auto-color script
-│   ├── wallpaper-color_en.sh # Wallpaper color script (English)
+│   ├── wallpaper-color.sh # Wallpaper color script (English)
 │   ├── wallpaper-watcher.sh # Wallpaper change watcher
-│   └── wallpaper-watcher_en.sh # Wallpaper watcher (English)
+│   └── wallpaper-watcher.sh # Wallpaper watcher (English)
 ├── lib/                  # Shared flake-side files (not part of NixOS/HM module evaluation)
 │   └── checks/           # Host-derived checks (entry point dispatches on desktop.windowManager)
 │       ├── default.nix   # Walks the auto-discovered hosts, dispatches on cfg.desktop.windowManager; lib.warn when a hyprland host has no hyprland.lua
@@ -236,7 +236,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 - **Signature key three-layer delivery path**:
   - **Layer 1: flake.nix outputs let-block** — injected as the specialArgs `nixSubstituters` / `nixTrustedPublicKeys`
   - **Layer 2: modules/system/default.nix** — `nix.settings` consumes those specialArgs and writes them into the deployed system's `/etc/nix/nix.conf` (declarative)
-  - **Live ISO**: when `/etc/nix/nix.conf` is missing, the daemon reads `substituters` and `experimental-features` straight from the flake's `nixConfig` (neither is restricted, so delivery works). `trusted-public-keys` IS restricted — a flake cannot deliver it, so write `/etc/nix/nix.conf` by hand or let modules/system/default.nix set it declaratively after deploy. The actual install path is `scripts/setup-disk{,_en}.sh` sourcing `scripts/lib/nix-cache.sh` after cloning, which writes the Live environment's `/etc/nix/nix.conf` (the only shell-side copy; keep it in sync with `lib/cache.nix`)
+  - **Live ISO**: when `/etc/nix/nix.conf` is missing, the daemon reads `substituters` and `experimental-features` straight from the flake's `nixConfig` (neither is restricted, so delivery works). `trusted-public-keys` IS restricted — a flake cannot deliver it, so write `/etc/nix/nix.conf` by hand or let modules/system/default.nix set it declaratively after deploy. The actual install path is `scripts/setup-disk{,_cn}.sh` sourcing `scripts/lib/nix-cache.sh` after cloning, which writes the Live environment's `/etc/nix/nix.conf` (the only shell-side copy; keep it in sync with `lib/cache.nix`)
   - `nixConfig` deliberately omits `trusted-public-keys` — it is a restricted setting, so flake-level delivery is silently dropped by Nix 8.x+ with an `ignoring untrusted flake configuration setting` warning
 - **Experimental Features**: Enables `nix-command` and `flakes` (`nixConfig.experimental-features` is not restricted, so flake delivery works)
 - **Store Optimization**: `auto-optimise-store` is restricted as well and therefore cannot be shipped through the flake's nixConfig (it would print an "ignoring the client-specified setting" warning); `modules/system/default.nix` sets it instead

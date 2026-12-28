@@ -34,22 +34,22 @@ desktop.shell = "noctalia";  # 必填；也可 "dms"
 
 ```bash
 # 全新机器（从 NixOS ISO 启动）：分区 + 挂载 + 克隆 + 生成配置，权限 644 所以用 bash
-sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
+sudo bash ./scripts/setup-disk_cn.sh <disk> <hostname> <username>
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>
 
 # 已有 NixOS：克隆后只生成主机配置（交互 11 项，新建主机的初始登录密码必填）
 git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
-sudo bash ./scripts/install.sh
+sudo bash ./scripts/install_cn.sh
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-要点：`-T/-W/-S` 省略时交互询问（回车即 `desktop`/`niri`/`noctalia`）；`-y` 只关闭提问，新建主机仍需 `-Q`（示例：`sudo bash ./scripts/install.sh -y -U john -H my-desktop -Q 'pw' -T desktop -W niri -S noctalia -P kde`）。`setup-disk.sh` 内部以 `-y` 调 `install.sh` 并做一次 `nix eval …toplevel.drvPath` 验证（120s 超时，只告警）；`nix flake check --no-build` 仅在交互确认后跑。`flake.lock` 已入库，无需刷新。
+要点：`-T/-W/-S` 省略时交互询问（回车即 `desktop`/`niri`/`noctalia`）；`-y` 只关闭提问，新建主机仍需 `-Q`（示例：`sudo bash ./scripts/install_cn.sh -y -U john -H my-desktop -Q 'pw' -T desktop -W niri -S noctalia -P kde`）。`setup-disk_cn.sh` 内部以 `-y` 调 `install_cn.sh` 并做一次 `nix eval …toplevel.drvPath` 验证（120s 超时，只告警）；`nix flake check --no-build` 仅在交互确认后跑。`flake.lock` 已入库，无需刷新。
 
 不用脚本手动新建主机：按 [主机模板](../templates/host-template/configuration.nix) 建文件，别漏 `password` 字段，并 `git add hosts/<host> home/hosts/<host>.nix`（flake 只读已跟踪文件）。
 
 ### 如何添加新主机？
 
-请参阅 `docs/architecture_cn.md` 获取详细说明，或直接运行 `sudo bash ./scripts/install.sh`。
+请参阅 `docs/architecture_cn.md` 获取详细说明，或直接运行 `sudo bash ./scripts/install_cn.sh`。
 
 ### 如何重建 flake.lock？
 
@@ -119,7 +119,7 @@ nix flake check --no-build
 
 系统级启用分别在 `modules/desktops/{hyprland,niri}.nix`，细节配置在 `home/common/{hyprland,niri}.nix`（Hyprland 走 Lua：`settings.config` / `settings.bind` / `settings.window_rule`，配色在 `theme-hyprland.nix`）。切换用 `desktop.windowManager = "niri"` 或 `"hyprland"`；选项派生与模块边界见 [架构：桌面配置模块](architecture_cn.md#桌面配置模块)，按键见 [快捷键参考](shortcuts_cn.md)。
 
-鼠标跟随聚焦默认关闭（`niri.focusFollowsMouse = false` / `hyprland.followMouse = 0`），`install.sh` 生成的主机不会打开它；锁屏键（`Mod + Escape` / `Super + Escape`）与 rofi 电源菜单的锁屏项都取 `desktop.lockCommand`。这两项的改法见[定制指南第 6 节](customize_cn.md)。
+鼠标跟随聚焦默认关闭（`niri.focusFollowsMouse = false` / `hyprland.followMouse = 0`），`install_cn.sh` 生成的主机不会打开它；锁屏键（`Mod + Escape` / `Super + Escape`）与 rofi 电源菜单的锁屏项都取 `desktop.lockCommand`。这两项的改法见[定制指南第 6 节](customize_cn.md)。
 
 ### 如何配置 DMS Shell / Noctalia Shell？
 
@@ -270,7 +270,7 @@ desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
 
 ### 如何配置中国镜像？
 
-镜像源清单只在一处维护：Nix 侧是 `lib/cache.nix`，安装期 shell 侧是对应的 `scripts/lib/nix-cache.sh`（两者必须同步）。生效条件见 [架构：中国镜像配置](architecture_cn.md#中国镜像配置)——部署后真正生效的是 `/etc/nix/nix.conf`（由 `modules/system/default.nix` 的 `nix.settings` 写入），安装期由 `scripts/setup-disk{,_en}.sh` 在 clone 仓库之后 source `scripts/lib/nix-cache.sh` 写入 Live 环境的同名文件；`flake.nix` 的 `nixConfig` 里**不再**声明缓存源（它不能引用 `import` 出来的 thunk，会报 `is a thunk`，写字面量又会多出一份需要手工同步的副本）。检查当前值：`nix show-config | grep substituters`。
+镜像源清单只在一处维护：Nix 侧是 `lib/cache.nix`，安装期 shell 侧是对应的 `scripts/lib/nix-cache.sh`（两者必须同步）。生效条件见 [架构：中国镜像配置](architecture_cn.md#中国镜像配置)——部署后真正生效的是 `/etc/nix/nix.conf`（由 `modules/system/default.nix` 的 `nix.settings` 写入），安装期由 `scripts/setup-disk{,_cn}.sh` 在 clone 仓库之后 source `scripts/lib/nix-cache.sh` 写入 Live 环境的同名文件；`flake.nix` 的 `nixConfig` 里**不再**声明缓存源（它不能引用 `import` 出来的 thunk，会报 `is a thunk`，写字面量又会多出一份需要手工同步的副本）。检查当前值：`nix show-config | grep substituters`。
 
 ### 如何让 Live ISO 首次 rebuild 速度更快？
 
@@ -288,7 +288,7 @@ trusted-public-keys = [
 ];
 ```
 
-安装期的下载源由 `scripts/lib/nix-cache.sh` 写入 Live 环境的 `/etc/nix/nix.conf`（在 clone 仓库之后、`install.sh` 之前）；系统部署完成后，`modules/system/default.nix` 的 `nix.settings` 声明式接管最终配置。镜像不可达时的等待上限由 `nix.settings.connect-timeout = 10` 决定——Lix 的默认值是 `0`（无限等待），不设它时一个被墙的镜像会让 nix 长时间卡住而不是快速跳过。
+安装期的下载源由 `scripts/lib/nix-cache.sh` 写入 Live 环境的 `/etc/nix/nix.conf`（在 clone 仓库之后、`install_cn.sh` 之前）；系统部署完成后，`modules/system/default.nix` 的 `nix.settings` 声明式接管最终配置。镜像不可达时的等待上限由 `nix.settings.connect-timeout = 10` 决定——Lix 的默认值是 `0`（无限等待），不设它时一个被墙的镜像会让 nix 长时间卡住而不是快速跳过。
 
 如果 rebuild 非常慢（例如下载 WowType 等 GitHub 包），可以手动在 Live ISO 上写入 `/etc/nix/nix.conf`，加入自定义镜像：
 
@@ -320,7 +320,7 @@ sudo NIX_CONFIG='experimental-features = nix-command flakes' nixos-install --fla
 nix.settings.experimental-features = [ "nix-command" "flakes" ];
 ```
 
-本仓库的 `scripts/install.sh` 与 `scripts/update.sh` 已在内部自动带上该参数；模块 `modules/system/default.nix` 也已为安装后的系统启用 flakes。
+本仓库的 `scripts/install_cn.sh` 与 `scripts/update_cn.sh` 已在内部自动带上该参数；模块 `modules/system/default.nix` 也已为安装后的系统启用 flakes。
 
 ### 提示 Path '...' in the repository is not tracked by Git
 
@@ -331,7 +331,7 @@ git add hosts/<hostname> home/hosts/<hostname>.nix
 git status          # 确认文件处于 staged / to be committed
 ```
 
-若单独生成硬件配置，也要一并加入：`git add hosts/<hostname>/hardware-configuration.nix`。仓库中的 `scripts/install.sh` 已在生成配置后自动执行 `git add`，手动部署时需要自己执行。
+若单独生成硬件配置，也要一并加入：`git add hosts/<hostname>/hardware-configuration.nix`。仓库中的 `scripts/install_cn.sh` 已在生成配置后自动执行 `git add`，手动部署时需要自己执行。
 
 ### Flake 构建失败
 
@@ -495,7 +495,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 nix flake update
 
 # 一键完成 flake update + 系统重建
-./scripts/update.sh
+./scripts/update_cn.sh
 ```
 
 ### 修改模块后如何应用更改？
@@ -512,7 +512,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 **同时更新系统和用户配置**：
 ```bash
-./scripts/update.sh
+./scripts/update_cn.sh
 ```
 
 ### 如何在部署前验证配置？
@@ -554,5 +554,5 @@ nix-collect-garbage -d
 sudo nix-collect-garbage -d
 
 # 使用清理脚本（-a 全部、-s 仅 Nix store、-g 仅旧系统代）
-./scripts/clean.sh -a
+./scripts/clean_cn.sh -a
 ```

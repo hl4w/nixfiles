@@ -6,12 +6,12 @@
 #   继承运行中 daemon 的配置），不是目标系统的 nix.settings。这份清单在
 #   Nix 侧另有一份 lib/cache.nix，两者无法互相引用 —— shell 读不了 Nix
 #   表达式，Nix 也不该去解析 shell。约定：正式清单只存在于这两处，改动时
-#   必须同步。例外是 setup-disk{,_en}.sh 里那份**降级兜底**清单：仅当本文件
+#   必须同步。例外是 setup-disk{,_cn}.sh 里那份**降级兜底**清单：仅当本文件
 #   缺失（仓库版本比安装脚本旧，clone 之后才发现）时使用，属版本错配路径，
 #   不是常规路径；它的公钥与 substitutersCN 必须与 lib/cache.nix 逐字一致，
 #   否则签名校验会失败。
 #
-#   此前 setup-disk{,_en}.sh 各自内联一份 heredoc，形成 4 份副本，而文档
+#   此前 setup-disk{,_cn}.sh 各自内联一份 heredoc，形成 4 份副本，而文档
 #   一直写着"由 scripts/lib/nix-cache.sh 写入"——这就是那处漂移的根源。
 #   现在两个脚本在 clone 仓库之后 source 本文件，内联副本已删除。
 #

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Author: Silas Zhang (2026)
 # shellcheck shell=bash
-# NixOS 兼容性：安装环境中可能没有 /usr/bin/env，不能只依赖 shebang 定位 bash
+# NixOS compatibility: /usr/bin/env may not exist in installer environment
 if [ -z "$BASH_VERSION" ]; then
     if [ -x /run/current-system/sw/bin/bash ]; then
         exec /run/current-system/sw/bin/bash "$0" "$@"
@@ -18,35 +18,41 @@ fi
 set -e
 
 # =============================================
-# install.sh 设计契约（修改本脚本前请先读）
+# install.sh Design Contract (read before modifying this script)
 # =============================================
 #
-# 1. 本脚本是仓库"新主机生成"的**唯一实现**。
-#    - 通过内联拼接生成 hosts/<hostname>/configuration.nix 与
-#      home/hosts/<hostname>.nix
-#    - GPU 自动检测与类型差异（desktop/laptop/server 的 import /
-#      powerManagement / desktop 块）全部硬编码在本脚本中。仓库里的
-#      templates/host-template/configuration.nix 只是**纯参考文档**
-#      （供手动新建主机的用户阅读），本脚本既不读取也不依赖它。
-#    - 一旦改动类型差异逻辑，必须**同时手动同步** templates/host-template/
-#      configuration.nix 的注释块，否则模板会过时并误导手动新建主机的用户。
+# 1. This script is the **sole implementation** of "new host generation".
+#    - Generates hosts/<hostname>/configuration.nix + home/hosts/<hostname>.nix
+#      through inline heredoc concatenation.
+#    - GPU auto-detection and host type diffs (desktop/laptop/server imports /
+#      powerManagement / desktop block) are all hardcoded here. The repo's
+#      templates/host-template/configuration.nix is **pure reference
+#      documentation** (for people creating a host by hand); this script
+#      neither reads nor depends on it.
+#    - When you change type-diff logic, you must **manually sync** the comment
+#      blocks in templates/host-template/configuration.nix — a stale template
+#      misleads anyone creating a host by hand.
 #
-# 2. 本脚本**绝不修改已跟踪文件**。
-#    - 只写 hosts/$HOSTNAME/configuration.nix（新建目录）
-#    - 只写 home/hosts/$HOSTNAME.nix（新建文件）
-#    - 不对已跟踪文件（flake.nix / hosts/common / home/common / modules 等）
-#      执行 sed / flock / git checkout
-#    - flake.nix 通过 builtins.readDir ./hosts 自动发现新主机，无需任何改动
+# 2. This script **never modifies tracked files**.
+#    - Only writes hosts/$HOSTNAME/configuration.nix (new directory)
+#    - Only writes home/hosts/$HOSTNAME.nix (new file)
+#    - Never runs sed / flock / git checkout on tracked files (flake.nix /
+#      hosts/common / home/common / modules, etc.)
+#    - flake.nix auto-discovers new hosts via builtins.readDir ./hosts, so no
+#      edit is needed
 #
-# 3. git_track 只 add 新生成的两个路径（外加可选的
-#    hardware-configuration.nix），不调用 `git add .`，也不 add flake.nix。
+# 3. git_track only adds the two freshly generated paths (plus the optional
+#    hardware-configuration.nix). It never runs `git add .` and never adds
+#    flake.nix.
 # =============================================
 
-# 显式启用 flakes / nix-command
-# 安装介质（ISO）或尚未启用 flakes 的系统，nix.conf 里通常不含这两个实验性
-# 特性，直接执行 nix flake / nixos-install --flake 会报:
+# Explicitly enable flakes / nix-command
+# The installer ISO (or a system that has not enabled flakes yet) usually lacks
+# these experimental features in nix.conf, so `nix flake` and
+# `nixos-install --flake` fail with this error:
 #   experimental Nix feature 'nix-command' is disabled
-# 脚本内所有 nix 调用统一经由该数组，不依赖目标环境的 nix.conf
+# Every nix invocation in this script goes through this array, so the target's
+# nix.conf does not matter
 NIX=(nix --extra-experimental-features "nix-command flakes")
 
 RED='\033[0;31m'
@@ -67,26 +73,28 @@ error() {
     exit 1
 }
 
-# ── 弱网加固 + 可选输入覆盖 ─────────────────────────────────────────
-# 1) 放宽下载超时：flake 输入（如 wowtype 的 github tarball）在弱网下
-#    用默认 15s 连接超时几乎必然失败，表现为 eval 阶段重试 5 次后报错。
+# ── Weak-network hardening + optional input override ────────────────
+# 1) Relax download timeouts: a flake input (e.g. wowtype's github tarball)
+#    almost always fails on a weak network with the default 15s connect
+#    timeout, showing up as 5 retries followed by an eval error.
 NIX+=(--option connect-timeout 60 --option download-attempts 5)
 
-# 2) WOWTYPE_SRC=/path：用本地源码替代 flake input `wowtype`。
-#    flake 输入以 narHash 为缓存键 —— 用 curl 把 tar.gz 拉到本地，nix 并不认；
-#    只有 --override-input path: 能让"预下载"真正生效（内网/离线装机常用）。
-#    该目录必须是 wowtype 仓库根（含 flake.nix）。
+# 2) WOWTYPE_SRC=/path: replace the `wowtype` flake input with local sources.
+#    Flake inputs are keyed by narHash -- curling the tar.gz to disk does NOT
+#    make nix use it; only --override-input path: does (common for offline or
+#    intranet installs). The directory must be the wowtype repo root (it holds
+#    flake.nix).
 if [ -n "${WOWTYPE_SRC:-}" ]; then
     if [ ! -f "$WOWTYPE_SRC/flake.nix" ]; then
-        error "WOWTYPE_SRC=$WOWTYPE_SRC 不是 wowtype 源码根目录（缺少 flake.nix）"
+        error "WOWTYPE_SRC=$WOWTYPE_SRC is not a wowtype source root (no flake.nix)"
     fi
-    info "使用本地 wowtype 源码覆盖 flake 输入: $WOWTYPE_SRC"
+    info "Using local wowtype sources to override the flake input: $WOWTYPE_SRC"
     NIX+=(--override-input wowtype "path:$WOWTYPE_SRC")
 fi
 
-# 把生成/修改的文件加入 Git 索引
-# 本仓库是 Git 仓库，Nix 对 git 类型的 flake 只读取「已跟踪」的文件，
-# 未经 git add 的新文件会直接报: Path '...' in the repository is not tracked by Git
+# Stage generated/modified files into the Git index
+# This repository is a Git repo, and Nix only sees tracked files for git-type flakes.
+# Untracked files fail with: Path '...' in the repository is not tracked by Git
 git_track() {
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
     local path
@@ -107,31 +115,31 @@ confirm() {
 }
 
 usage() {
-    echo "用法: $0 [选项]"
+    echo "Usage: $0 [options]"
     echo
-    echo "选项:"
-    echo "  -h, --help          显示此帮助信息"
-    echo "  -y, --yes           非交互式模式，自动确认所有提示"
-    echo "  -f, --force         强制覆盖已存在的主机配置（默认保留现有）"
-    echo "  -U, --username      指定用户名"
-    echo "  -H, --hostname      指定主机名"
-    echo "  -Q, --password      指定初始登录密码（仅 nixos-install 写入 shadow，之后 passwd 可改）"
-    echo "  -G, --git-user      指定 Git 用户名"
-    echo "  -E, --git-email     指定 Git 邮箱"
-    echo "  -T, --host-type     指定主机类型: desktop/laptop/server"
-    echo "  -W, --wm            指定窗口管理器: hyprland/niri (仅桌面/笔记本)"
-    echo "  -S, --shell         指定桌面 Shell: dms/noctalia (仅桌面/笔记本)"
-    echo "  -P, --polkit-agent  指定 polkit 代理: kde/hyprland (仅桌面/笔记本，默认 kde)"
-    echo "  -N, --name          指定 flake 配置名称（默认使用主机名）"
-    echo "  -R, --cache-region  指定二进制缓存源档位: cn/global（默认 cn）"
-    echo "                        global = 海外/公司外网只留官方源 cache.nixos.org"
+    echo "Options:"
+    echo "  -h, --help          Show this help message"
+    echo "  -y, --yes           Non-interactive mode, auto-confirm all prompts"
+    echo "  -f, --force         Force overwrite of existing host config (default: keep as-is)"
+    echo "  -U, --username      Specify username"
+    echo "  -H, --hostname      Specify hostname"
+    echo "  -Q, --password      Specify initial login password (written to shadow by nixos-install; passwd changes it later)"
+    echo "  -G, --git-user      Specify Git username"
+    echo "  -E, --git-email     Specify Git email"
+    echo "  -T, --host-type     Specify host type: desktop/laptop/server"
+    echo "  -W, --wm            Specify window manager: hyprland/niri (desktop/laptop only)"
+    echo "  -S, --shell         Specify desktop shell: dms/noctalia (desktop/laptop only)"
+    echo "  -P, --polkit-agent  Specify polkit agent: kde/hyprland (desktop/laptop only, default kde)"
+    echo "  -N, --name          Specify flake configuration name (default: hostname)"
+    echo "  -R, --cache-region  Binary cache tier: cn/global (default cn)"
+    echo "                        global = keep only the official cache.nixos.org (abroad / corporate network)"
     echo
-    echo "示例:"
-    echo "  $0 -y -U john -H my-desktop -Q secret -T desktop -W niri -S noctalia"
+    echo "Examples:"
+    echo "  $0 -y -U john -H my-desktop -N my-desktop-config -T desktop -W niri -S noctalia -P kde"
     exit 0
 }
 
-# 默认值
+# Defaults
 USERNAME=""
 HOSTNAME=""
 INITIAL_PASSWORD=""
@@ -144,14 +152,14 @@ WINDOW_MANAGER=""
 DESKTOP_SHELL=""
 POLKIT_AGENT=""
 NON_INTERACTIVE="false"
-# 二进制缓存源档位: cn（默认，中科大 + 清华 + 官方）/ global（只留官方）
-# 只影响新生成的主机配置，见 host-config.sh 的注入逻辑与
-# modules/system/default.nix 的 nixfiles.cache.region option
+# Binary cache tier: cn (default, USTC + Tsinghua + official) / global (official only).
+# Only affects newly generated host configs; see the injection in host-config.sh and
+# the nixfiles.cache.region option in modules/system/default.nix.
 CACHE_REGION="cn"
-# 笔记本电源管理开关，默认关闭，由主机类型分支置为 true（避免未初始化变量）
+# Laptop power management flag, defaults to false so it is never uninitialized
 POWER_MANAGEMENT="false"
 
-# 解析命令行参数
+# Parse command line arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)
@@ -166,65 +174,65 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -U|--username)
-            [ -n "${2:-}" ] || error "选项 $1 缺少用户名参数"
+            [ -n "${2:-}" ] || error "Option $1 requires a username argument"
             USERNAME="$2"
             shift 2
             ;;
         -H|--hostname)
-            [ -n "${2:-}" ] || error "选项 $1 缺少主机名参数"
+            [ -n "${2:-}" ] || error "Option $1 requires a hostname argument"
             HOSTNAME="$2"
             shift 2
             ;;
         -Q|--password)
-            [ -n "${2:-}" ] || error "选项 $1 缺少密码参数"
+            [ -n "${2:-}" ] || error "Option $1 requires a password argument"
             INITIAL_PASSWORD="$2"
             shift 2
             ;;
         -G|--git-user)
-            [ -n "${2:-}" ] || error "选项 $1 缺少 Git 用户名参数"
+            [ -n "${2:-}" ] || error "Option $1 requires a Git username argument"
             GIT_USERNAME="$2"
             shift 2
             ;;
         -E|--git-email)
-            [ -n "${2:-}" ] || error "选项 $1 缺少 Git 邮箱参数"
+            [ -n "${2:-}" ] || error "Option $1 requires a Git email argument"
             GIT_EMAIL="$2"
             shift 2
             ;;
         -T|--host-type)
-            [ -n "${2:-}" ] || error "选项 $1 缺少主机类型参数"
+            [ -n "${2:-}" ] || error "Option $1 requires a host type argument"
             HOST_TYPE_NAME="$2"
             shift 2
             ;;
         -W|--wm)
-            [ -n "${2:-}" ] || error "选项 $1 缺少窗口管理器参数"
+            [ -n "${2:-}" ] || error "Option $1 requires a window manager argument"
             WINDOW_MANAGER="$2"
             shift 2
             ;;
         -S|--shell)
-            [ -n "${2:-}" ] || error "选项 $1 缺少桌面 Shell 参数"
+            [ -n "${2:-}" ] || error "Option $1 requires a desktop shell argument"
             DESKTOP_SHELL="$2"
             shift 2
             ;;
         -P|--polkit-agent)
-            [ -n "${2:-}" ] || error "选项 $1 缺少 polkit 代理参数"
+            [ -n "${2:-}" ] || error "Option $1 requires a polkit agent argument"
             POLKIT_AGENT="$2"
             shift 2
             ;;
         -N|--name)
-            [ -n "${2:-}" ] || error "选项 $1 缺少 flake 配置名称参数"
+            [ -n "${2:-}" ] || error "Option $1 requires a flake configuration name argument"
             FLAKE_NAME="$2"
             shift 2
             ;;
         -R|--cache-region)
-            [ -n "${2:-}" ] || error "选项 $1 缺少档位参数（cn/global）"
+            [ -n "${2:-}" ] || error "Option $1 requires a tier argument (cn/global)"
             case "$2" in
                 cn|global) CACHE_REGION="$2" ;;
-                *) error "无效的缓存源档位: $2（可选 cn / global）" ;;
+                *) error "Invalid cache region: $2 (expected cn or global)" ;;
             esac
             shift 2
             ;;
         *)
-            error "未知选项: $1"
+            error "Unknown option: $1"
             ;;
     esac
 done
@@ -234,112 +242,93 @@ info "       HL4W NixOS Configuration Installer"
 info "=========================================="
 echo
 
-# 前置定位：切换到仓库根目录
-# 脚本内所有路径（flake.nix、hosts/、home/、modules/）都以仓库根目录为基准；
-# 若在其他目录执行（例如 sudo /path/to/scripts/install.sh），
-# 会把主机配置写到错误位置，并在插入主机条目时失败，
-# 最终表现为 flake does not provide attribute 'nixosConfigurations.<host>'
+# Pre-flight: cd into the repository root
+# Every path used below (flake.nix, hosts/, home/, modules/) is relative to the
+# repository root. Running from another directory (e.g. sudo
+# /path/to/scripts/install.sh) writes host config to the wrong place and
+# makes host-entry insertion fail, which ultimately surfaces as
+# "does not provide attribute 'nixosConfigurations.<host>'"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null 2>&1 && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 if [ -z "$REPO_ROOT" ] || [ ! -d "$REPO_ROOT" ]; then
-    error "无法定位脚本所在目录: ${SCRIPT_DIR:-未知}"
+    error "Unable to locate the script directory: ${SCRIPT_DIR:-unknown}"
 fi
-cd "$REPO_ROOT" || error "无法切换到仓库根目录: $REPO_ROOT"
-info "工作目录: $REPO_ROOT"
+cd "$REPO_ROOT" || error "Unable to cd into the repository root: $REPO_ROOT"
+info "Working directory: $REPO_ROOT"
 
-# 仓库根目录结构校验，避免在残缺副本上继续执行
+# Validate the repository layout so we never continue on an incomplete copy
 if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then
-    error "仓库结构不完整（缺少 flake.nix / hosts / home）: $REPO_ROOT"
+    error "Incomplete repository layout (missing flake.nix / hosts / home): $REPO_ROOT"
 fi
 
-# 共享的主机配置生成实现 —— 模板集中在 scripts/lib/host-config.sh，
-# 由中英两个入口共用同一份，避免各自维护 configuration.nix 模板造成漂移。
+# Shared host-config generation code — templates live in
+# scripts/lib/host-config.sh, shared by both entry points so the two cannot
+# drift apart.
 HOST_CONFIG_LIB="$SCRIPT_DIR/lib/host-config.sh"
-[ -f "$HOST_CONFIG_LIB" ] || error "缺少共享库: $HOST_CONFIG_LIB"
+[ -f "$HOST_CONFIG_LIB" ] || error "Missing shared library: $HOST_CONFIG_LIB"
 # shellcheck source=lib/host-config.sh
 source "$HOST_CONFIG_LIB"
 
-# 非交互模式：缺失的必需参数直接报错，绝不进入阻塞式输入
+# Non-interactive mode: fail fast on missing required arguments instead of blocking on prompts
 if [ "$NON_INTERACTIVE" = "true" ]; then
-    [ -n "$USERNAME" ] || error "非交互模式必须通过 -U/--username 指定用户名"
-    [ -n "$HOSTNAME" ] || error "非交互模式必须通过 -H/--hostname 指定主机名"
+    [ -n "$USERNAME" ] || error "Non-interactive mode requires -U/--username"
+    [ -n "$HOSTNAME" ] || error "Non-interactive mode requires -H/--hostname"
     [ -n "$FLAKE_NAME" ] || FLAKE_NAME="$HOSTNAME"
     [ -n "$GIT_USERNAME" ] || GIT_USERNAME="$USERNAME"
     [ -n "$GIT_EMAIL" ] || GIT_EMAIL="$USERNAME@example.com"
-    # 预置主机（如 demo）的 desktop.windowManager/shell 已在仓库里写好；
-    # -y 模式下 SKIP_CONFIG_GEN=true，HOST_TYPE_NAME/WM/SHELL/POLKIT 不会被用到，
-    # 因此无需强制通过 CLI 传入；用户显式传了 -T/-W/-S 时，这些值仍会被采用
-    # （-f 覆盖场景）。
+    # Pre-built host (e.g. demo): desktop.windowManager/shell are already
+    # written in the repo. In -y mode SKIP_CONFIG_GEN=true, so
+    # HOST_TYPE_NAME/WM/SHELL/POLKIT are unused and need not be passed via the
+    # CLI; explicit -T/-W/-S values are still honoured (the -f overwrite case).
     if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ]; then
         [ -n "$HOST_TYPE_NAME" ] || HOST_TYPE_NAME="desktop"
         [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
     else
-        # 新建/强制覆盖主机：必须指定完整的桌面参数
-        [ -n "$HOST_TYPE_NAME" ] || error "非交互模式必须通过 -T/--host-type 指定主机类型"
+        [ -n "$HOST_TYPE_NAME" ] || error "Non-interactive mode requires -T/--host-type"
         if [ "$HOST_TYPE_NAME" != "server" ]; then
-            [ -n "$WINDOW_MANAGER" ] || error "非交互模式必须通过 -W/--wm 指定窗口管理器"
-            [ -n "$DESKTOP_SHELL" ] || error "非交互模式必须通过 -S/--shell 指定桌面 Shell"
+            [ -n "$WINDOW_MANAGER" ] || error "Non-interactive mode requires -W/--wm"
+            [ -n "$DESKTOP_SHELL" ] || error "Non-interactive mode requires -S/--shell"
         fi
         [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
     fi
 else
-    # 交互式输入（如果没有通过参数提供）
-    info "请输入以下配置信息:"
+    # Interactive input (if not provided via arguments)
+    info "Please enter the following configuration:"
     echo
 fi
 
-if [ -z "$USERNAME" ]; then
-    read -p "用户名：" -e USERNAME
-    if [ -z "$USERNAME" ]; then
-        error "用户名不能为空"
-    fi
-fi
-
-# Linux 用户名规则（已放宽，允许大写）: 字母/数字/下划线/连字符，首字符必须是字母或下划线
-# NixOS 26.05 用 Perl 脚本 update-users-groups.pl 直接写 /etc/passwd，
-# 不走 useradd / adduser 二进制里的 USER_REGEX 限制，因此大写用户名同样可用
-if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
-    error "用户名 '$USERNAME' 只能包含字母、数字、下划线和连字符，且首字符必须是字母或下划线"
-fi
-
-if [ -z "$HOSTNAME" ]; then
-    read -p "主机名：" -e HOSTNAME
-    if [ -z "$HOSTNAME" ]; then
-        error "主机名不能为空"
-    fi
-fi
-
-# 主机名校验（放宽 RFC 952，允许大写字母: 内核与 hostnamectl 都接受大写 hostname）
-if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
-    error "主机名 '$HOSTNAME' 只能包含字母、数字和连字符"
-fi
-
-# 判断是新建主机还是更新现有主机
-# - 新建: hosts/$HOSTNAME/configuration.nix 不存在 → 密码必须设置（空密码 = 无法登录）
-# - 更新: 文件已存在（用户在已有系统上执行 install.sh 做配置升级）→ 密码可选；
-#         nixos-rebuild 不会覆盖 /etc/shadow 中已存在的密码字段
-# - 预置: 文件已存在且含非空的 password = "..." → 沿用预置密码，跳过交互
+# Determine whether this creates a new host or updates an existing one
+# - New: hosts/$HOSTNAME/configuration.nix is missing → a password is mandatory
+#   (an empty password means no login)
+# - Update: the file exists (the user runs install.sh to upgrade an existing
+#   system) → the password is optional; nixos-rebuild never overwrites the
+#   password field already present in /etc/shadow
+# - Pre-built: the file exists and carries a non-empty password = "..." →
+#   reuse the preset password and skip the prompt
 HOST_EXISTS=0
 if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
     HOST_EXISTS=1
-    info "检测到已有主机配置 —— 更新模式，用户密码字段可跳过"
+    info "Existing host config detected — update mode, password field can be skipped"
 else
-    info "新建主机配置"
+    info "New host configuration"
 fi
 
-# 预置主机标记：仓库已有 hosts/$HOSTNAME 且未指定 -f 强制覆盖
-# 这类主机（如 demo）仓库里已写好 desktop.windowManager/shell/password，
-# 跳过 HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL/POLKIT 的交互提示
+# Pre-built host flag: repository has hosts/$HOSTNAME and -f/--force was NOT specified
+# Such hosts (e.g. demo) ship desktop.windowManager/shell/password in the repo,
+# so skip interactive prompts for HOST_TYPE/WM/SHELL/POLKIT
 PREBUILT_HOST="false"
 if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
     PREBUILT_HOST="true"
 fi
 
-# 检测目标主机 configuration.nix 是否带预置密码（非 null、非空）
-# 契约：找到 → 输出密码并返回 0；未找到（文件不存在 / 无 password 行 /
-#       password = null）→ 不输出并返回 1。调用方只能依赖返回码，绝不能把
-#       「空输出」当成「有预置密码」：否则新建主机会被误判为预置主机，
-#       跳过必填密码，最终写出 password = null。
+# Check whether the target host configuration.nix carries a preset password
+# (non-null, non-empty)
+# Contract: found → echo the value and return 0; not found (no file / no
+# password line / password = null) → echo nothing and return 1. Callers must
+# rely on the exit status only — an empty output must never be read as "preset
+# password found", or a brand-new host is mistaken for a pre-built one, the
+# mandatory password is skipped and the generated config ends up with
+# password = null.
 detect_preset_password() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
     [ -f "$cfg" ] || return 1
@@ -352,228 +341,261 @@ detect_preset_password() {
     printf '%s\n' "$pwd"
 }
 
-# 初始登录密码
-# 优先级：命令行 -Q > 预置密码（hosts/$HOSTNAME/configuration.nix）> 交互提示
-# - 新建主机: 密码为空 → error（install.sh 负责生成配置并交给 nixos-install
-#   写入 shadow，空密码会导致 SDDM/tty 全部无法登录）
-# - 更新主机: 密码为空 → 配置里写 password = null（NixOS rebuild 不碰 shadow）
-# - 预置主机: 检测到 password = "xxx"（非 null 非空）→ 自动沿用，跳过交互
+# Initial login password
+# Priority: CLI -Q flag > preset password (hosts/$HOSTNAME/configuration.nix) >
+# interactive prompt
+# - New host: empty password → error (install.sh generates the config and
+#   nixos-install writes it into shadow; an empty password locks out SDDM/tty)
+# - Update host: empty password → write password = null (NixOS rebuild leaves
+#   shadow untouched)
+# - Pre-built host: a non-empty password = "xxx" is detected → reused
+#   automatically, prompt skipped
 if [ -z "$INITIAL_PASSWORD" ]; then
     if PRESET_PASSWORD=$(detect_preset_password); then
-        info "检测到 hosts/$HOSTNAME/configuration.nix 有预置密码，跳过交互输入"
+        info "Preset password found in hosts/$HOSTNAME/configuration.nix, skipping interactive prompt"
         INITIAL_PASSWORD="$PRESET_PASSWORD"
     elif [ "$NON_INTERACTIVE" = "true" ]; then
-        # 非交互模式：-Q 缺失
+        # Non-interactive mode: -Q missing
         if [ "$HOST_EXISTS" -eq 0 ]; then
-            error "非交互模式下必须通过 -Q/--password 指定初始密码（新建主机不允许空密码）"
+            error "Non-interactive mode requires -Q/--password for new hosts (empty password is not allowed)"
         fi
-        # 更新模式允许跳过，留空即可
+        # Update mode: skip is allowed, leave empty
     else
-        # 交互模式提示
+        # Interactive prompt
         if [ "$HOST_EXISTS" -eq 0 ]; then
-            # 新建主机：必须设置密码
+            # New host: password is mandatory
             while true; do
-                read -rsp "初始登录密码（必填，用于 SDDM/tty 登录）：" INITIAL_PASSWORD
+                read -rsp "Initial login password (required, used by SDDM/tty): " INITIAL_PASSWORD
                 echo
                 if [ -n "$INITIAL_PASSWORD" ]; then
-                    read -rsp "再次确认密码：" INITIAL_PASSWORD_CONFIRM
+                    read -rsp "Confirm password: " INITIAL_PASSWORD_CONFIRM
                     echo
                     [ "$INITIAL_PASSWORD" = "$INITIAL_PASSWORD_CONFIRM" ] && break
-                    warn "两次输入的密码不一致，请重试"
+                    warn "Passwords do not match, please try again"
                     INITIAL_PASSWORD=""
                 else
-                    warn "密码不能为空"
+                    warn "Password cannot be empty"
                 fi
             done
         else
-            # 更新主机：可选
-            read -rsp "初始登录密码（可留空保留原密码）：" INITIAL_PASSWORD
+            # Update host: password is optional
+            read -rsp "Initial login password (leave empty to keep existing): " INITIAL_PASSWORD
             echo
         fi
     fi
 fi
 
-if [ -z "$FLAKE_NAME" ]; then
-    read -p "Flake 配置名称（默认使用主机名）：" -e FLAKE_NAME
-    if [ -z "$FLAKE_NAME" ]; then
-        FLAKE_NAME="$HOSTNAME"
-        info "使用主机名作为 flake 配置名称: $FLAKE_NAME"
+if [ -z "$USERNAME" ]; then
+    read -p "Username: " -e USERNAME
+    if [ -z "$USERNAME" ]; then
+        error "Username cannot be empty"
     fi
 fi
 
-# Flake 配置名校验: 作为 nixosConfigurations 的子键，首字符只能是字母或数字，
-# 后续字符只能是字母/数字/下划线/连字符（允许大写，nix 属性名完全支持大写）
+# Linux username rule (relaxed, uppercase allowed): letters/digits/underscores/
+# hyphens, first char must be a letter or underscore
+# NixOS 26.05 uses a Perl script (update-users-groups.pl) that writes
+# /etc/passwd directly, bypassing the USER_REGEX restriction in the
+# useradd/adduser binaries — uppercase usernames work just as well
+if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
+    error "Username '$USERNAME' may only contain letters, digits, underscores and hyphens, and must start with a letter or underscore"
+fi
+
+if [ -z "$HOSTNAME" ]; then
+    read -p "Hostname: " -e HOSTNAME
+    if [ -z "$HOSTNAME" ]; then
+        error "Hostname cannot be empty"
+    fi
+fi
+
+# Hostname validation (relaxed RFC 952, uppercase allowed: kernel and hostnamectl accept uppercase)
+if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
+    error "Hostname '$HOSTNAME' may only contain letters, digits, and hyphens"
+fi
+
+if [ -z "$FLAKE_NAME" ]; then
+    read -p "Flake configuration name (default: hostname): " -e FLAKE_NAME
+    if [ -z "$FLAKE_NAME" ]; then
+        FLAKE_NAME="$HOSTNAME"
+        info "Using hostname as flake configuration name: $FLAKE_NAME"
+    fi
+fi
+
+# Flake configuration name validation: as a sub-key of nixosConfigurations, the
+# first character may only be a letter or digit, and the following characters
+# only letters/digits/underscores/hyphens (uppercase allowed — nix attribute
+# names fully support it)
 if ! [[ "$FLAKE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
-    error "Flake 配置名 '$FLAKE_NAME' 只能包含字母、数字、下划线和连字符，且首字符不能是连字符"
+    error "Flake name '$FLAKE_NAME' may only contain letters, digits, underscores and hyphens, and must not start with a hyphen"
 fi
 
 if [ -z "$GIT_USERNAME" ]; then
-    read -p "Git 用户名：" -e GIT_USERNAME
+    read -p "Git username: " -e GIT_USERNAME
     if [ -z "$GIT_USERNAME" ]; then
-        warn "Git 用户名为空，将使用默认值"
+        warn "Git username is empty, will use default value"
         GIT_USERNAME="$USERNAME"
     fi
 fi
 
 if [ -z "$GIT_EMAIL" ]; then
-    read -p "Git 邮箱：" -e GIT_EMAIL
+    read -p "Git email: " -e GIT_EMAIL
     if [ -z "$GIT_EMAIL" ]; then
-        warn "Git 邮箱为空，将使用默认值"
+        warn "Git email is empty, will use default value"
         GIT_EMAIL="$USERNAME@example.com"
     fi
 fi
 
-# Git 邮箱格式校验: 简单正则（git 对邮箱格式要求宽松，不做 RFC 5322 严格校验）
+# Git email format validation: simple regex (git is lenient on email format; skip RFC 5322 strict check)
 if ! [[ "$GIT_EMAIL" =~ ^.+@.+\..+$ ]]; then
-    error "Git 邮箱 '$GIT_EMAIL' 格式不正确"
+    error "Git email '$GIT_EMAIL' has invalid format"
 fi
 
 # =============================================
-# 主机类型 / 窗口管理器 / 桌面 Shell / polkit 代理
-# 预置主机（PREBUILT_HOST=true）: 跳过全部交互提示，仓库 configuration.nix 已写好
-# 若用户显式通过 -T/-W/-S/-P 传入，仍按用户指定值使用
+# Host type / window manager / desktop shell / polkit agent
+# Pre-built host (PREBUILT_HOST=true): skip all interactive prompts — the
+# repository configuration.nix already has desktop.windowManager/shell set.
+# If the user explicitly passed -T/-W/-S/-P, those values are still used.
 # =============================================
 
 if [ "$PREBUILT_HOST" = "true" ]; then
-    # 预置主机跳过 HOST_TYPE/WM/SHELL/POLKIT 交互 —— 仓库已写好 desktop.windowManager/shell
-    # SKIP_CONFIG_GEN=true 时这些值不会被后续逻辑用到
+    # Pre-built host: skip HOST_TYPE/WM/SHELL/POLKIT interaction
     if [ -z "$HOST_TYPE_NAME" ]; then
         HOST_TYPE_NAME="desktop"
-        info "预置主机，跳过主机类型提示（默认 desktop）"
+        info "Pre-built host detected, skipping host type prompt (default: desktop)"
     fi
     if [ "$HOST_TYPE_NAME" != "server" ]; then
         [ -n "$WINDOW_MANAGER" ] || WINDOW_MANAGER="niri"
         [ -n "$DESKTOP_SHELL" ] || DESKTOP_SHELL="noctalia"
         [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
-        info "预置主机，跳过窗口管理器 / Shell / polkit 提示（沿用仓库配置）"
+        info "Pre-built host detected, skipping window manager / shell / polkit prompts (using repo defaults)"
     fi
 else
-    # 非预置主机：完整交互提示
-    if [ -z "$HOST_TYPE_NAME" ]; then
+
+if [ -z "$HOST_TYPE_NAME" ]; then
+    echo
+    info "Select host type:"
+    echo "  1) Desktop (high-performance hardware)"
+    echo "  2) Laptop (battery management, touchpad)"
+    echo "  3) Server (no desktop environment)"
+    read -p "Enter choice (1/2/3): " -e HOST_TYPE
+    case $HOST_TYPE in
+        1)
+            HOST_TYPE_NAME="desktop"
+            ;;
+        2)
+            HOST_TYPE_NAME="laptop"
+            ;;
+        3)
+            HOST_TYPE_NAME="server"
+            ;;
+        *)
+            error "Invalid selection"
+            ;;
+    esac
+fi
+
+if [ "$HOST_TYPE_NAME" != "server" ]; then
+    if [ -z "$WINDOW_MANAGER" ]; then
         echo
-        info "选择主机类型:"
-        echo "  1) Desktop (台式机 - 高性能硬件)"
-        echo "  2) Laptop (笔记本 - 电池管理、触摸板)"
-        echo "  3) Server (服务器 - 无桌面环境)"
-        read -p "请输入选择 (1/2/3): " -e HOST_TYPE
-        case $HOST_TYPE in
-            1)
-                HOST_TYPE_NAME="desktop"
+        info "Select window manager:"
+        echo "  1) Niri (modern tiling, default)"
+        echo "  2) Hyprland (dynamic tiling)"
+        read -p "Enter choice (1/2): " -e WM_CHOICE
+        case $WM_CHOICE in
+            1|"")
+                WINDOW_MANAGER="niri"
                 ;;
             2)
-                HOST_TYPE_NAME="laptop"
-                ;;
-            3)
-                HOST_TYPE_NAME="server"
+                WINDOW_MANAGER="hyprland"
                 ;;
             *)
-                error "无效选择"
+                error "Invalid selection"
                 ;;
         esac
     fi
 
-    if [ "$HOST_TYPE_NAME" != "server" ]; then
-        if [ -z "$WINDOW_MANAGER" ]; then
-            echo
-            info "选择窗口管理器:"
-            echo "  1) Niri (现代平铺，默认)"
-            echo "  2) Hyprland (动态平铺)"
-            read -p "请输入选择 (1/2): " -e WM_CHOICE
-            case $WM_CHOICE in
-                1|"")
-                    WINDOW_MANAGER="niri"
-                    ;;
-                2)
-                    WINDOW_MANAGER="hyprland"
-                    ;;
-                *)
-                    error "无效选择"
-                    ;;
-            esac
-        fi
+    if [ -z "$DESKTOP_SHELL" ]; then
+        echo
+        info "Select desktop shell:"
+        echo "  1) Noctalia-Shell (modern desktop integration shell, default)"
+        echo "  2) DMS-Shell (lightweight)"
+        read -p "Enter choice (1/2): " -e SHELL_CHOICE
+        case $SHELL_CHOICE in
+            1|"")
+                DESKTOP_SHELL="noctalia"
+                ;;
+            2)
+                DESKTOP_SHELL="dms"
+                ;;
+            *)
+                error "Invalid selection"
+                ;;
+        esac
+    fi
 
-        if [ -z "$DESKTOP_SHELL" ]; then
-            echo
-            info "选择桌面 Shell:"
-            echo "  1) Noctalia-Shell (现代化桌面集成 Shell，默认)"
-            echo "  2) DMS-Shell (轻量级)"
-            read -p "请输入选择 (1/2): " -e SHELL_CHOICE
-            case $SHELL_CHOICE in
-                1|"")
-                    DESKTOP_SHELL="noctalia"
-                    ;;
-                2)
-                    DESKTOP_SHELL="dms"
-                    ;;
-                *)
-                    error "无效选择"
-                    ;;
-            esac
-        fi
-
-        if [ -z "$POLKIT_AGENT" ]; then
-            echo
-            info "选择 polkit 代理:"
-            echo "  1) KDE (polkit-kde-agent-1，功能完整，推荐)"
-            echo "  2) Hyprland (hyprpolkitagent，更轻量)"
-            read -p "请输入选择 (1/2，默认 1): " -e POLKIT_CHOICE
-            case $POLKIT_CHOICE in
-                2)
-                    POLKIT_AGENT="hyprland"
-                    ;;
-                *)
-                    POLKIT_AGENT="kde"
-                    ;;
-            esac
-        fi
+    if [ -z "$POLKIT_AGENT" ]; then
+        echo
+        info "Select polkit agent:"
+        echo "  1) KDE (polkit-kde-agent-1, full-featured, recommended)"
+        echo "  2) Hyprland (hyprpolkitagent, lightweight)"
+        read -p "Enter choice (1/2, default 1): " -e POLKIT_CHOICE
+        case $POLKIT_CHOICE in
+            2)
+                POLKIT_AGENT="hyprland"
+                ;;
+            *)
+                POLKIT_AGENT="kde"
+                ;;
+        esac
     fi
 fi
 
-# 统一校验取值合法性（交互输入与命令行参数都需校验）
+# Validate every value regardless of interactive or argument input
 case "$HOST_TYPE_NAME" in
     desktop|laptop|server) ;;
-    *) error "无效的主机类型: $HOST_TYPE_NAME（可选: desktop/laptop/server）" ;;
+    *) error "Invalid host type: $HOST_TYPE_NAME (expected: desktop/laptop/server)" ;;
 esac
 
 if [ "$HOST_TYPE_NAME" != "server" ]; then
     case "$WINDOW_MANAGER" in
         hyprland|niri) ;;
-        *) error "无效的窗口管理器: $WINDOW_MANAGER（可选: hyprland/niri）" ;;
+        *) error "Invalid window manager: $WINDOW_MANAGER (expected: hyprland/niri)" ;;
     esac
     case "$DESKTOP_SHELL" in
         dms|noctalia) ;;
-        *) error "无效的桌面 Shell: $DESKTOP_SHELL（可选: dms/noctalia）" ;;
+        *) error "Invalid desktop shell: $DESKTOP_SHELL (expected: dms/noctalia)" ;;
     esac
     case "$POLKIT_AGENT" in
         kde|hyprland) ;;
-        *) error "无效的 polkit 代理: $POLKIT_AGENT（可选: kde/hyprland）" ;;
+        *) error "Invalid polkit agent: $POLKIT_AGENT (expected: kde/hyprland)" ;;
     esac
 fi
+fi  # closes else branch of PREBUILT_HOST check
 
 echo
-info "配置摘要:"
+info "Configuration Summary:"
 echo "------------------------------------------"
-echo "用户名：        $USERNAME"
-echo "主机名：        $HOSTNAME"
-echo "初始密码：      $([ -n "$INITIAL_PASSWORD" ] && echo "已设置" || echo "未设置（空密码）")"
-echo "Flake 名称:      $FLAKE_NAME"
-echo "主机类型：      $HOST_TYPE_NAME"
-echo "窗口管理器：    ${WINDOW_MANAGER:-无}"
-echo "桌面 Shell:      ${DESKTOP_SHELL:-无}"
-echo "polkit 代理:     ${POLKIT_AGENT:-无}"
-echo "Git 用户名：    $GIT_USERNAME"
-echo "Git 邮箱：      $GIT_EMAIL"
+echo "Username:        $USERNAME"
+echo "Hostname:        $HOSTNAME"
+echo "Initial password: $([ -n "$INITIAL_PASSWORD" ] && echo "Set" || echo "Not set (empty)")"
+echo "Flake name:      $FLAKE_NAME"
+echo "Host type:       $HOST_TYPE_NAME"
+echo "Window manager:  ${WINDOW_MANAGER:-none}"
+echo "Desktop shell:   ${DESKTOP_SHELL:-none}"
+echo "Polkit agent:    ${POLKIT_AGENT:-none}"
+echo "Git username:    $GIT_USERNAME"
+echo "Git email:       $GIT_EMAIL"
 echo "------------------------------------------"
 
-if ! confirm "确认以上配置是否正确？"; then
-    error "用户取消安装"
+if ! confirm "Confirm that the above configuration is correct?"; then
+    error "Installation cancelled by user"
 fi
 
 echo
-info "开始配置项目..."
+info "Starting project configuration..."
 
-# 生成模板用的转义变量（heredoc 展开时需要防止特殊字符破坏 Nix 语法）
-# bash 原生字符串替换实现，不依赖 sed
+# Generate template escape variables (heredoc expansion needs special characters escaped for valid Nix syntax)
+# Implemented with bash native string substitution, no sed dependency
 _escape_nix() {
     local s=$1
     s=${s//\\/\\\\}   # \ → \\
@@ -584,7 +606,8 @@ USERNAME_ESC=$(_escape_nix "$USERNAME")
 GIT_USERNAME_ESC=$(_escape_nix "$GIT_USERNAME")
 GIT_EMAIL_ESC=$(_escape_nix "$GIT_EMAIL")
 
-# 密码需额外转义双引号与反斜杠：该值在 Nix 字符串字面量里由双引号包裹
+# Password needs extra escaping for double quotes and backslashes, because the
+# Nix string literal wraps the value in double quotes
 _escape_nix_string() {
     local s=$1
     s=${s//\\/\\\\}   # \ → \\
@@ -595,59 +618,21 @@ INITIAL_PASSWORD_ESC=$(_escape_nix_string "$INITIAL_PASSWORD")
 unset -f _escape_nix _escape_nix_string
 
 # =============================================
-# GPU 硬件检测
-# =============================================
-info "检测 GPU 硬件..."
-
-GPU_TYPE=""
-GPU_KERNEL_PARAMS=""
-GPU_IMPORTS=""
-
-# 检测 NVIDIA 显卡
-if lspci 2>/dev/null | grep -qi "nvidia"; then
-    GPU_TYPE="nvidia"
-    info "检测到 NVIDIA 显卡"
-    GPU_IMPORTS="    ../../modules/hardware/nvidia.nix"
-    GPU_KERNEL_PARAMS='
-  # NVIDIA 显卡配置
-  boot.kernelParams = [
-    "nvidia_drm.modeset=1"
-    "nvidia_drm.fbdev=1"
-  ];'
-# 检测 AMD 显卡
-elif lspci 2>/dev/null | grep -qiE "(vga|3d).*amd|ati|radeon"; then
-    GPU_TYPE="amd"
-    info "检测到 AMD/ATI 显卡"
-    GPU_KERNEL_PARAMS='
-  boot.kernelParams = [
-    "amdgpu.si_support=1"
-    "amdgpu.cik_support=1"
-  ];'
-# 检测 Intel 集成显卡
-elif lspci 2>/dev/null | grep -qiE "(vga|3d).*intel"; then
-    GPU_TYPE="intel"
-    info "检测到 Intel 集成显卡（使用内核默认驱动参数）"
-else
-    GPU_TYPE="unknown"
-    info "未识别显卡类型，使用通用配置"
-fi
-
-echo "  GPU 类型：     ${GPU_TYPE}"
-echo "------------------------------------------"
-
-# =============================================
-# Patch 预置主机的 desktop 配置
-# 场景：仓库已有 hosts/$HOSTNAME/configuration.nix（如 demo），而用户显式通过
-# CLI 传了 -W/-S/-P 想改桌面组合。
-# 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false
-# 等精简配置），只 patch windowManager / shell / polkitAgent 这几个字段。
+# Patch desktop options on a pre-built host with sed
 #
-# 兼容两种 Nix 写法:
-#   格式 A（demo 用）: desktop.windowManager = "niri";   ← 行级 . 访问
-#   格式 B（install.sh 生成）: desktop = { windowManager = "..."; shell = "..."; };  ← 块级
+# Context: pre-built hosts (e.g. demo) ship a hand-tuned configuration.nix
+# with desktop settings already written. When SKIP_CONFIG_GEN=true we do
+# NOT want to overwrite the whole file — that would lose their carefully
+# crafted tweaks (devTools/wallpaperColor=false, docker=false, etc.).
+# Instead, if the user explicitly passed -W/-S/-P, we surgically sed only
+# those desktop.* lines, leaving everything else untouched.
 #
-# 安全保障: windowManager 仅 hyprland/niri，shell 仅 dms/noctalia，
-# polkitAgent 仅 kde/hyprland，这些值都不含 sed 特殊字符（/ & 换行）。
+# Supports both Nix styles that appear in host configs:
+#   Style A (demo): desktop.windowManager = "niri";       ← dot-access
+#   Style B (install.sh): desktop = { ... windowManager = "..."; ... };  ← block
+#
+# Safety guarantee: windowManager ∈ {hyprland, niri}, shell ∈ {dms, noctalia},
+# polkitAgent ∈ {kde, hyprland} — none contain sed metacharacters (/ & newline).
 # =============================================
 patch_desktop_options() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
@@ -657,9 +642,9 @@ patch_desktop_options() {
 
     # --- windowManager ---
     if [ -n "$WINDOW_MANAGER" ]; then
-        # 格式 A: desktop.windowManager = "niri";  → 全局替换字面量
+        # Style A: desktop.windowManager = "niri";  → replace literal globally
         sed -i "s/desktop\.windowManager = \"[^\"]*\"/desktop.windowManager = \"$WINDOW_MANAGER\"/" "$cfg"
-        # 格式 B: desktop = { ... windowManager = "niri"; ... };  → 块内替换
+        # Style B: desktop = { ... windowManager = "niri"; ... };  → replace inside block
         sed -i "/desktop = {/,/};/s/windowManager = \"[^\"]*\"/windowManager = \"$WINDOW_MANAGER\"/" "$cfg"
         patched="windowManager=$WINDOW_MANAGER"
     fi
@@ -687,71 +672,83 @@ patch_desktop_options() {
     fi
 
     if [ -n "$patched" ]; then
-        info "已 patch hosts/$HOSTNAME/configuration.nix 桌面配置: $patched"
+        info "Patched hosts/$HOSTNAME/configuration.nix desktop config: $patched"
     fi
 }
 
 # =============================================
-# 创建主机配置目录
-# 关键语义:
-#   默认行为：主机目录已存在 → 保留现有配置（例如仓库预装的 demo 精简版）
-#   只有显式传 -f/--force 才会覆盖重写
-#   -y 非交互模式下也遵循这个默认（安全优先）
+# GPU Hardware Detection
+# =============================================
+info "Detecting GPU hardware..."
+
+GPU_TYPE=""
+GPU_KERNEL_PARAMS=""
+GPU_IMPORTS=""
+
+# Detect NVIDIA GPU
+if lspci 2>/dev/null | grep -qi "nvidia"; then
+    GPU_TYPE="nvidia"
+    info "NVIDIA GPU detected"
+    GPU_IMPORTS="    ../../modules/hardware/nvidia.nix"
+    GPU_KERNEL_PARAMS='
+  # NVIDIA GPU configuration
+  boot.kernelParams = [
+    "nvidia_drm.modeset=1"
+    "nvidia_drm.fbdev=1"
+  ];'
+# Detect AMD GPU
+elif lspci 2>/dev/null | grep -qiE "(vga|3d).*amd|ati|radeon"; then
+    GPU_TYPE="amd"
+    info "AMD/ATI GPU detected"
+    GPU_KERNEL_PARAMS='
+  boot.kernelParams = [
+    "amdgpu.si_support=1"
+    "amdgpu.cik_support=1"
+  ];'
+# Detect Intel integrated GPU
+elif lspci 2>/dev/null | grep -qiE "(vga|3d).*intel"; then
+    GPU_TYPE="intel"
+    info "Intel integrated GPU detected (using kernel default driver parameters)"
+else
+    GPU_TYPE="unknown"
+    info "Unknown GPU type, using generic configuration"
+fi
+
+echo "  GPU Type:      ${GPU_TYPE}"
+echo "------------------------------------------"
+
+# =============================================
+# Create host configuration directory
+# Semantics:
+#   Default: host dir exists → keep existing (e.g. repo-prebuilt demo)
+#   Only -f/--force overwrites
+#   -y non-interactive also follows the default (safety first)
 # =============================================
 SKIP_CONFIG_GEN="false"
 if [ -d "hosts/$HOSTNAME" ]; then
     if [ "$FORCE_OVERWRITE" = "true" ]; then
-        warn "主机 $HOSTNAME 已存在（--force），将覆盖重写"
-        info "备份现有配置..."
+        warn "Host $HOSTNAME already exists (--force), will overwrite"
+        info "Backing up existing configuration..."
         mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
     elif [ "$NON_INTERACTIVE" = "true" ]; then
-        # -y 模式下默认跳过（仓库预装主机: demo）
-        info "主机 $HOSTNAME 已存在 —— 保留现有配置（-f 强制覆盖）"
+        # -y mode: skip by default (repo-prebuilt hosts like demo)
+        info "Host $HOSTNAME already exists — keeping existing config (use -f to force overwrite)"
         SKIP_CONFIG_GEN="true"
     else
-        # 交互模式：给用户选择
-        warn "主机 $HOSTNAME 已存在"
-        if confirm "是否保留现有配置？（选 No 则覆盖重写）"; then
-            info "保留现有配置"
+        # Interactive: let user choose
+        warn "Host $HOSTNAME already exists"
+        if confirm "Keep existing configuration? (Say No to overwrite)"; then
+            info "Keeping existing configuration"
             SKIP_CONFIG_GEN="true"
         else
-            info "备份现有配置..."
+            info "Backing up existing configuration..."
             mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
         fi
     fi
 fi
 
-if [ "$SKIP_CONFIG_GEN" != "true" ]; then
-    info "创建主机配置目录..."
-    mkdir -p "hosts/$HOSTNAME"
-else
-    info "跳过配置生成（使用现有 hosts/$HOSTNAME/）"
-fi
-
-# 已有配置不会被重写（SKIP_CONFIG_GEN=true）→ 本次指定的密码没有落点，必须显式拒绝。
-# 静默丢弃的后果是 shadow 里没有密码，装完账号被锁成 "!"（无法登录），
-# 且安装阶段毫无提示。
-# 唯一放行条件：配置中的预置密码与本次密码一致（demo 等预置主机）。
-# 这里选择报错而不是替用户写进已有配置：本脚本的契约是「绝不修改已跟踪文件」，
-# 且配置有行级/块级两种写法，sed 插入容易静默错位。
-if [ "$SKIP_CONFIG_GEN" = "true" ]; then
-    EXISTING_PASSWORD="$(detect_preset_password || true)"
-    if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
-        error "主机 $HOSTNAME 的配置已存在且未被重写，本次指定的密码无法写入 hosts/$HOSTNAME/configuration.nix；请用 -f/--force 重写配置，或直接编辑该文件，或安装完成后再执行 passwd"
-    fi
-fi
-
-# 同理：--cache-region 只有一个落点（新生成的 configuration.nix）。
-# 主机配置已存在且未加 -f 时不改文件（本脚本契约：绝不修改已跟踪文件），
-# 但必须给出可照抄的一行，否则用户会以为档位已经生效。
-if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
-    warn "主机 $HOSTNAME 的配置已存在且未被重写，--cache-region=global 未写入"
-    warn "  如需海外档，请手动在 hosts/$HOSTNAME/configuration.nix 里加一行："
-    warn "    nixfiles.cache.region = \"global\";"
-fi
-
-# 预置主机 + 用户显式传了桌面参数 → patch 现有 configuration.nix 中的 desktop 字段
-# 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false 等精简配置）
+# Pre-built host + user explicitly passed desktop flags → patch existing configuration.nix
+# Don't rewrite the whole file (that would lose demo's devTools=false etc.)
 if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
     NEED_PATCH="false"
     [ -n "$WINDOW_MANAGER" ] && NEED_PATCH="true"
@@ -762,93 +759,134 @@ if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
     fi
 fi
 
+if [ "$SKIP_CONFIG_GEN" != "true" ]; then
+    info "Creating host configuration directory..."
+    mkdir -p "hosts/$HOSTNAME"
+else
+    info "Skipping config generation (using existing hosts/$HOSTNAME/)"
+fi
+
+# The existing config is not rewritten (SKIP_CONFIG_GEN=true), so the password
+# given in this run has nowhere to go. Refuse explicitly instead of dropping it
+# silently: a dropped password leaves the account locked to "!" in shadow, and
+# the install stage stays silent about it.
+# The only allowed case is a preset password in the config that equals the
+# password given here (pre-built hosts such as demo). Erroring beats writing
+# into an existing config: this script must never modify tracked files, and the
+# config has two possible syntaxes, so a sed insertion can silently land in the
+# wrong place.
+if [ "$SKIP_CONFIG_GEN" = "true" ]; then
+    EXISTING_PASSWORD="$(detect_preset_password || true)"
+    if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
+        error "Host $HOSTNAME already has a configuration that will not be rewritten, so the password given here cannot reach hosts/$HOSTNAME/configuration.nix; rerun with -f/--force, edit that file directly, or run passwd after installation"
+    fi
+fi
+
+# Same reasoning for --cache-region: its only landing spot is a newly generated
+# configuration.nix. When the host config exists and -f was not given we never
+# touch the file (contract: no editing tracked files), but we must print the exact
+# line to add, otherwise the user assumes the tier took effect.
+if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
+    warn "Host $HOSTNAME keeps its existing configuration, so --cache-region=global was not written"
+    warn "  To use the global tier, add this line to hosts/$HOSTNAME/configuration.nix:"
+    warn "    nixfiles.cache.region = \"global\";"
+fi
+
 # =============================================
-# 生成主机 configuration.nix
+# Generate host configuration.nix
 # =============================================
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
 host_config_write_files
-# 硬校验：刚生成的配置必须带非空密码。缺了它 nixos-install 会把账号锁成 "!"，
-# 表现为「装完登录不了」，而安装阶段完全无声 —— 必须在这里拦住。
+# Hard check: the freshly generated config must carry a non-empty password. Without it
+# nixos-install locks the account to "!", which only shows up as "cannot log in after
+# installation" — stop here instead.
 grep -qE '^[[:space:]]*password[[:space:]]*=[[:space:]]*"[^"]+"' "hosts/$HOSTNAME/configuration.nix" \
-    || error "生成的 hosts/$HOSTNAME/configuration.nix 没有有效密码，已中止（否则装完无法登录）"
-fi  # SKIP_CONFIG_GEN — 跳过 configuration.nix + home 配置生成
+    || error "Generated hosts/$HOSTNAME/configuration.nix has no valid password, aborting (otherwise the installed system cannot log in)"
+fi  # SKIP_CONFIG_GEN — skip configuration.nix + home config generation
 
 # =============================================
-# Git 索引 — 只 add 新生成的主机文件
-# 硬件配置由用户自行生成后决定是否入库（每台机器私有）
-# flake.nix 已自动发现主机（builtins.readDir），无需 install.sh 修改
+# Git stage — only the newly-generated host files
+# Hardware config is user-generated per-machine and not committed automatically
+# flake.nix auto-discovers hosts via builtins.readDir; install.sh must not touch it
 # =============================================
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
     host_config_git_track
 fi
 
 # =============================================
-# 生成硬件配置
+# Generate hardware configuration
 # =============================================
 echo
 host_config_generate_hardware
 
 # =============================================
-# 验证配置
+# Verify configuration
 # =============================================
 echo
 
-# 先把生成的文件加入 Git 索引：flake 只读取已跟踪文件，
-# 未跟踪会让下面的 nix eval 直接报 "Path ... is not tracked by Git"。
+# Stage generated files first: flakes only read tracked files, and an untracked
+# host config makes the eval below fail with "Path ... is not tracked by Git".
 git_track "hosts/$HOSTNAME/configuration.nix" "home/hosts/$HOSTNAME.nix"
 HOST_HW="hosts/$HOSTNAME/hardware-configuration.nix"
 if [ -f "$HOST_HW" ]; then
     git_track "$HOST_HW"
 fi
 
-# 单主机 eval 验证 —— 装上之前唯一能提前发现「这版代码把该组合弄坏了」的闸门。
+# Per-host eval gate — the only cheap way to find out, before installing, that
+# the current code broke the combination this host is about to use.
 #
-# 为什么强制 config.system.build.toplevel.drvPath：
-#   NixOS 的 option 求值是**按 option 惰性**的。强制一个便宜叶子（比如
-#   config.networking.hostName）只会求值那一个 option 的定义，
-#   environment.systemPackages / boot.* / Home Manager 子模块里的错误
-#   全都不会触发。只有 toplevel 会把整棵模块树走一遍。
+# Why force config.system.build.toplevel.drvPath:
+#   NixOS option evaluation is lazy per option. Forcing a cheap leaf (say
+#   config.networking.hostName) only evaluates that one option's definitions, so
+#   errors inside environment.systemPackages / boot.* / Home Manager submodules
+#   never surface. Only toplevel walks the whole module tree.
 #
-# 为什么用 .drvPath 而不是 nix build：
-#   只 instantiate（求值 + 生成推导图），不做 realisation（下载/编译）。
+# Why .drvPath instead of nix build:
+#   Instantiate only (evaluate + emit the derivation graph), no realisation.
 #
-# ── 为什么这里必须 timeout + </dev/null（实机踩过：会无限阻塞）───────────
-# 1. 首次求值要先把 flake 输入（github:nixpkgs / github:home-manager）拉到本地。
-#    setup-disk.sh 在刚 clone 完仓库时就调用本脚本，此时 nix 从未拉取过这些输入；
-#    国内访问 github 不通时会卡在 TCP 重试上，表现就是「一直不动」。
-#    → timeout 给等待设上限，超时按「跳过」处理，绝不让装机死在这里。
-# 2. flake.nix 里有 nixConfig（现只剩 experimental-features）。以非 trusted user
-#    求值时，nix 会在 stdin 上问 “do you want to allow configuration setting
-#    'experimental-features' …”。
-#    若 stdin 是 setup-disk.sh 继承下来的管道/TTY 且一直开着，就永远等不到回答。
-#    → </dev/null 让任何交互拿到 EOF 直接走默认值；
-#      --option accept-flake-config true 更进一步，直接不触发这个确认。
-# 3. 原来把 stderr 也一起塞进 $( … ) 是致命的：nix 的下载进度、警告、那句确认
-#    全走 stderr，被捕获后既看不见也无法回答，故障表现成「连输出都没有」。
-#    → 现在只捕获 stdout（drvPath），stderr 直通终端，进度和错误实时可见。
+# ── Why timeout + </dev/null are mandatory here (it hung for real) ───────────
+# 1. The first evaluation has to fetch the flake inputs (github:nixpkgs,
+#    github:home-manager) into the local store. setup-disk.sh calls this script
+#    right after cloning the repo, so nix has never fetched them yet; when github
+#    is unreachable it sits in TCP retries, which looks like a freeze.
+#    → timeout bounds the wait, and an expired run counts as "skip", so the
+#      install never dies here.
+# 2. flake.nix sets nixConfig (now only experimental-features). Evaluated as an
+#    untrusted user, nix asks on stdin "do you want to allow configuration
+#    setting 'experimental-features'…".
+#    If stdin is an inherited pipe/TTY that stays open, that answer never comes.
+#    → </dev/null gives any prompt an immediate EOF;
+#      --option accept-flake-config true avoids triggering the prompt at all.
+# 3. Capturing stderr inside $( … ) was the fatal part: downloads, warnings and
+#    that prompt all go to stderr, so they were invisible and unanswerable —
+#    the failure looked like "no output at all".
+#    → now only stdout (the drvPath) is captured; stderr goes straight to the
+#      terminal so progress and errors are visible live.
 EVAL_TIMEOUT="${EVAL_TIMEOUT:-120}"
 
 validate_host_config() {
     if [ ! -f "$HOST_HW" ]; then
-        info "跳过 eval 验证：$HOST_HW 不存在"
-        info "  缺少文件系统 / 引导配置时 eval 必然失败，与本次生成的配置无关。"
-        info "  生成硬件配置后可单独重跑："
+        info "Skipping eval check: $HOST_HW does not exist"
+        info "  Without filesystem/boot config the eval is guaranteed to fail,"
+        info "  and that has nothing to do with the config just generated."
+        info "  Re-run it later once the hardware config exists:"
         info "    nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
         return 0
     fi
 
-    # timeout 在 NixOS 安装介质上由 coreutils 提供；万一没有就退化为不限时，
-    # 仍然保留 </dev/null（那是防阻塞的关键），并明确提示用户可以 Ctrl-C。
+    # timeout comes from coreutils on the NixOS ISO; if missing, fall back to an
+    # unbounded run but keep </dev/null (that is the part that prevents blocking).
     local to=()
     if command -v timeout >/dev/null 2>&1; then
         to=(timeout -k 5 "$EVAL_TIMEOUT")
     else
-        warn "未找到 timeout 命令，本次 eval 不设时间上限（可 Ctrl-C 中断）"
+        warn "timeout command not found; running without a time limit (Ctrl-C to abort)"
     fi
 
-    info "eval 验证 $FLAKE_NAME（只 instantiate；首次可能要先下载 flake 输入，最多等待 ${EVAL_TIMEOUT}s）..."
+    info "Evaluating $FLAKE_NAME (instantiate only; first run may fetch flake inputs, up to ${EVAL_TIMEOUT}s)..."
 
-    # stdout 捕获（drvPath），stderr 直通终端；stdin 隔离到 /dev/null
+    # stdout is captured (the drvPath), stderr goes straight to the terminal,
+    # stdin is isolated from whatever setup-disk.sh inherited.
     local out rc=0
     out=$("${to[@]}" "${NIX[@]}" eval --raw --no-write-lock-file \
         --option accept-flake-config true \
@@ -856,99 +894,101 @@ validate_host_config() {
         </dev/null) || rc=$?
 
     if [ "$rc" -eq 0 ]; then
-        info "✅ eval 通过: $out"
+        info "✅ eval OK: $out"
         return 0
     fi
 
-    # 超时 ≠ 配置错误。必须分开提示，否则用户会去翻根本不存在的语法错误。
+    # A timeout is NOT a config error — they must be reported differently, or the
+    # user goes hunting for syntax errors that do not exist.
     if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
-        warn "⏱  eval 超时（${EVAL_TIMEOUT}s）—— 已跳过，继续安装（不阻断）"
-        warn "   最常见原因：首次求值要从 github 拉 nixpkgs / home-manager 的 flake 输入，"
-        warn "   网络不通时会一直卡住（本仓库文档也记录过 github 在国内不可达）。"
-        warn "   这不是配置错误。可选后续动作："
-        warn "     nix flake metadata                       # 先把 flake 输入预取到本地"
+        warn "⏱  eval timed out after ${EVAL_TIMEOUT}s — skipping, install continues"
+        warn "   Most likely cause: the first evaluation is fetching nixpkgs /"
+        warn "   home-manager flake inputs from github, which hangs when unreachable"
+        warn "   (this repo's docs also record github being blocked in China)."
+        warn "   This is not a config error. Optional follow-ups:"
+        warn "     nix flake metadata                       # pre-fetch the inputs"
         warn "     nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
-        warn "   或放宽上限重跑：EVAL_TIMEOUT=600 再执行本步骤"
+        warn "   Or raise the limit and re-run: EVAL_TIMEOUT=600"
         return 1
     fi
 
-    # 非超时失败：stderr 已经在终端上原样打印过了，这里不再重复贴一份。
-    warn "❌ eval 失败（退出码 $rc，不阻断）—— 错误原文见上方 nix 输出"
-    warn "   排查建议: 若刚执行过 nix flake update，先排除镜像 / metadata 问题；"
-    warn "   否则按上面的报错定位到具体模块，修好后重跑："
+    # Non-timeout failure: stderr was already printed verbatim above.
+    warn "❌ eval failed (exit code $rc, not blocking) — see the nix output above"
+    warn "   If you just ran nix flake update, rule out mirror / metadata issues first;"
+    warn "   otherwise follow the error, fix the module, then re-run:"
     warn "     nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
     return 1
 }
 
 validate_host_config || true
 
-# 全仓库体检：评估所有主机 + 所有 checks，但不构建（--no-build）。
-# 会为每台主机各付一次完整 eval，主机多了明显变慢，所以放在可选分支里，
-# 并且加 --no-build —— 否则会去 build checks，把 niri / Hyprland 闭包
-# 一起拉进 Live ISO 环境。
-if confirm "是否额外做一次全仓库体检（nix flake check --no-build，较慢）？"; then
+# Whole-repo health check: evaluates every host and every check but builds
+# nothing (--no-build). It costs one full eval per host, which gets slow with
+# many hosts, hence the optional prompt. --no-build matters: without it the
+# checks get built and drag the niri / Hyprland closures into the live ISO.
+if confirm "Also run a whole-repo health check (nix flake check --no-build, slower)?"; then
     if "${NIX[@]}" flake check --no-build; then
-        info "✅ 全仓库体检通过"
+        info "✅ Whole-repo health check passed"
     else
-        warn "❌ 全仓库体检未通过，请检查上面的错误信息（不影响本次安装）"
+        warn "❌ Whole-repo health check failed, see the errors above (install is unaffected)"
     fi
 fi
 
 # =============================================
-# 完成信息
+# Completion message
 # =============================================
 echo
 info "=========================================="
-info "         配置完成!"
+info "         Configuration Complete!"
 info "=========================================="
 echo
-info "项目已配置完成，可以使用以下命令更新系统:"
+info "Project configured successfully. Use the following commands to update the system:"
 echo "------------------------------------------"
 echo ""
-echo "📦 系统更新命令:"
+echo "📦 System Update Commands:"
 echo "------------------------------------------"
-echo "# 修改 modules/ 目录后更新系统:"
+echo "# Update system after modifying modules/:"
 echo "  sudo nixos-rebuild switch --flake .#$FLAKE_NAME"
 echo ""
-echo "# 修改 home/ 目录后更新用户配置（随系统重建一起激活，无需单独执行）:"
-echo "  sudo nixos-rebuild switch --flake .#$FLAKE_NAME"
+echo "# Update user configuration after modifying home/:"
+echo "  sudo nixos-rebuild switch --flake .#$FLAKE_NAME  # user config activates with system rebuild"
 echo ""
-echo "# 更新 flake 依赖（升级 nixpkgs 等）:"
+echo "# Update flake inputs (upgrade nixpkgs, etc.):"
 echo "  nix flake update"
 echo ""
-echo "# 一键更新脚本（推荐）:"
+echo "# One-click update script (recommended):"
 echo "  ./scripts/update.sh"
 echo ""
-echo "🔧 验证命令:"
+echo "🔧 Verification Commands:"
 echo "------------------------------------------"
-echo "# 检查配置语法:"
+echo "# Check configuration syntax:"
 echo "  nix flake check"
 echo ""
-echo "# 测试构建（不部署）:"
+echo "# Test build (no deployment):"
 echo "  nix build .#nixosConfigurations.\"$FLAKE_NAME\".config.system.build.toplevel"
 echo ""
-echo "# 回滚到上一代:"
+echo "# Rollback to previous generation:"
 echo "  sudo nixos-rebuild switch --rollback"
 echo ""
-echo "# 如提示 experimental Nix feature 'nix-command' is disabled，请将命令写成:"
+echo "# If you see experimental Nix feature 'nix-command' is disabled, prefix the command with:"
 echo "  nix --extra-experimental-features \"nix-command flakes\" flake lock"
 echo ""
-echo "📝 后续步骤:"
+echo "📝 Next Steps:"
 echo "------------------------------------------"
-echo "1. 确保硬件配置已生成并已加入 Git 索引:"
+echo "1. Ensure hardware configuration is generated and staged in Git:"
 echo "   hosts/$HOSTNAME/hardware-configuration.nix"
 echo "   git add hosts/$HOSTNAME"
 echo ""
-echo "2. 编辑 hardware-configuration.nix，确认:"
-echo "   - 根分区 device 指向正确的磁盘/分区"
-echo "   - boot 分区挂载点正确"
-echo "   - swap 配置正确"
+echo "2. Edit hardware-configuration.nix and verify:"
+echo "   - Ensure root partition device points to correct disk/partition"
+echo "   - Check boot partition mount point"
+echo "   - Verify swap configuration"
 echo ""
-echo "3. 在 NixOS 安装介质中部署系统:"
+echo "3. Deploy system in NixOS installer:"
 echo "   sudo nixos-rebuild switch --flake .#$FLAKE_NAME"
 echo ""
-echo "4. 用户配置随系统重建一起激活，无单独的 home-manager switch 命令"
+echo "4. User configuration activates with system rebuild — there is no standalone home-manager switch command"
 echo "------------------------------------------"
 echo
-info "提示: 安装完成后，您可以随时修改 modules/ 或 home/ 目录中的文件,"
-info "然后运行 'sudo nixos-rebuild switch --flake .#$FLAKE_NAME' 来应用更改!"
+info "Note: After installation, you can modify files in modules/ or home/ directories,"
+info "then run 'sudo nixos-rebuild switch --flake .#$FLAKE_NAME' to apply changes!"

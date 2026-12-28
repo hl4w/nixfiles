@@ -4,7 +4,7 @@
 # 运行时 fileSystems 仍由 modules/hardware/disk-*.nix 提供（by-label），
 # 本模块不改变任何现有主机的求值结果（全部用 mkDefault / mkIf）。
 #
-# 分区本身由 scripts/setup-disk.sh 负责（parted + LVM + mkfs），
+# 分区本身由 scripts/setup-disk_cn.sh 负责（parted + LVM + mkfs），
 # 本模块只描述"盘上有哪些分区、该怎么引导和挂 swap"。
 { config, lib, ... }:
 let
@@ -70,7 +70,7 @@ in
     encrypted = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = "LUKS2 全盘加密（预留项，尚未实现；开启会被 assertion 拦下。加密请用 scripts/setup-disk.sh -e）";
+      description = "LUKS2 全盘加密（预留项，尚未实现；开启会被 assertion 拦下。加密请用 scripts/setup-disk_cn.sh -e）";
     };
   };
 

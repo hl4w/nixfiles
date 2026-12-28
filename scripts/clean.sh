@@ -45,23 +45,23 @@ confirm() {
 }
 
 usage() {
-    echo "用法: $0 [选项]"
-    echo
-    echo "选项:"
-    echo "  -h, --help          显示此帮助信息"
-    echo "  -y, --yes           自动确认所有提示"
-    echo "  -s, --store         仅清理 Nix store"
-    echo "  -g, --generations   仅清理旧系统版本"
-    echo "  -a, --all           清理所有（默认）"
+    echo "Usage: $0 [options]"
+    echo ""
+    echo "Options:"
+    echo "  -h, --help          Show this help message"
+    echo "  -y, --yes           Auto-confirm all prompts"
+    echo "  -s, --store         Only clean Nix store"
+    echo "  -g, --generations   Only clean old system generations"
+    echo "  -a, --all           Clean everything (default)"
     exit 0
 }
 
-# 默认选项
+# Default options
 CLEAN_STORE=true
 CLEAN_GENERATIONS=true
 NON_INTERACTIVE=false
 
-# 解析命令行参数
+# Parse command line arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)
@@ -87,7 +87,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         *)
-            error "未知选项: $1"
+            error "Unknown option: $1"
             ;;
     esac
 done
@@ -98,33 +98,33 @@ info "=========================================="
 echo
 
 if [ "$NON_INTERACTIVE" = false ]; then
-    info "即将执行以下清理操作:"
+    info "The following cleanup operations will be performed:"
     if [ "$CLEAN_STORE" = true ]; then
-        echo "  - 清理 Nix store 中不再被引用的包"
+        echo "  - Clean unused packages from Nix store"
     fi
     if [ "$CLEAN_GENERATIONS" = true ]; then
-        echo "  - 删除旧系统版本（保留当前代）"
+        echo "  - Delete old system generations (keep current generation)"
     fi
     echo
-    if ! confirm "确认继续？"; then
-        info "操作已取消"
+    if ! confirm "Confirm to continue?"; then
+        info "Operation cancelled"
         exit 0
     fi
 fi
 
 if [ "$CLEAN_STORE" = true ]; then
-    info "清理 Nix store..."
-    # store 归 root 所有，普通用户直接 GC 会因权限不足失败
+    info "Cleaning Nix store..."
+    # The store is owned by root; a plain user GC would fail with permission errors
     sudo nix store gc
-    info "Nix store 清理完成"
+    info "Nix store cleanup complete"
 fi
 
 if [ "$CLEAN_GENERATIONS" = true ]; then
-    info "清理旧系统版本..."
+    info "Cleaning old system generations..."
     sudo nix-collect-garbage -d
-    info "旧版本清理完成"
+    info "Old generations cleanup complete"
 fi
 
 info "=========================================="
-info "        清理完成！"
+info "        Cleanup complete!"
 info "=========================================="

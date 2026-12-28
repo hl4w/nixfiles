@@ -25,35 +25,35 @@
 
 ## 安装脚本行为矩阵
 
-demo 是仓库预置主机，`hosts/demo/configuration.nix` 中已写入 `desktop.windowManager = "niri"`、`desktop.shell = "noctalia"` 与 `password = "demo"`。`setup-disk.sh` 与 `install.sh` 对预置主机有专门处理，其行为随传入参数不同而变化：
+demo 是仓库预置主机，`hosts/demo/configuration.nix` 中已写入 `desktop.windowManager = "niri"`、`desktop.shell = "noctalia"` 与 `password = "demo"`。`setup-disk_cn.sh` 与 `install_cn.sh` 对预置主机有专门处理，其行为随传入参数不同而变化：
 
 | 命令示例 | 交互提示 | 最终桌面组合 | 其他 demo 精简配置（enableInputMethod=false / docker=false 等） |
 |---------|---------|-------------|---|
-| `setup-disk.sh ... demo demo`（无额外参数） | 仅磁盘加密密码 | 仓库预置：niri + noctalia | ✅ 保留 |
-| `setup-disk.sh ... demo demo -W hyprland -S dms` | 仅磁盘加密密码 | 用户指定：hyprland + dms | ✅ 保留（仅 patch desktop 字段） |
-| `setup-disk.sh ... demo demo -W hyprland` | 仅磁盘加密密码 | hyprland + 仓库 shell (noctalia) | ✅ 保留 |
-| `setup-disk.sh ... demo demo -f -W hyprland -S dms` | 完整交互（桌面 + 密码） | 用户指定：hyprland + dms | ❌ 丢失（全量重写，改用参数指定的组合，不再保留 demo 预置） |
-| `install.sh -y -H demo -U demo`（非交互，无桌面参数） | 无 | 仓库预置：niri + noctalia | ✅ 保留 |
-| `install.sh -y -H demo -U demo -W hyprland -S dms` | 无 | patch 后：hyprland + dms | ✅ 保留 |
-| `install.sh -H demo -U demo`（交互模式） | 跳过主机类型/WM/Shell/polkit 提示，仅需密码（或沿用仓库预置密码） | 仓库预置：niri + noctalia | ✅ 保留 |
-| `setup-disk.sh ... alice alice -W hyprland -S dms`（新主机） | 完整交互 | 用户指定：hyprland + dms | — （新主机，无预置精简配置） |
+| `setup-disk_cn.sh ... demo demo`（无额外参数） | 仅磁盘加密密码 | 仓库预置：niri + noctalia | ✅ 保留 |
+| `setup-disk_cn.sh ... demo demo -W hyprland -S dms` | 仅磁盘加密密码 | 用户指定：hyprland + dms | ✅ 保留（仅 patch desktop 字段） |
+| `setup-disk_cn.sh ... demo demo -W hyprland` | 仅磁盘加密密码 | hyprland + 仓库 shell (noctalia) | ✅ 保留 |
+| `setup-disk_cn.sh ... demo demo -f -W hyprland -S dms` | 完整交互（桌面 + 密码） | 用户指定：hyprland + dms | ❌ 丢失（全量重写，改用参数指定的组合，不再保留 demo 预置） |
+| `install_cn.sh -y -H demo -U demo`（非交互，无桌面参数） | 无 | 仓库预置：niri + noctalia | ✅ 保留 |
+| `install_cn.sh -y -H demo -U demo -W hyprland -S dms` | 无 | patch 后：hyprland + dms | ✅ 保留 |
+| `install_cn.sh -H demo -U demo`（交互模式） | 跳过主机类型/WM/Shell/polkit 提示，仅需密码（或沿用仓库预置密码） | 仓库预置：niri + noctalia | ✅ 保留 |
+| `setup-disk_cn.sh ... alice alice -W hyprland -S dms`（新主机） | 完整交互 | 用户指定：hyprland + dms | — （新主机，无预置精简配置） |
 
 ### 核心逻辑说明
 
-1. **setup-disk.sh**：克隆仓库后检测 `hosts/$TARGET_HOSTNAME/configuration.nix` 是否存在；若存在且用户未显式传入 `-T/-W/-S`，则跳过桌面提示
-2. **install.sh**：检测到预置主机且用户显式传入 `-W/-S/-P` 时，调用 `patch_desktop_options()`，以 sed 精确修改 `configuration.nix` 中的 desktop 字段，而非全量重写
+1. **setup-disk_cn.sh**：克隆仓库后检测 `hosts/$TARGET_HOSTNAME/configuration.nix` 是否存在；若存在且用户未显式传入 `-T/-W/-S`，则跳过桌面提示
+2. **install_cn.sh**：检测到预置主机且用户显式传入 `-W/-S/-P` 时，调用 `patch_desktop_options()`，以 sed 精确修改 `configuration.nix` 中的 desktop 字段，而非全量重写
 3. **安全兜底**：`-f / --force` 强制覆盖 → 走完整生成路径，丢失 demo 精简配置（有意设计：force 表示确定要重写）
 
 ### 两种 Nix 写法都支持
 
-patch 函数同时兼容 demo 的行级写法与 install.sh 生成的块级写法：
+patch 函数同时兼容 demo 的行级写法与 install_cn.sh 生成的块级写法：
 
 ```nix
 # 格式 A（demo 用）
 desktop.windowManager = "niri";
 desktop.shell = "noctalia";
 
-# 格式 B（install.sh 生成）
+# 格式 B（install_cn.sh 生成）
 desktop = {
   windowManager = "niri";
   shell = "noctalia";
@@ -80,10 +80,10 @@ desktop = {
 lsblk    # 确认: VirtualBox SATA → /dev/sda
 
 # 2. 一键装机（分区 + 挂载 + 生成主机配置；系统此时还没写入磁盘）
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
-sudo bash setup-disk.sh /dev/sda demo demo
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk_cn.sh -o setup-disk_cn.sh
+sudo bash setup-disk_cn.sh /dev/sda demo demo
 
-# 3. 安装系统（setup-disk.sh 不代劳这一步，漏了它重启后没有任何系统）
+# 3. 安装系统（setup-disk_cn.sh 不代劳这一步，漏了它重启后没有任何系统）
 cd /mnt/etc/nixos && sudo nixos-install --flake .#demo
 
 # 4. 重启，登录后在 /etc/nixos 里验证 disk-auto.nix 选对了模块（→ /dev/sda1）
@@ -123,8 +123,8 @@ lsblk    # 确认: VMware 默认 SCSI → /dev/sda
 #        如果手动切了 NVMe 控制器 → /dev/nvme0n1（disk-auto 会自动识别）
 
 # 2. 一键装机（分区 + 挂载 + 生成主机配置；系统此时还没写入磁盘）
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
-sudo bash setup-disk.sh /dev/sda demo demo      # 或 /dev/nvme0n1
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk_cn.sh -o setup-disk_cn.sh
+sudo bash setup-disk_cn.sh /dev/sda demo demo      # 或 /dev/nvme0n1
 
 # 3. 安装系统（漏了这步重启后什么都不会发生）
 cd /mnt/etc/nixos && sudo nixos-install --flake .#demo
@@ -181,8 +181,8 @@ qemu-system-x86_64 \
 lsblk    # 确认: QEMU/KVM virtio-blk → /dev/vda
 
 # 2. 一键装机（分区 + 挂载 + 生成主机配置；系统此时还没写入磁盘）
-curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk.sh -o setup-disk.sh
-sudo bash setup-disk.sh /dev/vda demo demo
+curl -fsSL https://gitee.com/hl4w/nixfiles/raw/master/scripts/setup-disk_cn.sh -o setup-disk_cn.sh
+sudo bash setup-disk_cn.sh /dev/vda demo demo
 
 # 3. 安装系统（漏了这步重启后什么都不会发生）
 cd /mnt/etc/nixos && sudo nixos-install --flake .#demo
