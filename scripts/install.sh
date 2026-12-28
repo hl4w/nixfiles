@@ -794,8 +794,9 @@ fi
 #    setup-disk.sh 在刚 clone 完仓库时就调用本脚本，此时 nix 从未拉取过这些输入；
 #    国内访问 github 不通时会卡在 TCP 重试上，表现就是「一直不动」。
 #    → timeout 给等待设上限，超时按「跳过」处理，绝不让装机死在这里。
-# 2. flake.nix 里有 nixConfig.substituters。以非 trusted user 求值时，nix 会在
-#    stdin 上问 “do you want to allow configuration setting 'substituters' …”。
+# 2. flake.nix 里有 nixConfig（现只剩 experimental-features）。以非 trusted user
+#    求值时，nix 会在 stdin 上问 “do you want to allow configuration setting
+#    'experimental-features' …”。
 #    若 stdin 是 setup-disk.sh 继承下来的管道/TTY 且一直开着，就永远等不到回答。
 #    → </dev/null 让任何交互拿到 EOF 直接走默认值；
 #      --option accept-flake-config true 更进一步，直接不触发这个确认。

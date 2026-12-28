@@ -827,8 +827,9 @@ fi
 #    is unreachable it sits in TCP retries, which looks like a freeze.
 #    → timeout bounds the wait, and an expired run counts as "skip", so the
 #      install never dies here.
-# 2. flake.nix sets nixConfig.substituters. Evaluated as an untrusted user, nix
-#    asks on stdin "do you want to allow configuration setting 'substituters'…".
+# 2. flake.nix sets nixConfig (now only experimental-features). Evaluated as an
+#    untrusted user, nix asks on stdin "do you want to allow configuration
+#    setting 'experimental-features'…".
 #    If stdin is an inherited pipe/TTY that stays open, that answer never comes.
 #    → </dev/null gives any prompt an immediate EOF;
 #      --option accept-flake-config true avoids triggering the prompt at all.
