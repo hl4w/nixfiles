@@ -15,11 +15,11 @@ cp -r ~/.local/share ~/.local/share.backup
 
 ### Step 2: Install the system and generate the host config
 
-Use `install.sh` on an existing NixOS and `setup-disk.sh` on a fresh machine; both are committed with mode 644 (no exec bit), so invoke them through `bash`, and both only write config — they **never deploy**. Full prerequisites, flag tables, output checks and failure triage live in [Getting Started](getting-started_en.md).
+Use `install.sh` on an existing NixOS and `setup-disk.sh` on a fresh machine; both are committed with mode 644 (no exec bit), so invoke them through `bash`, and both only write config — they **never deploy**. Full prerequisites, flag tables, output checks and failure triage live in [Getting Started](getting-started.md).
 
 ### Step 3: Check the device paths in the hardware config
 
-`install.sh` calls `nixos-generate-config` (with `--root /mnt` when `/mnt` is mounted) to write `hardware-configuration.nix`; if that failed, create it manually (command in [Path B step 3](getting-started_en.md#3-review-the-generated-config)) and remember to `git add` it — the flake only reads tracked files. Its `device` values are **filesystem UUIDs**, not LVM paths:
+`install.sh` calls `nixos-generate-config` (with `--root /mnt` when `/mnt` is mounted) to write `hardware-configuration.nix`; if that failed, create it manually (command in [Path B step 3](getting-started.md#3-review-the-generated-config)) and remember to `git add` it — the flake only reads tracked files. Its `device` values are **filesystem UUIDs**, not LVM paths:
 
 ```bash
 grep -n 'device' hosts/<hostname>/hardware-configuration.nix
@@ -110,7 +110,7 @@ kdePackages.polkit-kde-agent-1
 
 ### Package classification
 
-Package layers and where to add to them are documented in the [Customization Guide](customize_en.md); no copy of the list is kept here.
+Package layers and where to add to them are documented in the [Customization Guide](customize.md); no copy of the list is kept here.
 
 ### CLI Tools Migration
 
@@ -247,11 +247,11 @@ boot.loader = {
 
 ## Mirrors, wallpaper colors and day/night theme
 
-All three are built in, so nothing has to be configured by hand when migrating: the Chinese mirrors live in `nixConfig` in `flake.nix` and in the fallback inside `modules/system/default.nix` (mechanism: [Architecture: Chinese mirror configuration](architecture_en.md#chinese-mirror-configuration)); wallpaper colors and day/night switching are documented in [FAQ: wallpaper auto-color](faq_en.md#how-do-i-use-the-wallpaper-auto-color-feature) and [FAQ: day/night theme switching](faq_en.md#how-do-i-use-the-daynight-theme-switching), with the mechanism in [Architecture: wallpaper auto-color system](architecture_en.md#wallpaper-auto-color-system).
+All three are built in, so nothing has to be configured by hand when migrating: the Chinese mirrors live in `nixConfig` in `flake.nix` and in the fallback inside `modules/system/default.nix` (mechanism: [Architecture: Chinese mirror configuration](architecture.md#chinese-mirror-configuration)); wallpaper colors and day/night switching are documented in [FAQ: wallpaper auto-color](faq.md#how-do-i-use-the-wallpaper-auto-color-feature) and [FAQ: day/night theme switching](faq.md#how-do-i-use-the-daynight-theme-switching), with the mechanism in [Architecture: wallpaper auto-color system](architecture.md#wallpaper-auto-color-system).
 
 ## Common issues
 
-Troubleshooting lives in [FAQ: troubleshooting](faq_en.md#troubleshooting) — missing drivers, permission denied, Hyprland / Niri not starting, the kdePackages prefix and slow downloads are all covered there.
+Troubleshooting lives in [FAQ: troubleshooting](faq.md#troubleshooting) — missing drivers, permission denied, Hyprland / Niri not starting, the kdePackages prefix and slow downloads are all covered there.
 
 ## Post-Migration Checklist
 

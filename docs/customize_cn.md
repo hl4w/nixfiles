@@ -1,6 +1,6 @@
 # 定制指南
 
-装完系统之后，怎么加软件、加服务、换默认。装系统看 [快速上手](getting-started.md)，模块分工看 [架构说明](architecture.md)，重建与报错看 [FAQ](faq.md)。
+装完系统之后，怎么加软件、加服务、换默认。装系统看 [快速上手](getting-started_cn.md)，模块分工看 [架构说明](architecture_cn.md)，重建与报错看 [FAQ](faq_cn.md)。
 
 ## 速查表
 

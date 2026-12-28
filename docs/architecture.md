@@ -111,20 +111,20 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   └── host-template/
 │       └── configuration.nix
 ├── docs/                 # Documentation
-│   ├── demo.md            # Demo host quick-install guide (Hypervisor, QEMU, VMware, VirtualBox)
-│   ├── demo_en.md         # Demo install guide (English)
-│   ├── architecture.md   # Architecture documentation
-│   ├── architecture_en.md # Architecture documentation (English)
-│   ├── CHANGELOG.md      # Change log
-│   ├── CHANGELOG_EN.md   # Change log (English)
-│   ├── faq.md            # FAQ
-│   ├── faq_en.md         # FAQ (English)
-│   ├── glossary.md       # Glossary
-│   ├── glossary_en.md    # Glossary (English)
-│   ├── migration.md      # Migration guide
-│   ├── migration_en.md   # Migration guide (English)
-│   ├── shortcuts.md      # Keyboard shortcuts reference
-│   └── shortcuts_en.md   # Keyboard shortcuts reference (English)
+│   ├── demo_cn.md              # Demo host quick-install guide (Hypervisor, QEMU, VMware, VirtualBox)
+│   ├── demo.md                 # Demo install guide (English)
+│   ├── architecture_cn.md      # Architecture documentation
+│   ├── architecture.md         # Architecture documentation (English)
+│   ├── CHANGELOG.md            # Change log
+│   ├── CHANGELOG_EN.md         # Change log (English)
+│   ├── faq_cn.md               # FAQ
+│   ├── faq.md                  # FAQ (English)
+│   ├── glossary_cn.md          # Glossary
+│   ├── glossary.md             # Glossary (English)
+│   ├── migration_cn.md         # Migration guide
+│   ├── migration.md            # Migration guide (English)
+│   ├── shortcuts_cn.md         # Keyboard shortcuts reference
+│   └── shortcuts.md            # Keyboard shortcuts reference (English)
 ├── flake.nix             # Flake entry point
 ├── flake.lock            # Locked versions
 ├── README.md             # Project overview (English)
@@ -132,7 +132,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 └── LICENSE               # License
 ```
 
-> Naming exception: the root README is named the other way round - `README.md` is English and `README_cn.md` is Chinese, while `docs/` keeps bare names for Chinese and `_en` for English. The forge always renders `README.md` as the landing page, so English takes the bare name; new doc pairs follow the `docs/` rule, not the README.
+> Naming: every paired page - the nine docs under `docs/` and the root README - uses the bare name for English and `_cn` for Chinese (`README.md`, `faq.md` / `README_cn.md`, `faq_cn.md`). English takes the bare name because the forge always renders `README.md` as the landing page. The one exception is the change log: `CHANGELOG.md` (Chinese) and `CHANGELOG_EN.md` (English) keep the uppercase `_EN` suffix, since it is an append-only history file that never serves as a landing page.
 
 ## Module Structure
 
@@ -195,22 +195,22 @@ The repository is structured around **two orthogonal dimensions** — window man
 
 | Document | Description |
 |----------|-------------|
-| `hardware-compatibility.md` | Hardware compatibility table (GPUs / audio / networking / Bluetooth / storage / VM guest agents) |
-| `hardware-compatibility_en.md` | Hardware compatibility table (English) |
-| `architecture.md` | Architecture documentation |
-| `architecture_en.md` | Architecture documentation (English) |
-| `customize.md` | Customization guide (add packages / services / change the default editor / per-host overrides) |
-| `customize_en.md` | Customization guide (English) |
+| `hardware-compatibility_cn.md` | Hardware compatibility table (GPUs / audio / networking / Bluetooth / storage / VM guest agents) |
+| `hardware-compatibility.md` | Hardware compatibility table (English) |
+| `architecture_cn.md` | Architecture documentation |
+| `architecture.md` | Architecture documentation (English) |
+| `customize_cn.md` | Customization guide (add packages / services / change the default editor / per-host overrides) |
+| `customize.md` | Customization guide (English) |
 | `CHANGELOG.md` | Change log |
 | `CHANGELOG_EN.md` | Change log (English) |
-| `faq.md` | FAQ |
-| `faq_en.md` | FAQ (English) |
-| `glossary.md` | Glossary (terminology and writing conventions) |
-| `glossary_en.md` | Glossary (English) |
-| `migration.md` | Migration guide |
-| `migration_en.md` | Migration guide (English) |
-| `shortcuts.md` | Hyprland/Niri keyboard shortcuts reference |
-| `shortcuts_en.md` | Hyprland/Niri keyboard shortcuts reference (English) |
+| `faq_cn.md` | FAQ |
+| `faq.md` | FAQ (English) |
+| `glossary_cn.md` | Glossary (terminology and writing conventions) |
+| `glossary.md` | Glossary (English) |
+| `migration_cn.md` | Migration guide |
+| `migration.md` | Migration guide (English) |
+| `shortcuts_cn.md` | Hyprland/Niri keyboard shortcuts reference |
+| `shortcuts.md` | Hyprland/Niri keyboard shortcuts reference (English) |
 
 ## Flake Structure
 
@@ -555,7 +555,7 @@ This configuration supports Wayland/Xwayland only, not pure X11 sessions:
 
 ### Package layers
 
-Which file each layer (system / user / desktop / development) lands in, and how to add to it, is documented in the [Customization Guide](customize_en.md). The package list is maintained once, in the code; no copy is kept here.
+Which file each layer (system / user / desktop / development) lands in, and how to add to it, is documented in the [Customization Guide](customize.md). The package list is maintained once, in the code; no copy is kept here.
 
 ### Font Configuration
 
@@ -686,7 +686,7 @@ A fresh install (NixOS ISO environment, root required): after mounting the targe
 >
 > The whole-repo check stays optional (`nix flake check --no-build`; `--no-build` keeps it from building checks and dragging the niri / Hyprland closures into the live ISO).
 
-`flake.lock` is committed, so no extra locking is needed. Full prerequisites, flag tables and failure triage are in [Getting Started](getting-started_en.md); only the command skeleton is kept here:
+`flake.lock` is committed, so no extra locking is needed. Full prerequisites, flag tables and failure triage are in [Getting Started](getting-started.md); only the command skeleton is kept here:
 
 ```bash
 # Fresh install (the ISO needs no pre-cloned repo; both scripts are committed with mode 644, so use bash)

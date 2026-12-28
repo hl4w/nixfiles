@@ -15,11 +15,11 @@ cp -r ~/.local/share ~/.local/share.backup
 
 ### 步骤 2：装好系统并生成主机配置
 
-已有 NixOS 用 `install.sh`，全新机器用 `setup-disk.sh`；两个脚本入库权限是 644，必须用 `bash` 调用，且只写配置、**不部署**。完整前置条件、参数表、生成结果核对与故障分诊见 [快速上手](getting-started.md)。
+已有 NixOS 用 `install.sh`，全新机器用 `setup-disk.sh`；两个脚本入库权限是 644，必须用 `bash` 调用，且只写配置、**不部署**。完整前置条件、参数表、生成结果核对与故障分诊见 [快速上手](getting-started_cn.md)。
 
 ### 步骤 3：核对硬件配置里的设备路径
 
-`install.sh` 调 `nixos-generate-config`（装了 `/mnt` 时带 `--root /mnt`）生成 `hardware-configuration.nix`；没生成成功就手动补（命令见[路径 B 第 3 步](getting-started.md#3-检查生成结果)），并记得 `git add`——flake 只读已跟踪文件。里面的 `device` 是**文件系统 UUID**，不是 LVM 路径：
+`install.sh` 调 `nixos-generate-config`（装了 `/mnt` 时带 `--root /mnt`）生成 `hardware-configuration.nix`；没生成成功就手动补（命令见[路径 B 第 3 步](getting-started_cn.md#3-检查生成结果)），并记得 `git add`——flake 只读已跟踪文件。里面的 `device` 是**文件系统 UUID**，不是 LVM 路径：
 
 ```bash
 grep -n 'device' hosts/<hostname>/hardware-configuration.nix
@@ -110,7 +110,7 @@ kdePackages.polkit-kde-agent-1
 
 ### 包分类
 
-包分层与新增位置见 [定制指南](customize.md)，这里不再维护清单副本。
+包分层与新增位置见 [定制指南](customize_cn.md)，这里不再维护清单副本。
 
 ### CLI 工具迁移
 
@@ -247,11 +247,11 @@ boot.loader = {
 
 ## 镜像、壁纸取色与日夜主题
 
-这三项都已内置，迁移时无需手工配置：中国镜像写在 `flake.nix` 的 `nixConfig` 与 `modules/system/default.nix` 的 fallback 里（机制见 [架构：中国镜像配置](architecture.md#中国镜像配置)）；壁纸取色与日夜主题的用法见 [FAQ：壁纸自动取色](faq.md#如何使用壁纸自动取色功能) 与 [FAQ：日夜主题切换](faq.md#如何使用日夜主题切换)，机制见 [架构：壁纸自动取色系统](architecture.md#壁纸自动取色系统)。
+这三项都已内置，迁移时无需手工配置：中国镜像写在 `flake.nix` 的 `nixConfig` 与 `modules/system/default.nix` 的 fallback 里（机制见 [架构：中国镜像配置](architecture_cn.md#中国镜像配置)）；壁纸取色与日夜主题的用法见 [FAQ：壁纸自动取色](faq_cn.md#如何使用壁纸自动取色功能) 与 [FAQ：日夜主题切换](faq_cn.md#如何使用日夜主题切换)，机制见 [架构：壁纸自动取色系统](architecture_cn.md#壁纸自动取色系统)。
 
 ## 常见问题
 
-排障统一走 [FAQ：故障排除](faq.md#故障排除)——驱动缺失、权限被拒、Hyprland / Niri 起不来、kdePackages 前缀、下载慢都在那里。
+排障统一走 [FAQ：故障排除](faq_cn.md#故障排除)——驱动缺失、权限被拒、Hyprland / Niri 起不来、kdePackages 前缀、下载慢都在那里。
 
 ## 迁移后检查清单
 

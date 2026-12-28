@@ -11,7 +11,7 @@
     <a href="./README_cn.md"><img src="https://img.shields.io/badge/README-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-3d3d3d?style=flat-square&labelColor=1e1e1e" alt="简体中文" /></a>
   </div>
   <p style="margin-top: 16px">
-    <a href="#core-features">Core Features</a> ·
+    <a href="#core-features">Features</a> ·
     <a href="#project-structure">Structure</a> ·
     <a href="#desktop-environment">Desktop</a> ·
     <a href="#systems">Systems</a> ·
@@ -24,7 +24,7 @@
 
 > [!TIP]
 > **Fastest start**: boot a NixOS ISO (current nixpkgs stable) in UEFI mode → `setup-disk.sh` partitions the disk and generates the config → `nixos-install` installs the system → `reboot`.
-> Prerequisites, the full flag table and failure triage live in **[Getting Started](docs/getting-started_en.md)**; to just look at the desktop first, see the [Demo walkthrough](docs/demo_en.md).
+> Prerequisites, the full flag table and failure triage live in **[Getting Started](docs/getting-started.md)**; to just look at the desktop first, see the [Demo walkthrough](docs/demo.md).
 
 ---
 
@@ -39,7 +39,7 @@ A modular configuration repository for NixOS: Hyprland / Niri and Noctalia / DMS
 - **CN-friendly out of the box** — ships the Fcitx5 + WowType input method along with Noto CJK / Source Han fonts.
 - **Unified theming** — overridable per host.
 
-[(Full feature list)](docs/architecture_en.md)
+[(Full feature list)](docs/architecture.md)
 
 ## Project Structure
 
@@ -63,7 +63,7 @@ A modular configuration repository for NixOS: Hyprland / Niri and Noctalia / DMS
 
 **Config layers**: `hosts/` and `modules/` use only NixOS native options; `home/` uses only Home Manager options. The two layers are strictly separated.
 
-[(Full tree + module descriptions)](docs/architecture_en.md)
+[(Full tree + module descriptions)](docs/architecture.md)
 
 ## Desktop Environment
 
@@ -117,7 +117,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 sudo chown -R "$USER" ~/nixfiles                # install_en.sh has no SUDO_USER awareness; otherwise git operations fail with permission denied
 ```
 
-Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `install_en.sh` (existing NixOS). **The above is a quick reference only** — flags and prompt details are authoritative in **[Getting Started](docs/getting-started_en.md)** (prerequisites, the full flag tables for both scripts, prompt order and failure triage).
+Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `install_en.sh` (existing NixOS). **The above is a quick reference only** — flags and prompt details are authoritative in **[Getting Started](docs/getting-started.md)** (prerequisites, the full flag tables for both scripts, prompt order and failure triage).
 
 ## Components
 
@@ -143,28 +143,28 @@ Installation has only these two paths: `setup-disk_en.sh` (fresh install) and `i
 
 > **Layer legend**: System-level packages go in `modules/**.nix` under `system.packages` — shared by all users. User-level packages go in `home/common/*.nix` under `home.packages` — applied through the current user's Home Manager config. Entries marked "Off by default" (Docker, NVIDIA) use `lib.mkDefault false`: do not edit the module, override it in your host's `configuration.nix` instead.
 
-> **Launcher and lock screen**: the default launcher is anyrun (each entry carries one description line); rofi stays as the fallback and as the power menu. The lock shortcut `Mod + Escape` / `Super + Escape` calls `desktop.lockCommand`, which follows `desktop.shell` (Noctalia / DMS), with no extra hyprlock / swaylock installed. See the [customization guide](docs/customize_en.md) for how to change them and the [shortcut reference](docs/shortcuts_en.md) for per-key details.
+> **Launcher and lock screen**: the default launcher is anyrun (each entry carries one description line); rofi stays as the fallback and as the power menu. The lock shortcut `Mod + Escape` / `Super + Escape` calls `desktop.lockCommand`, which follows `desktop.shell` (Noctalia / DMS), with no extra hyprlock / swaylock installed. See the [customization guide](docs/customize.md) for how to change them and the [shortcut reference](docs/shortcuts.md) for per-key details.
 
 ## Documentation
 
 | Doc | Description |
 |:---|:---|
-| [Getting Started](docs/getting-started_en.md) | Install path selection, install steps, post-install checks and failure triage |
-| [Customization Guide](docs/customize_en.md) | After install: add CLI tools / GUI apps / services, change the default editor, per-host overrides |
-| [Architecture](docs/architecture_en.md) | Architecture, module structure, config layers |
-| [Migration](docs/migration_en.md) | Migration & installation guide |
-| [Demo](docs/demo_en.md) | Demo slim host test guide |
-| [Shortcuts](docs/shortcuts_en.md) | Shortcut reference (Hyprland / Niri) |
-| [Compatibility](docs/hardware-compatibility_en.md) | Hardware compatibility table |
-| [FAQ](docs/faq_en.md) | FAQ & troubleshooting |
-| [Glossary](docs/glossary_en.md) | Canonical terminology vs. discouraged wording |
+| [Getting Started](docs/getting-started.md) | Install path selection, install steps, post-install checks and failure triage |
+| [Customization Guide](docs/customize.md) | After install: add CLI tools / GUI apps / services, change the default editor, per-host overrides |
+| [Architecture](docs/architecture.md) | Architecture, module structure, config layers |
+| [Migration](docs/migration.md) | Migration & installation guide |
+| [Demo](docs/demo.md) | Demo slim host test guide |
+| [Shortcuts](docs/shortcuts.md) | Shortcut reference (Hyprland / Niri) |
+| [Compatibility](docs/hardware-compatibility.md) | Hardware compatibility table |
+| [FAQ](docs/faq.md) | FAQ & troubleshooting |
+| [Glossary](docs/glossary.md) | Canonical terminology vs. discouraged wording |
 | [Changelog](docs/CHANGELOG_EN.md) | Changelog |
 
 ## Contributing
 
 PRs and issues are welcome. Please read the architecture docs before contributing so you understand the strict system-level vs user-level boundary.
 
-- **File an Issue**: for install and config questions, check the [FAQ](docs/faq_en.md) first; for bug reports, include the full `nixos-rebuild` / `nix eval` output and your host type (desktop/laptop/server)
+- **File an Issue**: for install and config questions, check the [FAQ](docs/faq.md) first; for bug reports, include the full `nixos-rebuild` / `nix eval` output and your host type (desktop/laptop/server)
 - **Submit a PR**: Commit messages must follow Conventional Commits (`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`)
 
 ## License

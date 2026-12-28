@@ -30,7 +30,7 @@ desktop.shell = "noctalia";  # 必填；也可 "dms"
 
 ### 如何使用此配置安装 NixOS？
 
-两条路径都只**生成配置**，最后一步（装系统 / 部署）要自己敲；完整前置条件、参数表、装完自查与分诊见 [快速上手](getting-started.md)。
+两条路径都只**生成配置**，最后一步（装系统 / 部署）要自己敲；完整前置条件、参数表、装完自查与分诊见 [快速上手](getting-started_cn.md)。
 
 ```bash
 # 全新机器（从 NixOS ISO 启动）：分区 + 挂载 + 克隆 + 生成配置，权限 644 所以用 bash
@@ -49,7 +49,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ### 如何添加新主机？
 
-请参阅 `docs/architecture.md` 获取详细说明，或直接运行 `sudo bash ./scripts/install.sh`。
+请参阅 `docs/architecture_cn.md` 获取详细说明，或直接运行 `sudo bash ./scripts/install.sh`。
 
 ### 如何重建 flake.lock？
 
@@ -78,7 +78,7 @@ nix flake check --no-build
 
 ### 添加软件、后台服务或换默认编辑器？
 
-按任务分类的步骤（加 CLI 工具、加 GUI 应用、加后台服务、换默认编辑器、只给某台主机加）见[定制指南](customize.md)，每节都标了要改的文件与行号。
+按任务分类的步骤（加 CLI 工具、加 GUI 应用、加后台服务、换默认编辑器、只给某台主机加）见[定制指南](customize_cn.md)，每节都标了要改的文件与行号。
 
 - 只试一下：`nix shell nixpkgs#<包>`（退出即消失）或 `nix profile install nixpkgs#<包>`（卸载用 `nix profile remove <index>`）
 - 改完生效：`sudo nixos-rebuild switch --flake .#<主机名>`——本仓库没有单独的 `home-manager switch`
@@ -87,7 +87,7 @@ nix flake check --no-build
 
 字体在系统层统一管理：往 `modules/system/fonts.nix` 的 `fonts.packages` 里加包名，改完重建即可。
 
-完整字体清单、FontConfig fallback 与 WPS 别名映射见 [架构：字体配置](architecture.md#字体配置)。精简主机可设 `fonts.minimal = true` 只装 Noto CJK + Emoji + Nerd Font——此时往 `fullPackages` 加包不会生效。
+完整字体清单、FontConfig fallback 与 WPS 别名映射见 [架构：字体配置](architecture_cn.md#字体配置)。精简主机可设 `fonts.minimal = true` 只装 Noto CJK + Emoji + Nerd Font——此时往 `fullPackages` 加包不会生效。
 
 ### CLI 工具速查
 
@@ -113,13 +113,13 @@ nix flake check --no-build
 
 本仓库用 Lix 替换原生 Nix（求值与拉取更快，兼容 flakes / nix-command），通过 `nix.package` 与 overlay 接入；`nix --version` 输出含 `(Lix, like Nix)` 即为生效。
 
-细节与验证方式见 [架构：Lix 高性能 Nix 实现](architecture.md#lix-高性能-nix-实现)。
+细节与验证方式见 [架构：Lix 高性能 Nix 实现](architecture_cn.md#lix-高性能-nix-实现)。
 
 ### 如何配置 Hyprland / Niri？
 
-系统级启用分别在 `modules/desktops/{hyprland,niri}.nix`，细节配置在 `home/common/{hyprland,niri}.nix`（Hyprland 走 Lua：`settings.config` / `settings.bind` / `settings.window_rule`，配色在 `theme-hyprland.nix`）。切换用 `desktop.windowManager = "niri"` 或 `"hyprland"`；选项派生与模块边界见 [架构：桌面配置模块](architecture.md#桌面配置模块)，按键见 [快捷键参考](shortcuts.md)。
+系统级启用分别在 `modules/desktops/{hyprland,niri}.nix`，细节配置在 `home/common/{hyprland,niri}.nix`（Hyprland 走 Lua：`settings.config` / `settings.bind` / `settings.window_rule`，配色在 `theme-hyprland.nix`）。切换用 `desktop.windowManager = "niri"` 或 `"hyprland"`；选项派生与模块边界见 [架构：桌面配置模块](architecture_cn.md#桌面配置模块)，按键见 [快捷键参考](shortcuts_cn.md)。
 
-鼠标跟随聚焦默认关闭（`niri.focusFollowsMouse = false` / `hyprland.followMouse = 0`），`install.sh` 生成的主机不会打开它；锁屏键（`Mod + Escape` / `Super + Escape`）与 rofi 电源菜单的锁屏项都取 `desktop.lockCommand`。这两项的改法见[定制指南第 6 节](customize.md)。
+鼠标跟随聚焦默认关闭（`niri.focusFollowsMouse = false` / `hyprland.followMouse = 0`），`install.sh` 生成的主机不会打开它；锁屏键（`Mod + Escape` / `Super + Escape`）与 rofi 电源菜单的锁屏项都取 `desktop.lockCommand`。这两项的改法见[定制指南第 6 节](customize_cn.md)。
 
 ### 如何配置 DMS Shell / Noctalia Shell？
 
@@ -228,7 +228,7 @@ wp-color -l                    # 列出可用壁纸
 wp-color -c                    # 查看当前配色
 ```
 
-颜色会应用到终端、Starship 与 Neovim（DMS / Noctalia 自己从壁纸取色，不读 `~/.cache/wal`）；壁纸变化时 `wallpaper-watcher` 用户服务自动重新取色。机制见 [架构：壁纸自动取色系统](architecture.md#壁纸自动取色系统)。
+颜色会应用到终端、Starship 与 Neovim（DMS / Noctalia 自己从壁纸取色，不读 `~/.cache/wal`）；壁纸变化时 `wallpaper-watcher` 用户服务自动重新取色。机制见 [架构：壁纸自动取色系统](architecture_cn.md#壁纸自动取色系统)。
 
 ### 壁纸颜色不生效？
 
@@ -270,7 +270,7 @@ desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
 
 ### 如何配置中国镜像？
 
-镜像源清单只在一处维护：Nix 侧是 `lib/cache.nix`，安装期 shell 侧是对应的 `scripts/lib/nix-cache.sh`（两者必须同步）。生效条件见 [架构：中国镜像配置](architecture.md#中国镜像配置)——部署后真正生效的是 `/etc/nix/nix.conf`（由 `modules/system/default.nix` 的 `nix.settings` 写入），安装期由 `scripts/setup-disk{,_en}.sh` 在 clone 仓库之后 source `scripts/lib/nix-cache.sh` 写入 Live 环境的同名文件；`flake.nix` 的 `nixConfig` 里**不再**声明缓存源（它不能引用 `import` 出来的 thunk，会报 `is a thunk`，写字面量又会多出一份需要手工同步的副本）。检查当前值：`nix show-config | grep substituters`。
+镜像源清单只在一处维护：Nix 侧是 `lib/cache.nix`，安装期 shell 侧是对应的 `scripts/lib/nix-cache.sh`（两者必须同步）。生效条件见 [架构：中国镜像配置](architecture_cn.md#中国镜像配置)——部署后真正生效的是 `/etc/nix/nix.conf`（由 `modules/system/default.nix` 的 `nix.settings` 写入），安装期由 `scripts/setup-disk{,_en}.sh` 在 clone 仓库之后 source `scripts/lib/nix-cache.sh` 写入 Live 环境的同名文件；`flake.nix` 的 `nixConfig` 里**不再**声明缓存源（它不能引用 `import` 出来的 thunk，会报 `is a thunk`，写字面量又会多出一份需要手工同步的副本）。检查当前值：`nix show-config | grep substituters`。
 
 ### 如何让 Live ISO 首次 rebuild 速度更快？
 
@@ -372,7 +372,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 
 ### 缺少硬件驱动
 
-检查 `hardware-configuration.nix` 里的 `kernelModules` 与固件是否齐全，并对照 [硬件兼容性](hardware-compatibility.md)。换过机器就重新生成：
+检查 `hardware-configuration.nix` 里的 `kernelModules` 与固件是否齐全，并对照 [硬件兼容性](hardware-compatibility_cn.md)。换过机器就重新生成：
 
 ```bash
 sudo nixos-generate-config --show-hardware-config > hosts/<host>/hardware-configuration.nix

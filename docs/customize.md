@@ -1,6 +1,6 @@
 # Customization Guide
 
-How to add software, services and change defaults after the install. Installing → [Getting Started](getting-started_en.md); module layout → [Architecture](architecture_en.md); rebuilds and errors → [FAQ](faq_en.md).
+How to add software, services and change defaults after the install. Installing → [Getting Started](getting-started.md); module layout → [Architecture](architecture.md); rebuilds and errors → [FAQ](faq.md).
 
 ## Quick reference
 

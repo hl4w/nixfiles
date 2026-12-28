@@ -111,20 +111,20 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   └── host-template/
 │       └── configuration.nix # 完整主机配置示例，手写主机时参考
 ├── docs/                 # 文档
-│   ├── demo.md            # Demo 主机快速安装指南（Hypervisor、QEMU、VMware、VirtualBox）
-│   ├── demo_en.md         # Demo 安装指南（英文）
-│   ├── architecture.md   # 架构说明
-│   ├── architecture_en.md # 架构说明（英文）
-│   ├── CHANGELOG.md      # 变更日志
-│   ├── CHANGELOG_EN.md   # 变更日志（英文）
-│   ├── faq.md            # 常见问题
-│   ├── faq_en.md         # 常见问题（英文）
-│   ├── glossary.md       # 术语对照表
-│   ├── glossary_en.md    # 术语对照表（英文）
-│   ├── migration.md      # 迁移指南
-│   ├── migration_en.md   # 迁移指南（英文）
-│   ├── shortcuts.md      # 快捷键参考
-│   └── shortcuts_en.md   # 快捷键参考（英文）
+│   ├── demo_cn.md              # Demo 主机快速安装指南（Hypervisor、QEMU、VMware、VirtualBox）
+│   ├── demo.md                 # Demo 安装指南（英文）
+│   ├── architecture_cn.md      # 架构说明
+│   ├── architecture.md         # 架构说明（英文）
+│   ├── CHANGELOG.md            # 变更日志
+│   ├── CHANGELOG_EN.md         # 变更日志（英文）
+│   ├── faq_cn.md               # 常见问题
+│   ├── faq.md                  # 常见问题（英文）
+│   ├── glossary_cn.md          # 术语对照表
+│   ├── glossary.md             # 术语对照表（英文）
+│   ├── migration_cn.md         # 迁移指南
+│   ├── migration.md            # 迁移指南（英文）
+│   ├── shortcuts_cn.md         # 快捷键参考
+│   └── shortcuts.md            # 快捷键参考（英文）
 ├── flake.nix             # Flake 入口点
 ├── flake.lock            # 锁定版本
 ├── README.md             # 项目概述（英文）
@@ -132,7 +132,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 └── LICENSE               # 许可证
 ```
 
-> 命名例外：根目录 README 采用反向命名 —— `README.md` 为英文、`README_cn.md` 为中文；`docs/` 仍是中文裸名、英文 `_en`。托管端首页固定渲染 `README.md`，故英文占裸名；新增成对文档沿用 `docs/` 规则，不要以 README 为模板。
+> 命名规则：`docs/` 下 9 对文档与根目录 README 一致 —— 裸名为英文、`_cn` 为中文（`README.md`、`faq.md` / `README_cn.md`、`faq_cn.md`）。英文占裸名是因为托管端首页固定渲染 `README.md`。唯一例外是变更日志：`CHANGELOG.md`（中文）与 `CHANGELOG_EN.md`（英文）保留大写 `_EN` 后缀 —— 它是只追加的历史文件，也不会成为首页。
 
 ## 模块结构
 
@@ -195,22 +195,22 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 
 | 文档 | 描述 |
 |------|------|
-| `hardware-compatibility.md` | 硬件兼容性表（GPU / 音频 / 网络 / 蓝牙 / 存储 / 虚拟机 Guest Agent） |
-| `hardware-compatibility_en.md` | 硬件兼容性表（英文） |
-| `architecture.md` | 架构说明 |
-| `architecture_en.md` | 架构说明（英文） |
-| `customize.md` | 定制指南（加软件 / 服务 / 换默认编辑器 / 单机覆盖） |
-| `customize_en.md` | 定制指南（英文） |
+| `hardware-compatibility_cn.md` | 硬件兼容性表（GPU / 音频 / 网络 / 蓝牙 / 存储 / 虚拟机 Guest Agent） |
+| `hardware-compatibility.md` | 硬件兼容性表（英文） |
+| `architecture_cn.md` | 架构说明 |
+| `architecture.md` | 架构说明（英文） |
+| `customize_cn.md` | 定制指南（加软件 / 服务 / 换默认编辑器 / 单机覆盖） |
+| `customize.md` | 定制指南（英文） |
 | `CHANGELOG.md` | 变更日志 |
 | `CHANGELOG_EN.md` | 变更日志（英文） |
-| `faq.md` | 常见问题 |
-| `faq_en.md` | 常见问题（英文） |
-| `glossary.md` | 术语对照表（中英对照与书写规范） |
-| `glossary_en.md` | 术语对照表（英文） |
-| `migration.md` | 迁移指南 |
-| `migration_en.md` | 迁移指南（英文） |
-| `shortcuts.md` | Hyprland/Niri 快捷键参考 |
-| `shortcuts_en.md` | Hyprland/Niri 快捷键参考（英文） |
+| `faq_cn.md` | 常见问题 |
+| `faq.md` | 常见问题（英文） |
+| `glossary_cn.md` | 术语对照表（中英对照与书写规范） |
+| `glossary.md` | 术语对照表（英文） |
+| `migration_cn.md` | 迁移指南 |
+| `migration.md` | 迁移指南（英文） |
+| `shortcuts_cn.md` | Hyprland/Niri 快捷键参考 |
+| `shortcuts.md` | Hyprland/Niri 快捷键参考（英文） |
 
 ## Flake 结构
 
@@ -552,7 +552,7 @@ sudo chown -R "$USER" ~/nixfiles
 
 ### 包分层
 
-系统级 / 用户级 / 桌面 / 开发 各层落在哪个文件、怎么新增，见 [定制指南](customize.md)。包清单只在代码里维护一份，这里不再保留副本。
+系统级 / 用户级 / 桌面 / 开发 各层落在哪个文件、怎么新增，见 [定制指南](customize_cn.md)。包清单只在代码里维护一份，这里不再保留副本。
 
 ### 字体配置
 
@@ -683,7 +683,7 @@ bind = [
 >
 > 全仓库检查仍保留为可选（`nix flake check --no-build`；加 `--no-build` 是为了不构建 checks，避免把 niri / Hyprland 闭包拖进 Live ISO）。
 
-`flake.lock` 已入库，无需额外锁定。完整前置条件、参数表与故障分诊见 [快速上手](getting-started.md)，这里只留命令骨架：
+`flake.lock` 已入库，无需额外锁定。完整前置条件、参数表与故障分诊见 [快速上手](getting-started_cn.md)，这里只留命令骨架：
 
 ```bash
 # 全新装机（ISO 环境无需预先 clone；两个脚本入库权限是 644，没有执行位，必须用 bash 调用）

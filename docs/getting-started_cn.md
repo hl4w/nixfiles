@@ -1,6 +1,6 @@
 # 快速上手（安装指南）
 
-把本仓库装成一台能登录的系统：走哪条路、每步做什么、怎么确认成功、失败看哪一段。模块结构见 [架构说明](architecture.md)，装完后的维护见 [FAQ](faq.md)。
+把本仓库装成一台能登录的系统：走哪条路、每步做什么、怎么确认成功、失败看哪一段。模块结构见 [架构说明](architecture_cn.md)，装完后的维护见 [FAQ](faq_cn.md)。
 
 ## 这页怎么用
 
@@ -212,7 +212,7 @@ sudo chown -R "$USER" ~/nixfiles
 
 ## 虚拟机快速体验
 
-仓库自带 `demo` 精简主机，`disk-auto.nix` 在求值期自动识别 hypervisor 并选磁盘模块，完整步骤见 [Demo 精简版主机测试指南](demo.md)。三个前提：**固件选 UEFI**、磁盘 **≥ 20 GiB**、勾选 **3D 加速**（Hyprland / Niri 需要）。
+仓库自带 `demo` 精简主机，`disk-auto.nix` 在求值期自动识别 hypervisor 并选磁盘模块，完整步骤见 [Demo 精简版主机测试指南](demo_cn.md)。三个前提：**固件选 UEFI**、磁盘 **≥ 20 GiB**、勾选 **3D 加速**（Hyprland / Niri 需要）。
 
 ## 装完怎么确认成功
 
@@ -255,7 +255,7 @@ pgrep -a fcitx5
 | install.sh 密码 | `主机 X 的配置已存在且未被重写，本次指定的密码无法写入`、`生成的 hosts/… 没有有效密码，已中止` | 前者用 `-f` 重写、手工编辑该文件或装完 `passwd`；后者是拦截——空密码装完登不进，补 `-Q` 或交互输入 |
 | nixos-install | 构建失败 / 中途卡死 | 先怀疑空间与内存（Nix store 要十几 GiB）；真正的错误在终端上方最后一段构建日志里 |
 | 装完之后 · git 操作 | `git -C /etc/nixos …` 报「检测到可疑的仓库所有权」/ `detected dubious ownership` | `/etc/nixos` 是 root clone 的：`sudo chown -R "$USER" /etc/nixos`。`safe.directory` 只绕过检查、文件仍归 root，不推荐 |
-| 装完进不去（登录循环 / 黑屏掉 tty） | 登录界面循环回到登录页、tty 也进不去；或黑屏直接掉到 tty | 切 tty（Ctrl+Alt+F2）用同一账号查 `journalctl -b -u sddm -n 50`、`journalctl -b -p err`；VM 先确认固件 UEFI、显存与 3D 加速已开（见 [demo.md](demo.md)）。密码忘了从安装介质恢复：挂载根分区（加密盘先解锁并 `vgchange -ay`）→ `sudo nixos-enter --root /mnt` → `passwd <用户>` |
+| 装完进不去（登录循环 / 黑屏掉 tty） | 登录界面循环回到登录页、tty 也进不去；或黑屏直接掉到 tty | 切 tty（Ctrl+Alt+F2）用同一账号查 `journalctl -b -u sddm -n 50`、`journalctl -b -p err`；VM 先确认固件 UEFI、显存与 3D 加速已开（见 [demo_cn.md](demo_cn.md)）。密码忘了从安装介质恢复：挂载根分区（加密盘先解锁并 `vgchange -ay`）→ `sudo nixos-enter --root /mnt` → `passwd <用户>` |
 
 ## 常见误解
 
@@ -268,13 +268,13 @@ pgrep -a fcitx5
 
 | 你想做什么 | 去哪一节 |
 |:---|:---|
-| 改完配置让它生效、部署前验证、回滚、清理旧代 | FAQ：[修改模块后如何应用更改](faq.md#修改模块后如何应用更改)、[部署前验证](faq.md#如何在部署前验证配置)、[回滚](faq.md#更新后如何回滚)、[清理旧代](faq.md#如何清理旧系统代) |
-| 装完之后加软件 / 加服务 / 换默认编辑器 / 只给一台主机加 | [定制指南](customize.md) |
-| 更新系统 / 更新 flake 输入 | [FAQ：如何更新系统](faq.md#如何更新系统)、[架构：系统更新](architecture.md#系统更新) |
-| 换窗口管理器、桌面 Shell、输入法、壁纸 | [FAQ：配置](faq.md#配置) |
-| 在已装好的系统上加一台新主机 | [FAQ：如何添加新主机](faq.md#如何添加新主机)、[架构：添加新主机](architecture.md#添加新主机) |
-| 查快捷键 | [快捷键参考](shortcuts.md) |
-| 确认显卡 / 无线网卡是否被支持 | [硬件兼容性](hardware-compatibility.md) |
-| 理解模块边界与调用拓扑 | [架构说明](architecture.md) |
-| 从旧机器搬 dotfiles | [迁移指南](migration.md) |
+| 改完配置让它生效、部署前验证、回滚、清理旧代 | FAQ：[修改模块后如何应用更改](faq_cn.md#修改模块后如何应用更改)、[部署前验证](faq_cn.md#如何在部署前验证配置)、[回滚](faq_cn.md#更新后如何回滚)、[清理旧代](faq_cn.md#如何清理旧系统代) |
+| 装完之后加软件 / 加服务 / 换默认编辑器 / 只给一台主机加 | [定制指南](customize_cn.md) |
+| 更新系统 / 更新 flake 输入 | [FAQ：如何更新系统](faq_cn.md#如何更新系统)、[架构：系统更新](architecture_cn.md#系统更新) |
+| 换窗口管理器、桌面 Shell、输入法、壁纸 | [FAQ：配置](faq_cn.md#配置) |
+| 在已装好的系统上加一台新主机 | [FAQ：如何添加新主机](faq_cn.md#如何添加新主机)、[架构：添加新主机](architecture_cn.md#添加新主机) |
+| 查快捷键 | [快捷键参考](shortcuts_cn.md) |
+| 确认显卡 / 无线网卡是否被支持 | [硬件兼容性](hardware-compatibility_cn.md) |
+| 理解模块边界与调用拓扑 | [架构说明](architecture_cn.md) |
+| 从旧机器搬 dotfiles | [迁移指南](migration_cn.md) |
 | 看历史变更 | [变更日志](CHANGELOG.md) |

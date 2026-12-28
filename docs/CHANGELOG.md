@@ -4,10 +4,10 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)。
 
-> 约定：版本号随所锁定的 NixOS 发布代走（`v0.1.NN` ⇔ NixOS `26.NN`，规则见[术语表](glossary.md)），切代时才换版本号，**同一代内版本号冻结**；冻结期间每次提交均以**当日日期**开一个新的小节，当日所有改动聚合在该节下，便于按日期追踪该代内的变更。
+> 约定：版本号随所锁定的 NixOS 发布代走（`v0.1.NN` ⇔ NixOS `26.NN`，规则见[术语表](glossary_cn.md)），切代时才换版本号，**同一代内版本号冻结**；冻结期间每次提交均以**当日日期**开一个新的小节，当日所有改动聚合在该节下，便于按日期追踪该代内的变更。
 
 ## [v0.1.5] - 2026-12-24
-> 锁定 `nixos-26.05` 的版本节点：`v0.1.5` ⇔ NixOS 26.05（规则见[术语表](glossary.md)）。该版本号在 26.05 代内冻结，以下日期小节按提交日期记录整代内的全部改动。
+> 锁定 `nixos-26.05` 的版本节点：`v0.1.5` ⇔ NixOS 26.05（规则见[术语表](glossary_cn.md)）。该版本号在 26.05 代内冻结，以下日期小节按提交日期记录整代内的全部改动。
 
 ### 2026-12-28
 
@@ -21,6 +21,7 @@
 - **`lib/cache.nix` 恢复 `substituters` 作为兼容别名；`setup-disk{,_en}.sh` 透传 `-R/--cache-region`**（`lib/cache.nix`、两份 `setup-disk`、`getting-started{,_en}.md`）：① 别名用 `let cnSubstituters = [ … ]; in { substitutersCN = cnSubstituters; substituters = cnSubstituters; … }` 实现 —— 两个字段指向**同一个列表值**，不是复制；注释写明它只是旧名字的入口、内容永远等于国内档，新增档位时不要再往里塞内容。这样外部若有 `(import ./lib/cache.nix).substituters` 的旧引用不会因改名而报 attribute missing。② 装机流程此前无法指定档位：`setup-disk{,_en}.sh` 的 `INSTALL_ARGS` 是白名单，`-R` 会被丢弃。现在两个脚本都解析 `-R/--cache-region`、用 `validate_choice` 校验取值（`cn`/`global`），只有显式指定时才 `INSTALL_ARGS+=(-R "$CACHE_REGION")`（空值让 `install.sh` 用默认 `cn`），并在各自 `--help` 里补了两行说明。文档的命令行参数表同步加了一行 `-R, --cache-region`
 - **README 中英互换命名，英文占裸名**（`README.md` ↔ `README_cn.md`；同步 `docs/architecture{,_en}.md`、`docs/glossary{,_en}.md`）：`git mv README.md README_cn.md` 之后 `git mv README_en.md README.md`（先释放目标名），使托管端首页默认渲染英文，中文那份改用 `_cn` 后缀。这与 `docs/` 的「中文裸名、英文 `_en`」构成**反向例外**：已在 architecture 目录树与 glossary 两处写明，避免后来者按 README 反推命名规则。两份 README 正文未改 —— 相对链接与页内锚点随内容走，只有 badge 组末尾各多一行；`README_en.md` 不留占位文件，旧 raw 链接按计划 404。全库 md 链接体检（24 个文件，含相对路径、页内锚点与 raw 形式）零悬空；两次移动在各自提交里被 git 识别为 100% rename
 - **README 语言入口：最终改为 badge**（`README.md` / `README_cn.md`）：先后试过两种形式——① 在两份 README 顶部单独加一行居中链接；② 把链接挂进主标题、用 `<sub>` 小字（`English` ↔ `简体中文`）。两次实装后都回退（`3cbde8d`、`dc46fe0`），最终做成 badge：与现有 5 个 badge 同构的 shields 双色静态徽章（`style=flat-square&labelColor=1e1e1e`，message 色 `3d3d3d`），置于 badge 组末尾 —— 英文页写「简体中文」指向 `./README_cn.md`（UTF-8 百分号编码 `%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87`），中文页写 `English` 指向 `./README.md`，两边 HTML 结构逐字对称
+- **`docs/` 下 9 对成对文档中英互换，裸名统一为英文**（`docs/` 全部 9 对、`docs/architecture{,_cn}.md`、`docs/glossary{,_cn}.md`、`docs/CHANGELOG{,_EN}.md` 的现行引用、两份 README、`lib/cache.nix`、`templates/host-template/configuration.nix`）：分两批改名 —— 先 `git mv X.md X_cn.md`（9 个），再 `git mv X_en.md X.md`（9 个），两批在各自提交里都是 100% rename、零行变更（路径互换若放在单次提交里必然显示为「修改 + 新增 + 删除」，故拆两步）。至此 `docs/` 与根目录 README 同规则：裸名 = 英文、`_cn` = 中文；唯一例外是变更日志 `CHANGELOG.md`（中文）/ `CHANGELOG_EN.md`（英文）—— 它用大写 `_EN`、属只追加的历史文件且从不作为首页，故不参与互换。引用按语言分别处理，不做全局替换：`X_en.md` → `X.md`（英文目标现在就是裸名）；中文文档里的裸名 → `X_cn.md`；`architecture` 的目录树与文档表逐项对调并重排列宽；`glossary` 的中英互指改为 `glossary_cn.md`；两份 README 的 docs 链接分别更新（英文侧 `docs/*_en.md` → `docs/*`，中文侧 `docs/*` → `docs/*_cn`）；`lib/cache.nix` 与主机模板里的中文注释改指 `*_cn.md`。CHANGELOG 历史条目连同其中的旧文件名按惯例不动（`CHANGELOG_EN.md` 第 74 行因此留有一条指向旧名的死链，属有意保留）。全库 24 个 md 复检：失效锚点 0，悬空链接仅上述历史死链 1 处
 
 #### 文档
 - **`docs/{architecture,faq}{,_en}.md` 对齐新的镜像结构**：镜像列表由 4 项改 3 项（去掉北外），示例从 `nixConfig` 改为 `lib/cache.nix` 本体，并写明「flake 的 `nixConfig` 与 outputs、模块 fallback 都 import 它，加镜像只改这一个文件」；补 `connect-timeout = 10` 与「为什么不再加镜像」（每个 substituter 每个缺失路径各查一次 narinfo、Nix 不测速）两段；`scripts/lib/nix-cache.sh` 的描述由「安装期写入」细化为「clone 仓库后 source 写入 Live 环境」，与代码一致

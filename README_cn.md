@@ -24,7 +24,7 @@
 
 > [!TIP]
 > **最快上手**：UEFI 启动 NixOS ISO（当前 nixpkgs 稳定版）→ `setup-disk.sh` 分区并生成配置 → `nixos-install` 装系统 → `reboot`。
-> 完整前置条件、参数表与故障分诊见 **[快速上手](docs/getting-started.md)**；只想先看桌面，见 [Demo 完整步骤](docs/demo.md)。
+> 完整前置条件、参数表与故障分诊见 **[快速上手](docs/getting-started_cn.md)**；只想先看桌面，见 [Demo 完整步骤](docs/demo_cn.md)。
 
 ---
 
@@ -39,7 +39,7 @@
 - **中文开箱即用** — 内置 Fcitx5 + WowType 输入法，并预置 Noto CJK / 思源等字体。
 - **主题统一** — 可在主机层覆盖。
 
-[(完整特性列表)](docs/architecture.md)
+[(完整特性列表)](docs/architecture_cn.md)
 
 ## 项目结构
 
@@ -63,7 +63,7 @@
 
 **配置层级**：`hosts/` 与 `modules/` 只使用 NixOS 原生选项，`home/` 只使用 Home Manager 选项，两者严格分离。
 
-[(完整目录树 + 模块说明)](docs/architecture.md)
+[(完整目录树 + 模块说明)](docs/architecture_cn.md)
 
 ## 桌面环境
 
@@ -117,7 +117,7 @@ sudo nixos-rebuild switch --flake .#<hostname>
 sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER，不归还属主会导致 git 操作 permission denied
 ```
 
-安装只有这两条路径：`setup-disk.sh`（全新装机）与 `install.sh`（已有 NixOS）。**上面只是速查**，参数与交互细节以 **[快速上手](docs/getting-started.md)** 为准（前置条件、两个脚本的完整参数表、装机交互顺序与故障分诊都在那里）。
+安装只有这两条路径：`setup-disk.sh`（全新装机）与 `install.sh`（已有 NixOS）。**上面只是速查**，参数与交互细节以 **[快速上手](docs/getting-started_cn.md)** 为准（前置条件、两个脚本的完整参数表、装机交互顺序与故障分诊都在那里）。
 
 ## 组件
 
@@ -143,28 +143,28 @@ sudo chown -R "$USER" ~/nixfiles                # install.sh 不感知 SUDO_USER
 
 > **层级说明**：系统级包写入 `modules/**.nix` 的 `system.packages`，由所有用户共享；用户级包写入 `home/common/*.nix` 的 `home.packages`，随当前用户的 Home Manager 配置生效。标记为 `mkDefault = false` 的条目（Docker、NVIDIA）无需修改模块文件，只在主机自己的 `configuration.nix` 中覆盖即可。
 
-> **启动器与锁屏**：默认启动器是 anyrun（应用名下面带一行说明），rofi 保留作回退与电源菜单；锁屏键 `Mod + Escape` / `Super + Escape` 调用 `desktop.lockCommand`，命令随 `desktop.shell` 在 Noctalia / DMS 之间自动切换，不额外安装 hyprlock / swaylock。改法见[定制指南](docs/customize.md)，逐键说明见[快捷键参考](docs/shortcuts.md)。
+> **启动器与锁屏**：默认启动器是 anyrun（应用名下面带一行说明），rofi 保留作回退与电源菜单；锁屏键 `Mod + Escape` / `Super + Escape` 调用 `desktop.lockCommand`，命令随 `desktop.shell` 在 Noctalia / DMS 之间自动切换，不额外安装 hyprlock / swaylock。改法见[定制指南](docs/customize_cn.md)，逐键说明见[快捷键参考](docs/shortcuts_cn.md)。
 
 ## 文档导航
 
 | 文档 | 说明 |
 |:---|:---|
-| [快速上手](docs/getting-started.md) / [Getting Started](docs/getting-started_en.md) | 安装路径选择、装机步骤、装完自查与故障分诊 |
-| [定制指南](docs/customize.md) / [Customization Guide](docs/customize_en.md) | 装完之后：加 CLI / GUI / 后台服务、换默认编辑器、单机覆盖 |
-| [架构](docs/architecture.md) / [Architecture](docs/architecture_en.md) | 架构、模块结构、配置层级 |
-| [迁移指南](docs/migration.md) / [Migration](docs/migration_en.md) | 迁移与安装指南 |
-| [Demo](docs/demo.md) / [Demo](docs/demo_en.md) | Demo 精简版主机测试指南 |
-| [快捷键参考](docs/shortcuts.md) / [Shortcuts](docs/shortcuts_en.md) | 快捷键速查（Hyprland / Niri） |
-| [硬件兼容性](docs/hardware-compatibility.md) / [Compatibility](docs/hardware-compatibility_en.md) | 硬件兼容性表 |
-| [FAQ](docs/faq.md) / [FAQ](docs/faq_en.md) | 常见问题与故障排除 |
-| [术语表](docs/glossary.md) / [Glossary](docs/glossary_en.md) | 规范术语与避免写法对照 |
+| [快速上手](docs/getting-started_cn.md) / [Getting Started](docs/getting-started.md) | 安装路径选择、装机步骤、装完自查与故障分诊 |
+| [定制指南](docs/customize_cn.md) / [Customization Guide](docs/customize.md) | 装完之后：加 CLI / GUI / 后台服务、换默认编辑器、单机覆盖 |
+| [架构](docs/architecture_cn.md) / [Architecture](docs/architecture.md) | 架构、模块结构、配置层级 |
+| [迁移指南](docs/migration_cn.md) / [Migration](docs/migration.md) | 迁移与安装指南 |
+| [Demo](docs/demo_cn.md) / [Demo](docs/demo.md) | Demo 精简版主机测试指南 |
+| [快捷键参考](docs/shortcuts_cn.md) / [Shortcuts](docs/shortcuts.md) | 快捷键速查（Hyprland / Niri） |
+| [硬件兼容性](docs/hardware-compatibility_cn.md) / [Compatibility](docs/hardware-compatibility.md) | 硬件兼容性表 |
+| [FAQ](docs/faq_cn.md) / [FAQ](docs/faq.md) | 常见问题与故障排除 |
+| [术语表](docs/glossary_cn.md) / [Glossary](docs/glossary.md) | 规范术语与避免写法对照 |
 | [变更日志](docs/CHANGELOG.md) / [Changelog](docs/CHANGELOG_EN.md) | 变更日志 |
 
 ## 参与贡献
 
 欢迎提交 Issue 或 PR。贡献前请先阅读架构文档，理解系统层与用户层的严格边界。
 
-- **提交 Issue**：安装与配置类问题请先查阅 [FAQ](docs/faq.md) 再提交；Bug 报告请附上 `nixos-rebuild` / `nix eval` 的完整报错与主机类型（desktop/laptop/server）
+- **提交 Issue**：安装与配置类问题请先查阅 [FAQ](docs/faq_cn.md) 再提交；Bug 报告请附上 `nixos-rebuild` / `nix eval` 的完整报错与主机类型（desktop/laptop/server）
 - **提交 PR**：commit 需遵循 Conventional Commits 规范（`feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:`）
 
 ## 许可证
