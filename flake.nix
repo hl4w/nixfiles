@@ -152,7 +152,11 @@
     # 每台 niri 主机产出 checks.<system>.<host>-niri-config —— 针对其 Home Manager
     # 实际写出的 ~/.config/niri/config.kdl 跑 `niri validate`（文本取自
     # nixosConfigurations，而非参数副本）。hyprland 主机不产出 niri check；
-    # 一台 niri 主机都没有时 checks.<system> 是空 attrset，属正常情况。
+    # 一台 niri 主机都没有时该部分是空 attrset，属正常情况。
+    #
+    # 另有与主机无关的 checks.<system>.cache-sources-sync：校验 lib/cache.nix
+    # 与 scripts/setup-disk{,_en}.sh 降级 heredoc 的 substituters /
+    # trusted-public-keys 逐项一致（清单分散在三处，没有机制强制同步）。
     #
     # 影响面: 部署路径（nixos-rebuild / nixos-install / nix build .#nixosConfigurations）
     #         只读 nixosConfigurations，不读 checks，行为不变。
@@ -160,6 +164,7 @@
     checks = import ./lib/checks {
       inherit lib hostNames;
       nixosConfigurations = nixosConfs;
+      pkgsFor = system: nixpkgs.legacyPackages.${system};
     };
 
     nixosConfigurations = nixosConfs;

@@ -9,7 +9,11 @@
 #
 # 边界约束: 本文件只消费 nixosConfigurations / hostNames，不 import home/ 内部实现
 #           （否则 flake 与 home/ 形成反向依赖，home/ 一重构就会牵动 flake）。
+#
+# pkgsFor: 与主机无关的 check（如清单一致性）需要自己的 pkgs —— 那些 check 在
+#          主机数为 0 时也应能跑，所以不能借某台主机的 pkgs。
 { lib
+, pkgsFor
 , nixosConfigurations
 , hostNames
 , systems ? [ "x86_64-linux" ]
@@ -18,6 +22,7 @@
 let
   niri = import ./niri.nix;
   hyprland = import ./hyprland.nix;
+  cacheSync = import ./cache-sync.nix;
 
   # 单台主机 → { <check 名> = derivation; }
   # 关注点按 desktop.windowManager 分派；新增关注点只需在这里多加一行 optionalAttrs。
@@ -58,5 +63,9 @@ let
 in
   # systems 只用于满足 checks 的「按 system 分组」约定；具体取包走 hosts 自己的 pkgs。
   # 多 arch 时要按 cfg.nixpkgs.hostPlatform.system 分组，不能沿用这里。
-  lib.genAttrs systems (_system:
-    lib.foldl' (acc: name: acc // checksForHost name) { } hostNames)
+  #
+  # 与主机无关的 check（cache-sync）在这里并入，而不是放进 checksForHost：
+  # 它校验的是仓库内三个文件的一致性，与哪台主机、甚至是"有没有主机"无关。
+  lib.genAttrs systems (system:
+    (cacheSync { inherit lib; pkgs = pkgsFor system; })
+    // lib.foldl' (acc: name: acc // checksForHost name) { } hostNames)
