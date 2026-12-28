@@ -813,10 +813,21 @@ fi
 # 只能放在 clone 之后 —— 之前 /mnt/etc/nixos 里还没有仓库，那份 lib 不存在。
 # 目标机 /mnt/etc/nixos 的配置由 modules/system/default.nix 的 nix.settings
 # 接管（首次 nixos-rebuild 后自动生效），这里不写 /mnt 下的 nix.conf。
+#
+# 守卫：仓库版本比脚本旧（远端缺 scripts/lib/nix-cache.sh）时，裸 `source`
+# 在 set -e 下会直接终止——而那已经是分区之后。这里改为只警告、不中断、
+# 也不在此处另抄一份镜像清单：本次安装退回 ISO 默认源（cache.nixos.org），
+# 慢一点但装得下去，且清单仍然只有 lib/cache.nix / nix-cache.sh 两处。
 # =============================================
 # shellcheck source=scripts/lib/nix-cache.sh
-source scripts/lib/nix-cache.sh
-nix_cache_write_live_conf
+if [ -f scripts/lib/nix-cache.sh ]; then
+    source scripts/lib/nix-cache.sh
+    nix_cache_write_live_conf
+else
+    warn "未找到 scripts/lib/nix-cache.sh —— 仓库版本可能过旧，镜像加速配置未生效"
+    warn "  本次安装退回 Live ISO 默认源（cache.nixos.org），会明显更慢，但安装继续"
+    warn "  正常清单见 lib/cache.nix 与 scripts/lib/nix-cache.sh，可用 -r 指向含该文件的版本"
+fi
 
 # =============================================
 # 仓库预置主机检测：命中则跳过 HOST_TYPE/WM/SHELL 交互

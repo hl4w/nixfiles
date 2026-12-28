@@ -6,8 +6,9 @@
 #   3) modules/system/default.nix 的 fallback（不经 flake 直接引用该模块时）
 #
 # shell 侧另有一份对应实现 scripts/lib/nix-cache.sh：安装期决定下载源的是
-# Live ISO 的 /etc/nix/nix.conf，而那段逻辑必须在 clone 仓库之前就可用，
-# 无法读取本文件。改动清单时两处必须同步（这是全仓库唯一允许的重复）。
+# Live ISO 的 /etc/nix/nix.conf，而写它的 shell 逻辑无法读取本文件。改动清单时
+# 两处必须同步，全仓库不再有第三份副本（setup-disk{,_en}.sh 在该文件缺失、
+# 即仓库版本过旧时只告警并退回 ISO 默认源，不另抄清单）。
 #
 # 为什么只留 3 个地址：
 #   每个 substituter 都要为每个缺失路径单独查一次 narinfo（404 也是一次
