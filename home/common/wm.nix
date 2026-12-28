@@ -4,7 +4,7 @@
 #   WM 的选择本来就只有一个事实来源 —— 主机 configuration.nix 里的
 #   desktop.windowManager。但 HM 侧需要的不是「一个值」，而是「import 哪几个文件」
 #   （niri.nix + theme-niri.nix，或 hyprland.nix + theme-hyprland.nix）。
-#   早期 install_cn.sh 把这件事也写进了 home/hosts/<host>.nix 的 imports 列表，
+#   早期 install.sh 把这件事也写进了 home/hosts/<host>.nix 的 imports 列表，
 #   于是同一个事实有了第二个副本；两边不一致时不会报任何错，只在登录后表现为
 #   「某个配置文件根本没生成」—— 这类故障定位成本极高。
 #

@@ -2,7 +2,7 @@
 #
 # 为什么需要这个 check:
 #   清单存在三处 —— lib/cache.nix（Nix 侧事实来源）、scripts/lib/nix-cache.sh
-#   （shell 侧正常路径）、setup-disk{,_cn}.sh 的降级 heredoc（仓库版本过旧时
+#   （shell 侧正常路径）、setup-disk*.sh 的降级 heredoc（仓库版本过旧时
 #   才走）。前两者无法互相引用，第三份是为"分区之后不能中断"而不得不要的
 #   副本。没有任何机制强制它们一致，所以放进 checks 让 `nix flake check` 兜住。
 #
@@ -31,7 +31,7 @@ in
 {
   cache-sources-sync = pkgs.runCommand "cache-sources-sync" {
     meta.description = ''
-      校验 lib/cache.nix 与 scripts/setup-disk{,_cn}.sh 降级 heredoc 的
+      校验 lib/cache.nix 与 scripts/setup-disk*.sh 降级 heredoc 的
       substituters / trusted-public-keys 逐项一致
     '';
   } ''

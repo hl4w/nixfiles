@@ -4,7 +4,7 @@
 {
   # 创建壁纸监听器脚本
   home.file.".config/wallpaper-watcher/wallpaper-watcher.sh" = {
-    source = ./../../scripts/wallpaper-watcher_cn.sh;
+    source = ./../../scripts/wallpaper-watcher.sh;
     executable = true;
   };
 

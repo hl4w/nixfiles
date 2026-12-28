@@ -18,7 +18,7 @@
 # Live ISO 的 /etc/nix/nix.conf，而写它的 shell 逻辑无法读取本文件（Nix 表达式
 # 不能被 shell 求值）。改动清单时两处必须同步。
 #
-# 另有第三份、且只允许出现在降级路径里：setup-disk{,_cn}.sh 在 clone 之后
+# 另有第三份、且只允许出现在降级路径里：setup-disk*.sh 在 clone 之后
 # 若发现 scripts/lib/nix-cache.sh 缺失（仓库版本比安装脚本旧），会写入一段
 # 内置静态清单并告警。它不是常规路径，但内容必须与本文件逐字一致 —— 尤其
 # trusted-public-keys，错一个字签名校验就全挂。

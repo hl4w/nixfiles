@@ -15,7 +15,7 @@
 #
 # 与 pywal 链路的关系：
 #   home/common/pywal.nix 的 systemd service（登录时跑 wal -R / wal -i）+
-#   scripts/wallpaper-color_cn.sh 的 `wal -t -o foot`（换壁纸时跑）→ 生成模板；
+#   scripts/wallpaper-color.sh 的 `wal -t -o foot`（换壁纸时跑）→ 生成模板；
 #   本模块只负责 include + 首次兜底，不自己跑 wal。
 { osConfig, config, lib, pkgs, ... }:
 

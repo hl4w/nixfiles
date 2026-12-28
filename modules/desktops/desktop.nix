@@ -9,7 +9,7 @@ in
 {
   options.desktop = {
     # 这两个 option 故意不设默认值：必须由主机配置显式声明。
-    #   - install_cn.sh 生成的主机配置总会写入（不依赖默认值）
+    #   - install.sh 生成的主机配置总会写入（不依赖默认值）
     #   - 模板 templates/host-template 里也写死
     # 不给默认值是为了让「漏写」在 eval 期直接失败，而不是静默跑成某个组合
     # （例如以为自己是 hyprland，实际 NixOS 侧跑了 niri）。

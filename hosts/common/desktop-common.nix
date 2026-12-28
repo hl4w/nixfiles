@@ -3,7 +3,7 @@
 #
 # 架构说明：
 # - desktop.nix 模块提供桌面选项的默认值（windowManager, shell, polkitAgent）
-# - install_cn.sh 在安装时根据用户选择生成主机级别的 desktop 配置
+# - install.sh 在安装时根据用户选择生成主机级别的 desktop 配置
 # - 本文件只放不依赖具体桌面选项的通用配置
 { pkgs, ... }:
 

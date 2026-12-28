@@ -19,7 +19,7 @@
 #     不需要再改本文件。
 #   - 用户名下沉: flake.nix 不再声明全局 USERNAME，每台主机在自己的
 #     configuration.nix 里写 home-manager.users.<用户名> 与 users.users.<用户名>。
-#   - install_cn.sh 只生成新文件（hosts/<host>/ + home/hosts/<host>.nix），
+#   - install.sh 只生成新文件（hosts/<host>/ + home/hosts/<host>.nix），
 #     不再用 sed 修改任何已跟踪文件。
 
 {
@@ -38,7 +38,7 @@
   #   1) Live ISO: scripts/lib/nix-cache.sh 写 /etc/nix/nix.conf，daemon 直接读
   #   2) 目标系统: outputs -> specialArgs -> nix.settings -> /etc/nix/nix.conf
   # 它原本只在「手动跑 nixos-install --accept-flake-config」时才起作用，而
-  # 那一步的包下载走的是 daemon 配置，本来也用不到它；install_cn.sh 的 eval 虽然
+  # 那一步的包下载走的是 daemon 配置，本来也用不到它；install.sh 的 eval 虽然
   # 传了 accept-flake-config，但那一步只拉 flake inputs（github），不经过
   # substituters。trusted-public-keys 更是 restricted setting，nixConfig 本就
   # 下发不了。
@@ -141,7 +141,7 @@
     # ============================================================
     # 构建: nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel
     # 部署: sudo nixos-rebuild switch --flake .#<hostname>
-    # 新增主机: mkdir -p hosts/<host> && install_cn.sh -U <user> -H <host> ...
+    # 新增主机: mkdir -p hosts/<host> && install.sh -U <user> -H <host> ...
     #
     # `nix flake check` 会对所有 nixosConfigurations 做求值验证，
     # 并额外构建下面的 checks（实现见 lib/checks/）。
@@ -154,7 +154,7 @@
     # 一台 niri 主机都没有时该部分是空 attrset，属正常情况。
     #
     # 另有与主机无关的 checks.<system>.cache-sources-sync：校验 lib/cache.nix
-    # 与 scripts/setup-disk{,_cn}.sh 降级 heredoc 的 substituters /
+    # 与 scripts/setup-disk*.sh 降级 heredoc 的 substituters /
     # trusted-public-keys 逐项一致（清单分散在三处，没有机制强制同步）。
     #
     # 影响面: 部署路径（nixos-rebuild / nixos-install / nix build .#nixosConfigurations）
