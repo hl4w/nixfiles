@@ -1,7 +1,3 @@
-<p align="center">
-  <a href="./README_en.md">English</a>
-</p>
-
 <div align="center">
   <img src="./.gite/assets/logo.svg" width="128px" />
   <h1>HL4W - Hack Linux for Work</h1>
