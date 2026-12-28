@@ -91,6 +91,7 @@ Three positional arguments, fixed order: `<disk> <hostname> <username>`; a missi
 | `-f, --force-reformat` | Skip the wipe confirmation and additionally clear leftover GPT (backup header included) with `sgdisk --zap-all` | Boolean; does **not** skip the post-cleanup recheck |
 | `-y, --yes` | Non-interactive: answer every prompt | Boolean; unset `-T`/`-W`/`-S` fall back to `desktop`/`niri`/`noctalia` |
 | `-r, --repo-url` | Config repo URL | Defaults to `https://gitee.com/hl4w/nixfiles.git` |
+| `-R, --cache-region` | Binary cache tier (forwarded to `install.sh`) | `cn` (default) / `global` (official cache only) |
 | `-h, --help` | Print usage | — |
 
 Easy to trip over:

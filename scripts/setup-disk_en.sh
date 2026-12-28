@@ -50,6 +50,8 @@ usage() {
     echo "  -T, --host-type     Specify host type: desktop/laptop/server"
     echo "  -W, --wm            Specify window manager: hyprland/niri"
     echo "  -S, --shell         Specify desktop shell: dms/noctalia"
+    echo "  -R, --cache-region  Binary cache tier: cn/global (default cn)"
+    echo "                        global = keep only the official cache.nixos.org (abroad / corporate network)"
     echo ""
     echo "Notes:"
     echo "  If -T/-W/-S are omitted, an interactive terminal will prompt for them (Enter = default)."
@@ -145,6 +147,8 @@ REPO_URL="https://gitee.com/hl4w/nixfiles.git"
 HOST_TYPE=""
 WINDOW_MANAGER=""
 DESKTOP_SHELL=""
+# Binary cache tier; empty = not forwarded, so install.sh uses the default cn
+CACHE_REGION=""
 
 # Parse command line arguments
 while [[ $# -gt 0 ]]; do
@@ -185,6 +189,11 @@ while [[ $# -gt 0 ]]; do
             DESKTOP_SHELL="$2"
             shift 2
             ;;
+        -R|--cache-region)
+            [ -n "${2:-}" ] || error "Option $1 requires a tier argument (cn/global)"
+            CACHE_REGION="$2"
+            shift 2
+            ;;
         *)
             # Positional arguments
             break
@@ -220,6 +229,9 @@ if [ -n "$WINDOW_MANAGER" ]; then
 fi
 if [ -n "$DESKTOP_SHELL" ]; then
     validate_choice "Desktop shell" "$DESKTOP_SHELL" dms noctalia
+fi
+if [ -n "$CACHE_REGION" ]; then
+    validate_choice "Cache region" "$CACHE_REGION" cn global
 fi
 
 # HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL prompts are deferred until the repo is cloned:
@@ -968,6 +980,10 @@ if [ -n "$WINDOW_MANAGER" ]; then
 fi
 if [ -n "$DESKTOP_SHELL" ]; then
     INSTALL_ARGS+=(-S "$DESKTOP_SHELL")
+fi
+# Cache tier — forwarded only when explicitly given; empty lets install.sh default to cn
+if [ -n "$CACHE_REGION" ]; then
+    INSTALL_ARGS+=(-R "$CACHE_REGION")
 fi
 # User login password — passed via -Q from interactive prompt or env var
 if [ -n "$INITIAL_PASSWORD" ]; then

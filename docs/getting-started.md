@@ -90,6 +90,7 @@ sudo bash setup-disk.sh /dev/nvme0n1 myhost myuser   # curl 落盘是 644，无�
 | `-f, --force-reformat` | 跳过清盘确认，并额外用 `sgdisk --zap-all` 清残留 GPT（含备份头） | 布尔；**不**跳过清理后的复检 |
 | `-y, --yes` | 非交互：自动确认所有提示 | 布尔；没传的 `-T`/`-W`/`-S` 回落 `desktop`/`niri`/`noctalia` |
 | `-r, --repo-url` | 配置仓库 URL | 默认 `https://gitee.com/hl4w/nixfiles.git` |
+| `-R, --cache-region` | 二进制缓存源档位（透传给 `install.sh`） | `cn`（默认）/ `global`（只留官方源） |
 | `-h, --help` | 打印用法 | — |
 
 容易踩的点：

@@ -3,7 +3,7 @@
 # 两档：substitutersCN（国内，默认）+ substitutersGlobal（海外只留官方）。
 # 档名显式带地区后缀，与 substitutersGlobal 对称；将来若加第三档直接平铺，
 # 不必改默认档的名字。选哪档由主机配置的 nixfiles.cache.region 决定，
-# 公钥两档共用。
+# 公钥两档共用。另保留旧字段名 substituters 作为兼容别名（等于国内档）。
 #
 # 被两处引用，不要在任何地方再抄一份清单：
 #   1) flake.nix 的 outputs let-block（经 specialArgs 下发给模块）
@@ -28,14 +28,26 @@
 #   HTTP 往返），镜像越多，弱网下的尾部延迟越高。中科大 + 清华 + 官方源
 #   已经覆盖"国内加速 + 官方兜底"；再多的镜像只会增加查询次数，不带来
 #   自动择优（Nix 不做延迟测速，见 docs/architecture.md 的镜像小节）。
-{
+let
+  # 国内档清单 —— 这个文件里只有这一份；substitutersCN 与下面的兼容别名
+  # 都指向它（同一个列表值），不是两份副本。
   # 顺序 = 同 priority 时的命中顺序（这几个都是 cache.nixos.org 的反代，
   # narinfo 里的 Priority 字段一致），因此把中科大放第一位。
-  substitutersCN = [
+  cnSubstituters = [
     "https://mirrors.ustc.edu.cn/nix-channels/store"
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
     "https://cache.nixos.org"
   ];
+in
+{
+  substitutersCN = cnSubstituters;
+
+  # 向后兼容别名：2026-12-28 之前本字段叫 substituters，外部可能还写着
+  #   (import ./lib/cache.nix).substituters
+  # 与 substitutersCN 指向同一个列表（都来自上面的 cnSubstituters），
+  # 不是复制。新增档位时**不要再**往这里塞内容 —— 它只是旧名字的入口，
+  # 内容永远等于国内档。
+  substituters = cnSubstituters;
 
   # 海外 / 公司外网档：只留官方源，由主机配置的 nixfiles.cache.region = "global"
   # 选用（见 modules/system/default.nix）。

@@ -50,6 +50,8 @@ usage() {
     echo "  -T, --host-type     指定主机类型: desktop/laptop/server"
     echo "  -W, --wm            指定窗口管理器: hyprland/niri"
     echo "  -S, --shell         指定桌面 Shell: dms/noctalia"
+    echo "  -R, --cache-region  指定二进制缓存源档位: cn/global（默认 cn）"
+    echo "                        global = 海外/公司外网只留官方源 cache.nixos.org"
     echo
     echo "说明:"
     echo "  未指定 -T/-W/-S 时，在交互终端中会提示选择（直接回车使用默认值）；"
@@ -143,6 +145,8 @@ REPO_URL="https://gitee.com/hl4w/nixfiles.git"
 HOST_TYPE=""
 WINDOW_MANAGER=""
 DESKTOP_SHELL=""
+# 二进制缓存源档位；空 = 不传，由 install.sh 用默认值 cn
+CACHE_REGION=""
 
 # 解析命令行参数
 while [[ $# -gt 0 ]]; do
@@ -183,6 +187,11 @@ while [[ $# -gt 0 ]]; do
             DESKTOP_SHELL="$2"
             shift 2
             ;;
+        -R|--cache-region)
+            [ -n "${2:-}" ] || error "选项 $1 缺少档位参数（cn/global）"
+            CACHE_REGION="$2"
+            shift 2
+            ;;
         *)
             # 位置参数
             break
@@ -218,6 +227,9 @@ if [ -n "$WINDOW_MANAGER" ]; then
 fi
 if [ -n "$DESKTOP_SHELL" ]; then
     validate_choice "桌面 Shell" "$DESKTOP_SHELL" dms noctalia
+fi
+if [ -n "$CACHE_REGION" ]; then
+    validate_choice "缓存源档位" "$CACHE_REGION" cn global
 fi
 
 # HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL 的交互提示延后到仓库克隆之后：
@@ -939,6 +951,10 @@ if [ -n "$WINDOW_MANAGER" ]; then
 fi
 if [ -n "$DESKTOP_SHELL" ]; then
     INSTALL_ARGS+=(-S "$DESKTOP_SHELL")
+fi
+# 缓存源档位 —— 只在显式指定时透传，空则让 install.sh 用默认值 cn
+if [ -n "$CACHE_REGION" ]; then
+    INSTALL_ARGS+=(-R "$CACHE_REGION")
 fi
 # 用户登录密码 —— 交互提示 / 环境变量统一通过 -Q 传给 install.sh
 if [ -n "$INITIAL_PASSWORD" ]; then
