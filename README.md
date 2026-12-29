@@ -35,7 +35,7 @@ A modular configuration repository for NixOS: Hyprland / Niri and Noctalia / DMS
 - **Two desktop shells** — Noctalia / DMS Shell, either of which works with either window manager.
 - **One-shot installer** — `setup-disk.sh` partitions, formats and mounts the disk, injects the Live ISO Nix cache config (CN mirrors + official cache), then invokes install.sh to generate the host config.
 - **New hosts** — no `flake.nix` edits required: `builtins.readDir` discovers host configs and generates `nixosConfigurations`.
-- **Language switch in one option** — `nixfiles.locale` decides UI language, CJK fonts and the input method together: the default `en_US` installs none of them, `zh_CN` adds Fcitx5 + WowType and Noto CJK / Source Han fonts.
+- **Locale** — `nixfiles.locale` decides language, fonts and input method: the default is `en_US` only; `zh_CN` installs the Chinese fonts automatically and configures the Fcitx5 + WowType input method.
 - **Unified theming** — overridable per host.
 
 [(Full feature list)](docs/architecture.md)
