@@ -13,7 +13,7 @@
 
 | 项目 | 要求 |
 |:---|:---|
-| 安装介质 | NixOS 26.05 ISO（[官方下载](https://nixos.org/download/#nixos-iso)，国内可用[中科大镜像](https://mirrors.ustc.edu.cn/nixos-releases/)），架构 `x86_64-linux` |
+| 安装介质 | NixOS 26.05 ISO（[官方下载](https://nixos.org/download/#nixos-iso)，国内可用[清华大学镜像](https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/)），架构 `x86_64-linux` |
 | 固件 | **UEFI**。脚本只建 GPT + 一个 ESP，配置固定 `systemd-boot.enable = true` / `grub.enable = false`，传统 BIOS 装不出可引导系统 |
 | 磁盘 | ≥ 20 GiB（40 GiB 以上更稳）：ESP ≥10 GiB 的盘给 512 MiB，swap 取容量 10% 钳制 2–16 GiB，其余全给 root。**目标盘会被清空** |
 | 网络 / 权限 | 装机全程联网（`nixos-install` 要下载并构建整个桌面闭包）。有线自动 DHCP；无线在安装介质里用 `nmtui` 连。安装介质登录后默认就是 root shell，已有系统用 `sudo` |

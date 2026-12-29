@@ -13,7 +13,7 @@ Turn this repo into a machine you can log into: which path to take, what each st
 
 | Item | Requirement |
 |:---|:---|
-| Media | NixOS 26.05 ISO ([download](https://nixos.org/download/#nixos-iso), or the [USTC mirror](https://mirrors.ustc.edu.cn/nixos-releases/) in China), architecture `x86_64-linux` |
+| Media | NixOS 26.05 ISO ([download](https://nixos.org/download/#nixos-iso), or the [Tsinghua mirror](https://mirrors.tuna.tsinghua.edu.cn/nixos-images/nixos-26.05/) in China), architecture `x86_64-linux` |
 | Firmware | **UEFI**. The script only creates GPT + one ESP and the config pins `systemd-boot.enable = true` / `grub.enable = false`, so legacy BIOS cannot produce a bootable system |
 | Disk | ≥ 20 GiB (40 GiB is safer): the ESP gets 512 MiB on disks ≥10 GiB, swap takes 10% clamped to 2–16 GiB, the rest goes to root. **The target disk is wiped** |
 | Network / privilege | Online throughout (`nixos-install` downloads and builds the whole desktop closure); wired NICs get DHCP, wireless connects with `nmtui` in the installer. The media drops you into a root shell, on an existing system use `sudo` |
