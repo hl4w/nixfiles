@@ -63,7 +63,7 @@
       };
     };
 
-    # 壁纸取色链路（pywal + imagemagick + python3，以及 rofi 的模糊背景）。
+    # 壁纸取色链路（pywal + imagemagick + python3）。
     # 与 Noctalia 无关：Noctalia 自己从壁纸取色，不读 ~/.cache/wal。
     # 体验型主机设为 false 可整批省掉这条链路。
     wallpaperColor = {
@@ -73,7 +73,7 @@
         description = ''
           是否安装 pywal 壁纸取色链路（系统级 pywal/imagemagick/python3，
           用户级 imagemagick）。关闭后 wp-color / wp-random 别名不可用，
-          rofi 也不再生成模糊背景图 —— 终端与 Starship 的主题色保持静态。
+          终端与 Starship 的主题色保持静态。
         '';
       };
     };

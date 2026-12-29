@@ -4,7 +4,7 @@
 # 分档（按系统层开关裁剪，宿主可关）：
 #   基础    — 搜索/文件/系统工具，任何主机都需要
 #   开发    — devTools.enable：yazi/dust/duf/tokei/hyperfine/procs + home-manager CLI
-#   取色    — desktop.wallpaperColor.enable：imagemagick（壁纸模糊背景）
+#   取色    — desktop.wallpaperColor.enable：imagemagick（通用图像工具）
 # demo 主机三个开关都关，只留基线段。
 { pkgs, lib, inputs, config, osConfig, ... }:
 
@@ -49,7 +49,7 @@
     ])
     # ===== 取色档（desktop.wallpaperColor.enable）=====
     ++ lib.optionals osConfig.desktop.wallpaperColor.enable (with pkgs; [
-      imagemagick # 图像处理（壁纸脚本生成 rofi 模糊背景依赖 magick 命令）
+      imagemagick # 图像处理（通用命令行工具，取色链路仍按档位安装）
     ]);
 
   # FZF 配置

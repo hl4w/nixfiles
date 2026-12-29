@@ -59,8 +59,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │       └── default.nix   # Fcitx5 输入法（仅 Wayland；WowType 引擎）
 ├── home/                 # Home Manager 配置
 │   ├── common/           # 共享用户配置
-│   │   ├── default.nix   # 全量入口（shell/fastfetch/rofi/anyrun/editor/cli/git/foot/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia；WM 与 apps/theme-gtk 由主机自己 import）
-│   │   ├── lite.nix      # 精简入口（shell/fastfetch/rofi/anyrun/cli/git/foot/shell-noctalia，Demo 主机用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method 省 ~1.5GB closure）
+│   │   ├── default.nix   # 全量入口（shell/fastfetch/anyrun/editor/cli/git/foot/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia；WM 与 apps/theme-gtk 由主机自己 import）
+│   │   ├── lite.nix      # 精简入口（shell/fastfetch/anyrun/cli/git/foot/shell-noctalia，Demo 主机用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method 省 ~1.5GB closure）
 │   │   ├── shell.nix     # Zsh、Starship
 │   │   ├── editor.nix    # Neovim
 │   │   ├── cli.nix       # eza、bat、fd、rg、fzf、yazi（zoxide 集成）、fastfetch、btop
@@ -71,8 +71,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   │   ├── niri.nix      # Niri 配置（KDL 格式，含配色；Home Manager 无 niri 模块，用 xdg.configFile）
 │   │   ├── wm.nix        # ⭐ WM 的 HM 入口：按 osConfig.desktop.windowManager 派生 niri+theme-niri / hyprland+theme-hyprland 的 import（不再由 install_cn.sh 分支写死）
 │   │   ├── fastfetch.nix # fastfetch 配置（JSONC，首次登录终端展示系统信息）
-│   │   ├── rofi.nix      # Rofi 启动器（config.rasi 声明式安装 + powermenu 电源菜单脚本；现为回退后端）
-│   │   ├── anyrun.nix    # anyrun 启动器（默认后端：装 pkgs.anyrun + 落配置 + 插件软链）
+│   │   ├── anyrun.nix    # anyrun 启动器（默认后端：装 pkgs.anyrun + 落配置 + 插件软链 + 电源项 .desktop）
 │   │   ├── anyrun/       # anyrun 配置（config.ron / style.css / applications.ron）
 │   │   ├── theme-gtk.nix   # 用户级主题（GTK/图标，无条件导入）
 │   │   ├── theme-hyprland.nix  # Hyprland 窗口配色（嵌套表写入 settings.config；由 wm.nix 按 WM 派生导入）
@@ -152,7 +151,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 | `boot/default.nix` | UEFI 启动，使用 systemd-boot，保留 3 个启动项，静默启动参数 |
 | `boot/plymouth.nix` | Plymouth 启动动画配置（配合 systemd initrd） |
 | `input-method/default.nix` | Fcitx5 输入法（仅 Wayland），由 `enableInputMethod` 开关。装 WowType 整句拼音（`inputs.wowtype`）+ Catppuccin 主题 + WowType 工具；fcitx5 内核、GTK/Qt IM 模块与 fcitx5-configtool 由 nixpkgs 的 `qt6Packages.fcitx5-with-addons` 包装统一提供。用户级 profile（`~/.config/fcitx5/profile`，WowType 为默认引擎）由 Home Manager 的 `home/common/input-method.nix` 写入；Wayland 原生应用走 text-input-v3 接到 fcitx5。fcitx5 进程由 niri 的 `spawn-at-startup` 拉起 |
-| `desktops/desktop.nix` | 桌面环境配置模块（动态选择窗口管理器与桌面 Shell）；`desktop.lockCommand` 按 `desktop.shell` 派生锁屏命令，供锁屏快捷键与 rofi 电源菜单共用 |
+| `desktops/desktop.nix` | 桌面环境配置模块（动态选择窗口管理器与桌面 Shell）；`desktop.lockCommand` 按 `desktop.shell` 派生锁屏命令，供锁屏快捷键与启动器里的「锁屏」项共用 |
 | `desktops/hyprland.nix` | Hyprland 系统级安装（programs.hyprland） |
 | `desktops/niri.nix` | Niri 系统级安装（programs.niri） |
 | `desktops/sddm.nix` | SDDM（仅 Wayland 模式，支持 Xwayland） |
@@ -172,26 +171,25 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 
 | 模块 | 描述 |
 |------|------|
-| `default.nix` | **全量入口** —— import shell/fastfetch/rofi/anyrun/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia（正式主机使用，~4.5GB closure）。**不含** WM、apps、theme-gtk —— 这三者由主机自行 import |
-| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/anyrun/cli/git/foot/shell-noctalia（Demo 主机使用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会依据系统层的 `devTools` / `wallpaperColor` 开关进一步裁剪） |
+| `default.nix` | **全量入口** —— import shell/fastfetch/anyrun/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia（正式主机使用，~4.5GB closure）。**不含** WM、apps、theme-gtk —— 这三者由主机自行 import |
+| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/anyrun/cli/git/foot/shell-noctalia（Demo 主机使用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会依据系统层的 `devTools` / `wallpaperColor` 开关进一步裁剪） |
 | `shell.nix` | Bash + Zsh + Starship 提示符（支持 pywal 动态配色；zsh 首次登录终端展示 fastfetch） |
 | `fastfetch.nix` | fastfetch 配置（`xdg.configFile."fastfetch/config.jsonc"`，NixOS logo + OS/内核/窗口管理器/CPU/GPU/内存/磁盘等模块） |
-| `rofi.nix` | Rofi 启动器资产（`xdg.configFile."rofi/config.rasi"` 引用 `home/common/rofi/config.rasi`；`powermenu` 脚本把锁屏/注销/重启/关机四项灌进 anyrun 的 libstdin 插件，锁屏项调用 `desktop.lockCommand`；activation 兜底生成 `~/.cache/current_wallpaper.rasi`）。启动器后端默认是 anyrun，本模块保留 rofi 主题供回退（`launcherBackend = "rofi"`）—— 回退还要求主机装了 `rofi` 包：正式主机由 `home/common/apps.nix` 安装，demo 不装 |
-| `anyrun.nix` | anyrun 启动器（**默认启动器后端**）：装 `pkgs.anyrun`，用 `xdg.configFile` 落三份配置 —— `anyrun/config.ron`（尺寸/层级/插件/键位）、`anyrun/style.css`（GTK4 CSS，配色对齐 rofi 主题）、`anyrun/applications.ron`（`hide_description: false` 打开「名称 + 下一行说明」）；并把 `plugins/libapplications.so` 软链到 `${pkgs.anyrun}/lib/libapplications.so`（路径由 pkgs 派生，非硬编码） |
+| `anyrun.nix` | anyrun 启动器（**默认启动器后端**）：装 `pkgs.anyrun`，用 `xdg.configFile` 落三份配置 —— `anyrun/config.ron`（尺寸/层级/插件/键位）、`anyrun/style.css`（GTK4 CSS，配色沿用原 rofi 主题）、`anyrun/applications.ron`（`hide_description: false` 打开「名称 + 下一行说明」）；并把 `plugins/libapplications.so` 软链到 `${pkgs.anyrun}/lib/libapplications.so`（路径由 pkgs 派生，非硬编码）；另把锁屏/注销/重启/关机的 `power-*.desktop` 写进 `~/.local/share/applications/`，让启动器直接搜到（这是唯一的电源菜单入口） |
 | `foot.nix` | foot 终端（HM `programs.foot.settings` → `~/.config/foot/foot.ini`；`enable` 同时装包，主机不要再自己列 foot）。字体 `JetBrainsMono Nerd Font:size=14`、`pad=8x8`、beam 无闪烁光标、Catppuccin-ish 深色调色板，选中色/光标色取自 `desktop.accentHex`。**不接 pywal**（pywal 从未写过 foot.ini；要跟壁纸变色应改用 include 叠加） |
 | `editor.nix` | Neovim（treesitter 解析器由 `nvim-treesitter.withPlugins` 随包安装；LSP 用 `vim.lsp.config` / `vim.lsp.enable` 新 API 配置 nil_ls、clangd、gopls、pyright、rust_analyzer） |
 | `cli.nix` | CLI 工具集，按系统层开关分三档：基础（eza、bat、fd、rg、fzf、fastfetch、btop、zoxide、starship）；`devTools.enable` 追加 yazi（zoxide 集成）、dust、duf、tokei、hyperfine、procs、`home-manager` 命令行；`desktop.wallpaperColor.enable` 追加 imagemagick |
 | `apps.nix` | GUI 应用（浏览器、办公、媒体） |
 | `dev-lsp.nix` | 开发工具和 LSP 服务器（Nix: nil/nixpkgs-fmt；C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb；Go: go/gopls；Python: python3/pyright；Rust: rustc/rust-analyzer/rustfmt/cargo） |
 | `git.nix` | Git 全局配置 |
-| `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；**不再**通过 `hl.exec_cmd` 启动桌面 Shell —— 桌面 Shell 由 systemd 用户服务托管，两条启动路径会启动两个实例）。`settings.on`（Lua 模式下带 `_args` 的键会渲染成 `hl.on(...)`）仅在 `hl.on("hyprland.start")` 中 exec polkit 认证代理与 fcitx5（分别由 `desktop.polkitAgent` / `i18n.inputMethod` 推导，与 niri 生成器同源）；`hyprland.apps.{browser,editor,powerMenu,lock}` 设为 null 时跳过对应绑定（`lock` 默认取 `desktop.lockCommand`，即 shell 自带锁屏）；`hyprland.followMouse` 默认 `0`（关闭鼠标跟随），只有主机显式设置才生效；HM 生成 `~/.config/hypr/hyprland.lua` |
+| `hyprland.nix` | Hyprland 详细配置（`configType = "lua"`：`settings.config` → `hl.config`、`settings.bind` → `hl.bind` + `hl.dsp.*`、`settings.window_rule` → `hl.window_rule`；**不再**通过 `hl.exec_cmd` 启动桌面 Shell —— 桌面 Shell 由 systemd 用户服务托管，两条启动路径会启动两个实例）。`settings.on`（Lua 模式下带 `_args` 的键会渲染成 `hl.on(...)`）仅在 `hl.on("hyprland.start")` 中 exec polkit 认证代理与 fcitx5（分别由 `desktop.polkitAgent` / `i18n.inputMethod` 推导，与 niri 生成器同源）；`hyprland.apps.{browser,editor,lock}` 设为 null 时跳过对应绑定（`lock` 默认取 `desktop.lockCommand`，即 shell 自带锁屏）；`hyprland.followMouse` 默认 `0`（关闭鼠标跟随），只有主机显式设置才生效；HM 生成 `~/.config/hypr/hyprland.lua` |
 | `niri.nix` | Niri 配置入口（KDL 文本由 `niri-config.nix` 生成；Home Manager 没有 wayland.windowManager.niri 模块，因此以 xdg.configFile 落到 `~/.config/niri/config.kdl`）。喂入配色、`niri.apps` 应用命令、polkit 代理、显示器，以及按 `i18n.inputMethod` 推导出的 fcitx5 `spawn-at-startup`；桌面 Shell 交由 systemd 用户服务托管，不在此处 spawn；`niri.focusFollowsMouse` 默认 `false`，`focusFollowsMouseMaxScroll` 默认 `"0%"`（只聚焦已可见窗口），需主机显式打开 |
 | `niri-config.nix` | Niri KDL 文本生成器（纯函数）：HM 用主机真实配置喂它；`checks.<host>-niri-config` 校验的就是这份文本（见 `lib/checks/niri.nix`），不存在参数副本 |
 | `wm.nix` | ⭐ WM 的 HM 入口：`imports` 由 `osConfig.desktop.windowManager` 派生（niri → `niri.nix` + `theme-niri.nix`；hyprland → `hyprland.nix` + `theme-hyprland.nix`）。**install_cn.sh 不再按所选 WM 分支写入 import**，主机配置中只保留 option，从而避免「option 写的是 niri、HM 却 import 了 hyprland.nix」这类两处事实来源不一致的问题。同一台主机不要同时 import `wm.nix` 与单体的 `niri.nix`/`hyprland.nix` |
 | `theme-gtk.nix` | 用户级主题（GTK/图标；由主机 import，不在 `default.nix` / `lite.nix` 里） |
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
 | `theme-niri.nix` | Niri 窗口配色（`xdg.configFile."niri/config.kdl"` 追加 `general { accent = ...; inactive_window_opacity = ... }` KDL 块，与 `niri.nix` 同一 configFile 深层合并；laptop 主机导入） |
-| `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成模糊背景 `~/.cache/blurred_wallpaper.png`（75% + blur 50x30）并写入 rofi 背景变量文件 `~/.cache/current_wallpaper.rasi`） |
+| `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成终端模板 `~/.cache/wal/colors-*.ini`） |
 | `wallpaper-watcher.nix` | 壁纸变化监听器用户服务（自动更新配色） |
 | `input-method.nix` | 用户级 Fcitx5 配置（`i18n.inputMethod.fcitx5.settings` 生成 `~/.config/fcitx5/profile` 与 classicui Catppuccin 主题）；demo 主机沿用 `en_US` 默认值，输入法关闭，因此不导入本文件 |
 
@@ -294,7 +292,7 @@ flowchart LR
     subgraph HM["Home Manager 模块系统"]
         direction TB
         E["home-manager.users.demo<br/>(HM 注册为 NixOS 模块)"] --> F["home/hosts/<br/>demo.nix<br/>import common/lite.nix"]
-        F --> G["home/common/<br/>lite.nix<br/>shell / fastfetch / rofi / anyrun<br/>cli / git / foot / shell-noctalia"]
+        F --> G["home/common/<br/>lite.nix<br/>shell / fastfetch / anyrun<br/>cli / git / foot / shell-noctalia"]
     end
 
     subgraph RUNTIME["运行时"]
@@ -424,7 +422,7 @@ sudo chown -R "$USER" ~/nixfiles
 - **集成**:
   - 颜色存储在 `~/.cache/wal/`，并在 `home/common/shell.nix` 中自动加载（bash/zsh 的 `source colors.sh`）
   - `wallpaper-watcher` 用户服务在通过桌面 Shell 的 GUI 更改壁纸时重新取色
-  - 整条链路受 `desktop.wallpaperColor.enable` 控制（默认 `true`；demo 主机设为 `false`：不安装 pywal/imagemagick/python3，`wp-*` 别名与 rofi 模糊背景均不可用）
+  - 整条链路受 `desktop.wallpaperColor.enable` 控制（默认 `true`；demo 主机设为 `false`：不安装 pywal/imagemagick/python3，`wp-*` 别名不可用）
 
 ### 日夜主题切换
 
@@ -464,7 +462,7 @@ sudo chown -R "$USER" ~/nixfiles
     shell = "noctalia";           # 必填（无默认值）: "noctalia" 或 "dms"
     enableInputMethod = true;     # 默认跟随 nixfiles.locale（zh_CN → true，en_US → false），可显式覆盖
     polkitAgent = "kde";          # 可选: "kde" (polkit-kde-agent-1) 或 "hyprland" (hyprpolkitagent)
-    lockCommand = "noctalia-shell ipc call lockScreen lock"; # 可选：默认按 desktop.shell 派生，锁屏快捷键与电源菜单共用
+    lockCommand = "noctalia-shell ipc call lockScreen lock"; # 可选：默认按 desktop.shell 派生，锁屏快捷键与启动器的「锁屏」项共用
   };
   ```
 
@@ -483,7 +481,7 @@ sudo chown -R "$USER" ~/nixfiles
   | hyprland | `hyprpolkitagent` | Hyprland 原生代理，更轻量 |
 
 - **锁屏命令**:
-  `desktop.lockCommand` 默认按 `desktop.shell` 查表（noctalia → `noctalia-shell ipc call lockScreen lock`，DMS → `dms ipc call lock lock`，缺键在求值期 `throw`）；`niri.apps.lock` / `hyprland.apps.lock` 与 rofi 电源菜单的「锁屏」项共用它，不安装 hyprlock / swaylock。
+  `desktop.lockCommand` 默认按 `desktop.shell` 查表（noctalia → `noctalia-shell ipc call lockScreen lock`，DMS → `dms ipc call lock lock`，缺键在求值期 `throw`）；`niri.apps.lock` / `hyprland.apps.lock` 与启动器里的「锁屏」项（`power-lock.desktop`）共用它，不安装 hyprlock / swaylock。
 
 - **鼠标跟随聚焦**:
   `niri.focusFollowsMouse`（默认 `false`）与 `hyprland.followMouse`（默认 `0`）是 Home Manager 选项，默认关闭；`install_cn.sh` 生成的主机不写这两个选项，仓库当前唯一打开处是 `home/hosts/demo.nix`。niri 开启后在该 `input` 块里生成 `focus-follows-mouse max-scroll-amount="0%"`。

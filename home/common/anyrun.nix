@@ -22,12 +22,11 @@
 #
 # 启动：本文件只负责「装包 + 落配置」，不改任何键位。
 #   niri.apps.launcherBackend / hyprland.apps.launcherBackend 默认 "anyrun"，
-#   显式设成 "rofi" 才回退；rofi 只剩 config.rasi 主题（home/common/rofi.nix），
-#   它的 powermenu 也已改用 anyrun 的 libstdin 插件，不再走 rofi -dmenu。
+#   显式设成 "rofi" 才回退（rofi 包由 home/common/apps.nix 安装，用上游默认主题）。
 #
 # 电源项进搜索：本文件额外往 ~/.local/share/applications/ 落四个 .desktop
 #   （锁屏/注销/重启/关机），让 Mod+Space 的 applications 插件直接能搜到 ——
-#   Mod+P 的 powermenu（home/common/rofi.nix）与键位保持原样，两条路互不影响。
+#   这是目前唯一的电源菜单入口（原 Mod+P 的 rofi powermenu 已移除）。
 #   详见下方 powerEntries 之前的注释。
 { pkgs, lib, osConfig, ... }:
 

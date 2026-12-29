@@ -22,7 +22,6 @@ This document describes the shortcuts configured for the Hyprland and Niri windo
 | `Super + Return` | Open terminal | `hl.dsp.exec_cmd("foot")` |
 | `Super + B` | Open browser | `hl.dsp.exec_cmd("firefox")` (`hyprland.apps.browser`, `null` skips the bind) |
 | `Super + C` | Open editor | `hl.dsp.exec_cmd("foot -e nvim")` (`hyprland.apps.editor`, defaults to `null` → not bound) |
-| `Super + P` | Open power menu | `hl.dsp.exec_cmd("powermenu")` (`hyprland.apps.powerMenu`, `null` skips the bind) |
 | `Super + Escape` | Lock screen | `hl.dsp.exec_cmd("noctalia-shell ipc call lockScreen lock")` (`hyprland.apps.lock`, defaults to `desktop.lockCommand`; `dms ipc call lock lock` on DMS hosts, `null` skips the bind) |
 
 ### Window Movement (arrow keys = hjkl)
@@ -85,7 +84,6 @@ Mouse bindings are registered via `hl.bind(..., { mouse = true; })`.
 | `Mod + E` | Open file manager | `spawn "nemo"` |
 | `Mod + B` | Open browser | `spawn-sh "firefox"` (`niri.apps.browser`, `null` skips the bind) |
 | `Mod + C` | Open editor | `spawn-sh "foot -e nvim"` (`niri.apps.editor`; defaults to `null`, enabled on demo) |
-| `Mod + P` | Open power menu | `spawn-sh "powermenu"` (`niri.apps.powerMenu`, `null` skips the bind) |
 | `Mod + Escape` | Lock screen | `spawn-sh "noctalia-shell ipc call lockScreen lock"` (`niri.apps.lock`, defaults to `desktop.lockCommand`; `dms ipc call lock lock` on DMS hosts, `null` skips the bind) |
 | `Mod + Q` | Close window | `close-window` |
 | `Mod + Shift + Q` | Quit Niri | `quit` |
@@ -170,21 +168,14 @@ The launcher backend is chosen by `niri.apps.launcherBackend` / `hyprland.apps.l
 - **Config files**: `home/common/anyrun/config.ron` (main config), `style.css` (GTK4 CSS), `applications.ron` (applications plugin); the `home/common/anyrun.nix` module writes them to `~/.config/anyrun/`
 - **Appearance**: Catppuccin Mocha, 720px wide, 10px rounding, 2px accent border; the window sits at 30% of the screen height (`y: Fraction(0.3)` in `config.ron`), higher than rofi's centered placement
 - **Entries**: icon + application name + **a description on the next line** (the `.desktop` `Comment` field). The description line is enabled by `hide_description: false` in `applications.ron`; set it back to `true` for single-line rows
-- **Power actions are searchable too**: lock / logout / reboot / shutdown are written by `anyrun.nix` into `~/.local/share/applications/power-*.desktop` (`xdg.dataFile`), so typing 锁屏 or 重启 in the launcher selects them; the `Mod + P` `powermenu` is still there, and both entries share `desktop.lockCommand` and the systemd commands. Entry names are Chinese, but each one also carries `Keywords` (e.g. `reboot;restart;`), so English searches work too
+- **Power actions are searchable**: lock / logout / reboot / shutdown are written by `anyrun.nix` into `~/.local/share/applications/power-*.desktop` (`xdg.dataFile`), so typing 锁屏 or 重启 in the launcher selects them. This is the **only** power-menu entry point: the old `Mod + P` / `Super + P` rofi `powermenu` was removed together with `home/common/rofi.nix`. The entries share `desktop.lockCommand` and the systemd commands. Entry names are Chinese, but each one also carries `Keywords` (e.g. `reboot;restart;`), so English searches work too
 - **Plugin**: `libapplications.so`; `anyrun.nix` symlinks it from `${pkgs.anyrun}/lib` into `~/.config/anyrun/plugins/`, and `config.ron` references it by bare file name
 - **No** `-p` / `-mesg`: those are rofi-only flags; anyrun's keys live in `config.ron` under `keybinds` (Return to launch / Up-Down to move / Escape to cancel)
 - **Daemon**: `anyrun daemon` is started by niri's `spawn-at-startup` / Hyprland's `exec_cmd` (only when the backend is anyrun); without it anyrun runs in standalone mode — no clipboard support, slower startup, plus a warning
 
 #### rofi (fallback)
 
-Set `launcherBackend` to `"rofi"` to use the setup below:
-
-- **Config file**: `home/common/rofi/config.rasi` (declared into `~/.config/rofi/config.rasi`; module: `home/common/rofi.nix`)
-- **Appearance**: Catppuccin Mocha palette, 720px wide, 10px rounding, 2px accent border, horizontal two-column layout (the left column keeps only the search card — the mode switcher is hidden; the right column lists 6 lines and grows a scrollbar when entries overflow), hover-to-select. The title and the footer hint come from the launcher's `-p "搜索"` / `-mesg "Enter 启动 · Esc 取消"` arguments
-- **Background**: automatically uses a **blurred** version of the current wallpaper, `~/.cache/blurred_wallpaper.png` (scaled to 75% + `blur 50x30`, following `wallpaper.sh` in gitea-nixfiles25); `pywal.service` (at login) and `wallpaper-watcher.service` (on wallpaper change) write that path into `@current-image` in `~/.cache/current_wallpaper.rasi`. If `magick` is unavailable or fails, rofi falls back to the unblurred original; when the file is missing, an activation in `rofi.nix` writes `current-image: none` so rofi never reports `Failed to import`
-- **Overlay**: the wallpaper is painted on the window layer, the mainbox overlays `rgba(30, 30, 46, 0.88)`, and the input bar and mode buttons overlay `rgba(24, 24, 37, 0.92)`, keeping the wallpaper look while holding text contrast (≥ 7.8:1 over bright wallpapers, i.e. WCAG AA)
-- **Modi**: `drun` (desktop apps with Papirus-Dark icons), `run` (run a command). The mode switcher is hidden; switch with rofi's default `kb-mode-next` / `kb-mode-previous` (Ctrl+Tab / Ctrl+Shift+Tab)
-- **Power menu**: the `powermenu` script (generated by `writeShellScriptBin` in `home/common/rofi.nix`) feeds Lock screen / Logout / Reboot / Shutdown into anyrun's libstdin plugin, which writes the chosen line back to stdout. The Lock entry calls `desktop.lockCommand` (`modules/desktops/desktop.nix`, derived from `desktop.shell`: noctalia → `noctalia-shell ipc call lockScreen lock`, DMS → `dms ipc call lock lock`), i.e. the desktop shell's built-in lock screen, with no hyprlock / swaylock installed; it is the same command bound to `Mod + Escape` / `Super + Escape`. The power menu is independent of the launcher backend and needs no extra package (anyrun comes from `home/common/anyrun.nix`)
+Set `launcherBackend` to `"rofi"` to launch `rofi -show drun` instead of anyrun. The host must install the `rofi` package (regular hosts get it from `home/common/apps.nix`); rofi then uses its upstream default theme — the repo no longer ships `home/common/rofi.nix` / `config.rasi`, the blurred-wallpaper `~/.cache/current_wallpaper.rasi`, or the `powermenu` script.
 
 ### Customizing Shortcuts
 

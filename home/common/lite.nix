@@ -6,13 +6,13 @@
 #   - dev-lsp.nix           (rustc+llvm+clangd+go+pyright+nil 共 ~1.2GB closure)
 #   - editor.nix            (neovim + treesitter + 插件 ~300MB)
 #   - pywal.nix             (壁纸取色 oneshot 服务 ~50MB)
-#   - wallpaper-watcher.nix (壁纸变化监听脚本 —— 依赖 pywal 的 rasi 生成)
+#   - wallpaper-watcher.nix (壁纸变化监听脚本 —— 依赖 pywal 的配色缓存)
 #   - input-method.nix      (WowType 的 HM profile + classicui 主题 —— demo 默认
 #                            不启用输入法，这份用户级配置用不到；手动开启输入法
 #                            的主机请改用 home/common/default.nix，否则没有 profile)
 #
 # 保留 (Niri + Noctalia 桌面基本可用所需):
-#   shell.nix / fastfetch.nix / rofi.nix / anyrun.nix / cli.nix / git.nix
+#   shell.nix / fastfetch.nix / anyrun.nix / cli.nix / git.nix
 #   foot.nix (foot 终端 + programs.foot.settings，配色取自 desktop.accentHex)
 #   cli.nix / shell.nix 会按系统层开关裁剪，demo 上 devTools 与取色链路都是关的
 
@@ -22,8 +22,7 @@
   imports = [
     ./shell.nix
     ./fastfetch.nix
-    ./rofi.nix
-    ./anyrun.nix           # 启动器默认是 anyrun（niri.apps.launcherBackend），精简版也必须装
+    ./anyrun.nix           # 启动器在这里（anyrun 默认后端），精简版也必须装
     ./cli.nix
     ./git.nix
     ./foot.nix             # foot 终端配置（含 foot 包本身；配色取自 desktop.accentHex）

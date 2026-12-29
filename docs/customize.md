@@ -115,7 +115,7 @@ Otherwise write it in the host config. The existing `desktop.windowManager`, `de
 **Launcher backend**: `niri.apps.launcherBackend` (`home/common/niri.nix`) / `hyprland.apps.launcherBackend` (`home/common/hyprland.nix`), enum `rofi` / `anyrun`, **`anyrun` by default**. They only affect the default launcher command — an explicit `niri.apps.launcher` / `hyprland.apps.launcher` wins. In `home/hosts/<host>.nix`:
 
 ```nix
-niri.apps.launcherBackend = "rofi";   # fall back to the rofi launcher (the host must install the rofi package); the power menu uses anyrun's libstdin and is unaffected
+niri.apps.launcherBackend = "rofi";   # fall back to the rofi launcher (the host must install the rofi package; upstream theme); the power items are unaffected and stay searchable in the launcher
 # hyprland.apps.launcherBackend = "rofi";
 ```
 

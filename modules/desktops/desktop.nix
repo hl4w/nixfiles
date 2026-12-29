@@ -61,11 +61,12 @@ in
           没有为 desktop.shell = "${config.desktop.shell}" 登记锁屏命令。
           请在 modules/desktops/desktop.nix 的 desktop.lockCommand 查表 commands 里补一条
           （IPC target/function 要从对应 shell 包的 QML 源码里核实，不能猜），
-          否则 niri / Hyprland 的锁屏键与 rofi 电源菜单都会指向不存在的命令。
+          否则 niri / Hyprland 的锁屏键与 anyrun 电源项都会指向不存在的命令。
         '');
       description = ''
-        锁屏命令：由 niri.apps.lock / hyprland.apps.lock 的默认值与 rofi 电源菜单共用，
-        保证「快捷键」与「电源菜单」调用同一个 shell 自带锁屏，不需要额外装
+        锁屏命令：由 niri.apps.lock / hyprland.apps.lock 的默认值与 anyrun 电源项
+        （~/.local/share/applications/power-*.desktop）共用，
+        保证锁屏快捷键与启动器里的「锁屏」项调用同一个 shell 自带锁屏，不需要额外装
         hyprlock / swaylock。新增 desktop.shell 档位时，这里的查表必须同步补命令，
         否则求值期直接 throw（而不是静默落到某一条默认命令）。
       '';

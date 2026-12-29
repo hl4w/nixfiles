@@ -40,9 +40,9 @@ let
 
   hyprCfg = config.hyprland;
 
-  # 启动器命令：后端由 hyprland.apps.launcherBackend 决定，默认仍是 rofi
+  # 启动器命令：后端由 hyprland.apps.launcherBackend 决定，默认 anyrun
   # （与 niri.apps.launcher 的默认值保持一致）。Lua 字符串用双引号定界，
-  # rofi 的中文参数用单引号包裹，两者不冲突。
+  # rofi 回退态的中文参数用单引号包裹，两者不冲突。
   launcherCmd =
     if hyprCfg.apps.launcherBackend == "anyrun" then
       "anyrun"
@@ -90,9 +90,6 @@ let
     ++ lib.optional (hyprCfg.apps.editor != null) (
       kb "SUPER + C" "hl.dsp.exec_cmd(\"${hyprCfg.apps.editor}\")" null
     )
-    ++ lib.optional (hyprCfg.apps.powerMenu != null) (
-      kb "SUPER + P" "hl.dsp.exec_cmd(\"${hyprCfg.apps.powerMenu}\")" null
-    )
     ++ lib.optional (hyprCfg.apps.lock != null) (
       kb "SUPER + ESCAPE" "hl.dsp.exec_cmd(\"${hyprCfg.apps.lock}\")" null
     );
@@ -105,9 +102,8 @@ in
         default = "anyrun";
         description = ''
           启动器后端（SUPER+SPACE）："anyrun"（默认，条目带一行说明）或 "rofi"。
-          anyrun 的包与配置在 home/common/anyrun.nix，rofi 的主题在
-          home/common/rofi/config.rasi —— 两者都不删，想回退只需把本项设为
-          "rofi"。
+          anyrun 的包与配置在 home/common/anyrun.nix；rofi 包由
+          home/common/apps.nix 安装，回退时用上游默认主题（仓库不再维护 rasi 主题）。
         '';
       };
       browser = lib.mkOption {
@@ -122,11 +118,6 @@ in
           编辑器命令（SUPER+C）。默认不绑定：编辑器是终端程序，需要主机显式写
           "foot -e nvim" 之类的「终端 + 命令」形式；null = 不生成该绑定
         '';
-      };
-      powerMenu = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = "powermenu";
-        description = "电源菜单命令（SUPER+P，脚本来自 home/common/rofi.nix）；null = 不生成该绑定";
       };
       lock = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
@@ -298,7 +289,7 @@ in
         (kb "SUPER + mouse:273" "hl.dsp.window.resize()" { mouse = true; })
         (kb "SUPER + mouse:274" "hl.dsp.window.float({ action = \"toggle\" })" null)
       ]
-      # 应用类绑定（browser / editor / powerMenu / lock 可设 null 跳过；与 niri.apps 同构）
+      # 应用类绑定（browser / editor / lock 可设 null 跳过；与 niri.apps 同构）
       ++ appBinds
       # 工作区 1-5：SUPER+N 切换，SUPER+SHIFT+N 把窗口移过去
       ++ lib.concatMap (

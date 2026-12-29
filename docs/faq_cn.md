@@ -119,7 +119,7 @@ nix flake check --no-build
 
 系统级启用分别在 `modules/desktops/{hyprland,niri}.nix`，细节配置在 `home/common/{hyprland,niri}.nix`（Hyprland 走 Lua：`settings.config` / `settings.bind` / `settings.window_rule`，配色在 `theme-hyprland.nix`）。切换用 `desktop.windowManager = "niri"` 或 `"hyprland"`；选项派生与模块边界见 [架构：桌面配置模块](architecture_cn.md#桌面配置模块)，按键见 [快捷键参考](shortcuts_cn.md)。
 
-鼠标跟随聚焦默认关闭（`niri.focusFollowsMouse = false` / `hyprland.followMouse = 0`），`install_cn.sh` 生成的主机不会打开它；锁屏键（`Mod + Escape` / `Super + Escape`）与 rofi 电源菜单的锁屏项都取 `desktop.lockCommand`。这两项的改法见[定制指南第 6 节](customize_cn.md)。
+鼠标跟随聚焦默认关闭（`niri.focusFollowsMouse = false` / `hyprland.followMouse = 0`），`install_cn.sh` 生成的主机不会打开它；锁屏键（`Mod + Escape` / `Super + Escape`）与启动器里的「锁屏」项都取 `desktop.lockCommand`。这两项的改法见[定制指南第 6 节](customize_cn.md)。
 
 ### 如何配置 DMS Shell / Noctalia Shell？
 

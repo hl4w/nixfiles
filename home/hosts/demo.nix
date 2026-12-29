@@ -61,7 +61,7 @@
 
   # Demo 最小应用集：浏览器 + 编辑器
   # 终端由 home/common/foot.nix 提供；启动器（anyrun）由 home/common/anyrun.nix 提供；
-  # 电源菜单走 anyrun 的 libstdin 插件，都无需在这里额外装包
+  # 电源菜单没有独立快捷键了，只能在启动器里搜「锁屏 / 重启」（power-*.desktop）
   # 仍不装 vlc / keepassxc / evince / loupe（完整 ~1.5GB+ closure）
   home.packages = with pkgs; [
     firefox   # Mod+B（未做任何 profile 预配置，保持上游默认）

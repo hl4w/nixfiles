@@ -67,9 +67,9 @@ in
         description = ''
           启动器后端（Mod+Space）："anyrun"（默认，条目带一行说明）或 "rofi"。
           只影响 niri.apps.launcher 的默认值；显式设置 niri.apps.launcher
-          时以 launcher 为准。anyrun 的包与配置在 home/common/anyrun.nix，
-          rofi 的主题在 home/common/rofi/config.rasi —— 两者都不删，
-          想回退只需把本项设为 "rofi"（或显式写 launcher 命令）。
+          时以 launcher 为准。anyrun 的包与配置在 home/common/anyrun.nix；
+          rofi 包由 home/common/apps.nix 安装，回退后端使用 rofi 上游默认
+          主题（仓库不再维护 rasi 主题）。
           注意：走 home/common/lite.nix 的精简主机也 import 了 anyrun.nix，
           否则会出现「后端是 anyrun 但 PATH 里没有 anyrun」的静默失败。
         '';
@@ -100,11 +100,6 @@ in
           编辑器命令（Mod+C）。默认不绑定：编辑器是终端程序，需要主机显式写
           "foot -e nvim" 之类的「终端 + 命令」形式；null = 不生成该绑定
         '';
-      };
-      powerMenu = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = "powermenu";
-        description = "电源菜单命令（Mod+P，来自 home/common/rofi.nix）；null = 不生成该绑定";
       };
       lock = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
