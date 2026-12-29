@@ -115,7 +115,7 @@ Docker 默认关（`modules/services/virtualisation.nix` 里的 `mkDefault false
 **启动器后端**：`niri.apps.launcherBackend`（`home/common/niri.nix`）/ `hyprland.apps.launcherBackend`（`home/common/hyprland.nix`），enum `rofi` / `anyrun`，**默认 `anyrun`**。这两项只决定启动器命令的默认值——显式写 `niri.apps.launcher` / `hyprland.apps.launcher` 时以那个命令为准。在 `home/hosts/<host>.nix` 里写：
 
 ```nix
-niri.apps.launcherBackend = "rofi";   # 回退到 rofi 启动器；电源菜单始终走 rofi -dmenu，不受影响
+niri.apps.launcherBackend = "rofi";   # 回退到 rofi 启动器（需该主机装了 rofi 包）；电源菜单走 anyrun 的 libstdin，不受影响
 # hyprland.apps.launcherBackend = "rofi";
 ```
 

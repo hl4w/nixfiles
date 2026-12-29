@@ -27,7 +27,7 @@ Do **not** deploy the demo preset directly in the following cases — run `sudo 
 
 demo is a repo-prebuilt host: `hosts/demo/configuration.nix` already sets `desktop.windowManager = "niri"`, `desktop.shell = "noctalia"`, and `password = "demo"`. It writes no `time.timeZone`, so the demo machine runs in **UTC** — the module only sets `lib.mkDefault "UTC"`; add the option to your own host config for local time. `setup-disk.sh` and `install.sh` both handle prebuilt hosts specially, and their behavior depends on the flags you pass:
 
-| Command example | Interactive prompts | Final desktop combo | Other demo slimming (enableInputMethod=false / docker=false, etc.) |
+| Command example | Interactive prompts | Final desktop combo | Other demo slimming (dev tools / wallpaper color / CJK fonts off, etc.) |
 |----------------|--------------------|---------------------|---|
 | `setup-disk.sh ... demo demo` (no extra flags) | Disk encryption only | Repo preset: niri + noctalia | ✅ Preserved |
 | `setup-disk.sh ... demo demo -W hyprland -S dms` | Disk encryption only | User-specified: hyprland + dms | ✅ Preserved (patches desktop fields only) |

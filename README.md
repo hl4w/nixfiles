@@ -133,7 +133,7 @@ Installation has only these two paths: `setup-disk.sh` (fresh install) and `inst
 | Editors / IDE | Neovim | User | `home/common/editor.nix` |
 | Dev tools | clangd · gopls · rust-analyzer · pyright | User | `home/common/dev-lsp.nix` |
 | CLI tools | eza · bat · rg · fzf · yazi · btop · fastfetch | User | `home/common/cli.nix` |
-| Launcher | anyrun (one description line per entry) · rofi (fallback and power menu) | User | `home/common/anyrun.nix` · fallback `rofi.nix` |
+| Launcher | anyrun (one description line per entry) · rofi (fallback backend, only on hosts that install the package) | User | `home/common/anyrun.nix` · fallback `rofi.nix` |
 | GUI apps | VLC · Loupe · Nemo · Firefox · Keepassxc | User | `home/common/apps.nix` |
 | Color scheme | Adwaita-dark (overridable) | System (overridable) | `modules/desktops/theme-options.nix` · Host `desktop.accentHex` |
 | Networking | NetworkManager · systemd-resolved | System | `modules/services/network.nix` |
@@ -145,7 +145,7 @@ Installation has only these two paths: `setup-disk.sh` (fresh install) and `inst
 
 > **Layer legend**: System-level packages go in `modules/**.nix` under `system.packages` — shared by all users. User-level packages go in `home/common/*.nix` under `home.packages` — applied through the current user's Home Manager config. Entries marked "Off by default" (Docker, NVIDIA) use `lib.mkDefault false`: do not edit the module, override it in your host's `configuration.nix` instead.
 
-> **Launcher and lock screen**: the default launcher is anyrun (each entry carries one description line); rofi stays as the fallback and as the power menu. The lock shortcut `Mod + Escape` / `Super + Escape` calls `desktop.lockCommand`, which follows `desktop.shell` (Noctalia / DMS), with no extra hyprlock / swaylock installed. See the [customization guide](docs/customize.md) for how to change them and the [shortcut reference](docs/shortcuts.md) for per-key details.
+> **Launcher and lock screen**: the default launcher is anyrun (each entry carries one description line); rofi stays only as the fallback backend (it needs the `rofi` package, which regular hosts get from `home/common/apps.nix` and demo does not). The power menu is anyrun's libstdin plugin. The lock shortcut `Mod + Escape` / `Super + Escape` calls `desktop.lockCommand`, which follows `desktop.shell` (Noctalia / DMS), with no extra hyprlock / swaylock installed. See the [customization guide](docs/customize.md) for how to change them and the [shortcut reference](docs/shortcuts.md) for per-key details.
 
 ## Documentation
 

@@ -27,7 +27,7 @@
 
 demo 是仓库预置主机，`hosts/demo/configuration.nix` 中已写入 `desktop.windowManager = "niri"`、`desktop.shell = "noctalia"` 与 `password = "demo"`。它没有写 `time.timeZone`，因此 **demo 机器的时区是 UTC** —— 模块只给了 `lib.mkDefault "UTC"`，要本地时间请在自己的主机配置里补这一项。`setup-disk_cn.sh` 与 `install_cn.sh` 对预置主机有专门处理，其行为随传入参数不同而变化：
 
-| 命令示例 | 交互提示 | 最终桌面组合 | 其他 demo 精简配置（enableInputMethod=false / docker=false 等） |
+| 命令示例 | 交互提示 | 最终桌面组合 | 其他 demo 精简配置（关开发工具 / 壁纸取色 / CJK 字体等） |
 |---------|---------|-------------|---|
 | `setup-disk_cn.sh ... demo demo`（无额外参数） | 仅磁盘加密密码 | 仓库预置：niri + noctalia | ✅ 保留 |
 | `setup-disk_cn.sh ... demo demo -W hyprland -S dms` | 仅磁盘加密密码 | 用户指定：hyprland + dms | ✅ 保留（仅 patch desktop 字段） |

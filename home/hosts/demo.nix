@@ -38,7 +38,8 @@
     editor = "foot -e nvim";
     # 启动器走默认后端（anyrun，条目带一行说明）；这里不再显式写
     # launcherBackend，避免与全局默认值重复、改默认时出现隐性偏差。
-    # 想回退 rofi：在下面加一行 launcherBackend = "rofi";
+    # 想回退 rofi：除了 launcherBackend = "rofi"，还得自己装 rofi 包 ——
+    # demo 的 home.packages 不含它（正式主机由 home/common/apps.nix 安装）。
     # 不装图形文件管理器：Mod+E 不生成绑定（null 时 appBind 跳过该行），文件浏览用终端
     fileManager = null;
   };
@@ -58,11 +59,11 @@
   # 将来第一台 hyprland 主机（或临时把 demo 切成 hyprland）照抄这一行即可：
   #   hyprland.followMouse = 1;
 
-  # Demo 最小应用集：终端 + 启动器 + 浏览器 + 编辑器
-  # foot 不在这里列 —— home/common/foot.nix 的 programs.foot.enable 已经装它了
+  # Demo 最小应用集：浏览器 + 编辑器
+  # 终端由 home/common/foot.nix 提供；启动器（anyrun）由 home/common/anyrun.nix 提供；
+  # 电源菜单走 anyrun 的 libstdin 插件，都无需在这里额外装包
   # 仍不装 vlc / keepassxc / evince / loupe（完整 ~1.5GB+ closure）
   home.packages = with pkgs; [
-    rofi      # 启动器 / 窗口切换
     firefox   # Mod+B（未做任何 profile 预配置，保持上游默认）
     neovim    # Mod+C（裸包，不带 treesitter/LSP 插件集）
   ];

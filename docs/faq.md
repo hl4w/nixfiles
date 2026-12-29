@@ -140,7 +140,7 @@ The engine is **WowType** (sentence pinyin, an fcitx5 addon from the flake input
 
 - **Follows the system language**: `nixfiles.locale = "zh_CN"` → on (`desktop.enableInputMethod = true`, WowType engine); `"en_US"` → off (an English desktop machine has no use for fcitx5, saving the core + IM modules + configtool closure)
 - English UI with Chinese input: keep `nixfiles.locale = "en_US"` and write `desktop.enableInputMethod = true`; the font module then installs CJK fonts automatically
-- Demo host: off — it keeps the `en_US` default, so it has no fcitx5 and no CJK fonts (smallest install). Add `nixfiles.locale = "zh_CN";` (this also builds the WowType flake input) to try Chinese input there
+- Demo host: off — it is an English system with the input method disabled, so it has no fcitx5 and no CJK fonts (smallest install). **Demo does not offer Chinese input** (its HM config is `home/common/lite.nix`, so no `~/.config/fcitx5/profile` is written; adding `nixfiles.locale = "zh_CN";` alone only installs the engine and leaves the default engine list empty). For Chinese input install a regular host — `install.sh --locale zh_CN` generates one whose WowType profile is complete
 - To turn it off entirely: add `desktop.enableInputMethod = false` to `hosts/<your-host>/configuration.nix`
 - The fcitx5 process is started by niri's `spawn-at-startup` (generated in `home/common/niri-config.nix`), not by XDG autostart
 

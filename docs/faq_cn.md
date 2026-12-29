@@ -140,7 +140,7 @@ nix flake check --no-build
 
 - **默认跟随系统语言**：`nixfiles.locale = "zh_CN"` → 开启（`desktop.enableInputMethod = true`，装 WowType 引擎）；`"en_US"` → 关闭（英文桌面机不需要 fcitx5，省掉内核 + IM 模块 + configtool 的闭包）
 - 「英文界面 + 中文输入」：`nixfiles.locale = "en_US"` 同时显式写 `desktop.enableInputMethod = true`，字体模块会自动补 CJK 字体
-- Demo 主机关闭 —— 它沿用 `en_US` 默认值，因此没有 fcitx5、也不装 CJK 字体（安装量最小）。想在那台机器上体验中文输入，加 `nixfiles.locale = "zh_CN";`（会连带构建 WowType flake input）
+- Demo 主机关闭 —— 它是英文系统、不启用输入法，因此没有 fcitx5、也不装 CJK 字体（安装量最小）。**demo 不提供中文输入**（它的 HM 走 `home/common/lite.nix`，不生成 `~/.config/fcitx5/profile`，只加 `nixfiles.locale = "zh_CN";` 也只会装好引擎而默认引擎列表为空）；需要中文输入请装正式主机，`install_cn.sh --locale zh_CN` 生成的主机自带完整的 WowType profile
 - 想彻底关闭：在 `hosts/<你的主机>/configuration.nix` 里写 `desktop.enableInputMethod = false`
 - fcitx5 进程由 niri 的 `spawn-at-startup` 拉起（由 `home/common/niri-config.nix` 生成），不依赖 XDG autostart
 

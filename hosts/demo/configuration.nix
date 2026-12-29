@@ -6,10 +6,11 @@
 # Demo 的目标是让体验者最快看到 Niri + Noctalia 桌面，并把闭包压到最小
 # （英文系统、不装输入法、不装 CJK 字体，装机下载量最小）。
 # 砍掉的都是「非桌面必需」的重包:
-#   - nixfiles.locale 保持模块默认 "en_US"
+#   - demo 只做英文版：nixfiles.locale 保持模块默认 "en_US"，不启用输入法
 #       → 英文界面与英文 SDDM 日期；desktop.enableInputMethod 默认随之为 false，
 #         于是不装 fcitx5 全套（内核 / GTK+Qt IM 模块 / configtool / 中文引擎），
-#         也不构建 WowType flake input；fonts 的 cjk 派生量为 false，不装 Noto CJK
+#         也不构建 WowType flake input；fonts 的 cjk 派生量为 false，不装 Noto CJK。
+#         本机不提供中文输入（原因见下方「语言与输入法」）
 #   - devTools.enable = false
 #       → 跳过系统级 nil / nixpkgs-fmt / highlight，HM 侧跳过
 #         yazi / tokei / hyperfine / procs / home-manager CLI
@@ -17,7 +18,6 @@
 #       → 跳过 pywal + imagemagick + python3 取色链路（Noctalia 自带取色）
 #   - apps.nix / dev-lsp.nix / editor.nix 未 import
 #       → 无 GUI 应用全集 / 编译器 / LSP
-#   - virtualisation.docker.enable = false → 不启 Docker daemon
 #   - desktop.noctalia.{enableBluetooth,enablePowerManagement} = false
 #       → VM 没有蓝牙适配器和电池，避免 blueman / upower / power-profiles-daemon 空转
 #   - hardware.enableRedistributableFirmware = false
@@ -29,7 +29,7 @@
 #       → 不装 man 页与 NixOS 手册，关闭 command-not-found 数据库
 #   - boot.plymouth.enable = false → 不装启动动画（VM 启动本来就快）
 #   - 不装图形文件管理器（nemo），niri 的 Mod+E 不生成绑定
-#   - home.packages 精简为 rofi + firefox + neovim
+#   - home.packages 精简为 firefox + neovim（终端与启动器由 HM 模块自带）
 #
 # 体验者升级到正式主机时：install.sh 的 --locale 决定语言（只有 zh_CN 才装
 # CJK 字体与 fcitx5 / WowType 输入法），devTools / wallpaperColor 全开，
@@ -89,13 +89,15 @@
     password = "demo";
   };
 
-  # 语言与输入法：demo 刻意全部走模块默认值，不写任何相关选项。
-  # nixfiles.locale 默认 "en_US" → desktop.enableInputMethod 也默认 false，
-  # 因此不装 fcitx5 全套与 CJK 字体，装机下载量最小。
-  # 想在 demo 里体验中文输入，在 rebuild 前加这一行即可：
-  #   nixfiles.locale = "zh_CN";   # 中文 locale + CJK 字体 + 默认开输入法（WowType 档）
-  # 注意这会连带求值/构建 wowtype flake input；弱网或内网可先用
-  #   WOWTYPE_SRC=/path/to/WowType 覆盖 flake input（见 scripts/install.sh）
+  # 语言与输入法：demo 是英文系统，不启用输入法 —— 全部走模块默认值，不写任何
+  # 相关选项。nixfiles.locale 默认 "en_US" → desktop.enableInputMethod 也默认
+  # false，因此不装 fcitx5 全套与 CJK 字体，装机下载量最小。
+  # demo 不提供中文输入：它的 HM 走 home/common/lite.nix（不 import
+  # home/common/input-method.nix），不会生成 ~/.config/fcitx5/profile；系统层也
+  # 不写 /etc/xdg/fcitx5/profile。只加一行 nixfiles.locale = "zh_CN" 会装好
+  # fcitx5 + WowType，但默认引擎列表里没有 wowtype，仍需手动注册。
+  # 要中文输入请装正式主机：install.sh --locale zh_CN 生成的主机 HM 走
+  # home/common/default.nix，profile 齐全（弱网可用 WOWTYPE_SRC 覆盖 wowtype input）。
 
   # Demo 精简开关（见文件头说明）
   devTools.enable = false;                  # 系统级 nil / nixpkgs-fmt / highlight
@@ -138,12 +140,6 @@
     enablePowerManagement = false;
   };
 
-  # Demo 精简：不启 Docker（container 场景才需要；virtualisation.nix 默认已是 false）
-  virtualisation.docker.enable = false;
-
   # Home Manager 用户绑定（下沉到主机配置）
   home-manager.users.demo = import ../../home/hosts/demo.nix;
-
-  # libvirtd 默认 false，Demo 也不需要
-  virtualisation.libvirtd.enable = false;
 }

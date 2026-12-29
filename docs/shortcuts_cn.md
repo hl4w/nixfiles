@@ -163,7 +163,7 @@
 
 ### 启动器
 
-启动器后端由 `niri.apps.launcherBackend` / `hyprland.apps.launcherBackend` 决定（enum `rofi` / `anyrun`，默认 `anyrun`）。rofi 的模块与主题都保留，设成 `"rofi"` 即回退。
+启动器后端由 `niri.apps.launcherBackend` / `hyprland.apps.launcherBackend` 决定（enum `rofi` / `anyrun`，默认 `anyrun`）。rofi 的模块与主题都保留，设成 `"rofi"` 即回退 —— 但该主机还得装了 `rofi` 包（正式主机由 `home/common/apps.nix` 安装，demo 不装）。
 
 #### anyrun（默认）
 
@@ -184,7 +184,7 @@
 - **背景**：自动使用当前壁纸的**模糊版** `~/.cache/blurred_wallpaper.png`（缩放 75% + `blur 50x30`，参考 gitea-nixfiles25 的 `wallpaper.sh`）；该路径由 `pywal.service`（登录时）与 `wallpaper-watcher.service`（壁纸变更时）写入 `~/.cache/current_wallpaper.rasi` 的 `@current-image`。`magick` 不可用或处理失败时退回未模糊的原图；文件缺失时由 `rofi.nix` 的 activation 写入 `current-image: none` 兜底，避免 rofi 报 `Failed to import`
 - **遮罩**：壁纸铺在 window 层，mainbox 叠加 `rgba(30, 30, 46, 0.88)`，输入框与模式按钮叠加 `rgba(24, 24, 37, 0.92)`，在保留壁纸观感的同时保证文字对比度（亮壁纸处正文 ≥ 7.8:1，达到 WCAG AA）
 - **模组**：`drun`（桌面应用，显示 Papirus-Dark 图标）、`run`（执行命令）。标签栏已隐藏，切换用 rofi 默认的 `kb-mode-next` / `kb-mode-previous`（Ctrl+Tab / Ctrl+Shift+Tab）
-- **电源菜单**：`powermenu` 脚本（由 `home/common/rofi.nix` 内的 `writeShellScriptBin` 生成）通过 `rofi -dmenu` 提供「锁屏 / 注销 / 重启 / 关机」。rofi 没有内置的 `powermenu` 模式，执行 `rofi -show powermenu` 会报 *Mode powermenu is not found*。其中「锁屏」调用 `desktop.lockCommand`（`modules/desktops/desktop.nix`，按 `desktop.shell` 派生：noctalia → `noctalia-shell ipc call lockScreen lock`，DMS → `dms ipc call lock lock`），即桌面 shell 自带锁屏，不安装 hyprlock / swaylock；该命令与 `Mod + Escape` / `Super + Escape` 绑定同源。电源菜单脚本与启动器后端无关（anyrun 没有 dmenu 等效物），始终走 `rofi -dmenu`；启动器命令里的 `-p` / `-mesg` 只在 rofi 回退态下存在，对它没有影响
+- **电源菜单**：`powermenu` 脚本（由 `home/common/rofi.nix` 内的 `writeShellScriptBin` 生成）把「锁屏 / 注销 / 重启 / 关机」四项灌进 anyrun 的 libstdin 插件，选中项由插件原样写回 stdout。其中「锁屏」调用 `desktop.lockCommand`（`modules/desktops/desktop.nix`，按 `desktop.shell` 派生：noctalia → `noctalia-shell ipc call lockScreen lock`，DMS → `dms ipc call lock lock`），即桌面 shell 自带锁屏，不安装 hyprlock / swaylock；该命令与 `Mod + Escape` / `Super + Escape` 绑定同源。电源菜单与启动器后端无关，也不需要额外装包（anyrun 由 `home/common/anyrun.nix` 提供）
 
 ### 自定义快捷键
 

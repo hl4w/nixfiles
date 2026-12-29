@@ -130,7 +130,7 @@ sudo chown -R "$USER" ~/nixfiles                # install_cn.sh 不感知 SUDO_U
 | 编辑器 / IDE | Neovim | 用户级 | `home/common/editor.nix` |
 | 开发工具 | clangd · gopls · rust-analyzer · pyright | 用户级 | `home/common/dev-lsp.nix` |
 | CLI 工具 | eza · bat · rg · fzf · yazi · btop · fastfetch | 用户级 | `home/common/cli.nix` |
-| 启动器 | anyrun（每个条目带一行说明）· rofi（回退与电源菜单） | 用户级 | `home/common/anyrun.nix` · 回退 `rofi.nix` |
+| 启动器 | anyrun（每个条目带一行说明）· rofi（回退后端，仅正式主机装了该包时可用） | 用户级 | `home/common/anyrun.nix` · 回退 `rofi.nix` |
 | GUI 应用 | VLC · Loupe · Nemo · Firefox · Keepassxc | 用户级 | `home/common/apps.nix` |
 | 配色方案 | Adwaita-dark（可覆盖） | 系统级（可覆盖） | `modules/desktops/theme-options.nix` · 主机 `desktop.accentHex` |
 | 网络管理 | NetworkManager · systemd-resolved | 系统级 | `modules/services/network.nix` |
@@ -142,7 +142,7 @@ sudo chown -R "$USER" ~/nixfiles                # install_cn.sh 不感知 SUDO_U
 
 > **层级说明**：系统级包写入 `modules/**.nix` 的 `system.packages`，由所有用户共享；用户级包写入 `home/common/*.nix` 的 `home.packages`，随当前用户的 Home Manager 配置生效。标记为 `mkDefault = false` 的条目（Docker、NVIDIA）无需修改模块文件，只在主机自己的 `configuration.nix` 中覆盖即可。
 
-> **启动器与锁屏**：默认启动器是 anyrun（应用名下面带一行说明），rofi 保留作回退与电源菜单；锁屏键 `Mod + Escape` / `Super + Escape` 调用 `desktop.lockCommand`，命令随 `desktop.shell` 在 Noctalia / DMS 之间自动切换，不额外安装 hyprlock / swaylock。改法见[定制指南](docs/customize_cn.md)，逐键说明见[快捷键参考](docs/shortcuts_cn.md)。
+> **启动器与锁屏**：默认启动器是 anyrun（应用名下面带一行说明），rofi 只保留作回退后端（需要该主机装了 `rofi` 包 —— 正式主机由 `home/common/apps.nix` 安装，demo 不装）；电源菜单走 anyrun 的 libstdin 插件。锁屏键 `Mod + Escape` / `Super + Escape` 调用 `desktop.lockCommand`，命令随 `desktop.shell` 在 Noctalia / DMS 之间自动切换，不额外安装 hyprlock / swaylock。改法见[定制指南](docs/customize_cn.md)，逐键说明见[快捷键参考](docs/shortcuts_cn.md)。
 
 ## 文档导航
 
