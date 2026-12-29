@@ -243,12 +243,12 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 
 ### 主机自动发现与 mkHost
 
-`flake.nix` 通过 `builtins.readDir ./hosts` 枚举 `hosts/` 下的所有子目录（排除 `common`），再由 `lib.foldl'` 批量生成 `nixosConfigurations`。**新建 `hosts/<host>/configuration.nix` 后，该主机会自动出现在配置列表中，无需修改 flake.nix。**
+`flake.nix` 通过 `builtins.readDir ./hosts` 枚举 `hosts/` 下的所有子目录（排除 `common`，以及 `-f/--reconfigure` 备份出来的 `<host>_backup_<时间戳>` 目录），再由 `lib.foldl'` 批量生成 `nixosConfigurations`。**新建 `hosts/<host>/configuration.nix` 后，该主机会自动出现在配置列表中，无需修改 flake.nix。**
 
 ```nix
 # flake.nix outputs 内
 hostDirs = lib.filterAttrs
-  (_: t: t == "directory" && _ != "common")
+  (_: t: t == "directory" && _ != "common" && !(lib.hasInfix "_backup_" _))
   (builtins.readDir ./hosts);
 
 mkHost = name: nixpkgs.lib.nixosSystem {

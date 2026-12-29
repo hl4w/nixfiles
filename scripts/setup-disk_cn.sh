@@ -934,9 +934,11 @@ fi
 # 克隆完成后才能检查 hosts/$TARGET_HOSTNAME 是否存在
 # 预置主机（如 demo）已在仓库中写好 desktop.windowManager/shell，无需 setup-disk_cn.sh 传参
 # 用户显式传入 -T/-W/-S 时，仍按用户指定的值传递
+# 上次安装中途失败留下的 .install-incomplete 表示配置可能是半成品，此时照常提问
 # =============================================
 SKIP_PRESET_HOST_PROMPTS="false"
-if [ -f "hosts/${TARGET_HOSTNAME}/configuration.nix" ]; then
+if [ -f "hosts/${TARGET_HOSTNAME}/configuration.nix" ] \
+    && [ ! -f "hosts/${TARGET_HOSTNAME}/.install-incomplete" ]; then
     if [ -z "$HOST_TYPE" ] && [ -z "$WINDOW_MANAGER" ] && [ -z "$DESKTOP_SHELL" ]; then
         SKIP_PRESET_HOST_PROMPTS="true"
         info "检测到仓库预置主机 hosts/${TARGET_HOSTNAME} —— 跳过主机类型 / 窗口管理器 / Shell 提示"
@@ -1082,6 +1084,10 @@ if [ -n "$INITIAL_PASSWORD" ]; then
 fi
 
 NIXFILES_QUIET_HINTS=true ./scripts/install_cn.sh "${INSTALL_ARGS[@]}"
+
+# install_cn.sh 自己收尾时会删这个标记；这里再删一次兜底——磁盘流程里
+# nixos-install 是在两个脚本之后单独执行的，残留标记会让下次运行无故重生成。
+rm -f "hosts/$TARGET_HOSTNAME/.install-incomplete"
 
 success "安装配置完成！"
 info "=========================================="

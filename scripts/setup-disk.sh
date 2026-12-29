@@ -963,9 +963,12 @@ fi
 # Pre-built hosts (e.g. 'demo') already ship desktop.windowManager/shell in the repo,
 # so setup-disk.sh does not need to pass them — install.sh will also skip config generation
 # If the user explicitly provided -T/-W/-S on the CLI, those values are still forwarded
+# A host left behind by an interrupted install carries .install-incomplete: its
+# config may be half generated, so ask the questions instead of inheriting it.
 # =============================================
 SKIP_PRESET_HOST_PROMPTS="false"
-if [ -f "hosts/${TARGET_HOSTNAME}/configuration.nix" ]; then
+if [ -f "hosts/${TARGET_HOSTNAME}/configuration.nix" ] \
+    && [ ! -f "hosts/${TARGET_HOSTNAME}/.install-incomplete" ]; then
     if [ -z "$HOST_TYPE" ] && [ -z "$WINDOW_MANAGER" ] && [ -z "$DESKTOP_SHELL" ]; then
         SKIP_PRESET_HOST_PROMPTS="true"
         info "Repository pre-built host detected at hosts/${TARGET_HOSTNAME} — skipping host type / window manager / shell prompts"
@@ -1115,6 +1118,12 @@ if [ -n "$INITIAL_PASSWORD" ]; then
 fi
 
 NIXFILES_QUIET_HINTS=true ./scripts/install.sh "${INSTALL_ARGS[@]}"
+
+# install.sh already drops this marker at its own end; repeating it here keeps the
+# disk flow correct even if that step is ever skipped (nixos-install itself runs
+# afterwards, outside both scripts, so a stale marker would make the next run
+# regenerate this host's config for no reason).
+rm -f "hosts/$TARGET_HOSTNAME/.install-incomplete"
 
 success "Installation configuration complete!"
 info "=========================================="

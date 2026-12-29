@@ -89,6 +89,12 @@ fi
 #    （nixos-install + 重启），两份清单会互相矛盾。
 #    用带默认值的写法，变量未设置时保持安静。
 
+# 未完成标记：生成主机配置前写入 hosts/<host>/，本脚本正常收尾时删除。
+# 带着它的主机说明上一次运行在生成中途被打断，下次运行会重新逐项询问并
+# 重新生成，而不是把残留文件当成已装好的配置（见下面的 HOST_EXISTS /
+# PREBUILT_HOST 判定）。
+INSTALL_MARKER_NAME=".install-incomplete"
+
 # 把生成/修改的文件加入 Git 索引
 # 本仓库是 Git 仓库，Nix 对 git 类型的 flake 只读取「已跟踪」的文件，
 # 未经 git add 的新文件会直接报: Path '...' in the repository is not tracked by Git
@@ -100,6 +106,9 @@ git_track() {
             git add -- "$path" 2>/dev/null || true
         fi
     done
+    # hosts/<host>/.install-incomplete 是本脚本的本地记账文件，不属于 flake：
+    # `git add hosts/<host>` 会把它连配置一起加入索引，从而混进每台新主机的提交。
+    git rm --cached --ignore-unmatch -q -- "hosts/$HOSTNAME/$INSTALL_MARKER_NAME" 2>/dev/null || true
 }
 
 confirm() {
@@ -118,6 +127,8 @@ usage() {
     echo "  -h, --help          显示此帮助信息"
     echo "  -y, --yes           非交互式模式，自动确认所有提示"
     echo "  -f, --force         强制覆盖已存在的主机配置（默认保留现有）"
+    echo "  --reconfigure       无视已存在的 hosts/<主机名>/ 配置：重新逐项询问并重新生成"
+    echo "                        （旧目录先备份，不会直接丢掉）"
     echo "  -U, --username      指定用户名"
     echo "  -H, --hostname      指定主机名"
     echo "  -Q, --password      指定初始登录密码（仅 nixos-install 写入 shadow，之后 passwd 可改）"
@@ -147,6 +158,9 @@ HOSTNAME=""
 INITIAL_PASSWORD=""
 FLAKE_NAME=""
 FORCE_OVERWRITE="false"
+# --reconfigure：无视已存在的主机配置，重新逐项询问并重新生成。旧目录与 -f
+# 一样先备份；与 -f 的区别是它还会重新打开「预置主机」跳过的那几个提示。
+RECONFIGURE="false"
 GIT_USERNAME=""
 GIT_EMAIL=""
 HOST_TYPE_NAME=""
@@ -179,6 +193,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         -f|--force)
             FORCE_OVERWRITE="true"
+            shift
+            ;;
+        --reconfigure)
+            RECONFIGURE="true"
             shift
             ;;
         -U|--username)
@@ -299,7 +317,11 @@ if [ "$NON_INTERACTIVE" = "true" ]; then
     # -y 模式下 SKIP_CONFIG_GEN=true，HOST_TYPE_NAME/WM/SHELL/POLKIT 不会被用到，
     # 因此无需强制通过 CLI 传入；用户显式传了 -T/-W/-S 时，这些值仍会被采用
     # （-f 覆盖场景）。
-    if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ]; then
+    # --reconfigure 与「上次未装完」都会重新生成配置，因此和全新主机一样
+    # 需要完整的桌面参数。
+    if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ] \
+        && [ "$RECONFIGURE" != "true" ] \
+        && [ ! -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME" ]; then
         [ -n "$HOST_TYPE_NAME" ] || HOST_TYPE_NAME="desktop"
         [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
     else
@@ -348,12 +370,30 @@ fi
 # - 更新: 文件已存在（用户在已有系统上执行 install_cn.sh 做配置升级）→ 密码可选；
 #         nixos-rebuild 不会覆盖 /etc/shadow 中已存在的密码字段
 # - 预置: 文件已存在且含非空的 password = "..." → 沿用预置密码，跳过交互
+# - 未完成: 文件已存在但 hosts/$HOSTNAME/.install-incomplete 还在 —— 上一次
+#   运行在生成中途被打断。这种配置可能缺 password 行 / 缺 desktop 块 /
+#   缺结尾大括号 / 缺 home/hosts/<host>.nix，绝不能当成「已装好」。
 HOST_EXISTS=0
+INSTALL_INCOMPLETE="false"
 if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
     HOST_EXISTS=1
-    info "检测到已有主机配置 —— 更新模式，用户密码字段可跳过"
+    if [ -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME" ]; then
+        INSTALL_INCOMPLETE="true"
+        warn "主机 $HOSTNAME 的配置是上次未装完留下的 —— 将重新生成（旧文件先备份）"
+    elif [ "$RECONFIGURE" = "true" ]; then
+        info "重新配置主机 $HOSTNAME（--reconfigure）：旧配置先备份，所有选项重新询问"
+    else
+        info "检测到已有主机配置 —— 更新模式，用户密码字段可跳过"
+    fi
 else
     info "新建主机配置"
+fi
+
+# --reconfigure 与「上次未装完」都意味着「重新生成这台主机的配置」。从这里
+# 往下一律按新主机处理：密码必须设置，预置主机的跳过逻辑不适用 —— 否则
+# 重新生成出来的配置会是 password = null，随后被硬校验拦下。
+if [ "$RECONFIGURE" = "true" ] || [ "$INSTALL_INCOMPLETE" = "true" ]; then
+    HOST_EXISTS=0
 fi
 
 # 预置主机标记：仓库已有 hosts/$HOSTNAME 且未指定 -f 强制覆盖
@@ -462,6 +502,13 @@ fi
 # 预置主机（PREBUILT_HOST=true）: 跳过全部交互提示，仓库 configuration.nix 已写好
 # 若用户显式通过 -T/-W/-S/-P 传入，仍按用户指定值使用
 # =============================================
+
+# 记录调用方显式传入的值（在预置分支填默认值之前）。只有在这里留下痕迹的
+# 值才允许进入 patch_desktop_options：拿回退默认值去改已有文件，会让「没传
+# 任何桌面参数的重跑」把预置主机静默改成 niri/noctalia/kde。
+WINDOW_MANAGER_REQUESTED="$WINDOW_MANAGER"
+DESKTOP_SHELL_REQUESTED="$DESKTOP_SHELL"
+POLKIT_AGENT_REQUESTED="$POLKIT_AGENT"
 
 if [ "$PREBUILT_HOST" = "true" ]; then
     # 预置主机跳过 HOST_TYPE/WM/SHELL/POLKIT 交互 —— 仓库已写好 desktop.windowManager/shell
@@ -678,6 +725,10 @@ echo "------------------------------------------"
 echo "用户名：        $USERNAME"
 echo "主机名：        $HOSTNAME"
 echo "初始密码：      $([ -n "$INITIAL_PASSWORD" ] && echo "已设置" || echo "未设置（空密码）")"
+echo "重新配置：      $([ "$RECONFIGURE" = "true" ] && echo "是（--reconfigure：旧配置已备份，重新生成）" || echo "否")"
+if [ "$INSTALL_INCOMPLETE" = "true" ]; then
+    echo "未完成主机：    是（上次安装未完成，本次重新生成）"
+fi
 echo "Flake 名称:      $FLAKE_NAME"
 echo "主机类型：      $HOST_TYPE_NAME"
 echo "窗口管理器：    ${WINDOW_MANAGER:-无}"
@@ -765,6 +816,9 @@ echo "------------------------------------------"
 # CLI 传了 -W/-S/-P 想改桌面组合。
 # 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false
 # 等精简配置），只 patch windowManager / shell / polkitAgent 这几个字段。
+# 「显式传了」只认 *_REQUESTED 快照（在预置分支填默认值之前抓取）：直接用
+# WINDOW_MANAGER/DESKTOP_SHELL/POLKIT_AGENT 判断，会让每次预置主机重跑都用
+# niri/noctalia/kde 改写文件。
 #
 # 兼容两种 Nix 写法:
 #   格式 A（demo 用）: desktop.windowManager = "niri";   ← 行级 . 访问
@@ -780,33 +834,33 @@ patch_desktop_options() {
     local patched=""
 
     # --- windowManager ---
-    if [ -n "$WINDOW_MANAGER" ]; then
+    if [ -n "$WINDOW_MANAGER_REQUESTED" ]; then
         # 格式 A: desktop.windowManager = "niri";  → 全局替换字面量
-        sed -i "s/desktop\.windowManager = \"[^\"]*\"/desktop.windowManager = \"$WINDOW_MANAGER\"/" "$cfg"
+        sed -i "s/desktop\.windowManager = \"[^\"]*\"/desktop.windowManager = \"$WINDOW_MANAGER_REQUESTED\"/" "$cfg"
         # 格式 B: desktop = { ... windowManager = "niri"; ... };  → 块内替换
-        sed -i "/desktop = {/,/};/s/windowManager = \"[^\"]*\"/windowManager = \"$WINDOW_MANAGER\"/" "$cfg"
-        patched="windowManager=$WINDOW_MANAGER"
+        sed -i "/desktop = {/,/};/s/windowManager = \"[^\"]*\"/windowManager = \"$WINDOW_MANAGER_REQUESTED\"/" "$cfg"
+        patched="windowManager=$WINDOW_MANAGER_REQUESTED"
     fi
 
     # --- shell ---
-    if [ -n "$DESKTOP_SHELL" ]; then
-        sed -i "s/desktop\.shell = \"[^\"]*\"/desktop.shell = \"$DESKTOP_SHELL\"/" "$cfg"
-        sed -i "/desktop = {/,/};/s/shell = \"[^\"]*\"/shell = \"$DESKTOP_SHELL\"/" "$cfg"
+    if [ -n "$DESKTOP_SHELL_REQUESTED" ]; then
+        sed -i "s/desktop\.shell = \"[^\"]*\"/desktop.shell = \"$DESKTOP_SHELL_REQUESTED\"/" "$cfg"
+        sed -i "/desktop = {/,/};/s/shell = \"[^\"]*\"/shell = \"$DESKTOP_SHELL_REQUESTED\"/" "$cfg"
         if [ -n "$patched" ]; then
-            patched="$patched, shell=$DESKTOP_SHELL"
+            patched="$patched, shell=$DESKTOP_SHELL_REQUESTED"
         else
-            patched="shell=$DESKTOP_SHELL"
+            patched="shell=$DESKTOP_SHELL_REQUESTED"
         fi
     fi
 
     # --- polkitAgent ---
-    if [ -n "$POLKIT_AGENT" ]; then
-        sed -i "s/desktop\.polkitAgent = \"[^\"]*\"/desktop.polkitAgent = \"$POLKIT_AGENT\"/" "$cfg"
-        sed -i "/desktop = {/,/};/s/polkitAgent = \"[^\"]*\"/polkitAgent = \"$POLKIT_AGENT\"/" "$cfg"
+    if [ -n "$POLKIT_AGENT_REQUESTED" ]; then
+        sed -i "s/desktop\.polkitAgent = \"[^\"]*\"/desktop.polkitAgent = \"$POLKIT_AGENT_REQUESTED\"/" "$cfg"
+        sed -i "/desktop = {/,/};/s/polkitAgent = \"[^\"]*\"/polkitAgent = \"$POLKIT_AGENT_REQUESTED\"/" "$cfg"
         if [ -n "$patched" ]; then
-            patched="$patched, polkitAgent=$POLKIT_AGENT"
+            patched="$patched, polkitAgent=$POLKIT_AGENT_REQUESTED"
         else
-            patched="polkitAgent=$POLKIT_AGENT"
+            patched="polkitAgent=$POLKIT_AGENT_REQUESTED"
         fi
     fi
 
@@ -821,11 +875,23 @@ patch_desktop_options() {
 #   默认行为：主机目录已存在 → 保留现有配置（例如仓库预装的 demo 精简版）
 #   只有显式传 -f/--force 才会覆盖重写
 #   -y 非交互模式下也遵循这个默认（安全优先）
+#   --reconfigure 一律备份后重写，并且重新开放所有提问
+#   上次未装完（标记仍在）同样备份后重新生成：那份文件可能缺 password 行、
+#   缺 desktop 块或缺结尾大括号，「保留现有」只会把坏配置留下
 # =============================================
 SKIP_CONFIG_GEN="false"
 if [ -d "hosts/$HOSTNAME" ]; then
-    if [ "$FORCE_OVERWRITE" = "true" ]; then
+    if [ "$RECONFIGURE" = "true" ]; then
+        warn "主机 $HOSTNAME 已存在（--reconfigure），将重新生成"
+        info "备份现有配置..."
+        mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+    elif [ "$FORCE_OVERWRITE" = "true" ]; then
         warn "主机 $HOSTNAME 已存在（--force），将覆盖重写"
+        info "备份现有配置..."
+        mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+    elif [ "$INSTALL_INCOMPLETE" = "true" ]; then
+        # 半成品配置不能「保留」：备份后从头生成。
+        warn "主机 $HOSTNAME：上次安装未完成，将重新生成"
         info "备份现有配置..."
         mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
     elif [ "$NON_INTERACTIVE" = "true" ]; then
@@ -848,6 +914,10 @@ fi
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
     info "创建主机配置目录..."
     mkdir -p "hosts/$HOSTNAME"
+    # 在写模板之前落盘：生成过程中被 Ctrl-C / 崩溃时会留下痕迹，下次运行
+    # 才知道 hosts/$HOSTNAME 可能是半成品，从而重新询问并重新生成，而不是
+    # 静默复用。本脚本收尾时删除（setup-disk_cn.sh 安装成功后再删一次兜底）。
+    : > "hosts/$HOSTNAME/$INSTALL_MARKER_NAME"
 else
     info "跳过配置生成（使用现有 hosts/$HOSTNAME/）"
 fi
@@ -893,11 +963,13 @@ fi
 
 # 预置主机 + 用户显式传了桌面参数 → patch 现有 configuration.nix 中的 desktop 字段
 # 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false 等精简配置）
+# 只认 *_REQUESTED 快照（显式 -W/-S/-P）：预置分支总会把普通变量填满，用它们
+# 判断会让每次没传桌面参数的重跑都去改写文件。
 if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
     NEED_PATCH="false"
-    [ -n "$WINDOW_MANAGER" ] && NEED_PATCH="true"
-    [ -n "$DESKTOP_SHELL" ] && NEED_PATCH="true"
-    [ -n "$POLKIT_AGENT" ] && NEED_PATCH="true"
+    [ -n "$WINDOW_MANAGER_REQUESTED" ] && NEED_PATCH="true"
+    [ -n "$DESKTOP_SHELL_REQUESTED" ] && NEED_PATCH="true"
+    [ -n "$POLKIT_AGENT_REQUESTED" ] && NEED_PATCH="true"
     if [ "$NEED_PATCH" = "true" ]; then
         patch_desktop_options
     fi
@@ -1095,6 +1167,13 @@ validate_host_checks() {
 
 if confirm "是否额外做一次主机级体检（只校验 $FLAKE_NAME 这一台，较慢）？"; then
     validate_host_checks || true
+fi
+
+# 主机配置已完成（生成或有意保留）→ 删除未完成标记，下次运行按「更新模式」
+# 对待。必须放在下面的提示块之外：setup-disk_cn.sh 会关掉那个提示块。
+if [ -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME" ]; then
+    rm -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME"
+    info "已删除 $INSTALL_MARKER_NAME —— hosts/$HOSTNAME/ 已完整"
 fi
 
 # 由 setup-disk_cn.sh 调用时跳过（那个入口自己打印收尾步骤）；直接运行

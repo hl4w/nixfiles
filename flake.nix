@@ -86,11 +86,14 @@
 
     # ------------------------------------------------------------
     # 主机自动发现
-    # 读取 ./hosts 下所有子目录，排除 common（它是公共模块，不是主机）
+    # 读取 ./hosts 下所有子目录，排除两类：
+    #   common                 公共模块，不是主机
+    #   <host>_backup_<时间戳>  install.sh -f / --reconfigure 备份出来的旧主机目录，
+    #                          不是主机；若参与求值，缺 home/hosts/<name>.nix 会直接报错
     # 新增 hosts/<host>/configuration.nix 后无需改本文件
     # ------------------------------------------------------------
     hostDirs = lib.filterAttrs
-      (_: t: t == "directory" && _ != "common")
+      (_: t: t == "directory" && _ != "common" && !(lib.hasInfix "_backup_" _))
       (builtins.readDir ./hosts);
     hostNames = lib.attrNames hostDirs;
 

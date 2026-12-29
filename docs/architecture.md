@@ -243,12 +243,12 @@ The repository is structured around **two orthogonal dimensions** — window man
 
 ### Auto-discovery and mkHost
 
-`flake.nix` enumerates every subdirectory under `hosts/` via `builtins.readDir` (excluding `common`), then `lib.foldl'` builds the `nixosConfigurations`. **Creating `hosts/<host>/configuration.nix` is all it takes — the host shows up in the configuration list and flake.nix never needs editing.**
+`flake.nix` enumerates every subdirectory under `hosts/` via `builtins.readDir` (excluding `common` and any `<host>_backup_<timestamp>` directory left by `-f/--reconfigure`), then `lib.foldl'` builds the `nixosConfigurations`. **Creating `hosts/<host>/configuration.nix` is all it takes — the host shows up in the configuration list and flake.nix never needs editing.**
 
 ```nix
 # inside flake.nix outputs
 hostDirs = lib.filterAttrs
-  (_: t: t == "directory" && _ != "common")
+  (_: t: t == "directory" && _ != "common" && !(lib.hasInfix "_backup_" _))
   (builtins.readDir ./hosts);
 
 mkHost = name: nixpkgs.lib.nixosSystem {
