@@ -770,47 +770,6 @@ INITIAL_PASSWORD_ESC=$(_escape_nix_string "$INITIAL_PASSWORD")
 unset -f _escape_nix _escape_nix_string
 
 # =============================================
-# GPU 硬件检测
-# =============================================
-info "检测 GPU 硬件..."
-
-GPU_TYPE=""
-GPU_KERNEL_PARAMS=""
-GPU_IMPORTS=""
-
-# 检测 NVIDIA 显卡
-if lspci 2>/dev/null | grep -qi "nvidia"; then
-    GPU_TYPE="nvidia"
-    info "检测到 NVIDIA 显卡"
-    GPU_IMPORTS="    ../../modules/hardware/nvidia.nix"
-    GPU_KERNEL_PARAMS='
-  # NVIDIA 显卡配置
-  boot.kernelParams = [
-    "nvidia_drm.modeset=1"
-    "nvidia_drm.fbdev=1"
-  ];'
-# 检测 AMD 显卡
-elif lspci 2>/dev/null | grep -qiE "(vga|3d).*amd|ati|radeon"; then
-    GPU_TYPE="amd"
-    info "检测到 AMD/ATI 显卡"
-    GPU_KERNEL_PARAMS='
-  boot.kernelParams = [
-    "amdgpu.si_support=1"
-    "amdgpu.cik_support=1"
-  ];'
-# 检测 Intel 集成显卡
-elif lspci 2>/dev/null | grep -qiE "(vga|3d).*intel"; then
-    GPU_TYPE="intel"
-    info "检测到 Intel 集成显卡（使用内核默认驱动参数）"
-else
-    GPU_TYPE="unknown"
-    info "未识别显卡类型，使用通用配置"
-fi
-
-echo "  GPU 类型：     ${GPU_TYPE}"
-echo "------------------------------------------"
-
-# =============================================
 # Patch 预置主机的 desktop 配置
 # 场景：仓库已有 hosts/$HOSTNAME/configuration.nix（如 demo），而用户显式通过
 # CLI 传了 -W/-S/-P 想改桌面组合。
@@ -868,6 +827,47 @@ patch_desktop_options() {
         info "已 patch hosts/$HOSTNAME/configuration.nix 桌面配置: $patched"
     fi
 }
+
+# =============================================
+# GPU 硬件检测
+# =============================================
+info "检测 GPU 硬件..."
+
+GPU_TYPE=""
+GPU_KERNEL_PARAMS=""
+GPU_IMPORTS=""
+
+# 检测 NVIDIA 显卡
+if lspci 2>/dev/null | grep -qi "nvidia"; then
+    GPU_TYPE="nvidia"
+    info "检测到 NVIDIA 显卡"
+    GPU_IMPORTS="    ../../modules/hardware/nvidia.nix"
+    GPU_KERNEL_PARAMS='
+  # NVIDIA 显卡配置
+  boot.kernelParams = [
+    "nvidia_drm.modeset=1"
+    "nvidia_drm.fbdev=1"
+  ];'
+# 检测 AMD 显卡
+elif lspci 2>/dev/null | grep -qiE "(vga|3d).*amd|ati|radeon"; then
+    GPU_TYPE="amd"
+    info "检测到 AMD/ATI 显卡"
+    GPU_KERNEL_PARAMS='
+  boot.kernelParams = [
+    "amdgpu.si_support=1"
+    "amdgpu.cik_support=1"
+  ];'
+# 检测 Intel 集成显卡
+elif lspci 2>/dev/null | grep -qiE "(vga|3d).*intel"; then
+    GPU_TYPE="intel"
+    info "检测到 Intel 集成显卡（使用内核默认驱动参数）"
+else
+    GPU_TYPE="unknown"
+    info "未识别显卡类型，使用通用配置"
+fi
+
+echo "  GPU 类型：     ${GPU_TYPE}"
+echo "------------------------------------------"
 
 # =============================================
 # 创建主机配置目录
@@ -1044,7 +1044,8 @@ EVAL_TIMEOUT="${EVAL_TIMEOUT:-120}"
 validate_host_config() {
     if [ ! -f "$HOST_HW" ]; then
         info "跳过 eval 验证：$HOST_HW 不存在"
-        info "  缺少文件系统 / 引导配置时 eval 必然失败，与本次生成的配置无关。"
+        info "  缺少文件系统 / 引导配置时 eval 必然失败，"
+        info "  与本次生成的配置无关。"
         info "  生成硬件配置后可单独重跑："
         info "    nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
         return 0
@@ -1076,8 +1077,9 @@ validate_host_config() {
     # 超时 ≠ 配置错误。必须分开提示，否则用户会去翻根本不存在的语法错误。
     if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
         warn "⏱  eval 超时（${EVAL_TIMEOUT}s）—— 已跳过，继续安装（不阻断）"
-        warn "   最常见原因：首次求值要从 github 拉 nixpkgs / home-manager 的 flake 输入，"
-        warn "   网络不通时会一直卡住（本仓库文档也记录过 github 在国内不可达）。"
+        warn "   最常见原因：首次求值要从 github 拉 nixpkgs /"
+        warn "   home-manager 的 flake 输入，网络不通时会一直卡住"
+        warn "   （本仓库文档也记录过 github 在国内不可达）。"
         warn "   这不是配置错误。可选后续动作："
         warn "     nix flake metadata                       # 先把 flake 输入预取到本地"
         warn "     nix eval --raw .#nixosConfigurations.$FLAKE_NAME.config.system.build.toplevel.drvPath"
@@ -1209,8 +1211,9 @@ echo "------------------------------------------"
 echo "# 检查配置语法（只求值，不构建 checks）:"
 echo "  nix flake check --no-build"
 echo ""
-echo "# ↑ 全仓库检查：会求值每一台主机。改过共享模块（hosts/common/、modules/）"
-echo "#   或发版前手动跑一次；主机多时明显变慢，装机流程里不做全量。"
+echo "# ↑ 全仓库检查：会求值每一台主机。改过共享模块"
+echo "#   （hosts/common/、modules/）或发版前手动跑一次；主机多时明显变慢，"
+echo "#   装机流程里不做全量。"
 echo ""
 echo "# 只校验本机的 checks（装机时可选做的那一步，按 <主机名>- 前缀挑）:"
 echo "  nix eval --json .#checks.x86_64-linux --apply builtins.attrNames"

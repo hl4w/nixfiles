@@ -351,6 +351,39 @@ else
     echo
 fi
 
+# Ask for the username / hostname before the host detection below: the checks
+# for hosts/$HOSTNAME/configuration.nix, the .install-incomplete marker and the
+# preset password all read $HOSTNAME, so an interactive run has to know it first
+# (otherwise an existing host is mistaken for a new one and -Q / the preset
+# password silently lose their landing spot).
+if [ -z "$USERNAME" ]; then
+    read -p "Username: " -e USERNAME
+    if [ -z "$USERNAME" ]; then
+        error "Username cannot be empty"
+    fi
+fi
+
+# Linux username rule (relaxed, uppercase allowed): letters/digits/underscores/
+# hyphens, first char must be a letter or underscore
+# NixOS 26.05 uses a Perl script (update-users-groups.pl) that writes
+# /etc/passwd directly, bypassing the USER_REGEX restriction in the
+# useradd/adduser binaries — uppercase usernames work just as well
+if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
+    error "Username '$USERNAME' may only contain letters, digits, underscores and hyphens, and must start with a letter or underscore"
+fi
+
+if [ -z "$HOSTNAME" ]; then
+    read -p "Hostname: " -e HOSTNAME
+    if [ -z "$HOSTNAME" ]; then
+        error "Hostname cannot be empty"
+    fi
+fi
+
+# Hostname validation (relaxed RFC 952, uppercase allowed: kernel and hostnamectl accept uppercase)
+if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
+    error "Hostname '$HOSTNAME' may only contain letters, digits, and hyphens"
+fi
+
 # Determine whether this creates a new host or updates an existing one
 # - New: hosts/$HOSTNAME/configuration.nix is missing → a password is mandatory
 #   (an empty password means no login)
@@ -457,34 +490,6 @@ if [ -z "$INITIAL_PASSWORD" ]; then
             echo
         fi
     fi
-fi
-
-if [ -z "$USERNAME" ]; then
-    read -p "Username: " -e USERNAME
-    if [ -z "$USERNAME" ]; then
-        error "Username cannot be empty"
-    fi
-fi
-
-# Linux username rule (relaxed, uppercase allowed): letters/digits/underscores/
-# hyphens, first char must be a letter or underscore
-# NixOS 26.05 uses a Perl script (update-users-groups.pl) that writes
-# /etc/passwd directly, bypassing the USER_REGEX restriction in the
-# useradd/adduser binaries — uppercase usernames work just as well
-if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
-    error "Username '$USERNAME' may only contain letters, digits, underscores and hyphens, and must start with a letter or underscore"
-fi
-
-if [ -z "$HOSTNAME" ]; then
-    read -p "Hostname: " -e HOSTNAME
-    if [ -z "$HOSTNAME" ]; then
-        error "Hostname cannot be empty"
-    fi
-fi
-
-# Hostname validation (relaxed RFC 952, uppercase allowed: kernel and hostnamectl accept uppercase)
-if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
-    error "Hostname '$HOSTNAME' may only contain letters, digits, and hyphens"
 fi
 
 if [ -z "$FLAKE_NAME" ]; then
@@ -632,6 +637,7 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
         esac
     fi
 fi
+fi  # closes else branch of PREBUILT_HOST check
 
 # Validate every value regardless of interactive or argument input
 case "$HOST_TYPE_NAME" in
@@ -653,7 +659,6 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
         *) error "Invalid polkit agent: $POLKIT_AGENT (expected: kde/hyprland)" ;;
     esac
 fi
-fi  # closes else branch of PREBUILT_HOST check
 
 # =============================================
 # Target system language / time zone
@@ -954,21 +959,6 @@ if [ -d "hosts/$HOSTNAME" ]; then
     fi
 fi
 
-# Pre-built host + user explicitly passed desktop flags → patch existing configuration.nix
-# Don't rewrite the whole file (that would lose demo's devTools=false etc.)
-# Only the -W/-S/-P snapshots count as "explicitly passed": the pre-built
-# fallback above always fills the plain variables, so testing those would patch
-# the file on every re-run that passed no desktop flags at all.
-if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
-    NEED_PATCH="false"
-    [ -n "$WINDOW_MANAGER_REQUESTED" ] && NEED_PATCH="true"
-    [ -n "$DESKTOP_SHELL_REQUESTED" ] && NEED_PATCH="true"
-    [ -n "$POLKIT_AGENT_REQUESTED" ] && NEED_PATCH="true"
-    if [ "$NEED_PATCH" = "true" ]; then
-        patch_desktop_options
-    fi
-fi
-
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
     info "Creating host configuration directory..."
     mkdir -p "hosts/$HOSTNAME"
@@ -1023,6 +1013,24 @@ if [ "$SKIP_CONFIG_GEN" = "true" ]; then
         warn "Host $HOSTNAME keeps its existing configuration, so --timezone=$TIMEZONE_REQUESTED was not written"
         warn "  Without a line of its own it falls back to UTC. To use $TIMEZONE_REQUESTED, add:"
         warn "    time.timeZone = \"$TIMEZONE_REQUESTED\";"
+    fi
+fi
+
+# Pre-built host + user explicitly passed desktop flags → patch existing configuration.nix
+# Don't rewrite the whole file (that would lose demo's devTools=false etc.)
+# Only the -W/-S/-P snapshots count as "explicitly passed": the pre-built
+# fallback above always fills the plain variables, so testing those would patch
+# the file on every re-run that passed no desktop flags at all.
+# Placed after the password / cache-region / locale checks on purpose: patching
+# is a write to a tracked file, so it must not happen on a run that the checks
+# above are about to abort.
+if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
+    NEED_PATCH="false"
+    [ -n "$WINDOW_MANAGER_REQUESTED" ] && NEED_PATCH="true"
+    [ -n "$DESKTOP_SHELL_REQUESTED" ] && NEED_PATCH="true"
+    [ -n "$POLKIT_AGENT_REQUESTED" ] && NEED_PATCH="true"
+    if [ "$NEED_PATCH" = "true" ]; then
+        patch_desktop_options
     fi
 fi
 
