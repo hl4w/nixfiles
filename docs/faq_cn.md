@@ -127,20 +127,20 @@ nix flake check --no-build
 
 ### 如何配置输入法（中文）？
 
-输入法引擎分两档：**WowType**（默认档，整句拼音，fcitx5 addon，来自 flake 输入 `wowtype`）和 **pinyin**（最小档，只使用 `fcitx5-chinese-addons` 自带的拼音引擎）。两档都只在输入法开启时安装，即 `nixfiles.locale = "zh_CN"` 时。默认引擎与输入法列表完全由声明式配置生成，rebuild 后自动生效，**无需手动执行任何命令**。
+输入法引擎是 **WowType**（整句拼音，fcitx5 addon，来自 flake 输入 `wowtype`），只在输入法开启时安装，即 `nixfiles.locale = "zh_CN"` 时。默认引擎与输入法列表完全由声明式配置生成，rebuild 后自动生效，**无需手动执行任何命令**。
 
 #### 两层配置分工
 
 | 层 | 模块文件 | 负责什么 |
 |---|---|---|
-| **系统级** | `modules/input-method/default.nix` | 安装 fcitx5 框架与拼音引擎；`enableInputMethod`（默认跟随 `nixfiles.locale`：`zh_CN` 为 `true`、`en_US` 为 `false`）+ `inputMethodEngine`（`wowtype` / `pinyin`）；wowtype 档额外安装 WowType addon 与 catppuccin-fcitx5 主题。fcitx5 内核、GTK/Qt IM 模块、fcitx5-configtool 由 nixpkgs 的 `fcitx5-with-addons` 包装统一提供 |
-| **用户级 (HM)** | `home/common/input-method.nix` | 写入 `~/.config/fcitx5/profile`（WowType 为默认引擎）与 `~/.config/fcitx5/conf/classicui.conf`（Catppuccin 主题）；自身用 `lib.mkIf osConfig.desktop.enableInputMethod` 跟随系统开关，系统层关闭时不落盘。pinyin 档的 profile 写入系统级 `/etc/xdg/fcitx5/profile` |
+| **系统级** | `modules/input-method/default.nix` | 安装 fcitx5 框架与拼音引擎；开关是 `enableInputMethod`（默认跟随 `nixfiles.locale`：`zh_CN` 为 `true`、`en_US` 为 `false`）；开启时装 WowType addon 与 catppuccin-fcitx5 主题。fcitx5 内核、GTK/Qt IM 模块、fcitx5-configtool 由 nixpkgs 的 `fcitx5-with-addons` 包装统一提供 |
+| **用户级 (HM)** | `home/common/input-method.nix` | 写入 `~/.config/fcitx5/profile`（WowType 为默认引擎）与 `~/.config/fcitx5/conf/classicui.conf`（Catppuccin 主题）；自身用 `lib.mkIf osConfig.desktop.enableInputMethod` 跟随系统开关，系统层关闭时不落盘 |
 
 #### 主机开关
 
-- **默认跟随系统语言**：`nixfiles.locale = "zh_CN"` → 开启并使用完整档（`desktop.enableInputMethod = true`、`desktop.inputMethodEngine = "wowtype"`）；`"en_US"` → 关闭（英文桌面机不需要 fcitx5，省掉内核 + IM 模块 + configtool 的闭包）
+- **默认跟随系统语言**：`nixfiles.locale = "zh_CN"` → 开启（`desktop.enableInputMethod = true`，装 WowType 引擎）；`"en_US"` → 关闭（英文桌面机不需要 fcitx5，省掉内核 + IM 模块 + configtool 的闭包）
 - 「英文界面 + 中文输入」：`nixfiles.locale = "en_US"` 同时显式写 `desktop.enableInputMethod = true`，字体模块会自动补 CJK 字体
-- Demo 主机关闭 —— 它沿用 `en_US` 默认值，因此没有 fcitx5、也不装 CJK 字体（安装量最小）。想在那台机器上体验中文输入，加 `nixfiles.locale = "zh_CN";`（要最小档再补 `desktop.inputMethodEngine = "pinyin";`）
+- Demo 主机关闭 —— 它沿用 `en_US` 默认值，因此没有 fcitx5、也不装 CJK 字体（安装量最小）。想在那台机器上体验中文输入，加 `nixfiles.locale = "zh_CN";`（会连带构建 WowType flake input）
 - 想彻底关闭：在 `hosts/<你的主机>/configuration.nix` 里写 `desktop.enableInputMethod = false`
 - fcitx5 进程由 niri 的 `spawn-at-startup` 拉起（由 `home/common/niri-config.nix` 生成），不依赖 XDG autostart
 

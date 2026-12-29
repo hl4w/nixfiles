@@ -134,7 +134,7 @@ sudo chown -R "$USER" ~/nixfiles                # install_cn.sh 不感知 SUDO_U
 | GUI 应用 | VLC · Loupe · Nemo · Firefox · Keepassxc | 用户级 | `home/common/apps.nix` |
 | 配色方案 | Adwaita-dark（可覆盖） | 系统级（可覆盖） | `modules/desktops/theme-options.nix` · 主机 `desktop.accentHex` |
 | 网络管理 | NetworkManager · systemd-resolved | 系统级 | `modules/services/network.nix` |
-| 输入法 | Fcitx5（`wowtype` 完整档 / `pinyin` 最小档），仅在 `nixfiles.locale = "zh_CN"` 或 `desktop.enableInputMethod = true` 时安装 | 系统级 + HM | **系统** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
+| 输入法 | Fcitx5（WowType 引擎），仅在 `nixfiles.locale = "zh_CN"` 或 `desktop.enableInputMethod = true` 时安装 | 系统级 + HM | **系统** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
 | Docker | 默认关闭 | 主机覆盖 | `modules/services/virtualisation.nix` · **主机** `virtualisation.docker.enable = true` |
 | NVIDIA | 默认关闭（open-kernel-module RTX 40+ 支持） | 主机覆盖 | `modules/hardware/nvidia.nix` · **主机** `hardware.nvidia.enable = true` |
 | 字体 | Noto Sans · JetBrains Mono（Noto Sans / Serif CJK 仅在 `nixfiles.locale = "zh_CN"` 时） | 系统级 | `modules/system/fonts.nix` |

@@ -26,8 +26,10 @@
 # 已知取舍（均为有意为之，并非遗漏）：
 #   - 磁盘沿用 disk-qemu.nix 的布局：fileSystems 必须在求值期静态确定，
 #     而合成主机没有 hardware-configuration.nix，因此借一份现成的布局
-#   - inputMethodEngine 固定为 "pinyin"：避免为求值而拉取 WowType flake input。
-#     IME 档位不影响 WM / shell 的接线，对矩阵结论没有影响
+#   - 输入法不写选项，走默认（开到 wowtype 档）：四个组合的求值都会 force
+#     inputs.wowtype.packages.<system>.default，所以 wowtype flake input 拉不下来、
+#     或它的包对着锁定的 nixpkgs 求值失败时，四个组合会一起失败 —— 这时按报错
+#     指向判断是不是 IME 侧的问题（IME 不影响 WM / shell 的接线）
 #   - 只证明「能求值 + 能 instantiate」，不证明运行时正确（合成器 / Shell 起不来、
 #     键位冲突、插件加载失败都抓不到），后者只能靠真实装机验证
 set -uo pipefail
@@ -57,7 +59,6 @@ let
           windowManager = wm;
           shell = desktopShell;
           enableInputMethod = true;
-          inputMethodEngine = "pinyin";
         };
 
         users.users.matrix = {
@@ -125,7 +126,8 @@ echo
 if [ "$fail" -ne 0 ]; then
   echo "有组合求值失败。注意：这不一定是该组合本身的问题 ——" >&2
   echo "也可能是 nixpkgs 升级后某个包属性 / 选项改名（例如 dms-shell 更名" >&2
-  echo "dux-shell）。按报错定位即可。" >&2
+  echo "dux-shell），或 wowtype 这个第三方 flake 对着锁定的 nixpkgs 求值失败。" >&2
+  echo "按报错定位即可。" >&2
   exit 1
 fi
 echo "全部通过。"

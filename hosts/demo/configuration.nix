@@ -32,7 +32,7 @@
 #   - home.packages 精简为 rofi + firefox + neovim
 #
 # 体验者升级到正式主机时：install.sh 的 --locale 决定语言（只有 zh_CN 才装
-# CJK 字体与 fcitx5，且默认 wowtype 档），devTools / wallpaperColor 全开，
+# CJK 字体与 fcitx5 / WowType 输入法），devTools / wallpaperColor 全开，
 # Docker 按需显式 true
 # ==============================================
 #
@@ -92,9 +92,10 @@
   # 语言与输入法：demo 刻意全部走模块默认值，不写任何相关选项。
   # nixfiles.locale 默认 "en_US" → desktop.enableInputMethod 也默认 false，
   # 因此不装 fcitx5 全套与 CJK 字体，装机下载量最小。
-  # 想在 demo 里体验中文输入，在 rebuild 前加这两行即可：
-  #   nixfiles.locale = "zh_CN";              # 中文 locale + CJK 字体 + 默认开输入法
-  #   desktop.inputMethodEngine = "pinyin";   # 最小档拼音，不构建 WowType 模型
+  # 想在 demo 里体验中文输入，在 rebuild 前加这一行即可：
+  #   nixfiles.locale = "zh_CN";   # 中文 locale + CJK 字体 + 默认开输入法（WowType 档）
+  # 注意这会连带求值/构建 wowtype flake input；弱网或内网可先用
+  #   WOWTYPE_SRC=/path/to/WowType 覆盖 flake input（见 scripts/install.sh）
 
   # Demo 精简开关（见文件头说明）
   devTools.enable = false;                  # 系统级 nil / nixpkgs-fmt / highlight

@@ -56,7 +56,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   │   ├── security.nix  # Firewall, security settings
 │   │   └── virtualisation.nix # Docker (mkDefault false, opt-in), Libvirt, VMware/VirtualBox guest
 │   └── input-method/     # Input method configuration
-│       └── default.nix   # Fcitx5 input method (Wayland only; inputMethodEngine = wowtype / pinyin)
+│       └── default.nix   # Fcitx5 input method (Wayland only; WowType engine)
 ├── home/                 # Home Manager configurations
 │   ├── common/           # Shared user configurations
 │   │   ├── default.nix   # Full entrypoint (shell/fastfetch/rofi/anyrun/editor/cli/git/foot/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia; WM plus apps/theme-gtk are imported by each host)
@@ -145,7 +145,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `services/virtualisation.nix` | Docker (default false) + Libvirt (default false) + VMware/VirtualBox/QEMU guest agent (mkDefault true, auto-detected) |
 | `boot/default.nix` | UEFI boot with systemd-boot, keep 3 boot entries, quiet boot parameters |
 | `boot/plymouth.nix` | Plymouth boot animation configuration (with systemd initrd) |
-| `input-method/default.nix` | Fcitx5 input method (Wayland only). `desktop.inputMethodEngine` picks the tier: `wowtype` (default — WowType sentence-based pinyin from `inputs.wowtype` + Catppuccin theme + WowType CLI tools) or `pinyin` (minimal — only `fcitx5-chinese-addons`; native Wayland apps go through text-input-v3). The fcitx5 core, GTK/Qt IM modules and fcitx5-configtool come from nixpkgs' `qt6Packages.fcitx5-with-addons` wrapper in both tiers. The pinyin tier writes the default engine to the system `/etc/xdg/fcitx5/profile`; the wowtype tier writes a user profile via `home/common/input-method.nix`. The fcitx5 process is started by niri's `spawn-at-startup` |
+| `input-method/default.nix` | Fcitx5 input method (Wayland only), gated by `enableInputMethod`. Installs WowType sentence-based pinyin (from `inputs.wowtype`) plus the Catppuccin theme and WowType CLI tools; the fcitx5 core, GTK/Qt IM modules and fcitx5-configtool come from nixpkgs' `qt6Packages.fcitx5-with-addons` wrapper. The user profile (`~/.config/fcitx5/profile`, WowType as default engine) is written by `home/common/input-method.nix`; native Wayland apps reach fcitx5 through text-input-v3. The fcitx5 process is started by niri's `spawn-at-startup` |
 | `desktops/desktop.nix` | Desktop environment configuration module (selects the window manager and desktop shell dynamically); `desktop.lockCommand` derives the lock command from `desktop.shell` and is shared by the lock shortcut and the rofi power menu |
 | `desktops/hyprland.nix` | Hyprland system-level install (programs.hyprland) |
 | `desktops/niri.nix` | Niri system-level install (programs.niri) |
@@ -187,7 +187,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `theme-niri.nix` | Niri window colors (appends `general { accent = ...; inactive_window_opacity = ... }` KDL block via `xdg.configFile."niri/config.kdl"`, deep-merged with `niri.nix` on the same configFile; laptop host) |
 | `pywal.nix` | pywal color service (oneshot + `RemainAfterExit`; `wal -R` first, falling back to `wal -i`; after extraction it generates the blurred background `~/.cache/blurred_wallpaper.png` (75% + blur 50x30) and writes the rofi background variable file `~/.cache/current_wallpaper.rasi`) |
 | `wallpaper-watcher.nix` | Wallpaper change watcher user service (auto-update colors) |
-| `input-method.nix` | User-level Fcitx5 config for the wowtype tier (`i18n.inputMethod.fcitx5.settings` writes `~/.config/fcitx5/profile` plus the classicui Catppuccin theme); the demo host runs the `en_US` default, so it has the input method disabled and does not import this file |
+| `input-method.nix` | User-level Fcitx5 config (`i18n.inputMethod.fcitx5.settings` writes `~/.config/fcitx5/profile` plus the classicui Catppuccin theme); the demo host runs the `en_US` default, so it has the input method disabled and does not import this file |
 
 ### Documentation (`docs/`)
 
@@ -458,7 +458,6 @@ The desktop configuration module `modules/desktops/desktop.nix` supports dynamic
     windowManager = "niri";        # Required (no default): "niri" or "hyprland"
     shell = "noctalia";            # Required (no default): "noctalia" or "dms"
     enableInputMethod = true;      # Defaults to nixfiles.locale (zh_CN -> true, en_US -> false); can be overridden
-    inputMethodEngine = "wowtype"; # Options: "wowtype" (full) or "pinyin" (minimal)
     polkitAgent = "kde";           # Options: "kde" or "hyprland"
     lockCommand = "noctalia-shell ipc call lockScreen lock"; # Optional: derived from desktop.shell by default; shared by the lock shortcut and the power menu
   };

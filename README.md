@@ -137,7 +137,7 @@ Installation has only these two paths: `setup-disk.sh` (fresh install) and `inst
 | GUI apps | VLC · Loupe · Nemo · Firefox · Keepassxc | User | `home/common/apps.nix` |
 | Color scheme | Adwaita-dark (overridable) | System (overridable) | `modules/desktops/theme-options.nix` · Host `desktop.accentHex` |
 | Networking | NetworkManager · systemd-resolved | System | `modules/services/network.nix` |
-| Input method | Fcitx5 (`wowtype` full tier / `pinyin` minimal tier), installed only when `nixfiles.locale = "zh_CN"` or `desktop.enableInputMethod = true` | System + HM | **System** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
+| Input method | Fcitx5 (WowType engine), installed only when `nixfiles.locale = "zh_CN"` or `desktop.enableInputMethod = true` | System + HM | **System** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
 | Docker | Off by default | Host override | `modules/services/virtualisation.nix` · **Host** `virtualisation.docker.enable = true` |
 | NVIDIA | Off by default (open-kernel-module for RTX 40+) | Host override | `modules/hardware/nvidia.nix` · **Host** `hardware.nvidia.enable = true` |
 | Fonts | Noto Sans · JetBrains Mono (Noto Sans / Serif CJK only when `nixfiles.locale = "zh_CN"`) | System | `modules/system/fonts.nix` |

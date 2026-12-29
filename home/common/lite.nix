@@ -8,8 +8,8 @@
 #   - pywal.nix             (壁纸取色 oneshot 服务 ~50MB)
 #   - wallpaper-watcher.nix (壁纸变化监听脚本 —— 依赖 pywal 的 rasi 生成)
 #   - input-method.nix      (WowType 的 HM profile + classicui 主题 —— demo 默认
-#                            不启用输入法；即便手动开启输入法并选 pinyin 档，默认
-#                            引擎由系统层写 /etc/xdg/fcitx5/profile，不需要用户级 profile)
+#                            不启用输入法，这份用户级配置用不到；手动开启输入法
+#                            的主机请改用 home/common/default.nix，否则没有 profile)
 #
 # 保留 (Niri + Noctalia 桌面基本可用所需):
 #   shell.nix / fastfetch.nix / rofi.nix / anyrun.nix / cli.nix / git.nix

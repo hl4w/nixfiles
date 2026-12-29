@@ -56,7 +56,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   │   ├── security.nix  # 防火墙、安全设置
 │   │   └── virtualisation.nix # Docker（mkDefault false，按需显式 true）、Libvirt、VMware/VirtualBox guest
 │   └── input-method/     # 输入法配置
-│       └── default.nix   # Fcitx5 输入法（仅 Wayland；inputMethodEngine = wowtype / pinyin 两档）
+│       └── default.nix   # Fcitx5 输入法（仅 Wayland；WowType 引擎）
 ├── home/                 # Home Manager 配置
 │   ├── common/           # 共享用户配置
 │   │   ├── default.nix   # 全量入口（shell/fastfetch/rofi/anyrun/editor/cli/git/foot/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia；WM 与 apps/theme-gtk 由主机自己 import）
@@ -151,7 +151,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 | `services/virtualisation.nix` | Docker（默认 false）+ Libvirt（默认 false）+ VMware/VirtualBox/QEMU guest agent（mkDefault true，自动探测） |
 | `boot/default.nix` | UEFI 启动，使用 systemd-boot，保留 3 个启动项，静默启动参数 |
 | `boot/plymouth.nix` | Plymouth 启动动画配置（配合 systemd initrd） |
-| `input-method/default.nix` | Fcitx5 输入法（仅 Wayland）。`desktop.inputMethodEngine` 选档：`wowtype`（默认，WowType 整句拼音 `inputs.wowtype` + Catppuccin 主题 + WowType 工具）或 `pinyin`（最小档，只用 `fcitx5-chinese-addons` 拼音引擎，Wayland 原生应用走 text-input-v3）。fcitx5 内核、GTK/Qt IM 模块与 fcitx5-configtool 由 nixpkgs 的 `qt6Packages.fcitx5-with-addons` 包装统一提供，两档相同。pinyin 档的默认引擎写系统级 `/etc/xdg/fcitx5/profile`，wowtype 档由 Home Manager 的 `home/common/input-method.nix` 写用户级 profile。fcitx5 进程由 niri 的 `spawn-at-startup` 拉起 |
+| `input-method/default.nix` | Fcitx5 输入法（仅 Wayland），由 `enableInputMethod` 开关。装 WowType 整句拼音（`inputs.wowtype`）+ Catppuccin 主题 + WowType 工具；fcitx5 内核、GTK/Qt IM 模块与 fcitx5-configtool 由 nixpkgs 的 `qt6Packages.fcitx5-with-addons` 包装统一提供。用户级 profile（`~/.config/fcitx5/profile`，WowType 为默认引擎）由 Home Manager 的 `home/common/input-method.nix` 写入；Wayland 原生应用走 text-input-v3 接到 fcitx5。fcitx5 进程由 niri 的 `spawn-at-startup` 拉起 |
 | `desktops/desktop.nix` | 桌面环境配置模块（动态选择窗口管理器与桌面 Shell）；`desktop.lockCommand` 按 `desktop.shell` 派生锁屏命令，供锁屏快捷键与 rofi 电源菜单共用 |
 | `desktops/hyprland.nix` | Hyprland 系统级安装（programs.hyprland） |
 | `desktops/niri.nix` | Niri 系统级安装（programs.niri） |
@@ -193,7 +193,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 | `theme-niri.nix` | Niri 窗口配色（`xdg.configFile."niri/config.kdl"` 追加 `general { accent = ...; inactive_window_opacity = ... }` KDL 块，与 `niri.nix` 同一 configFile 深层合并；laptop 主机导入） |
 | `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成模糊背景 `~/.cache/blurred_wallpaper.png`（75% + blur 50x30）并写入 rofi 背景变量文件 `~/.cache/current_wallpaper.rasi`） |
 | `wallpaper-watcher.nix` | 壁纸变化监听器用户服务（自动更新配色） |
-| `input-method.nix` | WowType 档的用户级 Fcitx5 配置（`i18n.inputMethod.fcitx5.settings` 生成 `~/.config/fcitx5/profile` 与 classicui Catppuccin 主题）；demo 主机沿用 `en_US` 默认值，输入法关闭，因此不导入本文件 |
+| `input-method.nix` | 用户级 Fcitx5 配置（`i18n.inputMethod.fcitx5.settings` 生成 `~/.config/fcitx5/profile` 与 classicui Catppuccin 主题）；demo 主机沿用 `en_US` 默认值，输入法关闭，因此不导入本文件 |
 
 ### 文档 (`docs/`)
 
@@ -463,7 +463,6 @@ sudo chown -R "$USER" ~/nixfiles
     windowManager = "niri";       # 必填（无默认值）: "niri" 或 "hyprland"
     shell = "noctalia";           # 必填（无默认值）: "noctalia" 或 "dms"
     enableInputMethod = true;     # 默认跟随 nixfiles.locale（zh_CN → true，en_US → false），可显式覆盖
-    inputMethodEngine = "wowtype"; # 可选: "wowtype"（完整档）或 "pinyin"（最小档）
     polkitAgent = "kde";          # 可选: "kde" (polkit-kde-agent-1) 或 "hyprland" (hyprpolkitagent)
     lockCommand = "noctalia-shell ipc call lockScreen lock"; # 可选：默认按 desktop.shell 派生，锁屏快捷键与电源菜单共用
   };

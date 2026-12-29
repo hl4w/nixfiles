@@ -26,7 +26,7 @@ in
 
     enableInputMethod = lib.mkOption {
       type = lib.types.bool;
-      # 默认跟随目标系统语言：中文装 fcitx5（wowtype / pinyin 两档见
+      # 默认跟随目标系统语言：中文装 fcitx5（WowType 引擎见
       # modules/input-method/default.nix），英文整块跳过 —— 英文桌面机上
       # fcitx5 内核 + GTK/Qt IM 模块 + configtool 是纯体积浪费，还会被
       # niri / Hyprland 的 spawn-at-startup 拉起一个用不到的守护进程。
