@@ -95,8 +95,9 @@
   # ====== 目标系统语言与时区（三种主机类型都写）======
   # nixfiles.locale 是联动开关：同时决定 i18n locale、是否装 CJK 字体、
   # desktop.enableInputMethod 的默认值、SDDM 登录页日期格式。
-  # 默认值是 "en_US"；要中文界面 + 中文输入就写 "zh_CN"（demo 就是这样）。
-  nixfiles.locale = "zh_CN";
+  # 默认值是 "en_US"：本行按需取消注释，不要照抄成中文 —— 装英文机的人
+  # 照抄会连带得到中文界面 + 中文字体 + 输入法。
+  # nixfiles.locale = "zh_CN";   # 中文示例（配合下面 enableInputMethod = true）
   # 时区用标准选项；模块里只是 lib.mkDefault "UTC"，所以普通定义即可生效
   # （不需要 mkForce）。合法取值: timedatectl list-timezones
   time.timeZone = "Asia/Shanghai";

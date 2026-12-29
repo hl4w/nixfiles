@@ -934,7 +934,7 @@ if [ -f "$HOST_CONFIG_LIB" ]; then
 else
     warn "scripts/lib/host-config.sh not found — repo is probably older than this script"
     warn "  Falling back to a plain time zone prompt (no keyword search, no tzdb validation)"
-    host_config_detect_timezone() {
+    host_config_detect_env_timezone() {
         local tz="${TZ:-}"
         [ -n "$tz" ] || tz="UTC"
         printf '%s\n' "$tz"
@@ -945,7 +945,7 @@ else
     }
     host_config_prompt_timezone() {
         local default tz
-        default="$(host_config_detect_timezone)"
+        default="$(host_config_detect_env_timezone)"
         if [ ! -t 0 ]; then
             printf '%s\n' "$default"
             return 0
@@ -1010,7 +1010,7 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
         # -y must stay non-interactive even when stdin happens to be a terminal:
         # the picker only guards on -t 0, so decide here.
         if [ "$NON_INTERACTIVE" = "true" ]; then
-            TIMEZONE="$(host_config_detect_timezone)"
+            TIMEZONE="$(host_config_detect_env_timezone)"
             info "Time zone not specified, using this environment's zone: $TIMEZONE"
         else
             TIMEZONE="$(host_config_prompt_timezone)"

@@ -315,6 +315,30 @@ host_config_generate_hardware() {
 }
 
 # ------------------------------------------------------------
+# Read the target system language out of an existing host config
+#
+# Callers use this *before* falling back to en_US: with -f the installer
+# rewrites configuration.nix, and a re-run without -L must not silently turn a
+# zh_CN machine into an English one. A missing file, a missing line and an
+# unrecognised value all mean "nothing to inherit" (return 1, print nothing) —
+# a brand-new host has no file yet, so that is the normal case, never an error.
+#
+# Contract: prints the value to stdout and nothing else; the caller captures it:
+#   LOCALE_EXISTING="$(host_config_detect_locale "hosts/$HOSTNAME/configuration.nix" || true)"
+# ------------------------------------------------------------
+host_config_detect_locale() {
+    local file="${1:-}" value
+    [ -n "$file" ] && [ -f "$file" ] || return 1
+    # Same shape the SKIP_CONFIG_GEN warn block greps for, so a line written by
+    # either this repo's installer or by hand is recognised.
+    value="$(awk -F'"' '/^[[:space:]]*nixfiles\.locale[[:space:]]*=/ { print $2; exit }' "$file" 2>/dev/null || true)"
+    case "$value" in
+        en_US|zh_CN) printf '%s\n' "$value" ;;
+        *) return 1 ;;
+    esac
+}
+
+# ------------------------------------------------------------
 # Time zone helpers (shared by install.sh and setup-disk.sh)
 #
 # Both entry points need the same chooser: install.sh asks on its interactive
@@ -327,11 +351,30 @@ host_config_generate_hardware() {
 #   TIMEZONE="$(host_config_prompt_timezone)"
 # ------------------------------------------------------------
 
-# Default time zone = the deployment environment's current zone.
+# Time zone already written in an existing host config, if it is valid.
+# Same purpose as host_config_detect_locale above: -f rewrites configuration.nix,
+# and a re-run without -Z must not reset the machine to the Live ISO's zone
+# (UTC). A missing file, a missing line and an invalid zone name all mean
+# "nothing to inherit" (return 1, print nothing) — a new host has no file yet.
+#
+# Contract: prints the value to stdout and nothing else; the caller captures it:
+#   TIMEZONE_EXISTING="$(host_config_detect_timezone "hosts/$HOSTNAME/configuration.nix" || true)"
+host_config_detect_timezone() {
+    local file="${1:-}" value
+    [ -n "$file" ] && [ -f "$file" ] || return 1
+    # Same option name the SKIP_CONFIG_GEN warn block greps for.
+    value="$(awk -F'"' '/^[[:space:]]*time\.timeZone[[:space:]]*=/ { print $2; exit }' "$file" 2>/dev/null || true)"
+    [ -n "$value" ] || return 1
+    host_config_valid_timezone "$value" || return 1
+    printf '%s\n' "$value"
+}
+
+# Default time zone when the host config has none = the deployment environment's
+# current zone.
 # The Live ISO normally reports UTC, which is the honest default for a fresh
 # install (better than silently assuming the repo author's zone).
 # $TZ wins over the system value so automation can pin one without a flag.
-host_config_detect_timezone() {
+host_config_detect_env_timezone() {
     local tz="${TZ:-}"
     if [ -z "$tz" ] && command -v timedatectl >/dev/null 2>&1; then
         tz="$(timedatectl show -p Timezone --value 2>/dev/null || true)"
@@ -363,9 +406,17 @@ host_config_valid_timezone() {
 # Interactive picker: a short list of common zones plus a keyword search.
 # Deliberately not a paged dump of `timedatectl list-timezones` (~600 lines):
 # paging in a bash prompt is unusable, and the search path covers the long tail.
+#
+# $1 (optional): the zone already written in the host config. When given it wins
+# over the environment's zone as the default, and the prompt says the empty
+# answer keeps that value instead of "the current environment's zone".
 host_config_prompt_timezone() {
-    local default tz choice keyword hits
-    default="$(host_config_detect_timezone)"
+    local existing="${1:-}" default tz choice keyword hits
+    if [ -n "$existing" ]; then
+        default="$existing"
+    else
+        default="$(host_config_detect_env_timezone)"
+    fi
 
     if [ ! -t 0 ]; then
         printf '%s\n' "$default"
@@ -382,7 +433,11 @@ host_config_prompt_timezone() {
         echo "   5) Asia/Taipei             11) America/Los_Angeles" >&2
         echo "   6) Europe/London           12) Australia/Sydney" >&2
         echo "   s) search by keyword (e.g. Europe/Berlin)" >&2
-        echo "   (Enter = current environment's zone: $default)" >&2
+        if [ -n "$existing" ]; then
+            echo "   (Enter = keep the value already in the host config: $default)" >&2
+        else
+            echo "   (Enter = current environment's zone: $default)" >&2
+        fi
         printf "Choice, full zone name, or s: " >&2
         read -r choice || choice=""
 

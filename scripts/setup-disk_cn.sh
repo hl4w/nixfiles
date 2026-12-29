@@ -906,7 +906,7 @@ if [ -f "$HOST_CONFIG_LIB" ]; then
 else
     warn "未找到 scripts/lib/host-config_cn.sh —— 仓库版本可能过旧"
     warn "  时区改用简单输入（无关键字搜索、无 tz 数据库校验）"
-    host_config_detect_timezone() {
+    host_config_detect_env_timezone() {
         local tz="${TZ:-}"
         [ -n "$tz" ] || tz="UTC"
         printf '%s\n' "$tz"
@@ -917,7 +917,7 @@ else
     }
     host_config_prompt_timezone() {
         local default tz
-        default="$(host_config_detect_timezone)"
+        default="$(host_config_detect_env_timezone)"
         if [ ! -t 0 ]; then
             printf '%s\n' "$default"
             return 0
@@ -980,7 +980,7 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
         # -y 必须保持非交互，即使 stdin 恰好是终端：选择器只判断 -t 0，
         # 所以在这里先分流
         if [ "$NON_INTERACTIVE" = "true" ]; then
-            TIMEZONE="$(host_config_detect_timezone)"
+            TIMEZONE="$(host_config_detect_env_timezone)"
             info "未指定时区，使用当前环境时区: $TIMEZONE"
         else
             TIMEZONE="$(host_config_prompt_timezone)"

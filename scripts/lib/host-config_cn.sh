@@ -295,6 +295,29 @@ host_config_generate_hardware() {
 }
 
 # ------------------------------------------------------------
+# 读取已有主机配置里的目标系统语言
+#
+# 调用方在回落 en_US **之前**先用它：-f 会重写 configuration.nix，重跑时
+# 不带 -L 绝不能把中文机器悄悄变成英文。文件不存在 / 没有该行 / 取值不认识
+# 都表示"没有可继承的值"（返回 1，不打印任何内容）—— 新建主机本来就没有
+# 文件，所以这是正常情况，不是错误。
+#
+# 约定：只把结果打到 stdout，提示与消息一律不输出，调用方捕获它：
+#   LOCALE_EXISTING="$(host_config_detect_locale "hosts/$HOSTNAME/configuration.nix" || true)"
+# ------------------------------------------------------------
+host_config_detect_locale() {
+    local file="${1:-}" value
+    [ -n "$file" ] && [ -f "$file" ] || return 1
+    # 匹配形状与 SKIP_CONFIG_GEN 分支 warn 前的 grep 一致，
+    # 因此本仓库脚本写入的行与手写的行都能被认出来。
+    value="$(awk -F'"' '/^[[:space:]]*nixfiles\.locale[[:space:]]*=/ { print $2; exit }' "$file" 2>/dev/null || true)"
+    case "$value" in
+        en_US|zh_CN) printf '%s\n' "$value" ;;
+        *) return 1 ;;
+    esac
+}
+
+# ------------------------------------------------------------
 # 时区辅助函数（install_cn.sh 与 setup-disk_cn.sh 共用）
 #
 # 两个入口都需要同一个选择器：install_cn.sh 在自己的交互路径里问，
@@ -307,10 +330,28 @@ host_config_generate_hardware() {
 #   TIMEZONE="$(host_config_prompt_timezone)"
 # ------------------------------------------------------------
 
-# 默认时区 = 部署环境当前的时区。
+# 已有主机配置里写着的时区（若合法）。
+# 与上面的 host_config_detect_locale 同一用途：-f 会重写 configuration.nix，
+# 重跑时不带 -Z 不能把机器的时区重置成 Live ISO 的时区（UTC）。
+# 文件不存在 / 没有该行 / 时区名非法，都表示"没有可继承的值"
+# （返回 1，不打印任何内容）—— 新建主机本来就没有文件。
+#
+# 约定：只把结果打到 stdout，调用方捕获它：
+#   TIMEZONE_EXISTING="$(host_config_detect_timezone "hosts/$HOSTNAME/configuration.nix" || true)"
+host_config_detect_timezone() {
+    local file="${1:-}" value
+    [ -n "$file" ] && [ -f "$file" ] || return 1
+    # 选项名与 SKIP_CONFIG_GEN 分支 warn 前的 grep 一致。
+    value="$(awk -F'"' '/^[[:space:]]*time\.timeZone[[:space:]]*=/ { print $2; exit }' "$file" 2>/dev/null || true)"
+    [ -n "$value" ] || return 1
+    host_config_valid_timezone "$value" || return 1
+    printf '%s\n' "$value"
+}
+
+# 主机配置里没有时区时的默认值 = 部署环境当前的时区。
 # Live ISO 上通常是 UTC —— 对全新安装来说这是诚实的默认值，
 # 比"静默假设部署者在上海"好。$TZ 优先于系统值，便于自动化固定。
-host_config_detect_timezone() {
+host_config_detect_env_timezone() {
     local tz="${TZ:-}"
     if [ -z "$tz" ] && command -v timedatectl >/dev/null 2>&1; then
         tz="$(timedatectl show -p Timezone --value 2>/dev/null || true)"
@@ -339,9 +380,16 @@ host_config_valid_timezone() {
 # 交互选择：常用时区短表 + 关键字搜索。
 # 刻意不做 `timedatectl list-timezones`（约 600 行）的分页 —— 在 bash 提示里
 # 翻页没法用，长尾交给搜索路径覆盖。
+#
+# $1（可选）：主机配置里已经写着的时区。传了它就以它为准，提示里也说明
+# 回车是"沿用配置里已有的值"，而不是"当前环境时区"。
 host_config_prompt_timezone() {
-    local default tz choice keyword hits
-    default="$(host_config_detect_timezone)"
+    local existing="${1:-}" default tz choice keyword hits
+    if [ -n "$existing" ]; then
+        default="$existing"
+    else
+        default="$(host_config_detect_env_timezone)"
+    fi
 
     if [ ! -t 0 ]; then
         printf '%s\n' "$default"
@@ -358,7 +406,11 @@ host_config_prompt_timezone() {
         echo "   5) Asia/Taipei             11) America/Los_Angeles" >&2
         echo "   6) Europe/London           12) Australia/Sydney" >&2
         echo "   s) 关键字搜索（如 Berlin、Tokyo、America）" >&2
-        echo "   （回车 = 当前环境时区：$default）" >&2
+        if [ -n "$existing" ]; then
+            echo "   （回车 = 沿用配置里已有的值：$default）" >&2
+        else
+            echo "   （回车 = 当前环境时区：$default）" >&2
+        fi
         printf "选择序号、完整时区名，或 s: " >&2
         read -r choice || choice=""
 

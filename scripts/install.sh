@@ -608,13 +608,18 @@ fi  # closes else branch of PREBUILT_HOST check
 # (install_cn.sh stays Chinese) — the two are independent, which is why the
 # option is called "target system language" everywhere in the UI.
 #
-# Priority: CLI flag (-L/-Z) > interactive prompt > default
+# Priority: CLI flag (-L/-Z) > interactive prompt > existing value > default
+#   existing locale  = whatever hosts/$HOSTNAME/configuration.nix already says,
+#                      so a re-run without -L never flips zh_CN back to en_US
+#                      (this is exactly the -f rewrite case)
+#   existing zone    = the same rule for time.timeZone, so -f without -Z does
+#                      not move the machine back to the environment's zone
 #   default locale   = en_US (a fresh install with no choice is English)
 #   default timezone = this environment's zone (UTC on the Live ISO)
 #
 # Pre-built host (config exists, no -f): the config will not be rewritten, so
-# asking would be a lie — use the defaults and let the later warn block print
-# the exact lines to add by hand.
+# asking would be a lie — use the value already in the file (or the default) and
+# let the later warn block print the exact lines to add by hand.
 # =============================================
 # What the caller actually asked for, before any default is filled in. The
 # warn block further down only speaks up about explicitly requested values —
@@ -623,9 +628,21 @@ fi  # closes else branch of PREBUILT_HOST check
 LOCALE_REQUESTED="$LOCALE"
 TIMEZONE_REQUESTED="$TIMEZONE"
 
+# Value already written in this host's configuration.nix, if any. Inherited by
+# every fallback below instead of hardcoding en_US: -f rewrites that file, and a
+# re-run without -L must not turn a zh_CN machine into an English one. A new host
+# has no file yet, so an empty result is normal — the helper returns 1 there and
+# `|| true` keeps `set -e` quiet.
+LOCALE_EXISTING="$(host_config_detect_locale "hosts/$HOSTNAME/configuration.nix" || true)"
+# Same for the zone: explicit -Z > value already in the file > this environment's
+# zone > UTC. Without this, -f would reset a machine sitting in Asia/Shanghai to
+# the Live ISO's UTC merely because -Z was omitted.
+TIMEZONE_EXISTING="$(host_config_detect_timezone "hosts/$HOSTNAME/configuration.nix" || true)"
+
 if [ "$PREBUILT_HOST" = "true" ] && [ -z "$LOCALE" ] && [ -z "$TIMEZONE" ]; then
-    LOCALE="en_US"
-    TIMEZONE="$(host_config_detect_timezone)"
+    # Never written back, only shown in the summary below: keep it truthful.
+    LOCALE="${LOCALE_EXISTING:-en_US}"
+    TIMEZONE="${TIMEZONE_EXISTING:-$(host_config_detect_env_timezone)}"
     # A pre-built host config is not rewritten, so a bad detected zone must not
     # abort the run: fall back to UTC. The warn block below prints the line to
     # add when the file has no time.timeZone of its own.
@@ -634,27 +651,43 @@ if [ "$PREBUILT_HOST" = "true" ] && [ -z "$LOCALE" ] && [ -z "$TIMEZONE" ]; then
 else
     if [ -z "$LOCALE" ]; then
         if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
-            LOCALE="en_US"
-            info "Target system language not specified, using default: en_US"
+            LOCALE="${LOCALE_EXISTING:-en_US}"
+            if [ -n "$LOCALE_EXISTING" ]; then
+                info "Target system language not specified, keeping the existing value: $LOCALE"
+            else
+                info "Target system language not specified, using default: en_US"
+            fi
         else
             echo
             info "Select the target system language (does not change this script's own prompts):"
-            echo "  1) English (en_US, default)"
-            echo "  2) Simplified Chinese (zh_CN: Chinese locale + CJK fonts + fcitx5 input method)"
-            read -p "Enter choice (1/2, default 1): " -e LOCALE_CHOICE
+            if [ "$LOCALE_EXISTING" = "zh_CN" ]; then
+                echo "  1) English (en_US)"
+                echo "  2) Simplified Chinese (zh_CN: Chinese locale + CJK fonts + fcitx5 input method) (current value)"
+            else
+                echo "  1) English (en_US, default)"
+                echo "  2) Simplified Chinese (zh_CN: Chinese locale + CJK fonts + fcitx5 input method)"
+            fi
+            read -p "Enter choice (1/2, default ${LOCALE_EXISTING:-en_US}): " -e LOCALE_CHOICE
             case "$LOCALE_CHOICE" in
                 2|zh_CN) LOCALE="zh_CN" ;;
-                *) LOCALE="en_US" ;;
+                1|en_US) LOCALE="en_US" ;;
+                # Empty / unrecognised input keeps whatever the file already has.
+                *) LOCALE="${LOCALE_EXISTING:-en_US}" ;;
             esac
         fi
     fi
 
     if [ -z "$TIMEZONE" ]; then
         if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
-            TIMEZONE="$(host_config_detect_timezone)"
-            info "Time zone not specified, using this environment's zone: $TIMEZONE"
+            if [ -n "$TIMEZONE_EXISTING" ]; then
+                TIMEZONE="$TIMEZONE_EXISTING"
+                info "Time zone not specified, keeping the existing value: $TIMEZONE"
+            else
+                TIMEZONE="$(host_config_detect_env_timezone)"
+                info "Time zone not specified, using this environment's zone: $TIMEZONE"
+            fi
         else
-            TIMEZONE="$(host_config_prompt_timezone)"
+            TIMEZONE="$(host_config_prompt_timezone "$TIMEZONE_EXISTING")"
         fi
     fi
 fi

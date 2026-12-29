@@ -585,48 +585,78 @@ fi
 # 作用域：只影响**装出来的系统**。本脚本自身始终用中文提示（install.sh 始终
 # 英文），两者互不影响 —— 所以选项叫"目标系统语言"，脚本自身的提示语言不变。
 #
-# 优先级：命令行 -L/-Z > 交互提示 > 默认值
+# 优先级：命令行 -L/-Z > 交互提示 > 已有配置里的值 > 默认值
+#   已有语言 = hosts/$HOSTNAME/configuration.nix 里已经写着的那一个，
+#              因此重跑时不带 -L 也不会把中文机器翻回英文（-f 重写正是这个场景）
+#   已有时区 = 同一条规则作用于 time.timeZone，重跑不带 -Z 不会把机器
+#              挪回部署环境的时区
 #   默认语言 = en_US（全新安装不选就是英文）
 #   默认时区 = 当前环境的时区（Live ISO 上通常是 UTC）
 #
 # 预置主机（配置已存在且没加 -f）：文件不会被重写，问了也落不了地，
-# 因此不提问、直接用默认值，稍后由 warn 打出该手加的那一行。
+# 因此不提问、沿用文件里已有的值（没有则用默认值），稍后由 warn 打出该手加的那一行。
 # =============================================
 # 记录调用方真正要求的值（在填默认值之前）。下面的 warn 只对"显式要求过"的
 # 值提示 —— 对没要求过的人唠叨「请加 nixfiles.locale = "en_US";」纯属噪音。
 LOCALE_REQUESTED="$LOCALE"
 TIMEZONE_REQUESTED="$TIMEZONE"
 
+# 本机 configuration.nix 里已经写着的语言（如果有）。下面所有回落都用它，
+# 而不是硬编码 en_US：-f 会重写该文件，重跑时不带 -L 不能把中文机器变成
+# 英文。新建主机没有这个文件，探测为空是正常情况 —— 函数此时返回 1，
+# `|| true` 让 `set -e` 不因此中断。
+LOCALE_EXISTING="$(host_config_detect_locale "hosts/$HOSTNAME/configuration.nix" || true)"
+# 时区同理：显式 -Z > 文件里已有的值 > 当前环境时区 > UTC。
+# 否则 -f 重写会把原本 Asia/Shanghai 的机器重置成 Live ISO 的 UTC。
+TIMEZONE_EXISTING="$(host_config_detect_timezone "hosts/$HOSTNAME/configuration.nix" || true)"
+
 if [ "$PREBUILT_HOST" = "true" ] && [ -z "$LOCALE" ] && [ -z "$TIMEZONE" ]; then
-    LOCALE="en_US"
-    TIMEZONE="$(host_config_detect_timezone)"
+    # 不写回文件，只用于下面的摘录展示：让它反映真实值。
+    LOCALE="${LOCALE_EXISTING:-en_US}"
+    TIMEZONE="${TIMEZONE_EXISTING:-$(host_config_detect_env_timezone)}"
     # 预置主机不重写配置，探测到的非法时区不能中断安装：回落 UTC。
     host_config_valid_timezone "$TIMEZONE" || TIMEZONE="UTC"
     info "检测到预置主机：配置文件不会被重写，因此不询问目标语言 / 时区"
 else
     if [ -z "$LOCALE" ]; then
         if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
-            LOCALE="en_US"
-            info "未指定目标系统语言，使用默认值: en_US"
+            LOCALE="${LOCALE_EXISTING:-en_US}"
+            if [ -n "$LOCALE_EXISTING" ]; then
+                info "未指定目标系统语言，沿用配置里已有的值: $LOCALE"
+            else
+                info "未指定目标系统语言，使用默认值: en_US"
+            fi
         else
             echo
             info "选择目标系统语言（不改变本脚本自身的提示语言）:"
-            echo "  1) English (en_US，默认)"
-            echo "  2) 简体中文 (zh_CN：中文 locale + 中文字体 + fcitx5 输入法)"
-            read -p "请输入选择 (1/2，默认 1): " -e LOCALE_CHOICE
+            if [ "$LOCALE_EXISTING" = "zh_CN" ]; then
+                echo "  1) English (en_US)"
+                echo "  2) 简体中文 (zh_CN：中文 locale + 中文字体 + fcitx5 输入法)（当前值）"
+            else
+                echo "  1) English (en_US，默认)"
+                echo "  2) 简体中文 (zh_CN：中文 locale + 中文字体 + fcitx5 输入法)"
+            fi
+            read -p "请输入选择 (1/2，默认 ${LOCALE_EXISTING:-en_US}): " -e LOCALE_CHOICE
             case "$LOCALE_CHOICE" in
                 2|zh_CN) LOCALE="zh_CN" ;;
-                *) LOCALE="en_US" ;;
+                1|en_US) LOCALE="en_US" ;;
+                # 空输入 / 无法识别的输入 → 保留配置里已有的值
+                *) LOCALE="${LOCALE_EXISTING:-en_US}" ;;
             esac
         fi
     fi
 
     if [ -z "$TIMEZONE" ]; then
         if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
-            TIMEZONE="$(host_config_detect_timezone)"
-            info "未指定时区，使用当前环境时区: $TIMEZONE"
+            if [ -n "$TIMEZONE_EXISTING" ]; then
+                TIMEZONE="$TIMEZONE_EXISTING"
+                info "未指定时区，沿用配置里已有的值: $TIMEZONE"
+            else
+                TIMEZONE="$(host_config_detect_env_timezone)"
+                info "未指定时区，使用当前环境时区: $TIMEZONE"
+            fi
         else
-            TIMEZONE="$(host_config_prompt_timezone)"
+            TIMEZONE="$(host_config_prompt_timezone "$TIMEZONE_EXISTING")"
         fi
     fi
 fi
