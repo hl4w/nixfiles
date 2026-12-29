@@ -92,6 +92,11 @@ if [ -n "${WOWTYPE_SRC:-}" ]; then
     NIX+=(--override-input wowtype "path:$WOWTYPE_SRC")
 fi
 
+# 3) NIXFILES_QUIET_HINTS=true: suppress the completion cheat-sheet at the end of
+#    this script. setup-disk.sh sets it because it prints its own next steps for
+#    the Live ISO (nixos-install + reboot); the two lists would contradict.
+#    Read with a default so an unset variable stays silent.
+
 # Stage generated/modified files into the Git index
 # This repository is a Git repo, and Nix only sees tracked files for git-type flakes.
 # Untracked files fail with: Path '...' in the repository is not tracked by Git
@@ -1047,6 +1052,9 @@ if confirm "Also run a whole-repo health check (nix flake check --no-build, slow
     fi
 fi
 
+# Skipped when setup-disk.sh calls us (it prints its own next steps); a direct
+# `install.sh` run still prints the whole block.
+if [ "${NIXFILES_QUIET_HINTS:-false}" != "true" ]; then
 # =============================================
 # Completion message
 # =============================================
@@ -1105,3 +1113,4 @@ echo "------------------------------------------"
 echo
 info "Note: After installation, you can modify files in modules/ or home/ directories,"
 info "then run 'sudo nixos-rebuild switch --flake .#$FLAKE_NAME' to apply changes!"
+fi  # NIXFILES_QUIET_HINTS

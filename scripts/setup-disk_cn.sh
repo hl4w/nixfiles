@@ -1081,7 +1081,7 @@ if [ -n "$INITIAL_PASSWORD" ]; then
     INSTALL_ARGS+=(-Q "$INITIAL_PASSWORD")
 fi
 
-./scripts/install_cn.sh "${INSTALL_ARGS[@]}"
+NIXFILES_QUIET_HINTS=true ./scripts/install_cn.sh "${INSTALL_ARGS[@]}"
 
 success "安装配置完成！"
 info "=========================================="

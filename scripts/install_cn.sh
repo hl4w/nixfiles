@@ -84,6 +84,11 @@ if [ -n "${WOWTYPE_SRC:-}" ]; then
     NIX+=(--override-input wowtype "path:$WOWTYPE_SRC")
 fi
 
+# 3) NIXFILES_QUIET_HINTS=true：不再打印本脚本末尾的完成提示（命令速查表）。
+#    setup-disk_cn.sh 会设置它 —— 那个入口自己打印适用于 Live ISO 的收尾步骤
+#    （nixos-install + 重启），两份清单会互相矛盾。
+#    用带默认值的写法，变量未设置时保持安静。
+
 # 把生成/修改的文件加入 Git 索引
 # 本仓库是 Git 仓库，Nix 对 git 类型的 flake 只读取「已跟踪」的文件，
 # 未经 git add 的新文件会直接报: Path '...' in the repository is not tracked by Git
@@ -1000,6 +1005,9 @@ if confirm "是否额外做一次全仓库体检（nix flake check --no-build，
     fi
 fi
 
+# 由 setup-disk_cn.sh 调用时跳过（那个入口自己打印收尾步骤）；直接运行
+# install_cn.sh 时整块照旧打印。
+if [ "${NIXFILES_QUIET_HINTS:-false}" != "true" ]; then
 # =============================================
 # 完成信息
 # =============================================
@@ -1058,3 +1066,4 @@ echo "------------------------------------------"
 echo
 info "提示: 安装完成后，您可以随时修改 modules/ 或 home/ 目录中的文件,"
 info "然后运行 'sudo nixos-rebuild switch --flake .#$FLAKE_NAME' 来应用更改!"
+fi  # NIXFILES_QUIET_HINTS
