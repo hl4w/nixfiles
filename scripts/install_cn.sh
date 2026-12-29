@@ -993,16 +993,78 @@ validate_host_config() {
 
 validate_host_config || true
 
-# 全仓库体检：评估所有主机 + 所有 checks，但不构建（--no-build）。
-# 会为每台主机各付一次完整 eval，主机多了明显变慢，所以放在可选分支里，
-# 并且加 --no-build —— 否则会去 build checks，把 niri / Hyprland 闭包
-# 一起拉进 Live ISO 环境。
-if confirm "是否额外做一次全仓库体检（nix flake check --no-build，较慢）？"; then
-    if "${NIX[@]}" flake check --no-build; then
-        info "✅ 全仓库体检通过"
+# 主机级体检：只构建「属性名以 <主机名>- 开头」的 checks。
+#
+# 为什么不再用 nix flake check：
+#   它会对所有 nixosConfigurations 求值，并把 checks.<system>.* 全部走一遍 ——
+#   每台主机各付一次求值 + 一次校验。装机闸门只需要回答「我这台的配置还过不过」，
+#   所以范围收窄到本机；全仓库检查保留为手动命令（见末尾提示）。
+#
+# 为什么先列属性名而不是直接拼 <host>-niri-config：
+#   check 名由 lib/checks 按 desktop.windowManager 分派，server 类主机一个都不产出，
+#   脚本不能把组合写死。属性名用纯求值的 attrNames 投影拿到，不触发构建。
+#
+# 失败策略：本函数不能让安装中断（set -e）—— 每个 nix 调用都用 `|| rc=$?` 捕获；
+#   「没有任何匹配 check」给出明确提示，而不是静默当成通过。
+#   体检是装机的辅助闸门，不是装机的必要条件：列名失败或某个 check 失败只 warn，
+#   由调用点的 `|| true` 兜住，绝不让 nixos-install 因此停下。
+#
+# 代价：构建本机 check 会把该主机的 niri / Hyprland 闭包拉进 Live ISO（原先
+#   --no-build 就是为避开这点），所以仍然放在可选分支里，由用户决定。
+validate_host_checks() {
+    local to=()
+    if command -v timeout >/dev/null 2>&1; then
+        to=(timeout -k 5 "$EVAL_TIMEOUT")
     else
-        warn "❌ 全仓库体检未通过，请检查上面的错误信息（不影响本次安装）"
+        warn "未找到 timeout 命令，本次求值不设时间上限（可 Ctrl-C 中断）"
     fi
+
+    info "列出 checks.x86_64-linux 的属性名（纯求值，不构建）..."
+    local names rc=0
+    names=$("${to[@]}" "${NIX[@]}" eval --json --no-write-lock-file \
+        --option accept-flake-config true \
+        ".#checks.x86_64-linux" --apply builtins.attrNames \
+        </dev/null) || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        warn "❌ 无法列出 checks（退出码 $rc）—— 已跳过，继续安装（不阻断）"
+        warn "   手动重跑：nix eval --json .#checks.x86_64-linux --apply builtins.attrNames"
+        return 1
+    fi
+
+    # 属性名形如 <主机名>-niri-config / <主机名>-hyprland-config / cache-sources-sync。
+    # 只保留本机的那些 —— cache-sources-sync 与主机无关，不属于装机闸门。
+    local matched=() name
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        case "$name" in
+            "$FLAKE_NAME"-*) matched+=("$name") ;;
+        esac
+    done < <(printf '%s' "$names" | grep -oE '"[^"]*"' | tr -d '"')
+
+    if [ "${#matched[@]}" -eq 0 ]; then
+        warn "主机 $FLAKE_NAME 没有对应的 check，本次跳过主机级校验"
+        warn "  这不是通过也不是失败：server 类主机本来就不产出桌面配置校验。"
+        warn "  需要全仓库覆盖时手动跑：nix flake check --no-build"
+        return 0
+    fi
+
+    info "只校验主机 $FLAKE_NAME 的 ${#matched[@]} 个 check：${matched[*]}"
+    local failed=0 name
+    for name in "${matched[@]}"; do
+        if "${NIX[@]}" build --no-link \
+            --option accept-flake-config true \
+            ".#checks.x86_64-linux.$name" </dev/null; then
+            info "✅ check 通过: $name"
+        else
+            warn "❌ check 失败: $name（错误原文见上方 nix 输出，不影响本次安装）"
+            failed=$((failed + 1))
+        fi
+    done
+    [ "$failed" -eq 0 ]
+}
+
+if confirm "是否额外做一次主机级体检（只校验 $FLAKE_NAME 这一台，较慢）？"; then
+    validate_host_checks || true
 fi
 
 # 由 setup-disk_cn.sh 调用时跳过（那个入口自己打印收尾步骤）；直接运行
@@ -1035,8 +1097,15 @@ echo "  ./scripts/update_cn.sh"
 echo ""
 echo "🔧 验证命令:"
 echo "------------------------------------------"
-echo "# 检查配置语法:"
-echo "  nix flake check"
+echo "# 检查配置语法（只求值，不构建 checks）:"
+echo "  nix flake check --no-build"
+echo ""
+echo "# ↑ 全仓库检查：会求值每一台主机。改过共享模块（hosts/common/、modules/）"
+echo "#   或发版前手动跑一次；主机多时明显变慢，装机流程里不做全量。"
+echo ""
+echo "# 只校验本机的 checks（装机时可选做的那一步，按 <主机名>- 前缀挑）:"
+echo "  nix eval --json .#checks.x86_64-linux --apply builtins.attrNames"
+echo "  nix build --no-link .#checks.x86_64-linux.<主机名>-niri-config"
 echo ""
 echo "# 测试构建（不部署）:"
 echo "  nix build .#nixosConfigurations.\"$FLAKE_NAME\".config.system.build.toplevel"

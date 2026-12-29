@@ -1040,16 +1040,85 @@ validate_host_config() {
 
 validate_host_config || true
 
-# Whole-repo health check: evaluates every host and every check but builds
-# nothing (--no-build). It costs one full eval per host, which gets slow with
-# many hosts, hence the optional prompt. --no-build matters: without it the
-# checks get built and drag the niri / Hyprland closures into the live ISO.
-if confirm "Also run a whole-repo health check (nix flake check --no-build, slower)?"; then
-    if "${NIX[@]}" flake check --no-build; then
-        info "✅ Whole-repo health check passed"
+# Host-scoped health check: builds only the checks whose attribute name starts
+# with "<host>-".
+#
+# Why not `nix flake check` any more:
+#   it evaluates every nixosConfigurations entry and walks every
+#   checks.<system>.* -- one eval plus one validation per host. The install gate
+#   only has to answer "is this host's config still sound?", so the scope is
+#   narrowed to this host; whole-repo checking stays a manual command (see the
+#   completion hints).
+#
+# Why list the attribute names instead of hardcoding "<host>-niri-config":
+#   lib/checks dispatches by desktop.windowManager and server hosts produce no
+#   check at all, so the script must not assume the combination. Names come from
+#   a pure attrNames projection, which triggers no build.
+#
+# Failure policy: nothing in here may abort the install (set -e) -- every nix
+#   call is captured with `|| rc=$?`, and "no matching check" is reported
+#   explicitly instead of silently counting as a pass. The check is a helpful
+#   gate, not a requirement: a failed name listing or a failed check only warns,
+#   and the call site's `|| true` keeps nixos-install running.
+#
+# Cost: building this host's checks pulls the niri / Hyprland closures into the
+#   live ISO (that is exactly what --no-build used to avoid), so it stays behind
+#   an optional prompt.
+validate_host_checks() {
+    local to=()
+    if command -v timeout >/dev/null 2>&1; then
+        to=(timeout -k 5 "$EVAL_TIMEOUT")
     else
-        warn "❌ Whole-repo health check failed, see the errors above (install is unaffected)"
+        warn "timeout command not found; running without a time limit (Ctrl-C to abort)"
     fi
+
+    info "Listing checks.x86_64-linux attribute names (pure eval, nothing built)..."
+    local names rc=0
+    names=$("${to[@]}" "${NIX[@]}" eval --json --no-write-lock-file \
+        --option accept-flake-config true \
+        ".#checks.x86_64-linux" --apply builtins.attrNames \
+        </dev/null) || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        warn "❌ Could not list checks (exit code $rc) -- skipped, install continues (not blocking)"
+        warn "   Re-run manually: nix eval --json .#checks.x86_64-linux --apply builtins.attrNames"
+        return 1
+    fi
+
+    # Names look like <host>-niri-config / <host>-hyprland-config / cache-sources-sync.
+    # Keep only this host's -- cache-sources-sync is host-independent and not part
+    # of the install gate.
+    local matched=() name
+    while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        case "$name" in
+            "$FLAKE_NAME"-*) matched+=("$name") ;;
+        esac
+    done < <(printf '%s' "$names" | grep -oE '"[^"]*"' | tr -d '"')
+
+    if [ "${#matched[@]}" -eq 0 ]; then
+        warn "Host $FLAKE_NAME has no matching check; skipping the host-scoped check"
+        warn "  This is neither a pass nor a failure: server hosts produce no desktop-config check."
+        warn "  For whole-repo coverage run manually: nix flake check --no-build"
+        return 0
+    fi
+
+    info "Checking only host $FLAKE_NAME (${#matched[@]} check(s)): ${matched[*]}"
+    local failed=0 name
+    for name in "${matched[@]}"; do
+        if "${NIX[@]}" build --no-link \
+            --option accept-flake-config true \
+            ".#checks.x86_64-linux.$name" </dev/null; then
+            info "✅ check passed: $name"
+        else
+            warn "❌ check failed: $name (see the nix output above; install is unaffected)"
+            failed=$((failed + 1))
+        fi
+    done
+    [ "$failed" -eq 0 ]
+}
+
+if confirm "Also run a host-scoped health check (builds only $FLAKE_NAME's checks, slower)?"; then
+    validate_host_checks || true
 fi
 
 # Skipped when setup-disk.sh calls us (it prints its own next steps); a direct
@@ -1082,8 +1151,16 @@ echo "  ./scripts/update.sh"
 echo ""
 echo "🔧 Verification Commands:"
 echo "------------------------------------------"
-echo "# Check configuration syntax:"
-echo "  nix flake check"
+echo "# Check configuration syntax (eval only, builds no checks):"
+echo "  nix flake check --no-build"
+echo ""
+echo "# ^ whole-repo: evaluates every host. Run it after changing shared modules"
+echo "#   (hosts/common/, modules/) or before a release; slower with many hosts, so"
+echo "#   the install flow never does the full sweep."
+echo ""
+echo "# Check only this host's checks (the optional step install.sh can run):"
+echo "  nix eval --json .#checks.x86_64-linux --apply builtins.attrNames"
+echo "  nix build --no-link .#checks.x86_64-linux.<host>-niri-config"
 echo ""
 echo "# Test build (no deployment):"
 echo "  nix build .#nixosConfigurations.\"$FLAKE_NAME\".config.system.build.toplevel"
