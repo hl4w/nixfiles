@@ -10,7 +10,7 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 
 | Canonical term | Code / identifier | Notes | Avoid |
 |----------------|-------------------|-------|-------|
-| HL4W (Hack Linux for Workflow) | — | Project name; spell out on first use | `Hack Linux`, `hl4w project` |
+| HL4W (Hack Linux for Work) | — | Project name; spell out on first use | `Hack Linux`, `hl4w project` |
 | configuration repository | — | What this repository is for | config repo, dotfiles repo |
 | NixOS | `nixos-26.05` | Target release; spell out on first use | `26.05 system`, `NixOS 26` |
 | Nix Flakes | `flake.nix`, `flake.lock` | Dependency locking and configuration entry point | `Flakes`, `flake file` (when meaning the entry point) |
@@ -35,10 +35,10 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 | Lua config | `configType = "lua"`, `~/.config/hypr/hyprland.lua` | Hyprland 0.55+ official config format; when present `hyprland.conf` is ignored | lua config file, Lua script (when referring to config) |
 | dispatcher | `hl.dsp.*` (e.g. `hl.dsp.window.close()`) | Function object that performs actions in Hyprland Lua | command, action command |
 | workspace | `hl.dsp.focus({ workspace = N })` | Virtual desktop unit in Hyprland / Niri | desktop (when meaning virtual desktop) |
-| desktop shell | option values `dms`, `noctalia` | Category of panel / shell components | Desktop Shell, shell component |
-| DMS Shell | `dms-shell` (package/command), `programs.dms-shell` (module), `shell-dms.nix` | DankMaterialShell, lightweight desktop shell | DMS-Shell, DMS, dms shell |
+| desktop shell | option values `dms`, `noctalia` | Category of panel / shell components; the capitalized form `Desktop Shell` is fine in headings and table labels | shell component |
+| DMS Shell | `dms-shell` (package/command), `programs.dms-shell` (module), `shell-dms.nix` | DankMaterialShell, lightweight desktop shell; `DMS` is the accepted short form once the full name has appeared | DMS-Shell, dms shell |
 | Noctalia Shell | `noctalia-shell` (v4 package), `shell-noctalia.nix` | Noctalia desktop shell (v4 currently used) | Noctalia-Shell, Noctalia, noctalia shell |
-| polkit agent | `-P/--polkit-agent`, `kde`, `hyprland` | Privilege escalation agent | polkit-agent, polkit helper |
+| polkit agent | `-P/--polkit-agent`, `kde`, `hyprland` | Privilege escalation agent; the flag spelling `--polkit-agent` is the canonical identifier | polkit helper |
 | input method | `fcitx5`, `wowtype` | Fcitx5 + WowType combination | IME, input framework |
 | color scheme / theme | `adwaita-dark` | "theme" is the overall style, "color scheme" is the palette | skin, color theme |
 | lock screen | `desktop.lockCommand` | Handled by the desktop shell's built-in lock (triggered over IPC); no hyprlock / swaylock is installed | screensaver, lock screen UI (when meaning the action) |
@@ -68,5 +68,5 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 - Always write version numbers as a lowercase `v` plus three segments, where the first two are the NixOS generation and the last two digits the release sequence within it (placeholder form `vX.Y.Z`).
 - The repository version is bound to the NixOS release generation: `v26.05.NN` — the first two segments are the pinned generation (currently `26.05`) and the last two digits are this project's release sequence within that generation, zero-padded. The current `v26.05.05` ⇔ `nixos-26.05` and the next release is `v26.05.06`; within a generation the sequence increments with every tag, and a switch to 26.11 restarts it at `v26.11.01`. Changes are logged by date.
 - A version number never points at a generation that does not exist: NixOS ships on a May / November cadence, so neither 26.04 nor 26.10 is a release generation and the second segment is always a real one such as `26.05` / `26.11` — the same reason the old-scheme `v0.1.4` / `v0.1.10` were absent. `v0.1.1`–`v0.1.5` are tags from the previous scheme, kept as-is and mapping to no generation.
-- The single source of truth for this rule is the header comment in [flake.nix](../flake.nix); document headers reference it and do not restate it.
+- The single source of truth for this rule is the header comment in [flake.nix](../flake.nix); document headers normally reference it. A header that does spell the rule out must keep both language versions identical in wording and numbers.
 - Use "desktop suite" for the component bundle this repository provides; keep "desktop environment" for the desktop session or environment itself.

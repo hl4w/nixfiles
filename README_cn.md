@@ -35,7 +35,7 @@
 - **双桌面 Shell** — Noctalia / DMS Shell，可与任一窗口管理器自由组合。
 - **一键装机** — `setup-disk_cn.sh` 负责分区、格式化与挂载，自动注入 Live ISO 的 Nix 缓存配置（国内镜像 + 官方源），再调用 install_cn.sh 生成主机配置。
 - **新增主机** — 无需改动 `flake.nix`：由 `builtins.readDir` 自动发现主机配置并生成 `nixosConfigurations`。
-- **中文开箱即用** — 内置 Fcitx5 + WowType 输入法，并预置 Noto CJK / 思源等字体。
+- **语言只由一个选项决定** — `nixfiles.locale` 同时决定界面语言、CJK 字体与输入法：默认 `en_US` 三者都不装，`zh_CN` 才装 Fcitx5 + WowType 与 Noto CJK / 思源字体。
 - **主题统一** — 可在主机层覆盖。
 
 [(完整特性列表)](docs/architecture_cn.md)
@@ -134,10 +134,10 @@ sudo chown -R "$USER" ~/nixfiles                # install_cn.sh 不感知 SUDO_U
 | GUI 应用 | VLC · Loupe · Nemo · Firefox · Keepassxc | 用户级 | `home/common/apps.nix` |
 | 配色方案 | Adwaita-dark（可覆盖） | 系统级（可覆盖） | `modules/desktops/theme-options.nix` · 主机 `desktop.accentHex` |
 | 网络管理 | NetworkManager · systemd-resolved | 系统级 | `modules/services/network.nix` |
-| 输入法 | Fcitx5（`wowtype` 完整档 / `pinyin` 最小档） | 系统级 + HM | **系统** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
+| 输入法 | Fcitx5（`wowtype` 完整档 / `pinyin` 最小档），仅在 `nixfiles.locale = "zh_CN"` 或 `desktop.enableInputMethod = true` 时安装 | 系统级 + HM | **系统** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
 | Docker | 默认关闭 | 主机覆盖 | `modules/services/virtualisation.nix` · **主机** `virtualisation.docker.enable = true` |
 | NVIDIA | 默认关闭（open-kernel-module RTX 40+ 支持） | 主机覆盖 | `modules/hardware/nvidia.nix` · **主机** `hardware.nvidia.enable = true` |
-| 字体 | Noto Sans / Serif CJK · JetBrains Mono | 系统级 | `modules/system/fonts.nix` |
+| 字体 | Noto Sans · JetBrains Mono（Noto Sans / Serif CJK 仅在 `nixfiles.locale = "zh_CN"` 时） | 系统级 | `modules/system/fonts.nix` |
 | 文件系统 & 加密 | GPT + systemd-boot EFI · 加密可 `-e` 开启 | 安装时 | `setup-disk_cn.sh -e` |
 
 > **层级说明**：系统级包写入 `modules/**.nix` 的 `system.packages`，由所有用户共享；用户级包写入 `home/common/*.nix` 的 `home.packages`，随当前用户的 Home Manager 配置生效。标记为 `mkDefault = false` 的条目（Docker、NVIDIA）无需修改模块文件，只在主机自己的 `configuration.nix` 中覆盖即可。

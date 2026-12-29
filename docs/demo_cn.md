@@ -18,7 +18,7 @@
 
 - **Hyper-V / Xen / bhyve**（磁盘控制器不在探测范围内）
 - **真实物理机**（即使探测恰好命中设备路径，也建议用 nixos-generate-config 获取正确的 UUID 与分区表）
-- **LVM / LUKS / 自定义分区表**（demo 固定为 GPT + EFI + root + swap 三分区）
+- **LVM / LUKS / 自定义分区表**（demo 固定为 GPT + ESP，其余空间在同一个 LVM VG 里分出 root 与 swap 两个 LV）
 - **ARM / aarch64 / RISC-V**（demo 按 x86_64 编译）
 
 ---

@@ -18,7 +18,7 @@ Do **not** deploy the demo preset directly in the following cases — run `sudo 
 
 - **Hyper-V / Xen / bhyve** (disk controller outside the detection matrix)
 - **Bare metal** (even when detection happens to hit the right device path, use nixos-generate-config to obtain the correct UUIDs and partition table)
-- **LVM / LUKS / custom partition tables** (demo is fixed to GPT + EFI + root + swap)
+- **LVM / LUKS / custom partition tables** (demo is fixed to GPT + ESP, with root and swap as two LVs inside one LVM VG)
 - **ARM / aarch64 / RISC-V** (demo compiles for x86_64 only)
 
 ---

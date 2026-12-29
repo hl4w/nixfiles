@@ -152,7 +152,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfi
 sudo bash ./scripts/install_cn.sh
 ```
 
-交互顺序（新建主机）：用户名 → 主机名 → 初始登录密码（**新建必填**；`hosts/<主机名>/configuration.nix` 已存在时可选，留空 = 保留 shadow 里现有密码）→ flake 配置名称（默认 = 主机名）→ Git 用户名（留空 = 用户名）→ Git 邮箱（留空 = `<用户名>@example.com`）→ 主机类型 → 窗口管理器 → 桌面 Shell → polkit 代理（默认 1 = kde）→ 配置摘要确认 + 自动检测 GPU。
+交互顺序（新建主机）：用户名 → 主机名 → 初始登录密码（**新建必填**；`hosts/<主机名>/configuration.nix` 已存在时可选，留空 = 保留 shadow 里现有密码）→ flake 配置名称（默认 = 主机名）→ Git 用户名（留空 = 用户名）→ Git 邮箱（留空 = `<用户名>@example.com`）→ 主机类型 → 窗口管理器 → 桌面 Shell → polkit 代理（默认 1 = kde）→ 目标系统语言 → 时区 → 配置摘要确认 + 自动检测 GPU。
 
 #### 参数表
 
@@ -168,13 +168,17 @@ sudo bash ./scripts/install_cn.sh
 | `-P, --polkit-agent` | polkit 代理 | `kde`（默认）/ `hyprland` |
 | `-N, --name` | flake 配置名称 | 默认 = 主机名 |
 | `-R, --cache-region` | 二进制缓存源档位 | `cn`（默认）/ `global`（只留官方源） |
+| `-L, --locale` | 目标系统语言，写进配置的 `nixfiles.locale` | 新建主机默认 `en_US`；`zh_CN` = 中文 locale + 中文字体 + fcitx5；已存在主机默认取配置里的现值。**不改变**本脚本自身的提示语言 |
+| `-Z, --timezone` | 目标系统时区，写进配置的 `time.timeZone` | `timedatectl list-timezones` 里的任意名字；默认取已有配置里的现值，没有则取当前环境时区（Live ISO 上通常是 `UTC`） |
 | `-y, --yes` | 非交互：缺失的必需参数直接报错，绝不阻塞等待输入 | 布尔 |
-| `-f, --force` | 覆盖已存在的主机配置（旧目录改名成 `hosts/<主机名>_backup_<时间戳>`） | 布尔 |
+| `-f, --force` | 覆盖已存在的主机配置（旧目录改名成 `hosts/<主机名>_backup_<时间戳>`，且只保留最新一份备份） | 布尔 |
+| `--reconfigure` | 无视已存在的 `hosts/<主机名>/`：重新逐项询问并重新生成（旧目录与 `-f` 一样先备份；与 `-f` 不同的是，预置主机会被跳过的问题也会重新开放） | 布尔 |
 
-`-y` / `-f` / `-Q` 的边界：
+`-y` / `-f` / `-Q` 的边界与备份行为：
 - **`-y`**：仍要 `-U`、`-H`，新建主机（或用 `-f` 覆盖）还要 `-Q`、`-T` 与非 server 时的 `-W`、`-S`，缺一个就报错退出；目标主机已存在且没加 `-f` 时**默认保留**现有配置。
 - **`-f`**：只有显式传了才重写，旧配置改名备份而非删除；对预置主机（如 `demo`）加 `-f` 会丢掉它的精简配置。
 - **`-Q`**：只决定 `nixos-install` 写进 `/etc/shadow` 的初始值，之后用 `passwd` 改；配置已存在且未被重写时，传不同密码会被拒绝（脚本不改已跟踪文件）——请用 `-f`、手工编辑该文件，或装完 `passwd`。
+- **备份**：每次重写（`-f`、`--reconfigure`、交互里回答「覆盖」）都会把旧目录改名成 `hosts/<主机名>_backup_<时间戳>`，并清掉更早的副本，因此最多只留一份备份。中途被打断的运行会留下 `hosts/<主机名>/.install-incomplete`，下次运行会把该主机当作未完成：重新询问全部问题（`-y` 下因此需要 `-Q`、`-T` 与非 server 时的 `-W`/`-S`），并先把写了一半的目录备份走。
 
 `install_cn.sh` 生成 `hosts/<主机名>/configuration.nix`（`users.users` / `home-manager.users` / GPU 导入 / 类型差异）与 `home/hosts/<主机名>.nix`，探测当前系统补 `hardware-configuration.nix`（`/mnt` 已挂载时用 `--root /mnt`），只对**新生成**的文件 `git add`（不是 commit）；从不改 `flake.nix`（`builtins.readDir ./hosts` 自动发现），也不碰已跟踪的 `hosts/common/`、`home/common/`、`modules/`。
 

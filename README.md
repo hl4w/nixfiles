@@ -35,7 +35,7 @@ A modular configuration repository for NixOS: Hyprland / Niri and Noctalia / DMS
 - **Two desktop shells** — Noctalia / DMS Shell, either of which works with either window manager.
 - **One-shot installer** — `setup-disk.sh` partitions, formats and mounts the disk, injects the Live ISO Nix cache config (CN mirrors + official cache), then invokes install.sh to generate the host config.
 - **New hosts** — no `flake.nix` edits required: `builtins.readDir` discovers host configs and generates `nixosConfigurations`.
-- **CN-friendly out of the box** — ships the Fcitx5 + WowType input method along with Noto CJK / Source Han fonts.
+- **Language switch in one option** — `nixfiles.locale` decides UI language, CJK fonts and the input method together: the default `en_US` installs none of them, `zh_CN` adds Fcitx5 + WowType and Noto CJK / Source Han fonts.
 - **Unified theming** — overridable per host.
 
 [(Full feature list)](docs/architecture.md)
@@ -137,10 +137,10 @@ Installation has only these two paths: `setup-disk.sh` (fresh install) and `inst
 | GUI apps | VLC · Loupe · Nemo · Firefox · Keepassxc | User | `home/common/apps.nix` |
 | Color scheme | Adwaita-dark (overridable) | System (overridable) | `modules/desktops/theme-options.nix` · Host `desktop.accentHex` |
 | Networking | NetworkManager · systemd-resolved | System | `modules/services/network.nix` |
-| Input method | Fcitx5 (`wowtype` full tier / `pinyin` minimal tier) | System + HM | **System** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
+| Input method | Fcitx5 (`wowtype` full tier / `pinyin` minimal tier), installed only when `nixfiles.locale = "zh_CN"` or `desktop.enableInputMethod = true` | System + HM | **System** `modules/input-method/default.nix` · **HM** `home/common/input-method.nix` |
 | Docker | Off by default | Host override | `modules/services/virtualisation.nix` · **Host** `virtualisation.docker.enable = true` |
 | NVIDIA | Off by default (open-kernel-module for RTX 40+) | Host override | `modules/hardware/nvidia.nix` · **Host** `hardware.nvidia.enable = true` |
-| Fonts | Noto Sans / Serif CJK · JetBrains Mono | System | `modules/system/fonts.nix` |
+| Fonts | Noto Sans · JetBrains Mono (Noto Sans / Serif CJK only when `nixfiles.locale = "zh_CN"`) | System | `modules/system/fonts.nix` |
 | Filesystem & Encryption | GPT + systemd-boot EFI · encryption via `-e` flag | Install-time | `setup-disk.sh -e` |
 
 > **Layer legend**: System-level packages go in `modules/**.nix` under `system.packages` — shared by all users. User-level packages go in `home/common/*.nix` under `home.packages` — applied through the current user's Home Manager config. Entries marked "Off by default" (Docker, NVIDIA) use `lib.mkDefault false`: do not edit the module, override it in your host's `configuration.nix` instead.

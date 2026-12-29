@@ -247,7 +247,7 @@ boot.loader = {
 
 ## Mirrors, wallpaper colors and day/night theme
 
-All three are built in, so nothing has to be configured by hand when migrating: the Chinese mirrors live in `nixConfig` in `flake.nix` and in the fallback inside `modules/system/default.nix` (mechanism: [Architecture: Chinese mirror configuration](architecture.md#chinese-mirror-configuration)); wallpaper colors and day/night switching are documented in [FAQ: wallpaper auto-color](faq.md#how-do-i-use-the-wallpaper-auto-color-feature) and [FAQ: day/night theme switching](faq.md#how-do-i-use-the-daynight-theme-switching), with the mechanism in [Architecture: wallpaper auto-color system](architecture.md#wallpaper-auto-color-system).
+All three are built in, so nothing has to be configured by hand when migrating: the Chinese mirrors live in `lib/cache.nix` and are written into `nix.settings` by `modules/system/default.nix` (`flake.nix`'s `nixConfig` carries no cache; mechanism: [Architecture: Chinese mirror configuration](architecture.md#chinese-mirror-configuration)); wallpaper colors and day/night switching are documented in [FAQ: wallpaper auto-color](faq.md#how-do-i-use-the-wallpaper-auto-color-feature) and [FAQ: day/night theme switching](faq.md#how-do-i-use-the-daynight-theme-switching), with the mechanism in [Architecture: wallpaper auto-color system](architecture.md#wallpaper-auto-color-system).
 
 ## Common issues
 
@@ -261,7 +261,7 @@ Troubleshooting lives in [FAQ: troubleshooting](faq.md#troubleshooting) — miss
 - [ ] System deployed: `sudo nixos-rebuild switch --flake .#<hostname>`
 - [ ] Home Manager user configuration activated with the system rebuild: `sudo nixos-rebuild switch --flake .#<hostname>`
 - [ ] Window manager starts correctly
-- [ ] Input method works (Fcitx5 + WowType)
+- [ ] Input method works (Fcitx5 + WowType) — only present when `nixfiles.locale = "zh_CN"`
 - [ ] Audio works (PipeWire)
 - [ ] Chinese mirrors configured and working
 - [ ] Wallpaper auto-color system configured (optional)

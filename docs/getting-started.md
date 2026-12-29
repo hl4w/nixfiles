@@ -143,8 +143,8 @@ SDDM appears and you log in with the username and **login password** from step 2
 ### 1. Clone the repo
 
 ```bash
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
-# Outside China: git clone --depth 1 https://github.com/hl4w/nixfiles.git ~/nixfiles
+git clone --depth 1 https://github.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
+# Inside mainland China: git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles
 ```
 
 ### 2. Run the installation script
@@ -153,7 +153,7 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfi
 sudo bash ./scripts/install.sh
 ```
 
-Prompt order (new host): username → hostname → initial login password (**required** for a new host; optional when `hosts/<hostname>/configuration.nix` exists, empty = keep the password in shadow) → flake config name (default = hostname) → Git user name (empty = username) → Git email (empty = `<username>@example.com`) → host type → window manager → desktop shell → polkit agent (default 1 = kde) → summary confirmation + automatic GPU detection.
+Prompt order (new host): username → hostname → initial login password (**required** for a new host; optional when `hosts/<hostname>/configuration.nix` exists, empty = keep the password in shadow) → flake config name (default = hostname) → Git user name (empty = username) → Git email (empty = `<username>@example.com`) → host type → window manager → desktop shell → polkit agent (default 1 = kde) → target system language → time zone → summary confirmation + automatic GPU detection.
 
 #### Flags
 
@@ -169,13 +169,17 @@ Prompt order (new host): username → hostname → initial login password (**req
 | `-P, --polkit-agent` | polkit agent | `kde` (default) / `hyprland` |
 | `-N, --name` | Flake config name | Default = hostname |
 | `-R, --cache-region` | Binary cache tier | `cn` (default) / `global` (official cache only) |
+| `-L, --locale` | Target system language, written into the config as `nixfiles.locale` | `en_US` (default for a new host) / `zh_CN` (Chinese locale + CJK fonts + fcitx5); on an existing host the default is the value already in its config. Does **not** change this script's own prompt language |
+| `-Z, --timezone` | Target system time zone, written into the config as `time.timeZone` | Any name from `timedatectl list-timezones`; default = the value already in an existing config, else the current environment's zone (`UTC` on the Live ISO) |
 | `-y, --yes` | Non-interactive: a missing required argument aborts instead of blocking on a prompt | Boolean |
-| `-f, --force` | Overwrite an existing host config (the old directory is renamed to `hosts/<hostname>_backup_<timestamp>`) | Boolean |
+| `-f, --force` | Overwrite an existing host config (the old directory is renamed to `hosts/<hostname>_backup_<timestamp>`; only the newest backup is kept) | Boolean |
+| `--reconfigure` | Ignore the existing `hosts/<hostname>/`: ask every question again and regenerate (the old directory is backed up exactly like `-f`; unlike `-f` it also re-opens the prompts a preset host would skip) | Boolean |
 
-Limits of `-y` / `-f` / `-Q`:
+Limits of `-y` / `-f` / `-Q`, and backup behaviour:
 - **`-y`**: still needs `-U` and `-H`; a new host (or a `-f` overwrite) also needs `-Q`, `-T` and, unless server, `-W` and `-S` — a single missing one aborts. Without `-f` an existing host directory is **kept as is**.
 - **`-f`**: only an explicit `-f` rewrites; the old config is renamed rather than deleted, and applying `-f` to a preset host (e.g. `demo`) throws away its minimal config.
 - **`-Q`**: only sets the initial value `nixos-install` writes into `/etc/shadow`, later changed with `passwd`; when the config already exists and is not rewritten, a different password is refused (the script never edits tracked files) — use `-f`, edit `hosts/<hostname>/configuration.nix` by hand, or run `passwd` after the install.
+- **Backups**: every rewrite (`-f`, `--reconfigure`, the interactive "overwrite" answer) moves the old directory to `hosts/<hostname>_backup_<timestamp>` and prunes older copies, so at most one backup survives. A run interrupted mid-generation leaves `hosts/<hostname>/.install-incomplete`; the next run treats that host as unfinished — it asks every question again (so under `-y` it needs `-Q`, `-T` and, unless server, `-W`/`-S`) and backs the half-written directory up first.
 
 `install.sh` writes `hosts/<hostname>/configuration.nix` (`users.users` / `home-manager.users` / GPU import / type differences) and `home/hosts/<hostname>.nix`, probes the running system for `hardware-configuration.nix` (`--root /mnt` when `/mnt` is mounted), and `git add`s **only newly generated** files (never commits); it never touches `flake.nix` (`builtins.readDir ./hosts` discovers new hosts) nor tracked files such as `hosts/common/`, `home/common/`, `modules/`.
 

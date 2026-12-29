@@ -247,7 +247,7 @@ boot.loader = {
 
 ## 镜像、壁纸取色与日夜主题
 
-这三项都已内置，迁移时无需手工配置：中国镜像写在 `flake.nix` 的 `nixConfig` 与 `modules/system/default.nix` 的 fallback 里（机制见 [架构：中国镜像配置](architecture_cn.md#中国镜像配置)）；壁纸取色与日夜主题的用法见 [FAQ：壁纸自动取色](faq_cn.md#如何使用壁纸自动取色功能) 与 [FAQ：日夜主题切换](faq_cn.md#如何使用日夜主题切换)，机制见 [架构：壁纸自动取色系统](architecture_cn.md#壁纸自动取色系统)。
+这三项都已内置，迁移时无需手工配置：中国镜像写在 `lib/cache.nix`，由 `modules/system/default.nix` 写进 `nix.settings`（`flake.nix` 的 `nixConfig` 不声明缓存；机制见 [架构：中国镜像配置](architecture_cn.md#中国镜像配置)）；壁纸取色与日夜主题的用法见 [FAQ：壁纸自动取色](faq_cn.md#如何使用壁纸自动取色功能) 与 [FAQ：日夜主题切换](faq_cn.md#如何使用日夜主题切换)，机制见 [架构：壁纸自动取色系统](architecture_cn.md#壁纸自动取色系统)。
 
 ## 常见问题
 
@@ -261,7 +261,7 @@ boot.loader = {
 - [ ] 系统已部署：`sudo nixos-rebuild switch --flake .#<hostname>`
 - [ ] Home Manager 用户配置已随系统重建激活：`sudo nixos-rebuild switch --flake .#<hostname>`
 - [ ] 窗口管理器正确启动
-- [ ] 输入法正常工作（Fcitx5 + WowType）
+- [ ] 输入法正常工作（Fcitx5 + WowType）——仅在 `nixfiles.locale = "zh_CN"` 时存在
 - [ ] 音频正常工作（PipeWire）
 - [ ] 中国镜像已配置并正常工作
 - [ ] 壁纸自动取色系统已配置（可选）

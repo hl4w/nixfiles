@@ -1,6 +1,6 @@
 # Hardware Compatibility Table
 
-> Last updated: 2026-12-01 | NixOS / Home Manager release-26.05
+> Last updated: 2026-12-29 | NixOS / Home Manager release-26.05
 
 This table is compiled **only from hardware modules that actually exist in the repository**; no support claims are invented. Entries marked "Verified" have run Hyprland + dms and a NixOS rebuild on silas's physical machine or a VMware VM. Entries marked "Theoretical" have matching detection logic and module declarations in install.sh, but have not been tested on real hardware.
 

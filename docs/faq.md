@@ -38,12 +38,12 @@ sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>
 
 # Existing NixOS: clone, then only generate the host config (11 prompts; the initial login password is required for a new host)
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
+git clone --depth 1 https://github.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfiles
 sudo bash ./scripts/install.sh
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-Notes: omitting `-T/-W/-S` prompts interactively (Enter accepts `desktop`/`niri`/`noctalia`); `-y` only suppresses prompts and a new host still needs `-Q` (e.g. `sudo bash ./scripts/install.sh -y -U john -H my-desktop -Q 'pw' -T desktop -W niri -S noctalia -P kde`). Re-running on an **existing** host asks every option again (window manager / desktop shell / polkit / target language / time zone), each defaulting to the value already in `hosts/<host>/configuration.nix`: Enter keeps it and only the options you change are patched into that file — `-y` keeps the current values and writes nothing. Host type is inferred from the imports and only displayed; use `--reconfigure` (or `-T`) to change it. `setup-disk.sh` calls `install.sh` with `-y` and runs one `nix eval …toplevel.drvPath` check (120s timeout, warnings only); `nix flake check --no-build` runs only after an interactive confirmation. Both scripts are committed with mode 644 (no exec bit), so always invoke them through `bash`. `flake.lock` is committed, no refresh needed.
+Notes: omitting `-T/-W/-S` prompts interactively (Enter accepts `desktop`/`niri`/`noctalia`); `-y` only suppresses prompts and a new host still needs `-Q` (e.g. `sudo bash ./scripts/install.sh -y -U john -H my-desktop -Q 'pw' -T desktop -W niri -S noctalia -P kde`). Re-running on an **existing** host asks every option again (window manager / desktop shell / polkit / target language / time zone), each defaulting to the value already in `hosts/<host>/configuration.nix`: Enter keeps it and only the options you change are patched into that file — `-y` keeps the current values and writes nothing. Host type is inferred from the imports and only displayed; use `--reconfigure` (or `-T`) to change it. `setup-disk.sh` calls `install.sh` with `-y` and runs one `nix eval …toplevel.drvPath` check (120s timeout, warnings only); the optional follow-up step builds only **this host's** `checks.<system>.<host>-*`, and whole-repo `nix flake check --no-build` stays a manual command. Both scripts are committed with mode 644 (no exec bit), so always invoke them through `bash`. `flake.lock` is committed, no refresh needed.
 
 Adding a host without the script: copy [the host template](../templates/host-template/configuration.nix), do not forget the `password` field, and `git add hosts/<host> home/hosts/<host>.nix` (the flake only reads tracked files).
 
@@ -87,7 +87,7 @@ Task-oriented steps (add a CLI tool, a GUI app, a background service, change the
 
 Fonts are managed centrally: add the package name to `fonts.packages` in `modules/system/fonts.nix`, then rebuild.
 
-The full list, the FontConfig fallback order and the WPS alias mapping are in [Architecture: font configuration](architecture.md#font-configuration). Slim hosts can set `fonts.minimal = true` to install only Noto CJK + Emoji + Nerd Font — in that mode adding to `fullPackages` has no effect.
+The full list, the FontConfig fallback order and the WPS alias mapping are in [Architecture: font configuration](architecture.md#font-configuration). Slim hosts can set `fonts.minimal = true` to install only Emoji + Nerd Font + Noto Sans (the Latin family; Noto CJK joins only when `nixfiles.locale = "zh_CN"`) — in that mode adding to `fullPackages` has no effect.
 
 ### CLI Tools Quick Reference
 
@@ -275,19 +275,7 @@ The mirror list lives in exactly one place per side: `lib/cache.nix` for Nix, an
 
 ### How to speed up Live ISO first rebuild?
 
-On the first rebuild, binaries are pulled in order from `substitutersCN` in `lib/cache.nix` (the abroad tier is `substitutersGlobal`):
-
-```nix
-substitutersCN = [
-  "https://mirrors.ustc.edu.cn/nix-channels/store"  # USTC (recommended)
-  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # Tsinghua
-  "https://cache.nixos.org"  # Official (fallback)
-];
-trusted-public-keys = [
-  "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-  "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-];
-```
+On the first rebuild, binaries are pulled in order from `substitutersCN` in `lib/cache.nix` (the abroad tier is `substitutersGlobal`); the exact URLs and public keys are in [Architecture: Chinese mirror configuration](architecture.md#chinese-mirror-configuration) and are not copied here.
 
 During install the substituters are written into the Live environment's `/etc/nix/nix.conf` by `scripts/lib/nix-cache.sh` (after cloning, before `install.sh`); once the system is deployed, `nix.settings` in `modules/system/default.nix` takes over declaratively. How long nix waits on an unreachable mirror is decided by `nix.settings.connect-timeout = 10` — Lix defaults to `0` (no limit), and without it a blocked mirror makes nix hang instead of skipping to the next source.
 
@@ -459,7 +447,7 @@ Showing Chinese on the tty would mean building a custom derivation (Unifont's BD
 
 ### Binary download is slow
 
-Make sure Chinese mirrors are configured in `flake.nix` and `modules/system/default.nix`. Verify with:
+Make sure the mirror list in `lib/cache.nix` is what you want and that `modules/system/default.nix` writes it into `nix.settings` (`flake.nix`'s `nixConfig` declares no cache). Verify with:
 
 ```bash
 nix show-config | grep substituters

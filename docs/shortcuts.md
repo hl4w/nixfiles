@@ -144,7 +144,7 @@ In this configuration, `Super` refers to the **Windows key**; on macOS keyboards
 
 ### Keyboard Layout
 
-- Hyprland's XKB layout is set to `us` (`settings.config.input.kb_layout = "us"`); Chinese input is handled by Fcitx5, so no separate CN layout is needed
+- Hyprland's XKB layout is set to `us` (`settings.config.input.kb_layout = "us"`); when Chinese input is enabled (`nixfiles.locale = "zh_CN"`) it is handled by Fcitx5, so no separate CN layout is needed
 - `Alt + Shift` is kept as the layout toggle (`kb_options = "grp:alt_shift_toggle"`)
 
 ### Floating Window Rules

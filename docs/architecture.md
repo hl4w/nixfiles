@@ -59,11 +59,11 @@ The repository is structured around **two orthogonal dimensions** — window man
 │       └── default.nix   # Fcitx5 input method (Wayland only; inputMethodEngine = wowtype / pinyin)
 ├── home/                 # Home Manager configurations
 │   ├── common/           # Shared user configurations
-│   │   ├── default.nix   # Full entrypoint (shell/fastfetch/rofi/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia; WM plus apps/theme-gtk are imported by each host)
-│   │   ├── lite.nix      # Slim entrypoint (shell/fastfetch/rofi/cli/git only, Demo host; skips editor/dev-lsp/pywal/wallpaper-watcher/input-method saves ~1.5GB closure)
+│   │   ├── default.nix   # Full entrypoint (shell/fastfetch/rofi/anyrun/editor/cli/git/foot/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia; WM plus apps/theme-gtk are imported by each host)
+│   │   ├── lite.nix      # Slim entrypoint (shell/fastfetch/rofi/anyrun/cli/git/foot/shell-noctalia, Demo host; skips editor/dev-lsp/pywal/wallpaper-watcher/input-method saves ~1.5GB closure)
 │   │   ├── shell.nix     # Zsh, Starship
-│   │   ├── editor.nix    # Neovim, Emacs
-│   │   ├── cli.nix       # eza, bat, fd, rg, fzf, yazi (zoxide integration), fastfetch, btop, vlc
+│   │   ├── editor.nix    # Neovim
+│   │   ├── cli.nix       # eza, bat, fd, rg, fzf, yazi (zoxide integration), fastfetch, btop
 │   │   ├── apps.nix      # GUI applications
 │   │   ├── dev-lsp.nix   # LSP servers (Nix / C/C++ / Go / Python / Rust)
 │   │   ├── git.nix       # Git configuration
@@ -86,19 +86,13 @@ The repository is structured around **two orthogonal dimensions** — window man
 ├── secrets/              # Reserved for encrypted secrets (first release ships empty; integrate per secrets/README.md)
 │   └── README.md         # Secrets management documentation (.gitignore excludes *.age / *.key)
 ├── scripts/              # Utility scripts
-│   ├── install.sh        # Interactive installation script
-│   ├── install.sh     # Installation script (English)
+│   ├── install.sh        # Interactive installation script (generates the host config)
 │   ├── update.sh         # Update flake and rebuild
-│   ├── update.sh      # Update script (English)
 │   ├── clean.sh          # Clean nix store and old generations
-│   ├── clean.sh       # Cleanup script (English)
 │   ├── setup-disk.sh     # Partitioning, formatting, mounting and config deployment (enable encryption with -e)
-│   ├── setup-disk.sh  # Same (English)
 │   ├── check-combos.sh   # Manual eval-only combination matrix (regression net for combos without a host; not a flake output)
 │   ├── wallpaper-color.sh # Wallpaper auto-color script
-│   ├── wallpaper-color.sh # Wallpaper color script (English)
-│   ├── wallpaper-watcher.sh # Wallpaper change watcher
-│   └── wallpaper-watcher.sh # Wallpaper watcher (English)
+│   └── wallpaper-watcher.sh # Wallpaper change watcher
 ├── lib/                  # Shared flake-side files (not part of NixOS/HM module evaluation)
 │   └── checks/           # Host-derived checks (entry point dispatches on desktop.windowManager)
 │       ├── default.nix   # Walks the auto-discovered hosts, dispatches on cfg.desktop.windowManager; lib.warn when a hyprland host has no hyprland.lua
@@ -117,8 +111,12 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   ├── architecture.md         # Architecture documentation (English)
 │   ├── CHANGELOG_cn.md         # Change log
 │   ├── CHANGELOG.md            # Change log (English)
+│   ├── customize_cn.md         # Customization guide after install (packages / services / editor / per-host overrides)
+│   ├── customize.md            # Customization guide (English)
 │   ├── faq_cn.md               # FAQ
 │   ├── faq.md                  # FAQ (English)
+│   ├── getting-started_cn.md   # Installation guide (paths, flag tables, verification, triage)
+│   ├── getting-started.md      # Installation guide (English)
 │   ├── glossary_cn.md          # Glossary
 │   ├── glossary.md             # Glossary (English)
 │   ├── migration_cn.md         # Migration guide
@@ -169,13 +167,13 @@ The repository is structured around **two orthogonal dimensions** — window man
 | Module | Description |
 |--------|-------------|
 | `default.nix` | **Full entrypoint** — imports shell/fastfetch/rofi/anyrun/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia (production hosts, ~4.5GB closure). **Does not** include WM, apps or theme-gtk — each host imports those itself |
-| `lite.nix` | **Slim entrypoint** — imports only shell/fastfetch/rofi/anyrun/cli/git (Demo host; skipping editor/dev-lsp/pywal/wallpaper-watcher/input-method, and cli.nix is trimmed further by the system-level `devTools` / `wallpaperColor` switches) |
+| `lite.nix` | **Slim entrypoint** — imports only shell/fastfetch/rofi/anyrun/cli/git/foot/shell-noctalia (Demo host; skipping editor/dev-lsp/pywal/wallpaper-watcher/input-method, and cli.nix is trimmed further by the system-level `devTools` / `wallpaperColor` switches) |
 | `shell.nix` | Bash + Zsh + Starship prompt (with pywal dynamic coloring; zsh shows fastfetch in the first terminal after login) |
 | `fastfetch.nix` | fastfetch config (`xdg.configFile."fastfetch/config.jsonc"`, NixOS logo + OS/kernel/WM/CPU/GPU/memory/disk modules) |
 | `rofi.nix` | Rofi launcher (`xdg.configFile."rofi/config.rasi"` pointing at `home/common/rofi/config.rasi`; the `powermenu` script uses `rofi -dmenu` for lock screen / log out / reboot / shutdown, with Lock calling `desktop.lockCommand`; an activation writes a `~/.cache/current_wallpaper.rasi` fallback). The launcher backend defaults to anyrun; this module remains the fallback (`launcherBackend = "rofi"`) and the power menu implementation |
 | `anyrun.nix` | anyrun launcher (**default launcher backend**): installs `pkgs.anyrun` and writes three configs via `xdg.configFile` — `anyrun/config.ron` (size/layer/plugins/keybinds), `anyrun/style.css` (GTK4 CSS matching the rofi theme), `anyrun/applications.ron` (`hide_description: false` for the "name + next-line description" rows); also symlinks `plugins/libapplications.so` to `${pkgs.anyrun}/lib/libapplications.so` (path derived from pkgs, not hardcoded) |
 | `foot.nix` | foot terminal (HM `programs.foot.settings` → `~/.config/foot/foot.ini`; `enable` installs the package too, so hosts must not list foot themselves). Font `JetBrainsMono Nerd Font:size=14`, `pad=8x8`, beam cursor without blinking, Catppuccin-ish dark palette, selection/cursor colors from `desktop.accentHex`. **Not wired to pywal** (pywal never wrote foot.ini; wallpaper-following should use an `include` overlay instead) |
-| `editor.nix` | Neovim (treesitter parsers installed via `nvim-treesitter.withPlugins`; LSP configured with the new `vim.lsp.config` / `vim.lsp.enable` API for nil_ls, clangd, gopls, pyright, rust_analyzer), Emacs |
+| `editor.nix` | Neovim (treesitter parsers installed via `nvim-treesitter.withPlugins`; LSP configured with the new `vim.lsp.config` / `vim.lsp.enable` API for nil_ls, clangd, gopls, pyright, rust_analyzer) |
 | `cli.nix` | CLI tools in three tiers driven by system options: base (eza, bat, fd, rg, fzf, fastfetch, btop, zoxide, starship); `devTools.enable` adds yazi (zoxide integration), dust, duf, tokei, hyperfine, procs and the `home-manager` command; `desktop.wallpaperColor.enable` adds imagemagick |
 | `apps.nix` | GUI applications (browser, office, media) |
 | `dev-lsp.nix` | Development tools and LSP servers (Nix: nil/nixpkgs-fmt; C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb; Go: go/gopls; Python: python3/pyright; Rust: rustc/rust-analyzer/rustfmt/cargo) |
@@ -226,17 +224,12 @@ The repository is structured around **two orthogonal dimensions** — window man
 
 ### Global Configuration (nixConfig + outputs)
 
-- **Binary Cache Substituters** (matching order, highest to lowest):
-  - USTC mirror (recommended): `https://mirrors.ustc.edu.cn/nix-channels/store`
-  - Tsinghua mirror: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
-  - Official (fallback): `https://cache.nixos.org`
-  - Custom: edit [`lib/cache.nix`](../lib/cache.nix) — the single source of truth for the list. Both `nixConfig` and the outputs in `flake.nix` import it, so never keep another copy of the URLs there
-  - Why only three: every substituter needs its own narinfo lookup per missing path (a 404 is still an HTTP round trip), so more mirrors raise tail latency on slow links. Nix does no latency probing — extra mirrors never make it faster, only add lookups
+- **Binary Cache Substituters**: the list lives in exactly one place, [`lib/cache.nix`](../lib/cache.nix) — USTC + Tsinghua + the official cache, plus a `global` tier that keeps only `cache.nixos.org`. The URLs, the tier option and the "why only three" rationale are in [Chinese Mirror Configuration](#chinese-mirror-configuration); `flake.nix` keeps no copy (`nixConfig` declares no cache)
 - **Connection timeout**: `nix.settings.connect-timeout = 10` (seconds). Lix defaults to `0` = no limit, so a blocked/blackholed mirror makes every missing path hang until the kernel TCP timeout instead of failing over quickly
 - **Signature key three-layer delivery path**:
   - **Layer 1: flake.nix outputs let-block** — injected as the specialArgs `nixSubstituters` / `nixTrustedPublicKeys`
   - **Layer 2: modules/system/default.nix** — `nix.settings` consumes those specialArgs and writes them into the deployed system's `/etc/nix/nix.conf` (declarative)
-  - **Live ISO**: when `/etc/nix/nix.conf` is missing, the daemon reads `substituters` and `experimental-features` straight from the flake's `nixConfig` (neither is restricted, so delivery works). `trusted-public-keys` IS restricted — a flake cannot deliver it, so write `/etc/nix/nix.conf` by hand or let modules/system/default.nix set it declaratively after deploy. The actual install path is `scripts/setup-disk{,_cn}.sh` sourcing `scripts/lib/nix-cache.sh` (`nix-cache_cn.sh` for the Chinese installer) after cloning, which writes the Live environment's `/etc/nix/nix.conf` (one of two shell-side copies; both must stay in sync with `lib/cache.nix`)
+  - **Live ISO**: `nixConfig` declares no `substituters` at all (it cannot reference `lib/cache.nix`, and a literal would be a third copy), so during install the sources come from the Live environment's `/etc/nix/nix.conf` — written by `scripts/setup-disk{,_cn}.sh` sourcing `scripts/lib/nix-cache.sh` (`nix-cache_cn.sh` for the Chinese installer) after cloning (one of two shell-side copies; both must stay in sync with `lib/cache.nix`). `trusted-public-keys` IS restricted — a flake cannot deliver it, so it lands declaratively via `modules/system/default.nix` after deploy
   - `nixConfig` deliberately omits `trusted-public-keys` — it is a restricted setting, so flake-level delivery is silently dropped by Nix 8.x+ with an `ignoring untrusted flake configuration setting` warning
 - **Experimental Features**: Enables `nix-command` and `flakes` (`nixConfig.experimental-features` is not restricted, so flake delivery works)
 - **Store Optimization**: `auto-optimise-store` is restricted as well and therefore cannot be shipped through the flake's nixConfig (it would print an "ignoring the client-specified setting" warning); `modules/system/default.nix` sets it instead
@@ -295,7 +288,7 @@ flowchart LR
     subgraph HM["Home Manager Module System"]
         direction TB
         E["home-manager.users.demo<br/>(HM as NixOS module)"] --> F["home/hosts/<br/>demo.nix<br/>import common/lite.nix"]
-        F --> G["home/common/<br/>lite.nix<br/>shell / niri / cli / apps"]
+        F --> G["home/common/<br/>lite.nix<br/>shell / fastfetch / rofi / anyrun<br/>cli / git / foot / shell-noctalia"]
     end
 
     subgraph RUNTIME["Runtime"]
@@ -307,7 +300,6 @@ flowchart LR
     WM -- "dynamic select windowManager" --> D4
     F -.->|HM independent module system| G
 
-    style FILL fill:#f0f4f8,stroke:#4a90a8,stroke-width:2px,color:#2a2a2a
     style NIXOS fill:#fff8f5,stroke:#c97e5e,stroke-width:2px,color:#2a2a2a
     style HM fill:#f5fff5,stroke:#5ea87e,stroke-width:2px,color:#2a2a2a
     style RUNTIME fill:#fffdf0,stroke:#c9a54e,stroke-width:2px,color:#2a2a2a
@@ -339,7 +331,7 @@ Coverage really comes from "machines running it", not from "it was tested":
 | Has a host pinned to an old revision | Only that revision — meaningless for HEAD |
 | No host at all | **Zero** |
 
-**Combinations without a host have no eval coverage on HEAD — a deliberate trade-off, not an oversight.** This repo does not build a four-host matrix for them: `install.sh` already runs `nix flake check` itself, and putting the matrix into `checks` would make every install pay instantiation costs for several extra systems — the install path is the last place to add cost.
+**Combinations without a host have no eval coverage on HEAD — a deliberate trade-off, not an oversight.** This repo does not build a four-host matrix for them: `install.sh` already runs a host-scoped check on the host it just generated (only that host's `checks.<system>.<host>-*`), and putting the matrix into `checks` would make every install pay instantiation costs for several extra systems — the install path is the last place to add cost.
 
 The substitute is `scripts/check-combos.sh` (manual, eval-only, forces `toplevel.drvPath` only, builds nothing). Run it after `nix flake update`, after touching `modules/desktops/*` or `home/common/{wm,hyprland,niri,theme-*,shell}.nix`, and before a release.
 
@@ -411,24 +403,23 @@ The outputs in `flake.nix` and the fallback in `modules/system/default.nix` both
 
 This configuration ships a wallpaper auto-color system built on `pywal`:
 
-- **Feature**: Extract colors from the wallpaper and apply them dynamically to:
-  - Terminal (alacritty, kitty, foot)
-  - Shell prompt (Starship)
-  - Neovim/Emacs editors
-  - GTK/Qt applications
+- **Feature**: Extract colors from the wallpaper and apply them dynamically to the terminals (Alacritty / Kitty / Foot), the Starship prompt, Neovim, and GTK/Qt applications. Noctalia / DMS Shell never read pywal's palette — they derive their own colors from the wallpaper.
 
-- **Scripts**:
-  - `scripts/wallpaper-color.sh`: Main script for wallpaper color extraction
+- **Commands**:
   - `wp-color -s <wallpaper>`: Set the specified wallpaper and extract colors
   - `wp-color -d` / `wp-random`: Pick a random wallpaper from `~/Pictures/Wallpapers/` and extract colors
   - `wp-color -a`: Apply the current color scheme (no wallpaper change, no re-extraction)
   - `wp-color -l` / `wp-color -c`: List available wallpapers / show the current color scheme
 
+- **Wallpaper directory**:
+  - Project: `wallpapers/`; user: `~/Pictures/Wallpapers/` (delivered by `home.file` at activation time from the project's `wallpapers/`, see `home/common/shell.nix`; Noctalia's `wallpaper.directory` points there)
+  - Default: `default.jpg` (Chinese-style dark landscape)
+  - **Random SDDM login background** (`desktop.sddm.rotateBackground = true`): at boot `sddm-wallpaper-sync` (root) copies the images to `/var/lib/sddm-wallpapers/` (0755; the home directory stays 0700, so the greeter cannot traverse it), then `sddm-wallpaper-pick` atomically replaces the `/run/sddm-wallpaper/current` symlink the theme's `Background` points at. One new image per **boot**; logging back out to the greeter in the same boot keeps it, and all monitors show the same image
+
 - **Integration**:
-  - Colors stored in `~/.cache/wal/`
-  - Loaded automatically in `home/common/shell.nix` (bash/zsh `source colors.sh`)
-  - **Covers terminals and Starship only**; Noctalia / DMS Shell derive their own colors from the wallpaper and never read `~/.cache/wal`
-  - The whole chain is gated by `desktop.wallpaperColor.enable` (the demo host sets it to `false`: pywal/imagemagick/python3 are not installed, so the `wp-*` aliases and the rofi blurred background are unavailable)
+  - Colors are stored in `~/.cache/wal/` and loaded automatically in `home/common/shell.nix` (bash/zsh `source colors.sh`)
+  - The `wallpaper-watcher` user service re-extracts colors when the wallpaper changes through the desktop shell's GUI
+  - The whole chain is gated by `desktop.wallpaperColor.enable` (default `true`; the demo host sets it to `false`: pywal/imagemagick/python3 are not installed, so the `wp-*` aliases and the rofi blurred background are unavailable)
 
 ### Day/Night Theme Switching
 
@@ -491,59 +482,14 @@ The desktop configuration module `modules/desktops/desktop.nix` supports dynamic
   `desktop.lockCommand` defaults to an attrset lookup keyed on `desktop.shell` (noctalia → `noctalia-shell ipc call lockScreen lock`, DMS → `dms ipc call lock lock`; a missing key `throw`s at eval time); `niri.apps.lock` / `hyprland.apps.lock` and the rofi power menu's "Lock screen" entry share it, with no hyprlock / swaylock installed.
 
 - **Focus-follows-mouse**:
-  `niri.focusFollowsMouse` (default `false`) and `hyprland.followMouse` (default `0`) are Home Manager options and are off by default; hosts generated by `install.sh` never write them, and the only place in this repository that turns it on today is `home/hosts/demo.nix:49`. With niri enabled, the generator adds `focus-follows-mouse max-scroll-amount="0%"` to the `input` block.
+  `niri.focusFollowsMouse` (default `false`) and `hyprland.followMouse` (default `0`) are Home Manager options and are off by default; hosts generated by `install.sh` never write them, and the only place in this repository that turns it on today is `home/hosts/demo.nix`. With niri enabled, the generator adds `focus-follows-mouse max-scroll-amount="0%"` to the `input` block.
 
 - **Qt6 Theme Tools**:
-  - `adwaita-qt`: Qt6 Adwaita theme
-  - `adwaita-qt`: Qt5 Adwaita theme (compatibility)
+  - `adwaita-qt`: Adwaita theme for Qt applications (Qt5 + Qt6)
   - `gnome.adwaita-icon-theme`: Adwaita icon theme
   - `gnome.gnome-themes-extra`: GTK theme support
 
 - **Implementation**: Imports the matching modules based on the configuration, so no manual imports are needed
-
-### Wallpaper Auto-color (pywal)
-
-This configuration uses `pywal` to extract colors from the wallpaper and apply them across applications:
-
-- **Commands**:
-  - `wp-color -s <wallpaper>`: Set the wallpaper and extract colors
-  - `wp-color -d` / `wp-random`: Pick a random wallpaper from the directory and extract colors
-  - `wp-color -a`: Apply the current color scheme (no wallpaper change, no re-extraction)
-  - `wp-color -l` / `wp-color -c`: List available wallpapers / show the current color scheme
-
-- **Wallpaper Directory**:
-  - Project: `wallpapers/`
-  - User: `~/Pictures/Wallpapers/` (delivered by `home.file` at activation time from the project's `wallpapers/`, see `home/common/shell.nix:21-22`; Noctalia's `wallpaper.directory` points there)
-  - Default: `default.jpg` (Chinese-style majestic landscape dark theme)
-  - **Random SDDM login background** (with `desktop.sddm.rotateBackground = true`):
-    - Source = `~/Pictures/Wallpapers/`; the home directory stays **0700**, so the greeter cannot traverse it
-    - At boot `sddm-wallpaper-sync` (root) copies the images to `/var/lib/sddm-wallpapers/` (0755, readable by the greeter): staging plus atomic swap, keeping the previous copy when the source is empty or missing
-    - `sddm-wallpaper-pick` then picks one at random and atomically replaces `/run/sddm-wallpaper/current`; the theme's `Background` points at that symlink (`theme.conf.user` lives in the read-only store, so only the target file can change)
-    - Limits: one new image per **boot**; logging out back to the greeter in the same boot does not change it; all monitors show the same image
-
-- **Auto Watcher**:
-  - A background service (`wallpaper-watcher`) monitors wallpaper changes
-  - Automatically triggers a color scheme update when the wallpaper is changed through the desktop shell's GUI
-
-- **Applied To**:
-  - Terminal (Alacritty, Kitty, Foot)
-  - Starship prompt
-  - Neovim editor
-  - **Not** DMS Shell / Noctalia Shell — both have their own wallpaper/color
-    implementation and do not read pywal's `~/.cache/wal`. To make the shell follow
-    the wallpaper, use its own setting (Noctalia v4's `wallpaper.directory` is
-    delivered by `home.file` at activation time, see `home/common/shell.nix:21-22`;
-    the option itself is defined in `home/common/shell-noctalia.nix:31`)
-
-- **Switch**: `desktop.wallpaperColor.enable` (default `true`). When `false`, the
-  system-level pywal/imagemagick/python3 and the user-level imagemagick are not
-  installed, and `home/common/pywal.nix` / `wallpaper-watcher.nix` are not imported
-  by the demo's lite.nix either
-
-- **Implementation**:
-  - Script: `scripts/wallpaper-color.sh`
-  - Watcher: `scripts/wallpaper-watcher.sh`
-  - User service: `home/common/wallpaper-watcher.nix`
 
 ### Wayland Only
 
@@ -694,7 +640,7 @@ sudo bash ./scripts/setup-disk.sh <disk> <hostname> <username>
 cd /mnt/etc/nixos && sudo nixos-install --flake .#<hostname>
 
 # Existing system: generate the host configuration only
-git clone --depth 1 https://gitee.com/hl4w/nixfiles.git && cd nixfiles
+git clone --depth 1 https://github.com/hl4w/nixfiles.git && cd nixfiles
 sudo bash ./scripts/install.sh
 ```
 

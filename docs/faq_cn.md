@@ -43,7 +43,7 @@ sudo bash ./scripts/install_cn.sh
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-要点：`-T/-W/-S` 省略时交互询问（回车即 `desktop`/`niri`/`noctalia`）；`-y` 只关闭提问，新建主机仍需 `-Q`（示例：`sudo bash ./scripts/install_cn.sh -y -U john -H my-desktop -Q 'pw' -T desktop -W niri -S noctalia -P kde`）。对**已存在**的主机重跑时会逐项重新询问（窗口管理器 / 桌面 Shell / polkit / 目标语言 / 时区），默认值取 `hosts/<主机名>/configuration.nix` 里的现值：直接回车即保留，只有改动过的项才会被 patch 写回该文件；`-y` 在更新模式下沿用现值、不修改配置。主机类型由 imports 推导，只展示不修改，要改类型请用 `--reconfigure`（或 `-T`）。`setup-disk_cn.sh` 内部以 `-y` 调 `install_cn.sh` 并做一次 `nix eval …toplevel.drvPath` 验证（120s 超时，只告警）；`nix flake check --no-build` 仅在交互确认后跑。`flake.lock` 已入库，无需刷新。
+要点：`-T/-W/-S` 省略时交互询问（回车即 `desktop`/`niri`/`noctalia`）；`-y` 只关闭提问，新建主机仍需 `-Q`（示例：`sudo bash ./scripts/install_cn.sh -y -U john -H my-desktop -Q 'pw' -T desktop -W niri -S noctalia -P kde`）。对**已存在**的主机重跑时会逐项重新询问（窗口管理器 / 桌面 Shell / polkit / 目标语言 / 时区），默认值取 `hosts/<主机名>/configuration.nix` 里的现值：直接回车即保留，只有改动过的项才会被 patch 写回该文件；`-y` 在更新模式下沿用现值、不修改配置。主机类型由 imports 推导，只展示不修改，要改类型请用 `--reconfigure`（或 `-T`）。`setup-disk_cn.sh` 内部以 `-y` 调 `install_cn.sh` 并做一次 `nix eval …toplevel.drvPath` 验证（120s 超时，只告警）；交互确认后跑的是**只针对该主机**的 `checks.<system>.<host>-*`，整仓 `nix flake check --no-build` 仍需手动执行。`flake.lock` 已入库，无需刷新。
 
 不用脚本手动新建主机：按 [主机模板](../templates/host-template/configuration.nix) 建文件，别漏 `password` 字段，并 `git add hosts/<host> home/hosts/<host>.nix`（flake 只读已跟踪文件）。
 
@@ -70,11 +70,11 @@ nix flake update home-manager
 nix flake check --no-build
 ```
 
+## 配置
+
 ### 如何定制 shell？
 
 改所有主机共用的 Shell 设置：编辑 `home/common/shell.nix`；只改某台主机：在 `home/hosts/` 下加覆盖。
-
-## 配置
 
 ### 添加软件、后台服务或换默认编辑器？
 
@@ -87,7 +87,7 @@ nix flake check --no-build
 
 字体在系统层统一管理：往 `modules/system/fonts.nix` 的 `fonts.packages` 里加包名，改完重建即可。
 
-完整字体清单、FontConfig fallback 与 WPS 别名映射见 [架构：字体配置](architecture_cn.md#字体配置)。精简主机可设 `fonts.minimal = true` 只装 Noto CJK + Emoji + Nerd Font——此时往 `fullPackages` 加包不会生效。
+完整字体清单、FontConfig fallback 与 WPS 别名映射见 [架构：字体配置](architecture_cn.md#字体配置)。精简主机可设 `fonts.minimal = true` 只装 Emoji + Nerd Font + Noto Sans（拉丁字族；Noto CJK 只在 `nixfiles.locale = "zh_CN"` 时加入）——此时往 `fullPackages` 加包不会生效。
 
 ### CLI 工具速查
 
@@ -275,19 +275,7 @@ desktop.unified-theme = { themeMode = "auto"; dayStart = 6; nightStart = 18; };
 
 ### 如何让 Live ISO 首次 rebuild 速度更快？
 
-首次 rebuild 时，系统按顺序从 `lib/cache.nix` 的 `substitutersCN` 拉取二进制包（海外档另见 `substitutersGlobal`）：
-
-```nix
-substitutersCN = [
-  "https://mirrors.ustc.edu.cn/nix-channels/store"  # 中科大（推荐）
-  "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"  # 清华
-  "https://cache.nixos.org"  # 官方（备用）
-];
-trusted-public-keys = [
-  "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-  "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
-];
-```
+首次 rebuild 时，系统按顺序从 `lib/cache.nix` 的 `substitutersCN` 拉取二进制包（海外档另见 `substitutersGlobal`）；具体 URL 与公钥见 [架构：中国镜像配置](architecture_cn.md#中国镜像配置)，此处不再抄一份。
 
 安装期的下载源由 `scripts/lib/nix-cache_cn.sh` 写入 Live 环境的 `/etc/nix/nix.conf`（在 clone 仓库之后、`install_cn.sh` 之前）；系统部署完成后，`modules/system/default.nix` 的 `nix.settings` 声明式接管最终配置。镜像不可达时的等待上限由 `nix.settings.connect-timeout = 10` 决定——Lix 的默认值是 `0`（无限等待），不设它时一个被墙的镜像会让 nix 长时间卡住而不是快速跳过。
 
@@ -459,7 +447,7 @@ Ctrl+Alt+F2 那层文本控制台里中文是空白/方块，这是**预期行�
 
 ### 二进制下载速度慢
 
-请确认已在 `flake.nix` 和 `modules/system/default.nix` 中配置了中国镜像。可用以下命令检查：
+请确认 `lib/cache.nix` 里的镜像清单符合预期，并且 `modules/system/default.nix` 已把它写进 `nix.settings`（`flake.nix` 的 `nixConfig` 不声明缓存）。可用以下命令检查：
 
 ```bash
 nix show-config | grep substituters

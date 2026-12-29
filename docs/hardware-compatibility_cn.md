@@ -1,6 +1,6 @@
 # 硬件兼容性表
 
-> 最后更新: 2026-12-01 | NixOS / Home Manager release-26.05
+> 最后更新: 2026-12-29 | NixOS / Home Manager release-26.05
 
 本表依据仓库中**实际存在的硬件模块**编写，不虚构支持项。标注「已验证」的条目已在 silas 的物理机或 VMware 虚拟机上跑通 Hyprland + dms + NixOS 重建；标注「理论支持」的条目在 install_cn.sh 中有对应的检测逻辑与模块声明，但未在真实硬件上实测。
 

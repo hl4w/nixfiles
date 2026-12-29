@@ -59,11 +59,11 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │       └── default.nix   # Fcitx5 输入法（仅 Wayland；inputMethodEngine = wowtype / pinyin 两档）
 ├── home/                 # Home Manager 配置
 │   ├── common/           # 共享用户配置
-│   │   ├── default.nix   # 全量入口（shell/fastfetch/rofi/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia；WM 与 apps/theme-gtk 由主机自己 import）
-│   │   ├── lite.nix      # 精简入口（仅 shell/fastfetch/rofi/cli/git，Demo 主机用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method 省 ~1.5GB closure）
+│   │   ├── default.nix   # 全量入口（shell/fastfetch/rofi/anyrun/editor/cli/git/foot/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia；WM 与 apps/theme-gtk 由主机自己 import）
+│   │   ├── lite.nix      # 精简入口（shell/fastfetch/rofi/anyrun/cli/git/foot/shell-noctalia，Demo 主机用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method 省 ~1.5GB closure）
 │   │   ├── shell.nix     # Zsh、Starship
-│   │   ├── editor.nix    # Neovim、Emacs
-│   │   ├── cli.nix       # eza、bat、fd、rg、fzf、yazi（zoxide 集成）、fastfetch、btop、vlc
+│   │   ├── editor.nix    # Neovim
+│   │   ├── cli.nix       # eza、bat、fd、rg、fzf、yazi（zoxide 集成）、fastfetch、btop
 │   │   ├── apps.nix      # GUI 应用
 │   │   ├── dev-lsp.nix   # LSP 服务器（Nix / C/C++ / Go / Python / Rust）
 │   │   ├── git.nix       # Git 配置
@@ -117,8 +117,12 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   ├── architecture.md         # 架构说明（英文）
 │   ├── CHANGELOG_cn.md         # 变更日志
 │   ├── CHANGELOG.md            # 变更日志（英文）
+│   ├── customize_cn.md         # 定制指南（装完后加包 / 服务 / 编辑器 / 单机覆盖）
+│   ├── customize.md            # 定制指南（英文）
 │   ├── faq_cn.md               # 常见问题
 │   ├── faq.md                  # 常见问题（英文）
+│   ├── getting-started_cn.md   # 快速上手（路径、参数表、装完自查、故障分诊）
+│   ├── getting-started.md      # 快速上手（英文）
 │   ├── glossary_cn.md          # 术语对照表
 │   ├── glossary.md             # 术语对照表（英文）
 │   ├── migration_cn.md         # 迁移指南
@@ -169,13 +173,13 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 | 模块 | 描述 |
 |------|------|
 | `default.nix` | **全量入口** —— import shell/fastfetch/rofi/anyrun/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia（正式主机使用，~4.5GB closure）。**不含** WM、apps、theme-gtk —— 这三者由主机自行 import |
-| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/anyrun/cli/git（Demo 主机使用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会依据系统层的 `devTools` / `wallpaperColor` 开关进一步裁剪） |
+| `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/rofi/anyrun/cli/git/foot/shell-noctalia（Demo 主机使用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会依据系统层的 `devTools` / `wallpaperColor` 开关进一步裁剪） |
 | `shell.nix` | Bash + Zsh + Starship 提示符（支持 pywal 动态配色；zsh 首次登录终端展示 fastfetch） |
 | `fastfetch.nix` | fastfetch 配置（`xdg.configFile."fastfetch/config.jsonc"`，NixOS logo + OS/内核/窗口管理器/CPU/GPU/内存/磁盘等模块） |
 | `rofi.nix` | Rofi 启动器（`xdg.configFile."rofi/config.rasi"` 引用 `home/common/rofi/config.rasi`；`powermenu` 脚本用 `rofi -dmenu` 提供锁屏/注销/重启/关机，锁屏项调用 `desktop.lockCommand`；activation 兜底生成 `~/.cache/current_wallpaper.rasi`）。启动器后端默认是 anyrun，本模块同时作为回退（`launcherBackend = "rofi"`）与电源菜单的实现 |
 | `anyrun.nix` | anyrun 启动器（**默认启动器后端**）：装 `pkgs.anyrun`，用 `xdg.configFile` 落三份配置 —— `anyrun/config.ron`（尺寸/层级/插件/键位）、`anyrun/style.css`（GTK4 CSS，配色对齐 rofi 主题）、`anyrun/applications.ron`（`hide_description: false` 打开「名称 + 下一行说明」）；并把 `plugins/libapplications.so` 软链到 `${pkgs.anyrun}/lib/libapplications.so`（路径由 pkgs 派生，非硬编码） |
 | `foot.nix` | foot 终端（HM `programs.foot.settings` → `~/.config/foot/foot.ini`；`enable` 同时装包，主机不要再自己列 foot）。字体 `JetBrainsMono Nerd Font:size=14`、`pad=8x8`、beam 无闪烁光标、Catppuccin-ish 深色调色板，选中色/光标色取自 `desktop.accentHex`。**不接 pywal**（pywal 从未写过 foot.ini；要跟壁纸变色应改用 include 叠加） |
-| `editor.nix` | Neovim（treesitter 解析器由 `nvim-treesitter.withPlugins` 随包安装；LSP 用 `vim.lsp.config` / `vim.lsp.enable` 新 API 配置 nil_ls、clangd、gopls、pyright、rust_analyzer）、Emacs |
+| `editor.nix` | Neovim（treesitter 解析器由 `nvim-treesitter.withPlugins` 随包安装；LSP 用 `vim.lsp.config` / `vim.lsp.enable` 新 API 配置 nil_ls、clangd、gopls、pyright、rust_analyzer） |
 | `cli.nix` | CLI 工具集，按系统层开关分三档：基础（eza、bat、fd、rg、fzf、fastfetch、btop、zoxide、starship）；`devTools.enable` 追加 yazi（zoxide 集成）、dust、duf、tokei、hyperfine、procs、`home-manager` 命令行；`desktop.wallpaperColor.enable` 追加 imagemagick |
 | `apps.nix` | GUI 应用（浏览器、办公、媒体） |
 | `dev-lsp.nix` | 开发工具和 LSP 服务器（Nix: nil/nixpkgs-fmt；C/C++: clangd/clang-tools/cmake/ninja/gdb/lldb；Go: go/gopls；Python: python3/pyright；Rust: rustc/rust-analyzer/rustfmt/cargo） |
@@ -226,17 +230,12 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 
 ### 全局配置 (nixConfig + outputs)
 
-- **二进制缓存源**（即 substituters，命中顺序从高到低）:
-  - 中科大镜像（推荐）: `https://mirrors.ustc.edu.cn/nix-channels/store`
-  - 清华镜像: `https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store`
-  - 官方源（备用）: `https://cache.nixos.org`
-  - 自定义: 改 [`lib/cache.nix`](../lib/cache.nix)——清单的唯一事实来源，`flake.nix` 的 `nixConfig` 与 outputs 都从它 `import`，不要在 flake.nix 里再写一份地址
-  - 为什么只留 3 个: 每个 substituter 都要为每个缺失路径单独查一次 narinfo（404 也是一次 HTTP 往返），镜像越多弱网尾延迟越高；Nix 不做延迟测速，加镜像不会自动变快，只会多一轮查询
+- **二进制缓存源**（即 substituters）：清单只有一处，[`lib/cache.nix`](../lib/cache.nix)——中科大 + 清华 + 官方源，另有只留 `cache.nixos.org` 的 `global` 档。URL、档位与「为什么只留 3 个」的理由见[中国镜像配置](#中国镜像配置)；`flake.nix` 里不要再留副本（`nixConfig` 已不声明缓存）
 - **建连超时**: `nix.settings.connect-timeout = 10`（秒）。Lix 的默认值是 `0` = 无限等待——镜像被墙/黑洞时，每个缺失路径的 narinfo 查询都会挂到内核 TCP 超时，表现为「nix 卡住不动」而不是快速换下一个源
 - **签名 key 的三层下发路径**:
   - **第 1 层: flake.nix outputs let-block** — 作为 specialArgs 注入 `nixSubstituters` / `nixTrustedPublicKeys`
   - **第 2 层: modules/system/default.nix** — `nix.settings` 消费 specialArgs，写入部署后的系统 `/etc/nix/nix.conf`（声明式）
-  - **Live ISO**: `/etc/nix/nix.conf` 不存在时，daemon 直接从 flake 的 `nixConfig` 读取 substituters 与 experimental-features（非 restricted，可以下发）。trusted-public-keys 属于 restricted setting，flake 无法下发，需手动写入 `/etc/nix/nix.conf`，或等 deploy 之后由 modules/system/default.nix 声明式写入。实际装机路径由 `scripts/setup-disk{,_cn}.sh` 在 clone 仓库之后 `source scripts/lib/nix-cache_cn.sh`（英文安装脚本用 `nix-cache.sh`）写入 Live 环境的 `/etc/nix/nix.conf`（shell 侧有两份副本，两份都要与 `lib/cache.nix` 手工同步）
+  - **Live ISO**: `nixConfig` 完全不声明 substituters（它引用不了 `lib/cache.nix`，写成字面量又会多出第三份副本），因此装机期的源来自 Live 环境的 `/etc/nix/nix.conf`——由 `scripts/setup-disk{,_cn}.sh` 在 clone 仓库之后 `source scripts/lib/nix-cache_cn.sh`（英文安装脚本用 `nix-cache.sh`）写入（shell 侧有两份副本，两份都要与 `lib/cache.nix` 手工同步）。`trusted-public-keys` 属于 restricted setting，flake 无法下发，由 deploy 之后的 `modules/system/default.nix` 声明式写入
   - `nixConfig` 里**不写** `trusted-public-keys` —— 该设置属于 restricted setting，flake 级下发会被 Nix 8.x+ 静默忽略，并打印 `ignoring untrusted flake configuration setting` 警告
 - **实验性功能**: 启用 `nix-command` 与 `flakes`（`nixConfig.experimental-features` 非 restricted，可由 flake 下发）
 - **存储优化**: `auto-optimise-store` 属于 restricted setting，不能由 flake 的 nixConfig 下发（会输出 "ignoring the client-specified setting" 警告），因此改由系统配置 `modules/system/default.nix` 设置
@@ -295,7 +294,7 @@ flowchart LR
     subgraph HM["Home Manager 模块系统"]
         direction TB
         E["home-manager.users.demo<br/>(HM 注册为 NixOS 模块)"] --> F["home/hosts/<br/>demo.nix<br/>import common/lite.nix"]
-        F --> G["home/common/<br/>lite.nix<br/>shell / niri / cli / apps"]
+        F --> G["home/common/<br/>lite.nix<br/>shell / fastfetch / rofi / anyrun<br/>cli / git / foot / shell-noctalia"]
     end
 
     subgraph RUNTIME["运行时"]
@@ -307,7 +306,6 @@ flowchart LR
     WM -- "动态选 windowManager" --> D4
     F -.->|HM 独立模块系统| G
 
-    style FILL fill:#f0f4f8,stroke:#4a90a8,stroke-width:2px,color:#2a2a2a
     style NIXOS fill:#fff8f5,stroke:#c97e5e,stroke-width:2px,color:#2a2a2a
     style HM fill:#f5fff5,stroke:#5ea87e,stroke-width:2px,color:#2a2a2a
     style RUNTIME fill:#fffdf0,stroke:#c9a54e,stroke-width:2px,color:#2a2a2a
@@ -339,7 +337,7 @@ flowchart LR
 | 有主机、但钉在旧 revision | 只覆盖那个 revision，对 HEAD 无意义 |
 | 没有主机 | **零** |
 
-**没有主机的组合在 HEAD 上没有求值覆盖 —— 这是有意取舍，而非遗漏。** 本仓库不为这些组合建立四主机矩阵：`install_cn.sh` 本身就会执行 `nix flake check`，若把矩阵塞进 `checks`，每次装机都要为额外的若干套系统付出实例化成本，而装机路径恰恰最不该增加成本。
+**没有主机的组合在 HEAD 上没有求值覆盖 —— 这是有意取舍，而非遗漏。** 本仓库不为这些组合建立四主机矩阵：`install_cn.sh` 本身就会对刚生成的那台主机跑一次 host-scoped 检查（只 build 它自己的 `checks.<system>.<host>-*`），若把矩阵塞进 `checks`，每次装机都要为额外的若干套系统付出实例化成本，而装机路径恰恰最不该增加成本。
 
 替代手段是 `scripts/check-combos.sh`（手动执行、eval-only，只强制 `toplevel.drvPath`，不构建）。触发时机：执行 `nix flake update` 之后、改动 `modules/desktops/*` 或 `home/common/{wm,hyprland,niri,theme-*,shell}.nix` 之后，以及发版之前。
 
@@ -410,24 +408,23 @@ sudo chown -R "$USER" ~/nixfiles
 
 本配置包含一套基于 `pywal` 的壁纸自动取色系统：
 
-- **功能**: 从壁纸提取颜色，并动态应用到：
-  - 终端（alacritty、kitty、foot）
-  - Shell 提示符（Starship）
-  - Neovim/Emacs 编辑器
-  - GTK/Qt 应用
+- **功能**: 从壁纸提取颜色，并动态应用到终端（Alacritty / Kitty / Foot）、Starship 提示符、Neovim 与 GTK/Qt 应用。Noctalia / DMS Shell 各自从壁纸取色，不读取 pywal 的 `~/.cache/wal`。
 
-- **脚本**:
-  - `scripts/wallpaper-color_cn.sh`: 壁纸颜色提取主脚本
+- **命令**:
   - `wp-color -s <壁纸>`: 设置指定壁纸并取色
   - `wp-color -d` / `wp-random`: 从 `~/Pictures/Wallpapers/` 随机选择壁纸并取色
   - `wp-color -a`: 应用当前配色（不更换壁纸、不重新取色）
   - `wp-color -l` / `wp-color -c`: 列出可用壁纸 / 查看当前配色
 
+- **壁纸目录**:
+  - 项目: `wallpapers/`；用户: `~/Pictures/Wallpapers/`（由 `home.file` 在 activation 时从项目 `wallpapers/` 投递，见 `home/common/shell.nix`；Noctalia 的 `wallpaper.directory` 指向它）
+  - 默认: `default.jpg`（中国风深色调）
+  - **SDDM 登录背景随机**（`desktop.sddm.rotateBackground = true`）：开机时由 `sddm-wallpaper-sync`（root）把图片同步到 `/var/lib/sddm-wallpapers/`（0755；家目录保持 0700，greeter 无法遍历），再由 `sddm-wallpaper-pick` 原子替换 `/run/sddm-wallpaper/current`，主题的 `Background` 指向该链接。每次**开机**更换一张；同一次 boot 内注销回登录界面不更换；多显示器显示同一张图
+
 - **集成**:
-  - 颜色存储在 `~/.cache/wal/`
-  - 在 `home/common/shell.nix` 中自动加载（bash/zsh 的 `source colors.sh`）
-  - **只覆盖终端与 Starship**；Noctalia / DMS Shell 各自从壁纸取色，不读取 `~/.cache/wal`
-  - 整条链路受 `desktop.wallpaperColor.enable` 控制（demo 主机设为 `false`：不安装 pywal/imagemagick/python3，`wp-*` 别名与 rofi 模糊背景均不可用）
+  - 颜色存储在 `~/.cache/wal/`，并在 `home/common/shell.nix` 中自动加载（bash/zsh 的 `source colors.sh`）
+  - `wallpaper-watcher` 用户服务在通过桌面 Shell 的 GUI 更改壁纸时重新取色
+  - 整条链路受 `desktop.wallpaperColor.enable` 控制（默认 `true`；demo 主机设为 `false`：不安装 pywal/imagemagick/python3，`wp-*` 别名与 rofi 模糊背景均不可用）
 
 ### 日夜主题切换
 
@@ -490,57 +487,14 @@ sudo chown -R "$USER" ~/nixfiles
   `desktop.lockCommand` 默认按 `desktop.shell` 查表（noctalia → `noctalia-shell ipc call lockScreen lock`，DMS → `dms ipc call lock lock`，缺键在求值期 `throw`）；`niri.apps.lock` / `hyprland.apps.lock` 与 rofi 电源菜单的「锁屏」项共用它，不安装 hyprlock / swaylock。
 
 - **鼠标跟随聚焦**:
-  `niri.focusFollowsMouse`（默认 `false`）与 `hyprland.followMouse`（默认 `0`）是 Home Manager 选项，默认关闭；`install_cn.sh` 生成的主机不写这两个选项，仓库当前唯一打开处是 `home/hosts/demo.nix:49`。niri 开启后在该 `input` 块里生成 `focus-follows-mouse max-scroll-amount="0%"`。
+  `niri.focusFollowsMouse`（默认 `false`）与 `hyprland.followMouse`（默认 `0`）是 Home Manager 选项，默认关闭；`install_cn.sh` 生成的主机不写这两个选项，仓库当前唯一打开处是 `home/hosts/demo.nix`。niri 开启后在该 `input` 块里生成 `focus-follows-mouse max-scroll-amount="0%"`。
 
 - **Qt6 主题工具**:
-  - `adwaita-qt`: Qt6 Adwaita 主题
-  - `adwaita-qt`: Qt5 Adwaita 主题（兼容性）
+  - `adwaita-qt`: Qt 应用的 Adwaita 主题（Qt5 + Qt6）
   - `gnome.adwaita-icon-theme`: Adwaita 图标主题
   - `gnome.gnome-themes-extra`: GTK 主题支持
 
 - **实现**: 按配置动态导入相应模块，无需手动修改 imports
-
-### 壁纸自动取色（pywal）
-
-本配置使用 `pywal` 从壁纸提取颜色，并应用到各类应用：
-
-- **命令**:
-  - `wp-color -s <wallpaper>`: 设置壁纸并取色
-  - `wp-color -d` / `wp-random`: 从壁纸目录随机选择并取色
-  - `wp-color -a`: 应用当前配色（不更换壁纸、不重新取色）
-  - `wp-color -l` / `wp-color -c`: 列出可用壁纸 / 查看当前配色
-
-- **壁纸目录**:
-  - 项目: `wallpapers/`
-  - 用户: `~/Pictures/Wallpapers/`（由 `home.file` 在 activation 时从项目 `wallpapers/` 投递，见 `home/common/shell.nix:21-22`；Noctalia 的 `wallpaper.directory` 指向它）
-  - 默认: `default.jpg`（中国风雄伟山河深色调）
-  - **SDDM 登录背景随机**（`desktop.sddm.rotateBackground = true`）:
-    - 源为 `~/Pictures/Wallpapers/`；家目录**保持 0700**，greeter 无法遍历
-    - 开机时由 `sddm-wallpaper-sync`（root）把图片同步到 `/var/lib/sddm-wallpapers/`（0755，greeter 可读）：先 staging 再原子替换，源为空或不存在时保留旧副本
-    - `sddm-wallpaper-pick` 从中随机选取一张，原子替换 `/run/sddm-wallpaper/current`；主题的 `Background` 指向该链接（`theme.conf.user` 位于只读 store 中，只能替换其指向的文件）
-    - 边界：每次**开机**更换一张；同一次 boot 内注销回登录界面不会更换；多显示器显示同一张图
-
-- **自动监听器**:
-  - 后台服务 (`wallpaper-watcher`) 监控壁纸变化
-  - 通过桌面 Shell 的 GUI 更改壁纸时，自动触发配色更新
-
-- **应用范围**:
-  - 终端（Alacritty、Kitty、Foot）
-  - Starship 提示符
-  - Neovim 编辑器
-  - **不包括** DMS Shell / Noctalia Shell —— 两者各有独立的壁纸与取色实现，
-    与 pywal 的 `~/.cache/wal` 互不相通。若要让桌面 Shell 跟随壁纸，请使用其自身的
-    壁纸设置（Noctalia v4 的 `wallpaper.directory` 由 `home.file` 在 activation 时
-    投递，见 `home/common/shell.nix:21-22`；选项本身定义在 `home/common/shell-noctalia.nix:31`）
-
-- **开关**: `desktop.wallpaperColor.enable`（默认 `true`）；设为 `false` 时
-  系统级 pywal/imagemagick/python3 与用户级 imagemagick 均不安装，
-  `home/common/pywal.nix` / `wallpaper-watcher.nix` 也不会被 demo 的 lite.nix 导入
-
-- **实现**:
-  - 脚本: `scripts/wallpaper-color_cn.sh`
-  - 监听器: `scripts/wallpaper-watcher_cn.sh`
-  - 用户服务: `home/common/wallpaper-watcher.nix`
 
 ### 仅支持 Wayland
 

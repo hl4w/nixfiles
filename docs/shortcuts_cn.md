@@ -144,7 +144,7 @@
 
 ### 键盘布局
 
-- Hyprland 的 XKB 布局设为 `us`（`settings.config.input.kb_layout = "us"`）；中文输入由 Fcitx5 处理，无需单独的 CN 布局
+- Hyprland 的 XKB 布局设为 `us`（`settings.config.input.kb_layout = "us"`）；启用中文输入时（`nixfiles.locale = "zh_CN"`）由 Fcitx5 处理，无需单独的 CN 布局
 - `Alt + Shift` 保留为布局切换组合键（`kb_options = "grp:alt_shift_toggle"`）
 
 ### 浮动窗口规则
