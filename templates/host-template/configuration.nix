@@ -100,7 +100,11 @@
   # nixfiles.locale = "zh_CN";   # 中文示例（配合下面 enableInputMethod = true）
   # 时区用标准选项；模块里只是 lib.mkDefault "UTC"，所以普通定义即可生效
   # （不需要 mkForce）。合法取值: timedatectl list-timezones
-  time.timeZone = "Asia/Shanghai";
+  # 必须把占位符替换成这台机器的实际时区 —— 照抄别人的时区等于让机器的
+  # localtime 跟着别人走；漏改不会报错，只会留下指向不存在文件的
+  # /etc/localtime（时间静默退回 UTC）。
+  # 例如: time.timeZone = "Asia/Shanghai";
+  time.timeZone = "<Area/City>";
 
   # ====== desktop / laptop 桌面配置块（server 不写）======
   # install.sh 从命令行读取 WINDOW_MANAGER / DESKTOP_SHELL / POLKIT_AGENT 填充
