@@ -562,3 +562,49 @@ host_config_prompt_timezone() {
         echo "无效的时区: $tz（可用 timedatectl list-timezones 查看）" >&2
     done
 }
+
+# ------------------------------------------------------------
+# 清理主机配置的历史备份：只保留最新一份
+#
+# 参数: $1 主机名，$2 要保留的备份路径（本次运行刚创建的那一份）
+# 行为: 遍历 hosts/<host>_backup_* 目录，保留 $2，其余整目录删除。
+#
+# 为什么「保留哪份」由调用方传入，而不是按时间戳排序取最大:
+#   同一秒内二次触发会让两份备份的时间戳完全相同，排序结果不确定；
+#   而本次运行自己 mv 出来的那个路径是唯一确定的答案。
+#
+# 三条安全约束:
+#   1) $2 为空 → 什么都不删。没有「本次备份」凭据时宁可留着，也不猜。
+#   2) 未匹配到任何目录时，`hosts/x_backup_*` 会保持字面量（bash 默认
+#      nullglob 关闭）—— 靠 `[ -d ]` 过滤掉，绝不把字面量交给 rm。
+#   3) 任何失败都不中断安装（调用方在 set -e 下）：删除失败只 warn，
+#      函数恒返回 0。
+# ------------------------------------------------------------
+host_config_prune_backups() {
+    local host="${1:-}" keep="${2:-}" dir
+    [ -n "$host" ] || return 0
+    [ -n "$keep" ] || return 0
+    [ -d hosts ] || return 0
+
+    for dir in hosts/"${host}_backup_"*; do
+        # 未匹配时 $dir 是字面量，这里会把所有「不是目录」的条目挡掉
+        if [ ! -d "$dir" ]; then
+            continue
+        fi
+        # 只认 hosts/<host>_backup_* 这一种形状（glob 已限定，这里再兜一层，
+        # 防止别的主机的备份被顺手删掉）
+        case "${dir#hosts/}" in
+            "${host}_backup_"?*) ;;
+            *) continue ;;
+        esac
+        if [ "$dir" = "$keep" ]; then
+            continue
+        fi
+        if rm -rf -- "$dir" 2>/dev/null; then
+            info "已清理旧备份: $dir"
+        else
+            warn "清理旧备份失败（已忽略，不影响安装）: $dir"
+        fi
+    done
+    return 0
+}

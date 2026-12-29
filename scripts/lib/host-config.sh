@@ -596,3 +596,51 @@ host_config_prompt_timezone() {
         echo "Invalid time zone: $tz  (list them with: timedatectl list-timezones)" >&2
     done
 }
+
+# ------------------------------------------------------------
+# Prune a host's older config backups: keep only the newest one
+#
+# Args: $1 host name, $2 the backup path to keep (the one this run just created)
+# Effect: walk hosts/<host>_backup_* directories, keep $2 and delete the rest.
+#
+# Why the caller passes "which one to keep" instead of this function sorting by
+# timestamp: two runs in the same second produce identical timestamps, so the
+# sort order is undefined, while the path this run just mv'ed is unambiguous.
+#
+# Three safety rules:
+#   1) Empty $2 → delete nothing. Without a "this run's backup" proof, keeping
+#      everything beats guessing.
+#   2) When nothing matches, `hosts/x_backup_*` stays a literal (bash has
+#      nullglob off by default) — the `[ -d ]` test filters it out, so the
+#      literal never reaches rm.
+#   3) No failure aborts the install (the caller runs under `set -e`): a failed
+#      delete only warns, and the function always returns 0.
+# ------------------------------------------------------------
+host_config_prune_backups() {
+    local host="${1:-}" keep="${2:-}" dir
+    [ -n "$host" ] || return 0
+    [ -n "$keep" ] || return 0
+    [ -d hosts ] || return 0
+
+    for dir in hosts/"${host}_backup_"*; do
+        # Unmatched glob: $dir is the literal pattern, which is not a directory
+        if [ ! -d "$dir" ]; then
+            continue
+        fi
+        # Only accept the hosts/<host>_backup_* shape (the glob already limits
+        # it; this is a second guard so another host's backups never get removed)
+        case "${dir#hosts/}" in
+            "${host}_backup_"?*) ;;
+            *) continue ;;
+        esac
+        if [ "$dir" = "$keep" ]; then
+            continue
+        fi
+        if rm -rf -- "$dir" 2>/dev/null; then
+            info "Removed old backup: $dir"
+        else
+            warn "Failed to remove old backup (ignored, install continues): $dir"
+        fi
+    done
+    return 0
+}

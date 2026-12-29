@@ -1102,21 +1102,41 @@ echo "------------------------------------------"
 #   上次未装完（标记仍在）同样备份后重新生成：那份文件可能缺 password 行、
 #   缺 desktop 块或缺结尾大括号，「保留现有」只会把坏配置留下
 # =============================================
+
+# 本次运行创建的备份目录（没有备份就留空）。清理旧备份时用它当「保留」凭据，
+# 不靠时间戳排序去猜 —— 同一秒内二次触发会让两份备份的时间戳完全相同。
+NEW_BACKUP_PATH=""
+
+# 把 hosts/$HOSTNAME 移进 hosts/<host>_backup_<时间戳>[_序号]，并把路径记进
+# NEW_BACKUP_PATH。加序号是为了避免「同一秒内二次触发」时 mv 到一个已存在的
+# 同名目录 —— 那会把源目录塞进目标目录里形成嵌套（hosts/x_backup_T/x），
+# 之后既分不清哪份是哪份，也会让清理逻辑漏删。
+backup_host_dir() {
+    local dst n=1
+    dst="hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+    while [ -e "$dst" ]; do
+        dst="hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)_$n"
+        n=$((n + 1))
+    done
+    mv "hosts/$HOSTNAME" "$dst"
+    NEW_BACKUP_PATH="$dst"
+}
+
 SKIP_CONFIG_GEN="false"
 if [ -d "hosts/$HOSTNAME" ]; then
     if [ "$RECONFIGURE" = "true" ]; then
         warn "主机 $HOSTNAME 已存在（--reconfigure），将重新生成"
         info "备份现有配置..."
-        mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+        backup_host_dir
     elif [ "$FORCE_OVERWRITE" = "true" ]; then
         warn "主机 $HOSTNAME 已存在（--force），将覆盖重写"
         info "备份现有配置..."
-        mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+        backup_host_dir
     elif [ "$INSTALL_INCOMPLETE" = "true" ]; then
         # 半成品配置不能「保留」：备份后从头生成。
         warn "主机 $HOSTNAME：上次安装未完成，将重新生成"
         info "备份现有配置..."
-        mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+        backup_host_dir
     elif [ "$NON_INTERACTIVE" = "true" ]; then
         # -y 模式下默认跳过（仓库预装主机: demo）
         info "主机 $HOSTNAME 已存在 —— 保留现有配置（-f 强制覆盖）"
@@ -1129,7 +1149,7 @@ if [ -d "hosts/$HOSTNAME" ]; then
             SKIP_CONFIG_GEN="true"
         else
             info "备份现有配置..."
-            mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+            backup_host_dir
         fi
     fi
 fi
@@ -1191,6 +1211,11 @@ if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     fi
 fi
 
+# 更新模式的清理挂点（patch 分支结束之后）。
+# 本次若没有产生备份，NEW_BACKUP_PATH 为空，函数直接返回 —— 不会去猜「哪份
+# 最新」，也不会误删别的主机的备份。
+host_config_prune_backups "$HOSTNAME" "$NEW_BACKUP_PATH"
+
 # =============================================
 # 生成主机 configuration.nix
 # =============================================
@@ -1200,6 +1225,10 @@ host_config_write_files
 # 表现为「装完登录不了」，而安装阶段完全无声 —— 必须在这里拦住。
 grep -qE '^[[:space:]]*password[[:space:]]*=[[:space:]]*"[^"]+"' "hosts/$HOSTNAME/configuration.nix" \
     || error "生成的 hosts/$HOSTNAME/configuration.nix 没有有效密码，已中止（否则装完无法登录）"
+# 新配置已经写完 → 只保留本次这份备份，更早的整目录删除。
+# 位置要求：必须在 `: > "$INSTALL_MARKER_NAME"` 之后 —— marker 之前的任何
+# 删除都可能抹掉唯一还能回滚的旧配置；也必须在生成成功之后，失败路径不该清理。
+host_config_prune_backups "$HOSTNAME" "$NEW_BACKUP_PATH"
 fi  # SKIP_CONFIG_GEN — 跳过 configuration.nix + home 配置生成
 
 # =============================================

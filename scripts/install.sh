@@ -1171,21 +1171,43 @@ echo "------------------------------------------"
 #   file may be missing the password line, the desktop block or the closing
 #   brace, so "keep existing" would preserve a broken config.
 # =============================================
+
+# Backup directory created by this run (empty when there is no backup). Old
+# backups are pruned against this path, never against a timestamp sort — two
+# runs in the same second produce identical timestamps.
+NEW_BACKUP_PATH=""
+
+# Move hosts/$HOSTNAME into hosts/<host>_backup_<timestamp>[_n] and record the
+# path in NEW_BACKUP_PATH. The numeric suffix exists because a second run within
+# the same second would otherwise mv into an existing directory of the same
+# name, which nests the source inside the target (hosts/x_backup_T/x) and makes
+# the backups impossible to tell apart (or to prune correctly).
+backup_host_dir() {
+    local dst n=1
+    dst="hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+    while [ -e "$dst" ]; do
+        dst="hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)_$n"
+        n=$((n + 1))
+    done
+    mv "hosts/$HOSTNAME" "$dst"
+    NEW_BACKUP_PATH="$dst"
+}
+
 SKIP_CONFIG_GEN="false"
 if [ -d "hosts/$HOSTNAME" ]; then
     if [ "$RECONFIGURE" = "true" ]; then
         warn "Host $HOSTNAME already exists (--reconfigure), will regenerate"
         info "Backing up existing configuration..."
-        mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+        backup_host_dir
     elif [ "$FORCE_OVERWRITE" = "true" ]; then
         warn "Host $HOSTNAME already exists (--force), will overwrite"
         info "Backing up existing configuration..."
-        mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+        backup_host_dir
     elif [ "$INSTALL_INCOMPLETE" = "true" ]; then
         # A half-generated config must not be "kept": back it up and start over.
         warn "Host $HOSTNAME: previous install did not finish, regenerating"
         info "Backing up existing configuration..."
-        mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+        backup_host_dir
     elif [ "$NON_INTERACTIVE" = "true" ]; then
         # -y mode: skip by default (repo-prebuilt hosts like demo)
         info "Host $HOSTNAME already exists — keeping existing config (use -f to force overwrite)"
@@ -1198,7 +1220,7 @@ if [ -d "hosts/$HOSTNAME" ]; then
             SKIP_CONFIG_GEN="true"
         else
             info "Backing up existing configuration..."
-            mv "hosts/$HOSTNAME" "hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
+            backup_host_dir
         fi
     fi
 fi
@@ -1270,6 +1292,12 @@ if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     fi
 fi
 
+# Update-mode prune hook (right after the patch branch).
+# No backup this run → NEW_BACKUP_PATH is empty and the helper returns without
+# touching anything: it never guesses "which one is newest" and never removes
+# another host's backups.
+host_config_prune_backups "$HOSTNAME" "$NEW_BACKUP_PATH"
+
 # =============================================
 # Generate host configuration.nix
 # =============================================
@@ -1280,6 +1308,11 @@ host_config_write_files
 # installation" — stop here instead.
 grep -qE '^[[:space:]]*password[[:space:]]*=[[:space:]]*"[^"]+"' "hosts/$HOSTNAME/configuration.nix" \
     || error "Generated hosts/$HOSTNAME/configuration.nix has no valid password, aborting (otherwise the installed system cannot log in)"
+# The new config is written → keep only this run's backup and delete older ones.
+# Placement matters: this must run after `: > "$INSTALL_MARKER_NAME"` (deleting
+# before the marker exists could wipe the only config still worth rolling back
+# to) and only once generation succeeded, so a failure path never prunes.
+host_config_prune_backups "$HOSTNAME" "$NEW_BACKUP_PATH"
 fi  # SKIP_CONFIG_GEN — skip configuration.nix + home config generation
 
 # =============================================
