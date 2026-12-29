@@ -318,6 +318,109 @@ host_config_detect_locale() {
 }
 
 # ------------------------------------------------------------
+# 读取已有主机配置里的 desktop 选项（windowManager / shell / polkitAgent）
+#
+# 参数: $1 文件，$2 选项名（windowManager | shell | polkitAgent）
+# 返回: 找到合法取值 → 打到 stdout 并返回 0；
+#       文件不存在 / 没有这一行 / 取值不在枚举内 → 不输出、返回 1。
+#
+# 两种写法都要认（两种都真实存在）：
+#   格式 A（demo 用）: desktop.windowManager = "niri";
+#   格式 B（本脚本生成）: desktop = { windowManager = "..."; ... };
+#
+# 两条规则都必须锚定行首，格式 B 还必须限定在 desktop 块内:
+#   - 生成的主机配置里有 users.users.<u>.shell = pkgs.zsh; 这一行，
+#     裸的 `^[[:space:]]*shell[[:space:]]*=` 会把 zsh 读成桌面 shell。
+#   - 锚定行首同时排除注释里的示例行（demo 里就有
+#     "#   nixfiles.locale = \"zh_CN\";" 这类注释）。
+#
+# 读规则必须与 install_cn.sh 的 patch_host_options 的写规则一致，
+# 否则会出现「探测说 niri、patch 改的是别的行」这种读写字面不一致。
+# ------------------------------------------------------------
+host_config_detect_desktop_option() {
+    local file="${1:-}" key="${2:-}" value=""
+    [ -n "$file" ] && [ -f "$file" ] || return 1
+    case "$key" in
+        windowManager|shell|polkitAgent) ;;
+        *) return 1 ;;
+    esac
+
+    # 格式 A: desktop.<key> = "...";
+    value="$(sed -n "s|^[[:space:]]*desktop\.$key[[:space:]]*=[[:space:]]*\"\([^\"]*\)\".*|\1|p" \
+        "$file" 2>/dev/null | head -1)"
+
+    # 格式 B: desktop = { ... <key> = "..."; ... };
+    if [ -z "$value" ]; then
+        value="$(awk -v key="$key" '
+            /^[[:space:]]*desktop[[:space:]]*=[[:space:]]*\{/ { inblock = 1; next }
+            inblock && /^[[:space:]]*\}[[:space:]]*;/ { inblock = 0; next }
+            inblock && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+                n = split($0, parts, "\"")
+                if (n >= 2 && parts[2] != "") { print parts[2]; exit }
+            }' "$file" 2>/dev/null || true)"
+    fi
+
+    case "$key:$value" in
+        windowManager:hyprland|windowManager:niri) ;;
+        shell:dms|shell:noctalia) ;;
+        polkitAgent:kde|polkitAgent:hyprland) ;;
+        *) return 1 ;;
+    esac
+    printf '%s\n' "$value"
+}
+
+# ------------------------------------------------------------
+# 这份主机配置里到底有没有桌面配置
+#
+# 判据: import 了 modules/desktops/desktop.nix，或者已经写着任一 desktop.* 选项。
+# 用途: 更新模式决定「桌面三项要不要问」—— 用**文件事实**而不是主机类型推断，
+#       因为 server 主机根本不 import desktop.nix，这些 option 不存在，
+#       写进去会让 eval 报 "option desktop.windowManager does not exist"。
+#
+# 行首第一个非空白字符不能是 # —— 模板里就有被注释掉的
+# "../../modules/desktops/desktop.nix"，不排除会把 server 误判成桌面主机。
+# ------------------------------------------------------------
+host_config_has_desktop_options() {
+    local file="${1:-}"
+    [ -n "$file" ] && [ -f "$file" ] || return 1
+    grep -qE '^[[:space:]]*[^#[:space:]].*modules/desktops/desktop\.nix' "$file" && return 0
+    host_config_detect_desktop_option "$file" windowManager >/dev/null && return 0
+    host_config_detect_desktop_option "$file" shell >/dev/null && return 0
+    host_config_detect_desktop_option "$file" polkitAgent >/dev/null && return 0
+    return 1
+}
+
+# ------------------------------------------------------------
+# 推导主机类型（desktop / laptop / server）—— 仅供参考展示
+#
+# 主机类型是**生成期**概念: 配置文件里没有对应 option，只能从 imports 反推。
+# 因此这里给的是推测值，只用于「交互提示里的当前值」与摘要展示；
+# 不允许据此决定写不写文件，也不允许据此决定要不要问桌面三项
+# （那两个判定分别看 *_REQUESTED 与 host_config_has_desktop_options）。
+#
+# 判据（与 host_config_write_files 的类型分支一一对应）:
+#   没有桌面配置          → server（生成器对 server 只多写 services.openssh.enable）
+#   桌面配置 + 蓝牙 import 或 powerManagement 块 → laptop
+#   其余                  → desktop
+# 已知会误判: 手删过 bluetooth.nix 的笔记本会被读成 desktop（两者 config 层面
+# 只差这一个 import 与 powerManagement 块），所以它只做展示。
+# ------------------------------------------------------------
+host_config_detect_host_type() {
+    local file="${1:-}"
+    [ -n "$file" ] && [ -f "$file" ] || return 1
+    if ! host_config_has_desktop_options "$file"; then
+        printf 'server\n'
+        return 0
+    fi
+    if grep -qE '^[[:space:]]*[^#[:space:]].*modules/hardware/bluetooth\.nix' "$file" \
+        || grep -qE '^[[:space:]]*powerManagement[[:space:]]*=[[:space:]]*\{' "$file"; then
+        printf 'laptop\n'
+        return 0
+    fi
+    printf 'desktop\n'
+}
+
+# ------------------------------------------------------------
 # 时区辅助函数（install_cn.sh 与 setup-disk_cn.sh 共用）
 #
 # 两个入口都需要同一个选择器：install_cn.sh 在自己的交互路径里问，

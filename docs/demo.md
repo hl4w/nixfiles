@@ -35,14 +35,16 @@ demo is a repo-prebuilt host: `hosts/demo/configuration.nix` already sets `deskt
 | `setup-disk.sh ... demo demo -f -W hyprland -S dms` | Full interaction (desktop + password) | User-specified: hyprland + dms | ❌ Lost (full rewrite, uses the combination given on the command line instead of the demo preset) |
 | `install.sh -y -H demo -U demo` (non-interactive, no desktop flags) | None | Repo preset: niri + noctalia | ✅ Preserved |
 | `install.sh -y -H demo -U demo -W hyprland -S dms` | None | Patched: hyprland + dms | ✅ Preserved |
-| `install.sh -H demo -U demo` (interactive mode) | Skips host type / WM / Shell / polkit prompts; password only (or inherits repo preset) | Repo preset: niri + noctalia | ✅ Preserved |
+| `install.sh -H demo -U demo` (interactive, Enter on every prompt) | Every option is asked (host type shown only / WM / Shell / polkit / language / zone), each defaulting to its current value | Repo preset: niri + noctalia | ✅ Preserved, `git diff` is empty (nothing changed) |
+| `install.sh -H demo -U demo` (interactive, only WM changed to hyprland) | Same as above | User-specified: hyprland + repo shell (noctalia) | ✅ Preserved (patches the `desktop.windowManager` line only) |
 | `setup-disk.sh ... alice alice -W hyprland -S dms` (new host) | Full interaction | User-specified: hyprland + dms | — (new host, no preset slimming) |
 
 ### Core Logic
 
 1. **setup-disk.sh**: after cloning the repo it checks whether `hosts/$TARGET_HOSTNAME/configuration.nix` exists; if it does and the user did not pass `-T`, `-W`, or `-S`, the desktop prompts are skipped
-2. **install.sh**: when a prebuilt host is detected and the user explicitly passed `-W/-S/-P`, it calls `patch_desktop_options()` to sed-patch the desktop fields in `configuration.nix` instead of performing a full rewrite
-3. **Safety escape hatch**: `-f / --force` takes the full rewrite path and drops the demo slimming (intentional: force means you explicitly opt into a rewrite)
+2. **install.sh**: update mode (config exists, no `-f/--reconfigure`) asks every option too — window manager / desktop shell / polkit / target language / time zone — defaulting to the value in the config file; Enter keeps it. Only the options the user actually changed are written back by `patch_host_options()` with sed, and the file is never rewritten as a whole. Host type is a generation-time concept (no option records it, it is inferred from the imports), so it is displayed but not editable — use `--reconfigure` or `-T` to change it
+3. **`-y` semantics**: non-interactive; in update mode it keeps the current values and writes nothing (a patch only happens when `-W/-S/-P/-L/-Z` is passed explicitly)
+4. **Safety escape hatch**: `-f / --force` takes the full rewrite path and drops the demo slimming (intentional: force means you explicitly opt into a rewrite)
 
 ### Both Nix styles supported
 

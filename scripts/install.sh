@@ -33,17 +33,25 @@ set -e
 #      blocks in templates/host-template/configuration.nix — a stale template
 #      misleads anyone creating a host by hand.
 #
-# 2. This script **never modifies tracked files**.
+# 2. This script **never rewrites a whole tracked file**.
 #    - Only writes hosts/$HOSTNAME/configuration.nix (new directory)
 #    - Only writes home/hosts/$HOSTNAME.nix (new file)
-#    - Never runs sed / flock / git checkout on tracked files (flake.nix /
-#      hosts/common / home/common / modules, etc.)
+#    - Never runs sed / flock / git checkout on flake.nix / hosts/common /
+#      home/common / modules
+#    - The single exception is the **per-option patch in update mode**: when the
+#      config already exists and is not rewritten as a whole, the script asks
+#      every question and writes back only the option lines whose value differs
+#      from the current one (see patch_host_options). Pressing Enter on every
+#      prompt changes nothing — that is a contract, read that block before
+#      touching it.
 #    - flake.nix auto-discovers new hosts via builtins.readDir ./hosts, so no
 #      edit is needed
 #
 # 3. git_track only adds the two freshly generated paths (plus the optional
 #    hardware-configuration.nix). It never runs `git add .` and never adds
-#    flake.nix.
+#    flake.nix. Side effect to be aware of: in update mode the patched
+#    configuration.nix is a tracked file, and the later git_track stages it —
+#    the user ends up with a pending change in the index.
 # =============================================
 
 # Explicitly enable flakes / nix-command
@@ -156,6 +164,11 @@ usage() {
     echo "                        Does not change this script's own prompt language"
     echo "  -Z, --timezone      Target system time zone, e.g. Europe/Berlin (default: current environment's zone)"
     echo "                        List the valid names with: timedatectl list-timezones"
+    echo
+    echo "Update mode (config exists, no -f/--reconfigure): window manager / shell / polkit /"
+    echo "target language / time zone are still asked one by one, defaulting to the value in the"
+    echo "config file — press Enter to keep it. Only the options you change are written back;"
+    echo "the file is never rewritten as a whole; -y keeps the values and writes nothing; host type is inferred only — use --reconfigure or -T."
     echo
     echo "Examples:"
     echo "  $0 -y -U john -H my-desktop -N my-desktop-config -T desktop -W niri -S noctalia -P kde"
@@ -326,17 +339,20 @@ if [ "$NON_INTERACTIVE" = "true" ]; then
     [ -n "$FLAKE_NAME" ] || FLAKE_NAME="$HOSTNAME"
     [ -n "$GIT_USERNAME" ] || GIT_USERNAME="$USERNAME"
     [ -n "$GIT_EMAIL" ] || GIT_EMAIL="$USERNAME@example.com"
-    # Pre-built host (e.g. demo): desktop.windowManager/shell are already
-    # written in the repo. In -y mode SKIP_CONFIG_GEN=true, so
-    # HOST_TYPE_NAME/WM/SHELL/POLKIT are unused and need not be passed via the
-    # CLI; explicit -T/-W/-S values are still honoured (the -f overwrite case).
+    # Update mode (config exists and is not rewritten): neither the desktop
+    # options nor the host type must be passed on the CLI — omitted values keep
+    # the current ones and nothing gets patched. Explicit -T/-W/-S/-P are still
+    # honoured (they go into the patch).
     # --reconfigure and an unfinished install both regenerate the config, so
     # they need the desktop choices exactly like a brand-new host does.
     if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ] \
         && [ "$RECONFIGURE" != "true" ] \
         && [ ! -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME" ]; then
-        [ -n "$HOST_TYPE_NAME" ] || HOST_TYPE_NAME="desktop"
-        [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
+        # Deliberately no pre-fill of HOST_TYPE_NAME / POLKIT_AGENT: both are
+        # read from the config a bit later by host_config_detect_host_type /
+        # host_config_detect_desktop_option, and pre-filling would only make the
+        # summary print a guessed desktop / kde.
+        :
     else
         [ -n "$HOST_TYPE_NAME" ] || error "Non-interactive mode requires -T/--host-type"
         if [ "$HOST_TYPE_NAME" != "server" ]; then
@@ -406,7 +422,7 @@ if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
     elif [ "$RECONFIGURE" = "true" ]; then
         info "Reconfiguring host $HOSTNAME (--reconfigure): old config is backed up, everything is asked again"
     else
-        info "Existing host config detected — update mode, password field can be skipped"
+        info "Existing host config detected — update mode: every option is still asked, Enter keeps the current value, only changed options are written back"
     fi
 else
     info "New host configuration"
@@ -414,15 +430,16 @@ fi
 
 # --reconfigure and an unfinished install both mean "generate this host again".
 # From here on they behave exactly like a new host: the password becomes
-# mandatory and the pre-built skip below does not apply — otherwise the
+# mandatory and the pre-built handling below does not apply — otherwise the
 # regenerated file would end up with password = null and fail the hard check.
 if [ "$RECONFIGURE" = "true" ] || [ "$INSTALL_INCOMPLETE" = "true" ]; then
     HOST_EXISTS=0
 fi
 
-# Pre-built host flag: repository has hosts/$HOSTNAME and -f/--force was NOT specified
-# Such hosts (e.g. demo) ship desktop.windowManager/shell/password in the repo,
-# so skip interactive prompts for HOST_TYPE/WM/SHELL/POLKIT
+# Pre-built host flag: repository has hosts/$HOSTNAME and -f/--force was NOT
+# specified. Since 2026-12 it only means "the config exists and is not rewritten
+# this run" — it no longer means "skip the prompts", because update mode asks
+# everything too, defaulting to the values in the file.
 PREBUILT_HOST="false"
 if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
     PREBUILT_HOST="true"
@@ -531,113 +548,206 @@ fi
 
 # =============================================
 # Host type / window manager / desktop shell / polkit agent
-# Pre-built host (PREBUILT_HOST=true): skip all interactive prompts — the
-# repository configuration.nix already has desktop.windowManager/shell set.
-# If the user explicitly passed -T/-W/-S/-P, those values are still used.
+#
+# Update mode (config exists and is not rewritten) and brand-new hosts both ask
+# **every** question; the only difference is where the default comes from —
+# update mode uses the value in the config file and Enter keeps it. Only the
+# options the user changed are written back (see patch_host_options).
 # =============================================
 
-# What the caller explicitly asked for, captured *before* the pre-built branch
-# fills WINDOW_MANAGER / DESKTOP_SHELL / POLKIT_AGENT with defaults. Only these
-# may reach patch_desktop_options: rewriting an existing file with the fallback
-# defaults silently turned every pre-built host into niri/noctalia/kde on a
-# re-run that passed no desktop flags at all.
+# What the caller explicitly asked for, captured before any default is filled
+# in. Only these values — plus the ones appended later when "prompt answer !=
+# current value" — may reach patch_host_options: rewriting an existing file with
+# the fallback defaults silently turned every existing host into
+# niri/noctalia/kde on a re-run that passed no desktop flags at all.
 WINDOW_MANAGER_REQUESTED="$WINDOW_MANAGER"
 DESKTOP_SHELL_REQUESTED="$DESKTOP_SHELL"
 POLKIT_AGENT_REQUESTED="$POLKIT_AGENT"
 
-if [ "$PREBUILT_HOST" = "true" ]; then
-    # Pre-built host: skip HOST_TYPE/WM/SHELL/POLKIT interaction
-    if [ -z "$HOST_TYPE_NAME" ]; then
-        HOST_TYPE_NAME="desktop"
-        info "Pre-built host detected, skipping host type prompt (default: desktop)"
+# =============================================
+# Detect the values already present in the existing config (prompt defaults)
+#
+# Three constraints, read before touching:
+#   1) Must run before the SKIP_CONFIG_GEN branch renames the directory into a
+#      backup — after that the file is gone.
+#   2) Only used when "the file exists and will not be rewritten": a config left
+#      behind by --reconfigure or by an unfinished install may be a half-written
+#      file (missing / duplicated / truncated lines), and inheriting from it
+#      would spread the damage. Both cases already set HOST_EXISTS=0, so the
+#      static defaults below win there.
+#   3) The result is only used to show "current value" and to decide whether the
+#      user changed something. It is never the reason to write — only
+#      *_REQUESTED is.
+# =============================================
+CFG_PATH="hosts/$HOSTNAME/configuration.nix"
+HOST_TYPE_EXISTING=""
+WM_EXISTING=""
+SHELL_EXISTING=""
+POLKIT_EXISTING=""
+DESKTOP_CFG_PRESENT="false"
+if [ "$HOST_EXISTS" -eq 1 ]; then
+    HOST_TYPE_EXISTING="$(host_config_detect_host_type "$CFG_PATH" || true)"
+    WM_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" windowManager || true)"
+    SHELL_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" shell || true)"
+    POLKIT_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" polkitAgent || true)"
+    if host_config_has_desktop_options "$CFG_PATH"; then
+        DESKTOP_CFG_PRESENT="true"
     fi
-    if [ "$HOST_TYPE_NAME" != "server" ]; then
-        [ -n "$WINDOW_MANAGER" ] || WINDOW_MANAGER="niri"
-        [ -n "$DESKTOP_SHELL" ] || DESKTOP_SHELL="noctalia"
-        [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
-        info "Pre-built host detected, skipping window manager / shell / polkit prompts (using repo defaults)"
-    fi
-else
-
-if [ -z "$HOST_TYPE_NAME" ]; then
-    echo
-    info "Select host type:"
-    echo "  1) Desktop (high-performance hardware)"
-    echo "  2) Laptop (battery management, touchpad)"
-    echo "  3) Server (no desktop environment)"
-    read -p "Enter choice (1/2/3): " -e HOST_TYPE
-    case $HOST_TYPE in
-        1)
-            HOST_TYPE_NAME="desktop"
-            ;;
-        2)
-            HOST_TYPE_NAME="laptop"
-            ;;
-        3)
-            HOST_TYPE_NAME="server"
-            ;;
-        *)
-            error "Invalid selection"
-            ;;
-    esac
 fi
 
-if [ "$HOST_TYPE_NAME" != "server" ]; then
-    if [ -z "$WINDOW_MANAGER" ]; then
+# "Current effective value": when the file has no line for an option the module
+# default applies (modules/desktops/desktop.nix defaults polkitAgent to "kde";
+# windowManager / shell have none, so a missing line means the config is already
+# broken — a usable display value is still provided, but the patch will not
+# match, and such a host should go through --reconfigure).
+WM_CURRENT="${WM_EXISTING:-niri}"
+SHELL_CURRENT="${SHELL_EXISTING:-noctalia}"
+POLKIT_CURRENT="${POLKIT_EXISTING:-kde}"
+
+# Host type: display the inferred value only, offer no way to change it here.
+# It has no option of its own (a generation-time concept inferred from the
+# imports), and changing it means editing imports / the powerManagement block /
+# services.openssh — not something a single-line patch can express. Point at
+# --reconfigure (backup + full rewrite); -T still works.
+if [ -z "$HOST_TYPE_NAME" ] && [ -n "$HOST_TYPE_EXISTING" ] && [ "$FORCE_OVERWRITE" != "true" ]; then
+    HOST_TYPE_NAME="$HOST_TYPE_EXISTING"
+    info "Host type: $HOST_TYPE_NAME (inferred from the config imports, not changed here; use --reconfigure or -T to switch)"
+fi
+
+if [ -z "$HOST_TYPE_NAME" ]; then
+    if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+        # Only -f / --reconfigure / an unfinished install can reach this point
+        # (update mode filled the value above), and those already require -T in
+        # non-interactive mode; fall back instead of blocking on a read.
+        HOST_TYPE_NAME="desktop"
+        warn "Non-interactive mode without -T, treating the host type as desktop"
+    else
         echo
-        info "Select window manager:"
-        echo "  1) Niri (modern tiling, default)"
-        echo "  2) Hyprland (dynamic tiling)"
-        read -p "Enter choice (1/2): " -e WM_CHOICE
-        case $WM_CHOICE in
-            1|"")
-                WINDOW_MANAGER="niri"
+        info "Select host type:"
+        echo "  1) Desktop (high-performance hardware)"
+        echo "  2) Laptop (battery management, touchpad)"
+        echo "  3) Server (no desktop environment)"
+        read -p "Enter choice (1/2/3): " -e HOST_TYPE
+        case $HOST_TYPE in
+            1)
+                HOST_TYPE_NAME="desktop"
                 ;;
             2)
-                WINDOW_MANAGER="hyprland"
+                HOST_TYPE_NAME="laptop"
+                ;;
+            3)
+                HOST_TYPE_NAME="server"
                 ;;
             *)
                 error "Invalid selection"
                 ;;
         esac
+    fi
+fi
+
+# The three desktop options are only asked when this host really has a desktop
+# configuration. The gate is a **file fact** (DESKTOP_CFG_PRESENT), not the
+# inferred host type: the inference can be wrong, while "does the file have a
+# desktop block / the desktop.nix import" is certain. A server has none of these
+# options, and writing them would fail eval with "does not exist".
+if [ "$HOST_TYPE_NAME" != "server" ] || [ "$DESKTOP_CFG_PRESENT" = "true" ]; then
+
+    if [ -z "$WINDOW_MANAGER" ]; then
+        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+            WINDOW_MANAGER="$WM_CURRENT"
+            if [ -n "$WM_EXISTING" ]; then
+                info "Window manager not specified, keeping the value in the config: $WINDOW_MANAGER"
+            else
+                info "Window manager not specified, using default: $WINDOW_MANAGER"
+            fi
+        else
+            if [ -n "$WM_EXISTING" ]; then WM_TAG=" (current)"; WM_KEEP="Enter keeps"; else WM_TAG=" (default)"; WM_KEEP="Enter = default"; fi
+            echo
+            info "Select window manager:"
+            echo "  1) Niri (modern tiling)$([ "$WM_CURRENT" = "niri" ] && echo "$WM_TAG")"
+            echo "  2) Hyprland (dynamic tiling)$([ "$WM_CURRENT" = "hyprland" ] && echo "$WM_TAG")"
+            read -p "Enter choice (1/2, $WM_KEEP $WM_CURRENT): " -e WM_CHOICE
+            case $WM_CHOICE in
+                1)
+                    WINDOW_MANAGER="niri"
+                    ;;
+                2)
+                    WINDOW_MANAGER="hyprland"
+                    ;;
+                "")
+                    WINDOW_MANAGER="$WM_CURRENT"
+                    ;;
+                *)
+                    error "Invalid selection: $WM_CHOICE (expected 1/2)"
+                    ;;
+            esac
+        fi
     fi
 
     if [ -z "$DESKTOP_SHELL" ]; then
-        echo
-        info "Select desktop shell:"
-        echo "  1) Noctalia-Shell (modern desktop integration shell, default)"
-        echo "  2) DMS-Shell (lightweight)"
-        read -p "Enter choice (1/2): " -e SHELL_CHOICE
-        case $SHELL_CHOICE in
-            1|"")
-                DESKTOP_SHELL="noctalia"
-                ;;
-            2)
-                DESKTOP_SHELL="dms"
-                ;;
-            *)
-                error "Invalid selection"
-                ;;
-        esac
+        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+            DESKTOP_SHELL="$SHELL_CURRENT"
+            if [ -n "$SHELL_EXISTING" ]; then
+                info "Desktop shell not specified, keeping the value in the config: $DESKTOP_SHELL"
+            else
+                info "Desktop shell not specified, using default: $DESKTOP_SHELL"
+            fi
+        else
+            if [ -n "$SHELL_EXISTING" ]; then SHELL_TAG=" (current)"; SHELL_KEEP="Enter keeps"; else SHELL_TAG=" (default)"; SHELL_KEEP="Enter = default"; fi
+            echo
+            info "Select desktop shell:"
+            echo "  1) Noctalia-Shell (modern desktop integration shell)$([ "$SHELL_CURRENT" = "noctalia" ] && echo "$SHELL_TAG")"
+            echo "  2) DMS-Shell (lightweight)$([ "$SHELL_CURRENT" = "dms" ] && echo "$SHELL_TAG")"
+            read -p "Enter choice (1/2, $SHELL_KEEP $SHELL_CURRENT): " -e SHELL_CHOICE
+            case $SHELL_CHOICE in
+                1)
+                    DESKTOP_SHELL="noctalia"
+                    ;;
+                2)
+                    DESKTOP_SHELL="dms"
+                    ;;
+                "")
+                    DESKTOP_SHELL="$SHELL_CURRENT"
+                    ;;
+                *)
+                    error "Invalid selection: $SHELL_CHOICE (expected 1/2)"
+                    ;;
+            esac
+        fi
     fi
 
     if [ -z "$POLKIT_AGENT" ]; then
-        echo
-        info "Select polkit agent:"
-        echo "  1) KDE (polkit-kde-agent-1, full-featured, recommended)"
-        echo "  2) Hyprland (hyprpolkitagent, lightweight)"
-        read -p "Enter choice (1/2, default 1): " -e POLKIT_CHOICE
-        case $POLKIT_CHOICE in
-            2)
-                POLKIT_AGENT="hyprland"
-                ;;
-            *)
-                POLKIT_AGENT="kde"
-                ;;
-        esac
+        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+            POLKIT_AGENT="$POLKIT_CURRENT"
+            if [ -n "$POLKIT_EXISTING" ]; then
+                info "Polkit agent not specified, keeping the value in the config: $POLKIT_AGENT"
+            else
+                info "Polkit agent not specified, using default: $POLKIT_AGENT"
+            fi
+        else
+            if [ -n "$POLKIT_EXISTING" ]; then POLKIT_TAG=" (current)"; POLKIT_KEEP="Enter keeps"; else POLKIT_TAG=" (default)"; POLKIT_KEEP="Enter = default"; fi
+            echo
+            info "Select polkit agent:"
+            echo "  1) KDE (polkit-kde-agent-1, full-featured)$([ "$POLKIT_CURRENT" = "kde" ] && echo "$POLKIT_TAG")"
+            echo "  2) Hyprland (hyprpolkitagent, lightweight)$([ "$POLKIT_CURRENT" = "hyprland" ] && echo "$POLKIT_TAG")"
+            read -p "Enter choice (1/2, $POLKIT_KEEP $POLKIT_CURRENT): " -e POLKIT_CHOICE
+            case $POLKIT_CHOICE in
+                1)
+                    POLKIT_AGENT="kde"
+                    ;;
+                2)
+                    POLKIT_AGENT="hyprland"
+                    ;;
+                "")
+                    POLKIT_AGENT="$POLKIT_CURRENT"
+                    ;;
+                *)
+                    error "Invalid selection: $POLKIT_CHOICE (expected 1/2)"
+                    ;;
+            esac
+        fi
     fi
 fi
-fi  # closes else branch of PREBUILT_HOST check
 
 # Validate every value regardless of interactive or argument input
 case "$HOST_TYPE_NAME" in
@@ -674,16 +784,16 @@ fi
 #   existing zone    = the same rule for time.timeZone, so -f without -Z does
 #                      not move the machine back to the environment's zone
 #   default locale   = en_US (a fresh install with no choice is English)
-#   default timezone = this environment's zone (UTC on the Live ISO)
+#   default timezone = UTC when the file has no line (the module default);
+#                      a brand-new host uses this environment's zone
 #
-# Pre-built host (config exists, no -f): the config will not be rewritten, so
-# asking would be a lie — use the value already in the file (or the default) and
-# let the later warn block print the exact lines to add by hand.
+# Update mode (config exists, not rewritten as a whole) asks as well: Enter
+# keeps the current value and only changed options are patched back into the
+# file — the file itself is never rewritten.
 # =============================================
-# What the caller actually asked for, before any default is filled in. The
-# warn block further down only speaks up about explicitly requested values —
-# nagging "add nixfiles.locale = \"en_US\";" to someone who never asked would be
-# noise.
+# What the caller actually asked for, before any default is filled in. Only
+# explicitly requested values — plus the ones appended later when "prompt answer
+# != current value" — ever reach the file.
 LOCALE_REQUESTED="$LOCALE"
 TIMEZONE_REQUESTED="$TIMEZONE"
 
@@ -692,62 +802,77 @@ TIMEZONE_REQUESTED="$TIMEZONE"
 # re-run without -L must not turn a zh_CN machine into an English one. A new host
 # has no file yet, so an empty result is normal — the helper returns 1 there and
 # `|| true` keeps `set -e` quiet.
-LOCALE_EXISTING="$(host_config_detect_locale "hosts/$HOSTNAME/configuration.nix" || true)"
+LOCALE_EXISTING="$(host_config_detect_locale "$CFG_PATH" || true)"
 # Same for the zone: explicit -Z > value already in the file > this environment's
 # zone > UTC. Without this, -f would reset a machine sitting in Asia/Shanghai to
 # the Live ISO's UTC merely because -Z was omitted.
-TIMEZONE_EXISTING="$(host_config_detect_timezone "hosts/$HOSTNAME/configuration.nix" || true)"
+TIMEZONE_EXISTING="$(host_config_detect_timezone "$CFG_PATH" || true)"
 
-if [ "$PREBUILT_HOST" = "true" ] && [ -z "$LOCALE" ] && [ -z "$TIMEZONE" ]; then
-    # Never written back, only shown in the summary below: keep it truthful.
-    LOCALE="${LOCALE_EXISTING:-en_US}"
-    TIMEZONE="${TIMEZONE_EXISTING:-$(host_config_detect_env_timezone)}"
-    # A pre-built host config is not rewritten, so a bad detected zone must not
-    # abort the run: fall back to UTC. The warn block below prints the line to
-    # add when the file has no time.timeZone of its own.
-    host_config_valid_timezone "$TIMEZONE" || TIMEZONE="UTC"
-    info "Pre-built host detected: its configuration is not rewritten, so target language / time zone are not asked"
+# "Current effective value": with no line in the file the module default applies
+# (nixfiles.locale defaults to en_US, time.timeZone is lib.mkDefault "UTC").
+# A brand-new host has no file, so its default zone is this environment's zone
+# (usually UTC on the Live ISO).
+if [ "$HOST_EXISTS" -eq 1 ]; then
+    LOCALE_CURRENT="${LOCALE_EXISTING:-en_US}"
+    TIMEZONE_CURRENT="${TIMEZONE_EXISTING:-UTC}"
 else
-    if [ -z "$LOCALE" ]; then
-        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
-            LOCALE="${LOCALE_EXISTING:-en_US}"
-            if [ -n "$LOCALE_EXISTING" ]; then
-                info "Target system language not specified, keeping the existing value: $LOCALE"
-            else
-                info "Target system language not specified, using default: en_US"
-            fi
-        else
-            echo
-            info "Select the target system language (does not change this script's own prompts):"
-            if [ "$LOCALE_EXISTING" = "zh_CN" ]; then
-                echo "  1) English (en_US)"
-                echo "  2) Simplified Chinese (zh_CN: Chinese locale + CJK fonts + fcitx5 input method) (current value)"
-            else
-                echo "  1) English (en_US, default)"
-                echo "  2) Simplified Chinese (zh_CN: Chinese locale + CJK fonts + fcitx5 input method)"
-            fi
-            read -p "Enter choice (1/2, default ${LOCALE_EXISTING:-en_US}): " -e LOCALE_CHOICE
-            case "$LOCALE_CHOICE" in
-                2|zh_CN) LOCALE="zh_CN" ;;
-                1|en_US) LOCALE="en_US" ;;
-                # Empty / unrecognised input keeps whatever the file already has.
-                *) LOCALE="${LOCALE_EXISTING:-en_US}" ;;
-            esac
-        fi
-    fi
+    LOCALE_CURRENT="en_US"
+    TIMEZONE_CURRENT="$(host_config_detect_env_timezone)"
+fi
 
-    if [ -z "$TIMEZONE" ]; then
-        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
-            if [ -n "$TIMEZONE_EXISTING" ]; then
-                TIMEZONE="$TIMEZONE_EXISTING"
-                info "Time zone not specified, keeping the existing value: $TIMEZONE"
-            else
-                TIMEZONE="$(host_config_detect_env_timezone)"
-                info "Time zone not specified, using this environment's zone: $TIMEZONE"
-            fi
+if [ -z "$LOCALE" ]; then
+    if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+        LOCALE="$LOCALE_CURRENT"
+        if [ -n "$LOCALE_EXISTING" ]; then
+            info "Target system language not specified, keeping the existing value: $LOCALE"
         else
-            TIMEZONE="$(host_config_prompt_timezone "$TIMEZONE_EXISTING")"
+            info "Target system language not specified, using default: $LOCALE"
         fi
+    else
+        echo
+        info "Select the target system language (does not change this script's own prompts):"
+        if [ "$LOCALE_CURRENT" = "zh_CN" ]; then
+            echo "  1) English (en_US)"
+            echo "  2) Simplified Chinese (zh_CN: Chinese locale + CJK fonts + fcitx5 input method) (current)"
+        else
+            echo "  1) English (en_US) (current)"
+            echo "  2) Simplified Chinese (zh_CN: Chinese locale + CJK fonts + fcitx5 input method)"
+        fi
+        read -p "Enter choice (1/2, current $LOCALE_CURRENT, Enter keeps): " -e LOCALE_CHOICE
+        case "$LOCALE_CHOICE" in
+            2|zh_CN) LOCALE="zh_CN" ;;
+            1|en_US) LOCALE="en_US" ;;
+            # Empty input keeps whatever the file already has (or the module default)
+            "") LOCALE="$LOCALE_CURRENT" ;;
+            *) error "Invalid selection: $LOCALE_CHOICE (expected 1/2)" ;;
+        esac
+    fi
+fi
+
+if [ -z "$TIMEZONE" ]; then
+    if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+        TIMEZONE="$TIMEZONE_CURRENT"
+        if [ -n "$TIMEZONE_EXISTING" ]; then
+            info "Time zone not specified, keeping the existing value: $TIMEZONE"
+        else
+            info "Time zone not specified, using the current effective value: $TIMEZONE"
+        fi
+    else
+        if [ "$HOST_EXISTS" -eq 1 ] && [ -z "$TIMEZONE_EXISTING" ]; then
+            info "The config has no time.timeZone — the current effective value is the module default, UTC"
+        fi
+        # Update mode must hand the *current effective value* to the picker:
+        # otherwise Enter would yield the environment's zone, differ from the
+        # current value, and needlessly patch a line into the file. A new host
+        # has no current value, so the picker keeps using the environment's zone
+        # as its default (same behaviour as before).
+        if [ "$HOST_EXISTS" -eq 1 ]; then
+            TIMEZONE="$(host_config_prompt_timezone "$TIMEZONE_CURRENT")"
+        else
+            TIMEZONE="$(host_config_prompt_timezone "")"
+        fi
+        # The picker returns an empty string when stdin is not a TTY; fall back
+        [ -n "$TIMEZONE" ] || TIMEZONE="$TIMEZONE_CURRENT"
     fi
 fi
 
@@ -760,6 +885,52 @@ esac
 # would otherwise only surface as a missing /etc/localtime target after install.
 if ! host_config_valid_timezone "$TIMEZONE"; then
     error "Invalid time zone: $TIMEZONE (list the valid names with: timedatectl list-timezones)"
+fi
+
+# =============================================
+# Update mode: patch only what the user changed
+#
+# *_REQUESTED means "a value allowed to reach the existing file"; it used to be
+# set only by an explicit CLI flag. It now has a second source: an interactive
+# answer that differs from the **current value** in the file.
+# Pressing Enter -> same as current -> REQUESTED stays empty -> no patch -> an
+# empty git diff. That invariant is what makes "press Enter on all six" a
+# no-op; read this before changing anything below.
+#
+# The comparison target must be *_CURRENT (which already folds in module
+# defaults), never *_EXISTING: configs such as demo have no polkitAgent /
+# locale / timeZone line, so comparing against an empty string would classify
+# "Enter" as a change.
+# Only done when HOST_EXISTS=1 (file exists and is not rewritten as a whole).
+# =============================================
+if [ "$HOST_EXISTS" -eq 1 ]; then
+    # A server is not asked the three desktop questions, so those variables stay
+    # empty — an empty value must never reach the patch (it would insert a line
+    # for an option the config does not have, failing eval)
+    if [ -n "$WINDOW_MANAGER" ] && [ "$WINDOW_MANAGER" != "$WM_CURRENT" ]; then
+        WINDOW_MANAGER_REQUESTED="$WINDOW_MANAGER"
+    fi
+    if [ -n "$DESKTOP_SHELL" ] && [ "$DESKTOP_SHELL" != "$SHELL_CURRENT" ]; then
+        DESKTOP_SHELL_REQUESTED="$DESKTOP_SHELL"
+    fi
+    if [ -n "$POLKIT_AGENT" ] && [ "$POLKIT_AGENT" != "$POLKIT_CURRENT" ]; then
+        POLKIT_AGENT_REQUESTED="$POLKIT_AGENT"
+    fi
+    if [ "$LOCALE" != "$LOCALE_CURRENT" ]; then
+        LOCALE_REQUESTED="$LOCALE"
+    fi
+    if [ "$TIMEZONE" != "$TIMEZONE_CURRENT" ]; then
+        TIMEZONE_REQUESTED="$TIMEZONE"
+    fi
+fi
+
+# What -y / a non-TTY stdin does in update mode: keep the current values and
+# write nothing. A patch only happens when the user explicitly passed a flag
+# (or the comparison above found a difference).
+if [ "$NON_INTERACTIVE" = "true" ] && [ "$HOST_EXISTS" -eq 1 ] \
+    && [ -z "$WINDOW_MANAGER_REQUESTED$DESKTOP_SHELL_REQUESTED$POLKIT_AGENT_REQUESTED" ] \
+    && [ -z "$LOCALE_REQUESTED$TIMEZONE_REQUESTED" ]; then
+    info "Non-interactive mode (-y): keeping the values in the existing config, $CFG_PATH is left untouched"
 fi
 
 echo
@@ -814,65 +985,138 @@ INITIAL_PASSWORD_ESC=$(_escape_nix_string "$INITIAL_PASSWORD")
 unset -f _escape_nix _escape_nix_string
 
 # =============================================
-# Patch desktop options on a pre-built host with sed
+# Write back the options the user changed (update mode)
 #
-# Context: pre-built hosts (e.g. demo) ship a hand-tuned configuration.nix
-# with desktop settings already written. When SKIP_CONFIG_GEN=true we do
-# NOT want to overwrite the whole file — that would lose their carefully
-# crafted tweaks (devTools/wallpaperColor=false, docker=false, etc.).
-# Instead, if the user explicitly passed -W/-S/-P, we surgically sed only
-# those desktop.* lines, leaving everything else untouched. "Explicitly passed"
-# is read from the *_REQUESTED snapshots taken before the pre-built fallback
-# filled in defaults — using WINDOW_MANAGER/DESKTOP_SHELL/POLKIT_AGENT directly
-# made every pre-built re-run rewrite the file with niri/noctalia/kde.
+# Context: hosts/$HOSTNAME/configuration.nix already exists and is not rewritten
+# as a whole, and after being asked every question the user changed a few of
+# them. Rewriting the file would lose hand-tuned settings (demo's
+# devTools/wallpaperColor=false, docker=false, etc.), so only those lines move.
+#
+# The only write source is *_REQUESTED (explicit CLI flag, or appended when
+# "prompt answer != current value"): empty means "leave alone". Pressing Enter
+# on every prompt therefore does nothing here and git diff stays empty.
 #
 # Supports both Nix styles that appear in host configs:
 #   Style A (demo): desktop.windowManager = "niri";       ← dot-access
 #   Style B (install.sh): desktop = { ... windowManager = "..."; ... };  ← block
 #
-# Safety guarantee: windowManager ∈ {hyprland, niri}, shell ∈ {dms, noctalia},
-# polkitAgent ∈ {kde, hyprland} — none contain sed metacharacters (/ & newline).
+# Four hard requirements (all learned the hard way):
+#   1) Read and write share the same anchored regex (matching
+#      host_config_detect_desktop_option). The old implementation used an
+#      unanchored s///, so a commented example line (demo contains
+#      "#   nixfiles.locale = \"zh_CN\";") got rewritten — a silent "log says it
+#      worked, file says otherwise".
+#   2) A time zone always contains "/" (Asia/Shanghai), so the delimiter must be
+#      | — with s/ sed fails with "unknown option to `s'".
+#   3) A missing line must be inserted (demo has no polkitAgent, no
+#      locale, no timeZone): insertion always uses the dot form, placed before
+#      the file's last }, never guessing a position inside the block. Nix merges
+#      `desktop = { ... }; desktop.polkitAgent = "x";` just fine.
+#   4) All substitutions go out as one sed -i (multiple -e), and so do the
+#      insertions, so an interrupt cannot leave a half-patched file (update mode
+#      has no .install-incomplete marker to catch that).
 # =============================================
-patch_desktop_options() {
+patch_host_options() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
-    [ ! -f "$cfg" ] && return 0
+    [ -f "$cfg" ] || return 0
 
-    local patched=""
+    # Same read rules as host_config_detect_desktop_option
+    local blk_start='^[[:space:]]*desktop[[:space:]]*=[[:space:]]*{'
+    local blk_end='^[[:space:]]*};'
+    local -a SUB=() ADD=()
+    local changed="" cur bad=""
 
-    # --- windowManager ---
+    # --- substitutions: style A (dot) and style B (inside the desktop block) ---
     if [ -n "$WINDOW_MANAGER_REQUESTED" ]; then
-        # Style A: desktop.windowManager = "niri";  → replace literal globally
-        sed -i "s/desktop\.windowManager = \"[^\"]*\"/desktop.windowManager = \"$WINDOW_MANAGER_REQUESTED\"/" "$cfg"
-        # Style B: desktop = { ... windowManager = "niri"; ... };  → replace inside block
-        sed -i "/desktop = {/,/};/s/windowManager = \"[^\"]*\"/windowManager = \"$WINDOW_MANAGER_REQUESTED\"/" "$cfg"
-        patched="windowManager=$WINDOW_MANAGER_REQUESTED"
+        SUB+=(-e "s|^\([[:space:]]*\)desktop\.windowManager[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1desktop.windowManager = \"$WINDOW_MANAGER_REQUESTED\"|")
+        SUB+=(-e "/$blk_start/,/$blk_end/s|^\([[:space:]]*\)windowManager[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1windowManager = \"$WINDOW_MANAGER_REQUESTED\"|")
+        changed="$changed windowManager=$WINDOW_MANAGER_REQUESTED"
     fi
-
-    # --- shell ---
     if [ -n "$DESKTOP_SHELL_REQUESTED" ]; then
-        sed -i "s/desktop\.shell = \"[^\"]*\"/desktop.shell = \"$DESKTOP_SHELL_REQUESTED\"/" "$cfg"
-        sed -i "/desktop = {/,/};/s/shell = \"[^\"]*\"/shell = \"$DESKTOP_SHELL_REQUESTED\"/" "$cfg"
-        if [ -n "$patched" ]; then
-            patched="$patched, shell=$DESKTOP_SHELL_REQUESTED"
-        else
-            patched="shell=$DESKTOP_SHELL_REQUESTED"
-        fi
+        SUB+=(-e "s|^\([[:space:]]*\)desktop\.shell[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1desktop.shell = \"$DESKTOP_SHELL_REQUESTED\"|")
+        SUB+=(-e "/$blk_start/,/$blk_end/s|^\([[:space:]]*\)shell[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1shell = \"$DESKTOP_SHELL_REQUESTED\"|")
+        changed="$changed shell=$DESKTOP_SHELL_REQUESTED"
     fi
-
-    # --- polkitAgent ---
     if [ -n "$POLKIT_AGENT_REQUESTED" ]; then
-        sed -i "s/desktop\.polkitAgent = \"[^\"]*\"/desktop.polkitAgent = \"$POLKIT_AGENT_REQUESTED\"/" "$cfg"
-        sed -i "/desktop = {/,/};/s/polkitAgent = \"[^\"]*\"/polkitAgent = \"$POLKIT_AGENT_REQUESTED\"/" "$cfg"
-        if [ -n "$patched" ]; then
-            patched="$patched, polkitAgent=$POLKIT_AGENT_REQUESTED"
+        SUB+=(-e "s|^\([[:space:]]*\)desktop\.polkitAgent[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1desktop.polkitAgent = \"$POLKIT_AGENT_REQUESTED\"|")
+        SUB+=(-e "/$blk_start/,/$blk_end/s|^\([[:space:]]*\)polkitAgent[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1polkitAgent = \"$POLKIT_AGENT_REQUESTED\"|")
+        changed="$changed polkitAgent=$POLKIT_AGENT_REQUESTED"
+    fi
+    if [ -n "$LOCALE_REQUESTED" ]; then
+        SUB+=(-e "s|^\([[:space:]]*\)nixfiles\.locale[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1nixfiles.locale = \"$LOCALE_REQUESTED\"|")
+        changed="$changed locale=$LOCALE_REQUESTED"
+    fi
+    if [ -n "$TIMEZONE_REQUESTED" ]; then
+        # The zone contains /, hence the | delimiter (hard requirement 2 above)
+        SUB+=(-e "s|^\([[:space:]]*\)time\.timeZone[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1time.timeZone = \"$TIMEZONE_REQUESTED\"|")
+        changed="$changed timeZone=$TIMEZONE_REQUESTED"
+    fi
+
+    [ "${#SUB[@]}" -gt 0 ] || return 0
+    sed -i "${SUB[@]}" "$cfg"
+
+    # --- insertions: a substitution that did not match means the file has no
+    # such line at all. Use the read helper (same rules as the write) and only
+    # add the options that are still missing. ---
+    if [ -n "$POLKIT_AGENT_REQUESTED" ] \
+        && [ "$(host_config_detect_desktop_option "$cfg" polkitAgent || true)" != "$POLKIT_AGENT_REQUESTED" ]; then
+        ADD+=(-e "\$s|^|  desktop.polkitAgent = \"$POLKIT_AGENT_REQUESTED\";\n|")
+    fi
+    if [ -n "$LOCALE_REQUESTED" ] \
+        && [ "$(host_config_detect_locale "$cfg" || true)" != "$LOCALE_REQUESTED" ]; then
+        ADD+=(-e "\$s|^|  nixfiles.locale = \"$LOCALE_REQUESTED\";\n|")
+    fi
+    if [ -n "$TIMEZONE_REQUESTED" ] \
+        && [ "$(host_config_detect_timezone "$cfg" || true)" != "$TIMEZONE_REQUESTED" ]; then
+        ADD+=(-e "\$s|^|  time.timeZone = \"$TIMEZONE_REQUESTED\";\n|")
+    fi
+
+    if [ "${#ADD[@]}" -gt 0 ]; then
+        if [ "$(tail -n 1 "$cfg" | tr -d '[:space:]')" = "}" ]; then
+            sed -i "${ADD[@]}" "$cfg"
         else
-            patched="polkitAgent=$POLKIT_AGENT_REQUESTED"
+            warn "last line of hosts/$HOSTNAME/configuration.nix is not }, skipping insertion; add by hand:$changed"
         fi
     fi
 
-    if [ -n "$patched" ]; then
-        info "Patched hosts/$HOSTNAME/configuration.nix desktop config: $patched"
+    # --- read back: verify with the same read rules instead of trusting the log ---
+    if [ -n "$WINDOW_MANAGER_REQUESTED" ]; then
+        cur="$(host_config_detect_desktop_option "$cfg" windowManager || true)"
+        [ "$cur" = "$WINDOW_MANAGER_REQUESTED" ] || bad="$bad windowManager"
     fi
+    if [ -n "$DESKTOP_SHELL_REQUESTED" ]; then
+        cur="$(host_config_detect_desktop_option "$cfg" shell || true)"
+        [ "$cur" = "$DESKTOP_SHELL_REQUESTED" ] || bad="$bad shell"
+    fi
+    if [ -n "$POLKIT_AGENT_REQUESTED" ]; then
+        cur="$(host_config_detect_desktop_option "$cfg" polkitAgent || true)"
+        [ "$cur" = "$POLKIT_AGENT_REQUESTED" ] || bad="$bad polkitAgent"
+    fi
+    if [ -n "$LOCALE_REQUESTED" ]; then
+        cur="$(host_config_detect_locale "$cfg" || true)"
+        [ "$cur" = "$LOCALE_REQUESTED" ] || bad="$bad locale"
+    fi
+    if [ -n "$TIMEZONE_REQUESTED" ]; then
+        cur="$(host_config_detect_timezone "$cfg" || true)"
+        [ "$cur" = "$TIMEZONE_REQUESTED" ] || bad="$bad timeZone"
+    fi
+    if [ -n "$bad" ]; then
+        warn "value still differs after writing:$bad — check $cfg by hand (maybe a lib.mkForce / variable form)"
+    fi
+
+    # --- parse-only syntax check ---
+    # The patch introduces line insertion for the first time; a syntax error
+    # would otherwise only surface at nixos-rebuild (the eval below does not
+    # abort on failure). --parse only parses: no network, no flake evaluation.
+    if command -v nix-instantiate >/dev/null 2>&1; then
+        if ! nix-instantiate --parse "$cfg" >/dev/null 2>&1; then
+            error "$cfg does not parse after patching (syntax error). Restore it with: git checkout -- $cfg, or fix it by hand"
+        fi
+    else
+        warn "nix-instantiate not found, skipping the post-patch syntax check"
+    fi
+
+    info "Updated $cfg:$changed (those options only, everything else untouched)"
 }
 
 # =============================================
@@ -978,9 +1222,9 @@ fi
 # the install stage stays silent about it.
 # The only allowed case is a preset password in the config that equals the
 # password given here (pre-built hosts such as demo). Erroring beats writing
-# into an existing config: this script must never modify tracked files, and the
-# config has two possible syntaxes, so a sed insertion can silently land in the
-# wrong place.
+# into an existing config: the password is not one of the patchable options (see
+# patch_host_options), and the config has two possible syntaxes, so a sed
+# insertion can silently land in the wrong place.
 if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     EXISTING_PASSWORD="$(detect_preset_password || true)"
     if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
@@ -990,47 +1234,39 @@ fi
 
 # Same reasoning for --cache-region: its only landing spot is a newly generated
 # configuration.nix. When the host config exists and -f was not given we never
-# touch the file (contract: no editing tracked files), but we must print the exact
-# line to add, otherwise the user assumes the tier took effect.
+# write that line (only the options the user explicitly changed are patched), but
+# we must print the exact line to add, otherwise the user assumes the tier took
+# effect.
 if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
     warn "Host $HOSTNAME keeps its existing configuration, so --cache-region=global was not written"
     warn "  To use the global tier, add this line to hosts/$HOSTNAME/configuration.nix:"
     warn "    nixfiles.cache.region = \"global\";"
 fi
 
-# Same for --locale / --timezone: the only landing spot is a newly generated
-# configuration.nix. Detect the option by name (not by value) — the existing
-# file is authoritative, we only speak up when the line is entirely absent.
-if [ "$SKIP_CONFIG_GEN" = "true" ]; then
-    if [ -n "$LOCALE_REQUESTED" ] \
-        && ! grep -qE '^[[:space:]]*nixfiles\.locale[[:space:]]*=' "hosts/$HOSTNAME/configuration.nix"; then
-        warn "Host $HOSTNAME keeps its existing configuration, so --locale=$LOCALE_REQUESTED was not written"
-        warn "  Its language now follows the module default (en_US). To use $LOCALE_REQUESTED, add:"
-        warn "    nixfiles.locale = \"$LOCALE_REQUESTED\";"
-    fi
-    if [ -n "$TIMEZONE_REQUESTED" ] \
-        && ! grep -qE '^[[:space:]]*time\.timeZone[[:space:]]*=' "hosts/$HOSTNAME/configuration.nix"; then
-        warn "Host $HOSTNAME keeps its existing configuration, so --timezone=$TIMEZONE_REQUESTED was not written"
-        warn "  Without a line of its own it falls back to UTC. To use $TIMEZONE_REQUESTED, add:"
-        warn "    time.timeZone = \"$TIMEZONE_REQUESTED\";"
-    fi
-fi
+# --locale / --timezone also land in configuration.nix — but they **do** have a
+# patch path now (see patch_host_options), so the old "add the line by hand"
+# warning is gone; the patch writes it and reports the result.
 
-# Pre-built host + user explicitly passed desktop flags → patch existing configuration.nix
+# Update mode + the user changed something → patch the existing configuration.nix
 # Don't rewrite the whole file (that would lose demo's devTools=false etc.)
-# Only the -W/-S/-P snapshots count as "explicitly passed": the pre-built
-# fallback above always fills the plain variables, so testing those would patch
-# the file on every re-run that passed no desktop flags at all.
-# Placed after the password / cache-region / locale checks on purpose: patching
-# is a write to a tracked file, so it must not happen on a run that the checks
-# above are about to abort.
-if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
+# Only *_REQUESTED counts: an explicit CLI flag, or recorded when the prompt
+# answer differs from the current value.
+# The gate is SKIP_CONFIG_GEN (= file exists and is not rewritten as a whole),
+# no longer PREBUILT_HOST: the two are equivalent here anyway, and the extra
+# condition would skip the patch on the "keep the existing config" interactive
+# path.
+# Placed after the password / cache-region checks on purpose: patching is a
+# write to a tracked file, so it must not happen on a run that the checks above
+# are about to abort.
+if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     NEED_PATCH="false"
     [ -n "$WINDOW_MANAGER_REQUESTED" ] && NEED_PATCH="true"
     [ -n "$DESKTOP_SHELL_REQUESTED" ] && NEED_PATCH="true"
     [ -n "$POLKIT_AGENT_REQUESTED" ] && NEED_PATCH="true"
+    [ -n "$LOCALE_REQUESTED" ] && NEED_PATCH="true"
+    [ -n "$TIMEZONE_REQUESTED" ] && NEED_PATCH="true"
     if [ "$NEED_PATCH" = "true" ]; then
-        patch_desktop_options
+        patch_host_options
     fi
 fi
 

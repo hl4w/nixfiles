@@ -31,15 +31,21 @@ set -e
 #    - 一旦改动类型差异逻辑，必须**同时手动同步** templates/host-template/
 #      configuration.nix 的注释块，否则模板会过时并误导手动新建主机的用户。
 #
-# 2. 本脚本**绝不修改已跟踪文件**。
+# 2. 本脚本**绝不重写整份已跟踪文件**。
 #    - 只写 hosts/$HOSTNAME/configuration.nix（新建目录）
 #    - 只写 home/hosts/$HOSTNAME.nix（新建文件）
-#    - 不对已跟踪文件（flake.nix / hosts/common / home/common / modules 等）
-#      执行 sed / flock / git checkout
+#    - 不对 flake.nix / hosts/common / home/common / modules 执行 sed / flock /
+#      git checkout
+#    - 唯一例外是**更新模式下的单项 patch**：配置已存在且本次不整体重写时，
+#      逐项询问后只把「与文件里现值不同」的那几行 option 写回
+#      hosts/$HOSTNAME/configuration.nix（实现见 patch_host_options）。
+#      全部回车 → 一行都不改（这是本脚本的行为契约，改动前先看那段注释）。
 #    - flake.nix 通过 builtins.readDir ./hosts 自动发现新主机，无需任何改动
 #
 # 3. git_track 只 add 新生成的两个路径（外加可选的
 #    hardware-configuration.nix），不调用 `git add .`，也不 add flake.nix。
+#    副作用要知道：更新模式下被 patch 的 configuration.nix 是已跟踪文件，
+#    后面的 git_track 会把它带进暂存区 —— 用户会看到一个待提交的改动。
 # =============================================
 
 # 显式启用 flakes / nix-command
@@ -146,6 +152,11 @@ usage() {
     echo "                        只影响装出来的系统，不改变本脚本自身的提示语言"
     echo "  -Z, --timezone      指定目标系统时区，如 Asia/Shanghai（默认取当前环境时区）"
     echo "                        可用 timedatectl list-timezones 查看合法取值"
+    echo
+    echo "更新模式（配置已存在且未加 -f/--reconfigure）：窗口管理器 / Shell / polkit /"
+    echo "目标语言 / 时区仍会逐项询问，默认值取配置文件里的现值，直接回车即保留；"
+    echo "只有改动过的项会写回该文件，整份文件不会重写。-y 在更新模式下沿用现值、"
+    echo "不修改配置。主机类型只展示推导值，要改类型请用 --reconfigure 或 -T。"
     echo
     echo "示例:"
     echo "  $0 -y -U john -H my-desktop -Q secret -T desktop -W niri -S noctalia"
@@ -314,7 +325,7 @@ if [ "$NON_INTERACTIVE" = "true" ]; then
     [ -n "$GIT_USERNAME" ] || GIT_USERNAME="$USERNAME"
     [ -n "$GIT_EMAIL" ] || GIT_EMAIL="$USERNAME@example.com"
     # 预置主机（如 demo）的 desktop.windowManager/shell 已在仓库里写好；
-    # -y 模式下 SKIP_CONFIG_GEN=true，HOST_TYPE_NAME/WM/SHELL/POLKIT 不会被用到，
+    # 更新模式下不传参就沿用现值（也不会 patch 任何东西）；-y 同样如此，
     # 因此无需强制通过 CLI 传入；用户显式传了 -T/-W/-S 时，这些值仍会被采用
     # （-f 覆盖场景）。
     # --reconfigure 与「上次未装完」都会重新生成配置，因此和全新主机一样
@@ -322,8 +333,10 @@ if [ "$NON_INTERACTIVE" = "true" ]; then
     if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ] \
         && [ "$RECONFIGURE" != "true" ] \
         && [ ! -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME" ]; then
-        [ -n "$HOST_TYPE_NAME" ] || HOST_TYPE_NAME="desktop"
-        [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
+        # 刻意不预填 HOST_TYPE_NAME / POLKIT_AGENT：两者稍后由
+        # host_config_detect_host_type / host_config_detect_desktop_option
+        # 从配置文件读出现值，预填只会让摘要显示成猜的 desktop / kde。
+        :
     else
         # 新建/强制覆盖主机：必须指定完整的桌面参数
         [ -n "$HOST_TYPE_NAME" ] || error "非交互模式必须通过 -T/--host-type 指定主机类型"
@@ -383,22 +396,23 @@ if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
     elif [ "$RECONFIGURE" = "true" ]; then
         info "重新配置主机 $HOSTNAME（--reconfigure）：旧配置先备份，所有选项重新询问"
     else
-        info "检测到已有主机配置 —— 更新模式，用户密码字段可跳过"
+        info "检测到已有主机配置 —— 更新模式：各项仍会逐项询问，回车即保留现值，只有改动项会写回"
     fi
 else
     info "新建主机配置"
 fi
 
 # --reconfigure 与「上次未装完」都意味着「重新生成这台主机的配置」。从这里
-# 往下一律按新主机处理：密码必须设置，预置主机的跳过逻辑不适用 —— 否则
+# 往下一律按新主机处理：密码必须设置，预置主机的沿用逻辑不适用 —— 否则
 # 重新生成出来的配置会是 password = null，随后被硬校验拦下。
 if [ "$RECONFIGURE" = "true" ] || [ "$INSTALL_INCOMPLETE" = "true" ]; then
     HOST_EXISTS=0
 fi
 
-# 预置主机标记：仓库已有 hosts/$HOSTNAME 且未指定 -f 强制覆盖
-# 这类主机（如 demo）仓库里已写好 desktop.windowManager/shell/password，
-# 跳过 HOST_TYPE/WINDOW_MANAGER/DESKTOP_SHELL/POLKIT 的交互提示
+# 预置主机标记：仓库已有 hosts/$HOSTNAME 且未指定 -f 强制覆盖。
+# 语义（2026-12 起）：只表示「配置文件已存在且本次不重写」，**不再表示跳过
+# 交互提示** —— 更新模式同样逐项询问，默认值取文件里的现值。
+# 它现在只剩两个用途：本变量给日志/摘要用，以及 HOST_EXISTS 的等价判定。
 PREBUILT_HOST="false"
 if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
     PREBUILT_HOST="true"
@@ -499,33 +513,71 @@ fi
 
 # =============================================
 # 主机类型 / 窗口管理器 / 桌面 Shell / polkit 代理
-# 预置主机（PREBUILT_HOST=true）: 跳过全部交互提示，仓库 configuration.nix 已写好
-# 若用户显式通过 -T/-W/-S/-P 传入，仍按用户指定值使用
+#
+# 更新模式（配置已存在且本次不整体重写）与新建主机**都要逐项询问**，
+# 区别只在默认值来源：更新模式取配置文件里的现值，回车 = 保留。
+# 只有用户改动过的项才会写回文件（见 patch_host_options）。
 # =============================================
 
-# 记录调用方显式传入的值（在预置分支填默认值之前）。只有在这里留下痕迹的
-# 值才允许进入 patch_desktop_options：拿回退默认值去改已有文件，会让「没传
-# 任何桌面参数的重跑」把预置主机静默改成 niri/noctalia/kde。
+# 记录调用方显式传入的值（在填默认值之前）。只有在这里留下痕迹的值、
+# 以及后面「交互结果 ≠ 现值」补记的值，才允许进入 patch_host_options：
+# 拿回退默认值去改已有文件，会让「没传任何桌面参数的重跑」把主机静默改成
+# niri/noctalia/kde。
 WINDOW_MANAGER_REQUESTED="$WINDOW_MANAGER"
 DESKTOP_SHELL_REQUESTED="$DESKTOP_SHELL"
 POLKIT_AGENT_REQUESTED="$POLKIT_AGENT"
 
-if [ "$PREBUILT_HOST" = "true" ]; then
-    # 预置主机跳过 HOST_TYPE/WM/SHELL/POLKIT 交互 —— 仓库已写好 desktop.windowManager/shell
-    # SKIP_CONFIG_GEN=true 时这些值不会被后续逻辑用到
-    if [ -z "$HOST_TYPE_NAME" ]; then
+# =============================================
+# 探测现有配置里的取值（更新模式的提问默认值）
+#
+# 三条约束，改之前先读:
+#   1) 必须在下面 SKIP_CONFIG_GEN 分支 mv 备份目录之前跑 —— 之后文件就没了。
+#   2) 只在「文件存在且本次不会整体重写」时采用：--reconfigure 与「上次未装完」
+#      的配置可能是半成品（缺行 / 重复行 / 截断），拿它当默认值会传染。
+#      这两种情况 HOST_EXISTS 已被置 0，因此这里直接落到静态默认值。
+#   3) 探测结果只用于「显示当前值」和「判断用户是否改过」，绝不是写入依据 ——
+#      写入只认 *_REQUESTED。
+# =============================================
+CFG_PATH="hosts/$HOSTNAME/configuration.nix"
+HOST_TYPE_EXISTING=""
+WM_EXISTING=""
+SHELL_EXISTING=""
+POLKIT_EXISTING=""
+DESKTOP_CFG_PRESENT="false"
+if [ "$HOST_EXISTS" -eq 1 ]; then
+    HOST_TYPE_EXISTING="$(host_config_detect_host_type "$CFG_PATH" || true)"
+    WM_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" windowManager || true)"
+    SHELL_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" shell || true)"
+    POLKIT_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" polkitAgent || true)"
+    if host_config_has_desktop_options "$CFG_PATH"; then
+        DESKTOP_CFG_PRESENT="true"
+    fi
+fi
+
+# 「当前生效值」：文件里没写这一行时回落到模块默认值
+# （modules/desktops/desktop.nix 的 polkitAgent 默认 "kde"；
+#   windowManager / shell 没有默认值，缺行意味着配置本身已坏，这里仍给一个
+#   可用的展示值，但 patch 会打不中 —— 那种主机只该走 --reconfigure）。
+WM_CURRENT="${WM_EXISTING:-niri}"
+SHELL_CURRENT="${SHELL_EXISTING:-noctalia}"
+POLKIT_CURRENT="${POLKIT_EXISTING:-kde}"
+
+# 主机类型：只展示推导值，不提供修改入口。
+# 它没有对应的 option（生成期概念，只能从 imports 反推），改它要动 imports /
+# powerManagement 块 / services.openssh，不是「patch 一行」能表达的 ——
+# 所以指路 --reconfigure（备份后整份重写）；-T 仍然有效。
+if [ -z "$HOST_TYPE_NAME" ] && [ -n "$HOST_TYPE_EXISTING" ] && [ "$FORCE_OVERWRITE" != "true" ]; then
+    HOST_TYPE_NAME="$HOST_TYPE_EXISTING"
+    info "主机类型：$HOST_TYPE_NAME（由配置里的 imports 推导，本次不修改；要改类型请用 --reconfigure 或 -T）"
+fi
+
+if [ -z "$HOST_TYPE_NAME" ]; then
+    if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+        # 只有 -f / --reconfigure / 未装完 才会走到这里（更新模式上面已经填过），
+        # 而那几条路径在非交互时代本来就要求 -T；这里兜底而不是阻塞读。
         HOST_TYPE_NAME="desktop"
-        info "预置主机，跳过主机类型提示（默认 desktop）"
-    fi
-    if [ "$HOST_TYPE_NAME" != "server" ]; then
-        [ -n "$WINDOW_MANAGER" ] || WINDOW_MANAGER="niri"
-        [ -n "$DESKTOP_SHELL" ] || DESKTOP_SHELL="noctalia"
-        [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
-        info "预置主机，跳过窗口管理器 / Shell / polkit 提示（沿用仓库配置）"
-    fi
-else
-    # 非预置主机：完整交互提示
-    if [ -z "$HOST_TYPE_NAME" ]; then
+        warn "非交互模式且未指定 -T，主机类型按 desktop 处理"
+    else
         echo
         info "选择主机类型:"
         echo "  1) Desktop (台式机 - 高性能硬件)"
@@ -547,58 +599,105 @@ else
                 ;;
         esac
     fi
+fi
 
-    if [ "$HOST_TYPE_NAME" != "server" ]; then
-        if [ -z "$WINDOW_MANAGER" ]; then
+# 桌面三项：只有这台主机确实有桌面配置时才问。
+# 门控用**文件事实**（DESKTOP_CFG_PRESENT）而不是主机类型推断 —— 推断可能误判，
+# 而「文件里有没有 desktop 块 / desktop.nix import」是确定的；server 主机
+# 没有这些 option，写进去会让 eval 报 does not exist。
+if [ "$HOST_TYPE_NAME" != "server" ] || [ "$DESKTOP_CFG_PRESENT" = "true" ]; then
+
+    if [ -z "$WINDOW_MANAGER" ]; then
+        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+            WINDOW_MANAGER="$WM_CURRENT"
+            if [ -n "$WM_EXISTING" ]; then
+                info "未指定窗口管理器，沿用配置里已有的值: $WINDOW_MANAGER"
+            else
+                info "未指定窗口管理器，使用默认值: $WINDOW_MANAGER"
+            fi
+        else
+            if [ -n "$WM_EXISTING" ]; then WM_TAG="（当前值）"; WM_KEEP="回车保留当前值"; else WM_TAG="（默认）"; WM_KEEP="回车＝默认"; fi
             echo
             info "选择窗口管理器:"
-            echo "  1) Niri (现代平铺，默认)"
-            echo "  2) Hyprland (动态平铺)"
-            read -p "请输入选择 (1/2): " -e WM_CHOICE
+            echo "  1) Niri (现代平铺)$([ "$WM_CURRENT" = "niri" ] && echo "$WM_TAG")"
+            echo "  2) Hyprland (动态平铺)$([ "$WM_CURRENT" = "hyprland" ] && echo "$WM_TAG")"
+            read -p "请输入选择 (1/2，$WM_KEEP $WM_CURRENT): " -e WM_CHOICE
             case $WM_CHOICE in
-                1|"")
+                1)
                     WINDOW_MANAGER="niri"
                     ;;
                 2)
                     WINDOW_MANAGER="hyprland"
                     ;;
+                "")
+                    WINDOW_MANAGER="$WM_CURRENT"
+                    ;;
                 *)
-                    error "无效选择"
+                    error "无效选择: $WM_CHOICE（可选 1/2）"
                     ;;
             esac
         fi
+    fi
 
-        if [ -z "$DESKTOP_SHELL" ]; then
+    if [ -z "$DESKTOP_SHELL" ]; then
+        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+            DESKTOP_SHELL="$SHELL_CURRENT"
+            if [ -n "$SHELL_EXISTING" ]; then
+                info "未指定桌面 Shell，沿用配置里已有的值: $DESKTOP_SHELL"
+            else
+                info "未指定桌面 Shell，使用默认值: $DESKTOP_SHELL"
+            fi
+        else
+            if [ -n "$SHELL_EXISTING" ]; then SHELL_TAG="（当前值）"; SHELL_KEEP="回车保留当前值"; else SHELL_TAG="（默认）"; SHELL_KEEP="回车＝默认"; fi
             echo
             info "选择桌面 Shell:"
-            echo "  1) Noctalia-Shell (现代化桌面集成 Shell，默认)"
-            echo "  2) DMS-Shell (轻量级)"
-            read -p "请输入选择 (1/2): " -e SHELL_CHOICE
+            echo "  1) Noctalia-Shell (现代化桌面集成 Shell)$([ "$SHELL_CURRENT" = "noctalia" ] && echo "$SHELL_TAG")"
+            echo "  2) DMS-Shell (轻量级)$([ "$SHELL_CURRENT" = "dms" ] && echo "$SHELL_TAG")"
+            read -p "请输入选择 (1/2，$SHELL_KEEP $SHELL_CURRENT): " -e SHELL_CHOICE
             case $SHELL_CHOICE in
-                1|"")
+                1)
                     DESKTOP_SHELL="noctalia"
                     ;;
                 2)
                     DESKTOP_SHELL="dms"
                     ;;
+                "")
+                    DESKTOP_SHELL="$SHELL_CURRENT"
+                    ;;
                 *)
-                    error "无效选择"
+                    error "无效选择: $SHELL_CHOICE（可选 1/2）"
                     ;;
             esac
         fi
+    fi
 
-        if [ -z "$POLKIT_AGENT" ]; then
+    if [ -z "$POLKIT_AGENT" ]; then
+        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+            POLKIT_AGENT="$POLKIT_CURRENT"
+            if [ -n "$POLKIT_EXISTING" ]; then
+                info "未指定 polkit 代理，沿用配置里已有的值: $POLKIT_AGENT"
+            else
+                info "未指定 polkit 代理，使用默认值: $POLKIT_AGENT"
+            fi
+        else
+            if [ -n "$POLKIT_EXISTING" ]; then POLKIT_TAG="（当前值）"; POLKIT_KEEP="回车保留当前值"; else POLKIT_TAG="（默认）"; POLKIT_KEEP="回车＝默认"; fi
             echo
             info "选择 polkit 代理:"
-            echo "  1) KDE (polkit-kde-agent-1，功能完整，推荐)"
-            echo "  2) Hyprland (hyprpolkitagent，更轻量)"
-            read -p "请输入选择 (1/2，默认 1): " -e POLKIT_CHOICE
+            echo "  1) KDE (polkit-kde-agent-1，功能完整)$([ "$POLKIT_CURRENT" = "kde" ] && echo "$POLKIT_TAG")"
+            echo "  2) Hyprland (hyprpolkitagent，更轻量)$([ "$POLKIT_CURRENT" = "hyprland" ] && echo "$POLKIT_TAG")"
+            read -p "请输入选择 (1/2，$POLKIT_KEEP $POLKIT_CURRENT): " -e POLKIT_CHOICE
             case $POLKIT_CHOICE in
+                1)
+                    POLKIT_AGENT="kde"
+                    ;;
                 2)
                     POLKIT_AGENT="hyprland"
                     ;;
+                "")
+                    POLKIT_AGENT="$POLKIT_CURRENT"
+                    ;;
                 *)
-                    POLKIT_AGENT="kde"
+                    error "无效选择: $POLKIT_CHOICE（可选 1/2）"
                     ;;
             esac
         fi
@@ -638,13 +737,13 @@ fi
 #   已有时区 = 同一条规则作用于 time.timeZone，重跑不带 -Z 不会把机器
 #              挪回部署环境的时区
 #   默认语言 = en_US（全新安装不选就是英文）
-#   默认时区 = 当前环境的时区（Live ISO 上通常是 UTC）
+#   默认时区 = 文件里没有这一行时为 UTC（模块默认值）；全新主机取当前环境时区
 #
-# 预置主机（配置已存在且没加 -f）：文件不会被重写，问了也落不了地，
-# 因此不提问、沿用文件里已有的值（没有则用默认值），稍后由 warn 打出该手加的那一行。
+# 更新模式（配置已存在且不整体重写）也照样问：回车 = 保留现值，
+# 只有改动过的项才 patch 回文件；整份文件不会重写。
 # =============================================
-# 记录调用方真正要求的值（在填默认值之前）。下面的 warn 只对"显式要求过"的
-# 值提示 —— 对没要求过的人唠叨「请加 nixfiles.locale = "en_US";」纯属噪音。
+# 记录调用方真正要求的值（在填默认值之前）。只有显式要求过的值、
+# 以及后面「交互结果 ≠ 现值」补记的值，才会落到文件里。
 LOCALE_REQUESTED="$LOCALE"
 TIMEZONE_REQUESTED="$TIMEZONE"
 
@@ -652,59 +751,73 @@ TIMEZONE_REQUESTED="$TIMEZONE"
 # 而不是硬编码 en_US：-f 会重写该文件，重跑时不带 -L 不能把中文机器变成
 # 英文。新建主机没有这个文件，探测为空是正常情况 —— 函数此时返回 1，
 # `|| true` 让 `set -e` 不因此中断。
-LOCALE_EXISTING="$(host_config_detect_locale "hosts/$HOSTNAME/configuration.nix" || true)"
+LOCALE_EXISTING="$(host_config_detect_locale "$CFG_PATH" || true)"
 # 时区同理：显式 -Z > 文件里已有的值 > 当前环境时区 > UTC。
 # 否则 -f 重写会把原本 Asia/Shanghai 的机器重置成 Live ISO 的 UTC。
-TIMEZONE_EXISTING="$(host_config_detect_timezone "hosts/$HOSTNAME/configuration.nix" || true)"
+TIMEZONE_EXISTING="$(host_config_detect_timezone "$CFG_PATH" || true)"
 
-if [ "$PREBUILT_HOST" = "true" ] && [ -z "$LOCALE" ] && [ -z "$TIMEZONE" ]; then
-    # 不写回文件，只用于下面的摘录展示：让它反映真实值。
-    LOCALE="${LOCALE_EXISTING:-en_US}"
-    TIMEZONE="${TIMEZONE_EXISTING:-$(host_config_detect_env_timezone)}"
-    # 预置主机不重写配置，探测到的非法时区不能中断安装：回落 UTC。
-    host_config_valid_timezone "$TIMEZONE" || TIMEZONE="UTC"
-    info "检测到预置主机：配置文件不会被重写，因此不询问目标语言 / 时区"
+# 「当前生效值」：文件里没有这一行时，生效的是模块默认值
+# （nixfiles.locale 默认 en_US；time.timeZone 是 lib.mkDefault "UTC"）。
+# 全新主机没有文件，默认时区取当前环境时区（Live ISO 上通常是 UTC）。
+if [ "$HOST_EXISTS" -eq 1 ]; then
+    LOCALE_CURRENT="${LOCALE_EXISTING:-en_US}"
+    TIMEZONE_CURRENT="${TIMEZONE_EXISTING:-UTC}"
 else
-    if [ -z "$LOCALE" ]; then
-        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
-            LOCALE="${LOCALE_EXISTING:-en_US}"
-            if [ -n "$LOCALE_EXISTING" ]; then
-                info "未指定目标系统语言，沿用配置里已有的值: $LOCALE"
-            else
-                info "未指定目标系统语言，使用默认值: en_US"
-            fi
-        else
-            echo
-            info "选择目标系统语言（不改变本脚本自身的提示语言）:"
-            if [ "$LOCALE_EXISTING" = "zh_CN" ]; then
-                echo "  1) English (en_US)"
-                echo "  2) 简体中文 (zh_CN：中文 locale + 中文字体 + fcitx5 输入法)（当前值）"
-            else
-                echo "  1) English (en_US，默认)"
-                echo "  2) 简体中文 (zh_CN：中文 locale + 中文字体 + fcitx5 输入法)"
-            fi
-            read -p "请输入选择 (1/2，默认 ${LOCALE_EXISTING:-en_US}): " -e LOCALE_CHOICE
-            case "$LOCALE_CHOICE" in
-                2|zh_CN) LOCALE="zh_CN" ;;
-                1|en_US) LOCALE="en_US" ;;
-                # 空输入 / 无法识别的输入 → 保留配置里已有的值
-                *) LOCALE="${LOCALE_EXISTING:-en_US}" ;;
-            esac
-        fi
-    fi
+    LOCALE_CURRENT="en_US"
+    TIMEZONE_CURRENT="$(host_config_detect_env_timezone)"
+fi
 
-    if [ -z "$TIMEZONE" ]; then
-        if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
-            if [ -n "$TIMEZONE_EXISTING" ]; then
-                TIMEZONE="$TIMEZONE_EXISTING"
-                info "未指定时区，沿用配置里已有的值: $TIMEZONE"
-            else
-                TIMEZONE="$(host_config_detect_env_timezone)"
-                info "未指定时区，使用当前环境时区: $TIMEZONE"
-            fi
+if [ -z "$LOCALE" ]; then
+    if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+        LOCALE="$LOCALE_CURRENT"
+        if [ -n "$LOCALE_EXISTING" ]; then
+            info "未指定目标系统语言，沿用配置里已有的值: $LOCALE"
         else
-            TIMEZONE="$(host_config_prompt_timezone "$TIMEZONE_EXISTING")"
+            info "未指定目标系统语言，使用默认值: $LOCALE"
         fi
+    else
+        echo
+        info "选择目标系统语言（不改变本脚本自身的提示语言）:"
+        if [ "$LOCALE_CURRENT" = "zh_CN" ]; then
+            echo "  1) English (en_US)"
+            echo "  2) 简体中文 (zh_CN：中文 locale + 中文字体 + fcitx5 输入法)（当前值）"
+        else
+            echo "  1) English (en_US)（当前值）"
+            echo "  2) 简体中文 (zh_CN：中文 locale + 中文字体 + fcitx5 输入法)"
+        fi
+        read -p "请输入选择 (1/2，当前 $LOCALE_CURRENT，回车保留): " -e LOCALE_CHOICE
+        case "$LOCALE_CHOICE" in
+            2|zh_CN) LOCALE="zh_CN" ;;
+            1|en_US) LOCALE="en_US" ;;
+            # 空输入 = 保留配置里已有的值（或模块默认值）
+            "") LOCALE="$LOCALE_CURRENT" ;;
+            *) error "无效选择: $LOCALE_CHOICE（可选 1/2）" ;;
+        esac
+    fi
+fi
+
+if [ -z "$TIMEZONE" ]; then
+    if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
+        TIMEZONE="$TIMEZONE_CURRENT"
+        if [ -n "$TIMEZONE_EXISTING" ]; then
+            info "未指定时区，沿用配置里已有的值: $TIMEZONE"
+        else
+            info "未指定时区，使用当前生效值: $TIMEZONE"
+        fi
+    else
+        if [ "$HOST_EXISTS" -eq 1 ] && [ -z "$TIMEZONE_EXISTING" ]; then
+            info "配置里没有 time.timeZone —— 当前生效值是模块默认的 UTC"
+        fi
+        # 更新模式必须把「当前生效值」传给选择器，否则回车会落到环境时区，
+        # 与现值不同 → 白白 patch 出一行。新建主机没有现值，交给选择器
+        # 用环境时区当默认（与旧行为一致）。
+        if [ "$HOST_EXISTS" -eq 1 ]; then
+            TIMEZONE="$(host_config_prompt_timezone "$TIMEZONE_CURRENT")"
+        else
+            TIMEZONE="$(host_config_prompt_timezone "")"
+        fi
+        # 选择器在非 TTY 下会返回空串，兜底到当前生效值
+        [ -n "$TIMEZONE" ] || TIMEZONE="$TIMEZONE_CURRENT"
     fi
 fi
 
@@ -717,6 +830,47 @@ esac
 # 表现为 /etc/localtime 指向不存在的文件。
 if ! host_config_valid_timezone "$TIMEZONE"; then
     error "无效的时区: $TIMEZONE（可用 timedatectl list-timezones 查看合法取值）"
+fi
+
+# =============================================
+# 更新模式：只 patch「用户改动过」的项
+#
+# *_REQUESTED 的含义是「允许写进已有文件的值」，原来只有 CLI 显式传入才置位。
+# 现在多一个来源：交互时用户回答的值与文件里的**现值**不同。
+# 直接回车 → 与现值相同 → REQUESTED 保持为空 → 不 patch → git diff 为空。
+# 这条不变量就是「六项全回车什么都不改」的实现依据，改这段前先读这一句。
+#
+# 比较对象必须是 *_CURRENT（含模块默认值回落），不是 *_EXISTING：
+# demo 这类配置里没有 polkitAgent / locale / timeZone 行，现值是模块默认值，
+# 拿空串比较会把「回车」判成「改动」。
+# 只在 HOST_EXISTS=1（文件存在且本次不整体重写）时做这件事。
+# =============================================
+if [ "$HOST_EXISTS" -eq 1 ]; then
+    # 服务器主机不问桌面三项，变量为空 —— 空值绝不能进 patch（会往没有
+    # desktop.* option 的配置里插行，eval 直接失败）
+    if [ -n "$WINDOW_MANAGER" ] && [ "$WINDOW_MANAGER" != "$WM_CURRENT" ]; then
+        WINDOW_MANAGER_REQUESTED="$WINDOW_MANAGER"
+    fi
+    if [ -n "$DESKTOP_SHELL" ] && [ "$DESKTOP_SHELL" != "$SHELL_CURRENT" ]; then
+        DESKTOP_SHELL_REQUESTED="$DESKTOP_SHELL"
+    fi
+    if [ -n "$POLKIT_AGENT" ] && [ "$POLKIT_AGENT" != "$POLKIT_CURRENT" ]; then
+        POLKIT_AGENT_REQUESTED="$POLKIT_AGENT"
+    fi
+    if [ "$LOCALE" != "$LOCALE_CURRENT" ]; then
+        LOCALE_REQUESTED="$LOCALE"
+    fi
+    if [ "$TIMEZONE" != "$TIMEZONE_CURRENT" ]; then
+        TIMEZONE_REQUESTED="$TIMEZONE"
+    fi
+fi
+
+# -y / 非 TTY 在更新模式下的行为说明：沿用现值，不写文件。
+# 只有当用户显式传了参数（或上面判出改动）时才会有 patch。
+if [ "$NON_INTERACTIVE" = "true" ] && [ "$HOST_EXISTS" -eq 1 ] \
+    && [ -z "$WINDOW_MANAGER_REQUESTED$DESKTOP_SHELL_REQUESTED$POLKIT_AGENT_REQUESTED" ] \
+    && [ -z "$LOCALE_REQUESTED$TIMEZONE_REQUESTED" ]; then
+    info "非交互模式（-y）：沿用现有配置中的取值，本次不改动 $CFG_PATH"
 fi
 
 echo
@@ -770,62 +924,131 @@ INITIAL_PASSWORD_ESC=$(_escape_nix_string "$INITIAL_PASSWORD")
 unset -f _escape_nix _escape_nix_string
 
 # =============================================
-# Patch 预置主机的 desktop 配置
-# 场景：仓库已有 hosts/$HOSTNAME/configuration.nix（如 demo），而用户显式通过
-# CLI 传了 -W/-S/-P 想改桌面组合。
-# 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false
-# 等精简配置），只 patch windowManager / shell / polkitAgent 这几个字段。
-# 「显式传了」只认 *_REQUESTED 快照（在预置分支填默认值之前抓取）：直接用
-# WINDOW_MANAGER/DESKTOP_SHELL/POLKIT_AGENT 判断，会让每次预置主机重跑都用
-# niri/noctalia/kde 改写文件。
+# 把「用户改动过的单项」写回已有配置（更新模式）
+#
+# 场景：hosts/$HOSTNAME/configuration.nix 已存在且本次不整体重写，用户逐项
+# 回答后其中有若干项与文件里的现值不同。不能全量重写（会丢掉 demo 的
+# devTools/wallpaperColor=false / docker=false 这类精简配置），只改那几行。
+#
+# 写入依据只有 *_REQUESTED（CLI 显式值，或「交互结果 ≠ 现值」补记的）：
+# 空 = 不动。全部回车 → 这里什么都不做 → git diff 为空。
 #
 # 兼容两种 Nix 写法:
 #   格式 A（demo 用）: desktop.windowManager = "niri";   ← 行级 . 访问
-#   格式 B（install_cn.sh 生成）: desktop = { windowManager = "..."; shell = "..."; };  ← 块级
+#   格式 B（install_cn.sh 生成）: desktop = { windowManager = "..."; };  ← 块级
 #
-# 安全保障: windowManager 仅 hyprland/niri，shell 仅 dms/noctalia，
-# polkitAgent 仅 kde/hyprland，这些值都不含 sed 特殊字符（/ & 换行）。
+# 四条硬要求（都是踩过或差点踩到的坑）:
+#   1) 读写共用同一套锚定正则（与 host_config_detect_desktop_option 对齐）。
+#      原实现是无锚定的 s///，注释里的示例行（demo 里就有
+#      "#   nixfiles.locale = \"zh_CN\";"）会被改写，出现「日志说改好了、
+#      文件语义没变」的静默失败。
+#   2) 时区值一定含 "/"（Asia/Shanghai），分隔符必须用 | —— 用 s/ 会直接
+#      报 "unknown option to `s'"。
+#   3) 行不存在时要能插入（demo 没有 polkitAgent，也没有 locale/timeZone）：
+#      插入一律用 dot 形态、放在文件最后一个 } 之前，不去猜块内位置。
+#      Nix 允许 `desktop = { ... }; desktop.polkitAgent = "x";` 这种合并写法。
+#   4) 替换合并成一次 sed -i（多个 -e）、插入再合并成一次，避免中途被打断
+#      留下半 patch 的文件（更新模式没有 .install-incomplete 兜底）。
 # =============================================
-patch_desktop_options() {
+patch_host_options() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
-    [ ! -f "$cfg" ] && return 0
+    [ -f "$cfg" ] || return 0
 
-    local patched=""
+    # 与 host_config_detect_desktop_option 的读规则一致
+    local blk_start='^[[:space:]]*desktop[[:space:]]*=[[:space:]]*{'
+    local blk_end='^[[:space:]]*};'
+    local -a SUB=() ADD=()
+    local changed="" cur bad=""
 
-    # --- windowManager ---
+    # --- 替换：格式 A（dot）与格式 B（desktop 块内） ---
     if [ -n "$WINDOW_MANAGER_REQUESTED" ]; then
-        # 格式 A: desktop.windowManager = "niri";  → 全局替换字面量
-        sed -i "s/desktop\.windowManager = \"[^\"]*\"/desktop.windowManager = \"$WINDOW_MANAGER_REQUESTED\"/" "$cfg"
-        # 格式 B: desktop = { ... windowManager = "niri"; ... };  → 块内替换
-        sed -i "/desktop = {/,/};/s/windowManager = \"[^\"]*\"/windowManager = \"$WINDOW_MANAGER_REQUESTED\"/" "$cfg"
-        patched="windowManager=$WINDOW_MANAGER_REQUESTED"
+        SUB+=(-e "s|^\([[:space:]]*\)desktop\.windowManager[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1desktop.windowManager = \"$WINDOW_MANAGER_REQUESTED\"|")
+        SUB+=(-e "/$blk_start/,/$blk_end/s|^\([[:space:]]*\)windowManager[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1windowManager = \"$WINDOW_MANAGER_REQUESTED\"|")
+        changed="$changed windowManager=$WINDOW_MANAGER_REQUESTED"
     fi
-
-    # --- shell ---
     if [ -n "$DESKTOP_SHELL_REQUESTED" ]; then
-        sed -i "s/desktop\.shell = \"[^\"]*\"/desktop.shell = \"$DESKTOP_SHELL_REQUESTED\"/" "$cfg"
-        sed -i "/desktop = {/,/};/s/shell = \"[^\"]*\"/shell = \"$DESKTOP_SHELL_REQUESTED\"/" "$cfg"
-        if [ -n "$patched" ]; then
-            patched="$patched, shell=$DESKTOP_SHELL_REQUESTED"
-        else
-            patched="shell=$DESKTOP_SHELL_REQUESTED"
-        fi
+        SUB+=(-e "s|^\([[:space:]]*\)desktop\.shell[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1desktop.shell = \"$DESKTOP_SHELL_REQUESTED\"|")
+        SUB+=(-e "/$blk_start/,/$blk_end/s|^\([[:space:]]*\)shell[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1shell = \"$DESKTOP_SHELL_REQUESTED\"|")
+        changed="$changed shell=$DESKTOP_SHELL_REQUESTED"
     fi
-
-    # --- polkitAgent ---
     if [ -n "$POLKIT_AGENT_REQUESTED" ]; then
-        sed -i "s/desktop\.polkitAgent = \"[^\"]*\"/desktop.polkitAgent = \"$POLKIT_AGENT_REQUESTED\"/" "$cfg"
-        sed -i "/desktop = {/,/};/s/polkitAgent = \"[^\"]*\"/polkitAgent = \"$POLKIT_AGENT_REQUESTED\"/" "$cfg"
-        if [ -n "$patched" ]; then
-            patched="$patched, polkitAgent=$POLKIT_AGENT_REQUESTED"
+        SUB+=(-e "s|^\([[:space:]]*\)desktop\.polkitAgent[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1desktop.polkitAgent = \"$POLKIT_AGENT_REQUESTED\"|")
+        SUB+=(-e "/$blk_start/,/$blk_end/s|^\([[:space:]]*\)polkitAgent[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1polkitAgent = \"$POLKIT_AGENT_REQUESTED\"|")
+        changed="$changed polkitAgent=$POLKIT_AGENT_REQUESTED"
+    fi
+    if [ -n "$LOCALE_REQUESTED" ]; then
+        SUB+=(-e "s|^\([[:space:]]*\)nixfiles\.locale[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1nixfiles.locale = \"$LOCALE_REQUESTED\"|")
+        changed="$changed locale=$LOCALE_REQUESTED"
+    fi
+    if [ -n "$TIMEZONE_REQUESTED" ]; then
+        # 时区值含 /，这里靠 | 分隔符（见上面的硬要求 2）
+        SUB+=(-e "s|^\([[:space:]]*\)time\.timeZone[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1time.timeZone = \"$TIMEZONE_REQUESTED\"|")
+        changed="$changed timeZone=$TIMEZONE_REQUESTED"
+    fi
+
+    [ "${#SUB[@]}" -gt 0 ] || return 0
+    sed -i "${SUB[@]}" "$cfg"
+
+    # --- 插入：替换没命中 = 文件里本来没有这一行 ---
+    # 判据用读函数（与写规则同源），只补真正缺的那几项。
+    if [ -n "$POLKIT_AGENT_REQUESTED" ] \
+        && [ "$(host_config_detect_desktop_option "$cfg" polkitAgent || true)" != "$POLKIT_AGENT_REQUESTED" ]; then
+        ADD+=(-e "\$s|^|  desktop.polkitAgent = \"$POLKIT_AGENT_REQUESTED\";\n|")
+    fi
+    if [ -n "$LOCALE_REQUESTED" ] \
+        && [ "$(host_config_detect_locale "$cfg" || true)" != "$LOCALE_REQUESTED" ]; then
+        ADD+=(-e "\$s|^|  nixfiles.locale = \"$LOCALE_REQUESTED\";\n|")
+    fi
+    if [ -n "$TIMEZONE_REQUESTED" ] \
+        && [ "$(host_config_detect_timezone "$cfg" || true)" != "$TIMEZONE_REQUESTED" ]; then
+        ADD+=(-e "\$s|^|  time.timeZone = \"$TIMEZONE_REQUESTED\";\n|")
+    fi
+
+    if [ "${#ADD[@]}" -gt 0 ]; then
+        if [ "$(tail -n 1 "$cfg" | tr -d '[:space:]')" = "}" ]; then
+            sed -i "${ADD[@]}" "$cfg"
         else
-            patched="polkitAgent=$POLKIT_AGENT_REQUESTED"
+            warn "hosts/$HOSTNAME/configuration.nix 最后一行不是 }，跳过插入：请手动补上:$changed"
         fi
     fi
 
-    if [ -n "$patched" ]; then
-        info "已 patch hosts/$HOSTNAME/configuration.nix 桌面配置: $patched"
+    # --- 读回校验：写完之后再用同一套读规则确认，别只看日志 ---
+    if [ -n "$WINDOW_MANAGER_REQUESTED" ]; then
+        cur="$(host_config_detect_desktop_option "$cfg" windowManager || true)"
+        [ "$cur" = "$WINDOW_MANAGER_REQUESTED" ] || bad="$bad windowManager"
     fi
+    if [ -n "$DESKTOP_SHELL_REQUESTED" ]; then
+        cur="$(host_config_detect_desktop_option "$cfg" shell || true)"
+        [ "$cur" = "$DESKTOP_SHELL_REQUESTED" ] || bad="$bad shell"
+    fi
+    if [ -n "$POLKIT_AGENT_REQUESTED" ]; then
+        cur="$(host_config_detect_desktop_option "$cfg" polkitAgent || true)"
+        [ "$cur" = "$POLKIT_AGENT_REQUESTED" ] || bad="$bad polkitAgent"
+    fi
+    if [ -n "$LOCALE_REQUESTED" ]; then
+        cur="$(host_config_detect_locale "$cfg" || true)"
+        [ "$cur" = "$LOCALE_REQUESTED" ] || bad="$bad locale"
+    fi
+    if [ -n "$TIMEZONE_REQUESTED" ]; then
+        cur="$(host_config_detect_timezone "$cfg" || true)"
+        [ "$cur" = "$TIMEZONE_REQUESTED" ] || bad="$bad timeZone"
+    fi
+    if [ -n "$bad" ]; then
+        warn "写回后读回的值仍不一致:$bad —— 请手动检查 $cfg（可能是 lib.mkForce / 变量形式的值）"
+    fi
+
+    # --- 纯语法校验 ---
+    # patch 是第一次引入「插入行」的写入路径，语法错了只有 nixos-rebuild 才报，
+    # 而下面的 eval 失败不阻断。--parse 只解析、不联网、不求值 flake。
+    if command -v nix-instantiate >/dev/null 2>&1; then
+        if ! nix-instantiate --parse "$cfg" >/dev/null 2>&1; then
+            error "patch 后的 $cfg 无法通过 Nix 解析（语法错误）。可用 git checkout -- $cfg 复原后重跑，或手动修正"
+        fi
+    else
+        warn "未找到 nix-instantiate，跳过 patch 后的语法校验"
+    fi
+
+    info "已更新 $cfg:$changed（只改这几项，其余配置未动）"
 }
 
 # =============================================
@@ -926,8 +1149,8 @@ fi
 # 静默丢弃的后果是 shadow 里没有密码，装完账号被锁成 "!"（无法登录），
 # 且安装阶段毫无提示。
 # 唯一放行条件：配置中的预置密码与本次密码一致（demo 等预置主机）。
-# 这里选择报错而不是替用户写进已有配置：本脚本的契约是「绝不修改已跟踪文件」，
-# 且配置有行级/块级两种写法，sed 插入容易静默错位。
+# 这里选择报错而不是替用户写进已有配置：密码不在「可 patch 的单项」清单里
+# （见 patch_host_options），且配置有行级/块级两种写法，sed 插入容易静默错位。
 if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     EXISTING_PASSWORD="$(detect_preset_password || true)"
     if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
@@ -936,7 +1159,8 @@ if [ "$SKIP_CONFIG_GEN" = "true" ]; then
 fi
 
 # 同理：--cache-region 只有一个落点（新生成的 configuration.nix）。
-# 主机配置已存在且未加 -f 时不改文件（本脚本契约：绝不修改已跟踪文件），
+# 主机配置已存在且未加 -f 时不改文件（本脚本只 patch 用户显式改动的单项，
+# 不会为 cache-region 顺手写一行），
 # 但必须给出可照抄的一行，否则用户会以为档位已经生效。
 if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
     warn "主机 $HOSTNAME 的配置已存在且未被重写，--cache-region=global 未写入"
@@ -944,34 +1168,26 @@ if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
     warn "    nixfiles.cache.region = \"global\";"
 fi
 
-# 同理：--locale / --timezone 的唯一落点也是新生成的 configuration.nix。
-# 按选项名（而不是按值）判断——现有文件为准，只在整行缺失时才提示。
-if [ "$SKIP_CONFIG_GEN" = "true" ]; then
-    if [ -n "$LOCALE_REQUESTED" ] \
-        && ! grep -qE '^[[:space:]]*nixfiles\.locale[[:space:]]*=' "hosts/$HOSTNAME/configuration.nix"; then
-        warn "主机 $HOSTNAME 的配置已存在且未被重写，--locale=$LOCALE_REQUESTED 未写入"
-        warn "  该主机现在跟随模块默认值（en_US）；如需 $LOCALE_REQUESTED，请手动加一行："
-        warn "    nixfiles.locale = \"$LOCALE_REQUESTED\";"
-    fi
-    if [ -n "$TIMEZONE_REQUESTED" ] \
-        && ! grep -qE '^[[:space:]]*time\.timeZone[[:space:]]*=' "hosts/$HOSTNAME/configuration.nix"; then
-        warn "主机 $HOSTNAME 的配置已存在且未被重写，--timezone=$TIMEZONE_REQUESTED 未写入"
-        warn "  不写这一行会回落 UTC；如需 $TIMEZONE_REQUESTED，请手动加一行："
-        warn "    time.timeZone = \"$TIMEZONE_REQUESTED\";"
-    fi
-fi
+# 同理：--locale / --timezone 的唯一落点也是 configuration.nix —— 但它们
+# **有** patch 路径（见下面的 patch_host_options），所以这里不再打「请手加一行」，
+# 由 patch 负责写入并回报结果。
+# ---
 
-# 预置主机 + 用户显式传了桌面参数 → patch 现有 configuration.nix 中的 desktop 字段
+# 更新模式 + 用户改动过某些项 → patch 现有 configuration.nix（不重写整份文件）
 # 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false 等精简配置）
-# 只认 *_REQUESTED 快照（显式 -W/-S/-P）：预置分支总会把普通变量填满，用它们
-# 判断会让每次没传桌面参数的重跑都去改写文件。
-if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$PREBUILT_HOST" = "true" ]; then
+# 只认 *_REQUESTED：CLI 显式传入，或交互结果与现值不同时补记。
+# 门控是 SKIP_CONFIG_GEN（= 文件存在且本次不整体重写），不再要求 PREBUILT_HOST：
+# 两者在本脚本里本来就同义，多一个条件只会让「交互时选择保留现有配置」这条
+# 路径漏掉 patch。
+if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     NEED_PATCH="false"
     [ -n "$WINDOW_MANAGER_REQUESTED" ] && NEED_PATCH="true"
     [ -n "$DESKTOP_SHELL_REQUESTED" ] && NEED_PATCH="true"
     [ -n "$POLKIT_AGENT_REQUESTED" ] && NEED_PATCH="true"
+    [ -n "$LOCALE_REQUESTED" ] && NEED_PATCH="true"
+    [ -n "$TIMEZONE_REQUESTED" ] && NEED_PATCH="true"
     if [ "$NEED_PATCH" = "true" ]; then
-        patch_desktop_options
+        patch_host_options
     fi
 fi
 

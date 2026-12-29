@@ -35,14 +35,16 @@ demo 是仓库预置主机，`hosts/demo/configuration.nix` 中已写入 `deskto
 | `setup-disk_cn.sh ... demo demo -f -W hyprland -S dms` | 完整交互（桌面 + 密码） | 用户指定：hyprland + dms | ❌ 丢失（全量重写，改用参数指定的组合，不再保留 demo 预置） |
 | `install_cn.sh -y -H demo -U demo`（非交互，无桌面参数） | 无 | 仓库预置：niri + noctalia | ✅ 保留 |
 | `install_cn.sh -y -H demo -U demo -W hyprland -S dms` | 无 | patch 后：hyprland + dms | ✅ 保留 |
-| `install_cn.sh -H demo -U demo`（交互模式） | 跳过主机类型/WM/Shell/polkit 提示，仅需密码（或沿用仓库预置密码） | 仓库预置：niri + noctalia | ✅ 保留 |
+| `install_cn.sh -H demo -U demo`（交互模式，每项直接回车） | 逐项问主机类型（只展示）/ 窗口管理器 / Shell / polkit / 语言 / 时区，默认值都是现值 | 仓库预置：niri + noctalia | ✅ 保留，且 `git diff` 为空（一项都没改） |
+| `install_cn.sh -H demo -U demo`（交互模式，只改窗口管理器为 hyprland） | 同上 | 用户指定：hyprland + 仓库 shell (noctalia) | ✅ 保留（只 patch `desktop.windowManager` 一行） |
 | `setup-disk_cn.sh ... alice alice -W hyprland -S dms`（新主机） | 完整交互 | 用户指定：hyprland + dms | — （新主机，无预置精简配置） |
 
 ### 核心逻辑说明
 
 1. **setup-disk_cn.sh**：克隆仓库后检测 `hosts/$TARGET_HOSTNAME/configuration.nix` 是否存在；若存在且用户未显式传入 `-T/-W/-S`，则跳过桌面提示
-2. **install_cn.sh**：检测到预置主机且用户显式传入 `-W/-S/-P` 时，调用 `patch_desktop_options()`，以 sed 精确修改 `configuration.nix` 中的 desktop 字段，而非全量重写
-3. **安全兜底**：`-f / --force` 强制覆盖 → 走完整生成路径，丢失 demo 精简配置（有意设计：force 表示确定要重写）
+2. **install_cn.sh**：更新模式（配置已存在且未加 `-f/--reconfigure`）也会逐项询问窗口管理器 / 桌面 Shell / polkit / 目标语言 / 时区，默认值取配置文件里的现值，直接回车即保留；只有用户改动过的项才通过 `patch_host_options()` 用 sed 精确写回 `configuration.nix`，整份文件不会重写。主机类型是生成期概念（没有对应 option，只能从 imports 推导），因此只展示不修改 —— 要改类型请用 `--reconfigure` 或 `-T`
+3. **`-y` 的语义**：非交互，更新模式下沿用现值、不修改配置（显式传 `-W/-S/-P/-L/-Z` 时才会 patch）
+4. **安全兜底**：`-f / --force` 强制覆盖 → 走完整生成路径，丢失 demo 精简配置（有意设计：force 表示确定要重写）
 
 ### 两种 Nix 写法都支持
 

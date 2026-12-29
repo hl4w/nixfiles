@@ -339,6 +339,116 @@ host_config_detect_locale() {
 }
 
 # ------------------------------------------------------------
+# Read a desktop option (windowManager / shell / polkitAgent) out of an
+# existing host config
+#
+# Args: $1 file, $2 option name (windowManager | shell | polkitAgent)
+# Returns: prints a valid value to stdout and exits 0; a missing file, a missing
+#          line and a value outside the enum all return 1 without printing.
+#
+# Both shapes must be recognised (both exist in practice):
+#   Style A (demo):      desktop.windowManager = "niri";
+#   Style B (generated): desktop = { windowManager = "..."; ... };
+#
+# Both rules must anchor at the start of the line, and style B must be confined
+# to the desktop block:
+#   - A generated host config contains users.users.<u>.shell = pkgs.zsh;, so a
+#     bare `^[[:space:]]*shell[[:space:]]*=` would read zsh as the desktop shell.
+#   - Anchoring also skips commented examples (demo contains lines such as
+#     "#   nixfiles.locale = \"zh_CN\";").
+#
+# The read rules must match the write rules in install.sh's patch_host_options,
+# otherwise the detector and the patcher disagree about which line is live.
+# ------------------------------------------------------------
+host_config_detect_desktop_option() {
+    local file="${1:-}" key="${2:-}" value=""
+    [ -n "$file" ] && [ -f "$file" ] || return 1
+    case "$key" in
+        windowManager|shell|polkitAgent) ;;
+        *) return 1 ;;
+    esac
+
+    # Style A: desktop.<key> = "...";
+    value="$(sed -n "s|^[[:space:]]*desktop\.$key[[:space:]]*=[[:space:]]*\"\([^\"]*\)\".*|\1|p" \
+        "$file" 2>/dev/null | head -1)"
+
+    # Style B: desktop = { ... <key> = "..."; ... };
+    if [ -z "$value" ]; then
+        value="$(awk -v key="$key" '
+            /^[[:space:]]*desktop[[:space:]]*=[[:space:]]*\{/ { inblock = 1; next }
+            inblock && /^[[:space:]]*\}[[:space:]]*;/ { inblock = 0; next }
+            inblock && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+                n = split($0, parts, "\"")
+                if (n >= 2 && parts[2] != "") { print parts[2]; exit }
+            }' "$file" 2>/dev/null || true)"
+    fi
+
+    case "$key:$value" in
+        windowManager:hyprland|windowManager:niri) ;;
+        shell:dms|shell:noctalia) ;;
+        polkitAgent:kde|polkitAgent:hyprland) ;;
+        *) return 1 ;;
+    esac
+    printf '%s\n' "$value"
+}
+
+# ------------------------------------------------------------
+# Does this host config carry a desktop configuration at all?
+#
+# Test: it imports modules/desktops/desktop.nix, or it already sets any
+# desktop.* option. Purpose: in update mode this decides whether the three
+# desktop questions are asked at all — a *file fact*, not the inferred host
+# type, because a server never imports desktop.nix, so those options do not
+# exist there and writing them fails eval with
+# "option desktop.windowManager does not exist".
+#
+# The first non-blank character must not be "#" — the template ships the
+# "../../modules/desktops/desktop.nix" import commented out, and matching that
+# would turn a server into a desktop host.
+# ------------------------------------------------------------
+host_config_has_desktop_options() {
+    local file="${1:-}"
+    [ -n "$file" ] && [ -f "$file" ] || return 1
+    grep -qE '^[[:space:]]*[^#[:space:]].*modules/desktops/desktop\.nix' "$file" && return 0
+    host_config_detect_desktop_option "$file" windowManager >/dev/null && return 0
+    host_config_detect_desktop_option "$file" shell >/dev/null && return 0
+    host_config_detect_desktop_option "$file" polkitAgent >/dev/null && return 0
+    return 1
+}
+
+# ------------------------------------------------------------
+# Infer the host type (desktop / laptop / server) — display only
+#
+# Host type is a *generation-time* concept: no option records it, so it can only
+# be inferred from the imports. The result is therefore a guess, used only for
+# the "current value" shown in prompts and in the summary. It must never decide
+# whether the file gets written, nor whether the desktop questions are asked
+# (those look at *_REQUESTED and host_config_has_desktop_options instead).
+#
+# Rules (mirroring the type branches of host_config_write_files):
+#   no desktop config                          → server (only extra: services.openssh.enable)
+#   desktop config + bluetooth import or powerManagement block → laptop
+#   otherwise                                  → desktop
+# Known misread: a laptop whose bluetooth.nix import was removed by hand reads as
+# desktop (at the config level the two differ only by that import and the
+# powerManagement block), which is why this is display-only.
+# ------------------------------------------------------------
+host_config_detect_host_type() {
+    local file="${1:-}"
+    [ -n "$file" ] && [ -f "$file" ] || return 1
+    if ! host_config_has_desktop_options "$file"; then
+        printf 'server\n'
+        return 0
+    fi
+    if grep -qE '^[[:space:]]*[^#[:space:]].*modules/hardware/bluetooth\.nix' "$file" \
+        || grep -qE '^[[:space:]]*powerManagement[[:space:]]*=[[:space:]]*\{' "$file"; then
+        printf 'laptop\n'
+        return 0
+    fi
+    printf 'desktop\n'
+}
+
+# ------------------------------------------------------------
 # Time zone helpers (shared by install.sh and setup-disk.sh)
 #
 # Both entry points need the same chooser: install.sh asks on its interactive
