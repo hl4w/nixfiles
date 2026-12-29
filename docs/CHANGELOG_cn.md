@@ -18,6 +18,9 @@
 #### 文档
 - **安装介质镜像由中科大改为清华**（`docs/getting-started{,_cn}.md`）：「安装介质」一行原本指向中科大的 `nixos-releases` 页面下载国内 ISO，但该路径实测 404，且中科大只镜像 `nix-channels`（频道 tarball 与 `store` 二进制缓存，完全没有 ISO）。链接改为清华 TUNA 的 `nixos-images/nixos-26.05/` 目录，其中列有并可下载 `x86_64` ISO。只改了这一格里的下载链接；`lib/cache.nix` 里的 `nix-channels/store` substituter 未动 —— `nixos-26.05` 是频道路径，没有 `nix-cache-info`，不能当二进制缓存用
 
+#### 变更
+- **装机体检收窄到目标主机、失败不再阻断安装**（`scripts/install{,_cn}.sh`）：原先的可选步骤跑的是全量 `nix flake check --no-build` —— 它既会对所有 `nixosConfigurations` 求值，又会把每台主机的 `checks.<system>.*` 全部走一遍，新建一台主机却要为别人的主机付求值成本，且任一台报错就整条命令非零退出、后续 check 不再执行。现在改为：① 先用纯求值的 `nix eval --json .#checks.x86_64-linux --apply builtins.attrNames` 列出 check 名（不构建任何东西），按 `<主机名>-` 前缀过滤出本机的那些，再对命中的 check 逐个 `nix build --no-link`。其余主机就只在「列名」这一步参与求值 —— `lib/checks/default.nix` 的 `foldl'` 决定属性集必须先求出每台主机的 `checksForHost`，这一层绕不开；但不再构建别人的 check，也不再触发 `nix flake check` 对 `nixosConfigurations` 的那层求值校验。② check 名不硬编码成 `<host>-niri-config`：名称由 `lib/checks` 按 `desktop.windowManager` 分派，server 类主机一个都不产出，所以先列名再过滤；一台都没命中时明确告警「这既不是通过也不是失败」，而不是静默当成通过。③ 语义仍是**辅助闸门**：列名失败与 check 失败都只 `warn`，调用点保持 `validate_host_checks || true`，`set -e` 下不会让 `nixos-install` 停下。④ 收尾速查表里的 `nix flake check` 补上 `--no-build`（不带它会把 niri / Hyprland 闭包拉进 Live ISO），并新增提示：改过共享模块（`hosts/common/`、`modules/`）或发版前手动跑一次全量检查；同时给出「先列名、再 build 单项」的本机 checks 示例命令。代价是构建本机 check 会把该主机的 niri / Hyprland 闭包拉进 Live ISO，所以这一步仍放在可选确认分支里
+
 ### 2026-12-28
 
 #### 文档
