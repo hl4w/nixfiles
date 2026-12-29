@@ -997,8 +997,9 @@ fi
 # -y in this flow (non-interactive by definition), so it would never prompt and
 # every freshly installed system would silently be en_US/UTC.
 #
-# Pre-built hosts (config exists, will not be rewritten) skip the questions and
-# leave both values unset; install.sh then warns with the exact lines to add.
+# Pre-built hosts (config exists, will not be rewritten) skip the questions: the
+# time zone stays unset (install.sh then warns with the exact line to add) and
+# the language is read back from the config the host ships.
 # =============================================
 if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
     if [ -z "$LOCALE" ]; then
@@ -1018,6 +1019,15 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
         else
             TIMEZONE="$(host_config_prompt_timezone)"
         fi
+    fi
+else
+    # Pre-built host: no prompt, so inherit the language from its shipped config.
+    # Without this LOCALE stays empty and the zh_CN-only wowtype hint further down
+    # would be skipped on a pre-built zh_CN host. A missing file, a missing line
+    # and an unrecognised value all return 1 -> LOCALE stays empty, i.e. exactly
+    # the old behaviour (only install.sh learns the locale, from the same file).
+    if command -v host_config_detect_locale >/dev/null 2>&1; then
+        LOCALE="$(host_config_detect_locale "hosts/${TARGET_HOSTNAME}/configuration.nix" || true)"
     fi
 fi
 
@@ -1083,7 +1093,9 @@ fi
 info "Running install script..."
 if [ -n "${WOWTYPE_SRC:-}" ]; then
     info "WOWTYPE_SRC is set: overriding the wowtype input with local sources ($WOWTYPE_SRC)"
-else
+elif [ "$LOCALE" = "zh_CN" ]; then
+    # WowType only has a purpose on the zh_CN path (fcitx5 input method), so the
+    # hint is noise for en_US and is skipped there.
     info "The wowtype input will be fetched from github; on weak networks / intranets use WOWTYPE_SRC=/path"
 fi
 # The English entry point must call the English installer: pointing it at

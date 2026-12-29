@@ -966,8 +966,8 @@ fi
 # 在这里问而不是交给 install_cn.sh：本流程始终以 -y 调用它（-y 即非交互），
 # 它没有机会提问，否则每台新装机器都会静默变成 en_US/UTC。
 #
-# 预置主机（配置已存在且不会被重写）跳过提问、两个值留空，
-# 由 install_cn.sh 打出「该手加哪一行」的 warn。
+# 预置主机（配置已存在且不会被重写）跳过提问：时区留空，由 install_cn.sh 打出
+# 「该手加哪一行」的 warn；语言则从该主机自带的配置里读回来。
 # =============================================
 if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
     if [ -z "$LOCALE" ]; then
@@ -987,6 +987,14 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
         else
             TIMEZONE="$(host_config_prompt_timezone)"
         fi
+    fi
+else
+    # 预置主机：不提问，从它自带的配置回填目标语言。否则 LOCALE 一直为空，
+    # 后面那条只在 zh_CN 下打印的 wowtype 弱网提示对预置的 zh_CN 主机会被误跳过。
+    # 无文件 / 无该行 / 值不认识都返回 1 -> LOCALE 保持为空，与改动前一致
+    # （只有 install_cn.sh 从同一个文件得知语言）。
+    if command -v host_config_detect_locale >/dev/null 2>&1; then
+        LOCALE="$(host_config_detect_locale "hosts/${TARGET_HOSTNAME}/configuration.nix" || true)"
     fi
 fi
 
@@ -1051,7 +1059,8 @@ fi
 info "运行安装脚本..."
 if [ -n "${WOWTYPE_SRC:-}" ]; then
     info "WOWTYPE_SRC 已启用：用本地源码覆盖 wowtype 输入（$WOWTYPE_SRC）"
-else
+elif [ "$LOCALE" = "zh_CN" ]; then
+    # WowType 只在 zh_CN 路径（fcitx5 输入法）下有意义，en_US 下这条提示是噪音，不打印。
     info "wowtype 输入将从 github 拉取；弱网/内网可用 WOWTYPE_SRC=/path 覆盖"
 fi
 chmod +x scripts/install_cn.sh
