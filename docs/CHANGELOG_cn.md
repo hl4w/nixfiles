@@ -15,6 +15,9 @@
 - **移除 `qutebrowser`**（`home/common/apps.nix`）: 从 `home.packages` 删掉，并连带删掉整个 `nixpkgs.config.permittedInsecurePackages` 块 —— `"qutebrowser-3.7.0"` 是它唯一的条目（上游以 *Still accepts eMudhra TLS certs* 标记为 insecure），留着只会变成空声明。全仓库搜索确认没有其它接线：没有 `xdg.mimeApps` / `defaultApplications` 条目、没有 autostart 或 anyrun 的 `.desktop` 项、没有主机级开关，也不存在需要改指的默认浏览器 —— `niri.apps.browser` / `hyprland.apps.browser` 默认就是 `firefox`，`apps.nix` 只是把包装上而已。`scripts/check-combos.sh` 从「已知取舍」列表里删掉「`nix flake update` 后需同步放行版本号」这一条，失败提示中关于包属性漂移的例子只保留 dms-shell → dux-shell 更名
 - **清理删除后留下的悬空引用**（`docs/customize{,_cn}.md`）: `home.packages` 的行号引用由 `12-23` 重定位为 `4-14`；`permittedInsecurePackages` 那段不再指向 `home/common/apps.nix:4-10`（该块已不存在）。结论本身（「必须在 HM 模块里声明，写在系统层不生效」）保留，只去掉已空的范例指针。描述旧版 insecure 放行的历史 CHANGELOG 条目按惯例不回改
 
+#### 文档
+- **安装介质镜像由中科大改为清华**（`docs/getting-started{,_cn}.md`）：「安装介质」一行原本指向中科大的 `nixos-releases` 页面下载国内 ISO，但该路径实测 404，且中科大只镜像 `nix-channels`（频道 tarball 与 `store` 二进制缓存，完全没有 ISO）。链接改为清华 TUNA 的 `nixos-images/nixos-26.05/` 目录，其中列有并可下载 `x86_64` ISO。只改了这一格里的下载链接；`lib/cache.nix` 里的 `nix-channels/store` substituter 未动 —— `nixos-26.05` 是频道路径，没有 `nix-cache-info`，不能当二进制缓存用
+
 ### 2026-12-28
 
 #### 文档
