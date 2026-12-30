@@ -53,7 +53,8 @@ usage() {
     echo "  -R, --cache-region  Binary cache tier: cn/global (default cn)"
     echo "                        global = keep only the official cache.nixos.org (abroad / corporate network)"
     echo "  -L, --locale        Target system language: en_US/zh_CN (default en_US)"
-    echo "                        zh_CN = Chinese locale + CJK fonts + fcitx5 input method"
+    echo "                        zh_CN = Chinese system + Fcitx5 (WowType) Chinese input method"
+    echo "                        en_US = English system, no input method"
     echo "                        Does not change this script's own prompt language"
     echo "  -Z, --timezone      Target system time zone, e.g. Europe/Berlin (default: current environment's zone)"
     echo "                        List the valid names with: timedatectl list-timezones"
@@ -1006,9 +1007,9 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
         LOCALE="$(prompt_choice "Select the target system language (does not change this script's prompts)" en_US en_US zh_CN)"
     fi
     if [ "$LOCALE" = "zh_CN" ]; then
-        info "zh_CN: Chinese locale + CJK fonts + fcitx5 input method on the installed system"
+        info "zh_CN: the installed system uses Chinese, with the Fcitx5 (WowType) Chinese input method"
     else
-        info "en_US: English locale, no CJK fonts, input method disabled on the installed system"
+        info "en_US: the installed system uses English, with no input method"
     fi
     if [ -z "$TIMEZONE" ]; then
         # -y must stay non-interactive even when stdin happens to be a terminal:

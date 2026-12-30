@@ -53,7 +53,8 @@ usage() {
     echo "  -R, --cache-region  指定二进制缓存源档位: cn/global（默认 cn）"
     echo "                        global = 海外/公司外网只留官方源 cache.nixos.org"
     echo "  -L, --locale        指定目标系统语言: en_US/zh_CN（默认 en_US）"
-    echo "                        zh_CN = 中文 locale + 中文字体 + fcitx5 输入法"
+    echo "                        zh_CN = 中文系统 + Fcitx5(WowType)中文输入法"
+    echo "                        en_US = 英文系统，无输入法"
     echo "                        只影响装出来的系统，不改变本脚本自身的提示语言"
     echo "  -Z, --timezone      指定目标系统时区，如 Asia/Shanghai（默认取当前环境时区）"
     echo "                        可用 timedatectl list-timezones 查看合法取值"
@@ -974,9 +975,9 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
         LOCALE="$(prompt_choice "选择目标系统语言（不改变本脚本自身的提示语言）" en_US en_US zh_CN)"
     fi
     if [ "$LOCALE" = "zh_CN" ]; then
-        info "zh_CN：装出来的系统使用中文 locale + 中文字体 + fcitx5 输入法"
+        info "zh_CN：装出来的系统使用中文、Fcitx5(WowType)中文输入法。"
     else
-        info "en_US：装出来的系统使用英文 locale，不装 CJK 字体，关闭输入法"
+        info "en_US：装出来的系统使用英文，无输入法。"
     fi
     if [ -z "$TIMEZONE" ]; then
         # -y 必须保持非交互，即使 stdin 恰好是终端：选择器只判断 -t 0，

@@ -160,7 +160,8 @@ usage() {
     echo "  -R, --cache-region  Binary cache tier: cn/global (default cn)"
     echo "                        global = keep only the official cache.nixos.org (abroad / corporate network)"
     echo "  -L, --locale        Target system language: en_US/zh_CN (default en_US)"
-    echo "                        zh_CN = Chinese locale + CJK fonts + fcitx5 input method"
+    echo "                        zh_CN = Chinese system + Fcitx5 (WowType) Chinese input method"
+    echo "                        en_US = English system, no input method"
     echo "                        Does not change this script's own prompt language"
     echo "  -Z, --timezone      Target system time zone, e.g. Europe/Berlin (default: current environment's zone)"
     echo "                        List the valid names with: timedatectl list-timezones"
@@ -833,10 +834,10 @@ if [ -z "$LOCALE" ]; then
         info "Select the target system language (does not change this script's own prompts):"
         if [ "$LOCALE_CURRENT" = "zh_CN" ]; then
             echo "  1) English (en_US)"
-            echo "  2) Simplified Chinese (zh_CN: Chinese locale + CJK fonts + fcitx5 input method) (current)"
+            echo "  2) Simplified Chinese (zh_CN) — Chinese system + Fcitx5 (WowType) Chinese input method (current)"
         else
             echo "  1) English (en_US) (current)"
-            echo "  2) Simplified Chinese (zh_CN: Chinese locale + CJK fonts + fcitx5 input method)"
+            echo "  2) Simplified Chinese (zh_CN) — Chinese system + Fcitx5 (WowType) Chinese input method"
         fi
         read -p "Enter choice (1/2, current $LOCALE_CURRENT, Enter keeps): " -e LOCALE_CHOICE
         case "$LOCALE_CHOICE" in
