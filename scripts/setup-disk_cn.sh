@@ -989,12 +989,17 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
         fi
     fi
 else
-    # 预置主机：不提问，从它自带的配置回填目标语言。否则 LOCALE 一直为空，
-    # 后面那条只在 zh_CN 下打印的 wowtype 弱网提示对预置的 zh_CN 主机会被误跳过。
-    # 无文件 / 无该行 / 值不认识都返回 1 -> LOCALE 保持为空，与改动前一致
-    # （只有 install_cn.sh 从同一个文件得知语言）。
-    if command -v host_config_detect_locale >/dev/null 2>&1; then
+    # 预置主机：不提问，从它自带的配置回填目标语言（显式 -L 仍优先，与交互路径一致）。
+    # 否则 LOCALE 一直为空，后面那条只在 zh_CN 下打印的 wowtype 弱网提示对预置的
+    # zh_CN 主机会被误跳过。无文件 / 无该行 / 值不认识都返回 1 -> LOCALE 保持为空，
+    # 与改动前一致（只有 install_cn.sh 从同一个文件得知语言）。
+    if [ -z "$LOCALE" ] && command -v host_config_detect_locale >/dev/null 2>&1; then
         LOCALE="$(host_config_detect_locale "hosts/${TARGET_HOSTNAME}/configuration.nix" || true)"
+        # 上面的参数回显在 clone 之前执行，那时仓库（以及其中的配置）还不存在，
+        # 所以没有打印「目标语言」那行。这里用同样的格式补打一行。
+        if [ -n "$LOCALE" ]; then
+            info "  目标语言:      $LOCALE"
+        fi
     fi
 fi
 

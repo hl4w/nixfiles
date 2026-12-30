@@ -1021,13 +1021,20 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
         fi
     fi
 else
-    # Pre-built host: no prompt, so inherit the language from its shipped config.
-    # Without this LOCALE stays empty and the zh_CN-only wowtype hint further down
-    # would be skipped on a pre-built zh_CN host. A missing file, a missing line
-    # and an unrecognised value all return 1 -> LOCALE stays empty, i.e. exactly
-    # the old behaviour (only install.sh learns the locale, from the same file).
-    if command -v host_config_detect_locale >/dev/null 2>&1; then
+    # Pre-built host: no prompt, so inherit the language from its shipped config
+    # (an explicit -L still wins, exactly like the interactive path). Without this
+    # LOCALE stays empty and the zh_CN-only wowtype hint further down would be
+    # skipped on a pre-built zh_CN host. A missing file, a missing line and an
+    # unrecognised value all return 1 -> LOCALE stays empty, i.e. exactly the old
+    # behaviour (only install.sh learns the locale, from the same file).
+    if [ -z "$LOCALE" ] && command -v host_config_detect_locale >/dev/null 2>&1; then
         LOCALE="$(host_config_detect_locale "hosts/${TARGET_HOSTNAME}/configuration.nix" || true)"
+        # The summary above runs before cloning, so the shipped config — and with
+        # it the language — does not exist yet and that summary omitted its Target
+        # language line. Print the same line here, in the same format.
+        if [ -n "$LOCALE" ]; then
+            info "  Target language:  $LOCALE"
+        fi
     fi
 fi
 
