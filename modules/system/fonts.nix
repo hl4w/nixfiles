@@ -26,6 +26,7 @@ let
   minimalPackages = with pkgs; [
     noto-fonts-color-emoji      # 彩色 Emoji
     nerd-fonts.jetbrains-mono   # 终端 / 状态栏图标
+    inter                       # Inter（比例 UI 无衬线，anyrun style.css 的字体族第一顺位）
   ]
   ++ lib.optionals cjk [
     noto-fonts-cjk-sans         # 中日韩无衬线（含中文字形）
@@ -40,6 +41,7 @@ let
     noto-fonts                  # Noto 基础字体
     noto-fonts-color-emoji      # 彩色 Emoji（已替换 noto-fonts-emoji）
     cantarell-fonts             # Cantarell（GNOME 默认）
+    inter                       # Inter（比例 UI 无衬线，GTK 界面首选）
     liberation_ttf              # Liberation（替代微软字体，26.05 改名 liberation_ttf）
     jetbrains-mono              # JetBrains Mono
     nerd-fonts.jetbrains-mono   # JetBrains Mono Nerd Font（终端/编辑器图标）
