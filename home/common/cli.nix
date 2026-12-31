@@ -48,7 +48,9 @@
       inputs.home-manager.packages.${pkgs.stdenv.hostPlatform.system}.home-manager
     ])
     # ===== 取色档（desktop.wallpaperColor.enable）=====
-    ++ lib.optionals osConfig.desktop.wallpaperColor.enable (with pkgs; [
+    # server 主机没有 desktop 子树（不 import modules/desktops/desktop.nix），
+    # 用 attrByPath 取默认 false，避免抛 attribute 'desktop' missing
+    ++ lib.optionals (lib.attrByPath [ "desktop" "wallpaperColor" "enable" ] false osConfig) (with pkgs; [
       imagemagick # 图像处理（通用命令行工具，取色链路仍按档位安装）
     ]);
 

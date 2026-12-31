@@ -1,9 +1,13 @@
 { pkgs, lib, osConfig, config, ... }:
 
 let
+  # server 主机不 import modules/desktops/desktop.nix，osConfig 里没有 desktop 子树；
+  # 下面三项统一用 attrByPath 取默认值（默认值与 modules/desktops/theme-options.nix 一致），
+  # 直接写 osConfig.desktop.* 会抛 attribute 'desktop' missing。
+
   # pywal 取色链路开关（系统层 desktop.wallpaperColor.enable）
   # demo 主机设 false：不装 pywal，shell 不生成 wp-* alias、starship 配色回退静态值
-  wpEnabled = osConfig.desktop.wallpaperColor.enable;
+  wpEnabled = lib.attrByPath [ "desktop" "wallpaperColor" "enable" ] false osConfig;
 
   # wp-* alias 共用的脚本（从仓库 scripts/ 读取，不走 pkgs.wallpaper-color）
   wpScript = pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh);
@@ -11,8 +15,8 @@ let
   # starship 配色：pywal 开启时读 colors.sh 的 $colorN 环境变量（运行时由 pywal export）；
   # 关闭时回退静态 Catppuccin Mocha 色系（starship 直接写 #hex 生效）
   # accentHex / inactiveHex 来自系统层 theme-options（跨层同源）
-  accent = osConfig.desktop.accentHex;   # 默认 #3584e4（NixOS blue）
-  inactive = osConfig.desktop.inactiveHex;  # 默认 #3d3d3d
+  accent = lib.attrByPath [ "desktop" "accentHex" ] "#3584e4" osConfig;   # 默认 #3584e4（NixOS blue）
+  inactive = lib.attrByPath [ "desktop" "inactiveHex" ] "#3d3d3d" osConfig;  # 默认 #3d3d3d
 in
 
 {

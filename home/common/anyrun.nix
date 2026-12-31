@@ -60,41 +60,46 @@ let
   #   引号必须用双引号 —— Desktop Entry 规范的 Exec 只认双引号与反斜杠转义，
   #   单引号在按规范解析的启动器（KDE / GLib 的 g_shell_parse_argv）里不被剥离，
   #   会连同引号一起当成参数传给 sh；双引号在 Nix 里用 '' 字符串包住即可原样保留。
-  lockCmd = osConfig.desktop.lockCommand;
+  # server 主机不 import modules/desktops/desktop.nix，osConfig 里没有 desktop 子树，
+  # 用 attrByPath 安全取值；null 表示没有桌面会话，不生成锁屏项。
+  lockCmd = lib.attrByPath [ "desktop" "lockCommand" ] null osConfig;
 
-  powerEntries = {
-    lock = {
-      name = "锁屏";
-      comment = "锁定屏幕（跟随 desktop.shell 自带的锁屏）";
-      icon = "system-lock-screen";
-      # Keywords 用分号分隔、以分号结尾（Desktop Entry 规范），
-      # applications 插件对 Name / Comment / Keywords 都做模糊匹配，
-      # 所以中文名也能用英文单词搜到
-      keywords = "锁屏;锁;lock;lockscreen;screen;";
-      exec = lockCmd;
+  powerEntries =
+    lib.optionalAttrs (lockCmd != null) {
+      lock = {
+        name = "锁屏";
+        comment = "锁定屏幕（跟随 desktop.shell 自带的锁屏）";
+        icon = "system-lock-screen";
+        # Keywords 用分号分隔、以分号结尾（Desktop Entry 规范），
+        # applications 插件对 Name / Comment / Keywords 都做模糊匹配，
+        # 所以中文名也能用英文单词搜到
+        keywords = "锁屏;锁;lock;lockscreen;screen;";
+        exec = lockCmd;
+      };
+    }
+    // {
+      logout = {
+        name = "注销";
+        comment = "退出当前用户的图形会话";
+        icon = "system-log-out";
+        keywords = "注销;登出;退出;logout;log out;signout;sign out;exit;";
+        exec = ''sh -c "${pkgs.systemd}/bin/loginctl terminate-user $USER"'';
+      };
+      reboot = {
+        name = "重启";
+        comment = "重启系统";
+        icon = "system-reboot";
+        keywords = "重启;重新启动;reboot;restart;";
+        exec = "${pkgs.systemd}/bin/systemctl reboot";
+      };
+      shutdown = {
+        name = "关机";
+        comment = "关闭系统";
+        icon = "system-shutdown";
+        keywords = "关机;关闭;shutdown;poweroff;power off;halt;";
+        exec = "${pkgs.systemd}/bin/systemctl poweroff";
+      };
     };
-    logout = {
-      name = "注销";
-      comment = "退出当前用户的图形会话";
-      icon = "system-log-out";
-      keywords = "注销;登出;退出;logout;log out;signout;sign out;exit;";
-      exec = ''sh -c "${pkgs.systemd}/bin/loginctl terminate-user $USER"'';
-    };
-    reboot = {
-      name = "重启";
-      comment = "重启系统";
-      icon = "system-reboot";
-      keywords = "重启;重新启动;reboot;restart;";
-      exec = "${pkgs.systemd}/bin/systemctl reboot";
-    };
-    shutdown = {
-      name = "关机";
-      comment = "关闭系统";
-      icon = "system-shutdown";
-      keywords = "关机;关闭;shutdown;poweroff;power off;halt;";
-      exec = "${pkgs.systemd}/bin/systemctl poweroff";
-    };
-  };
 in
 {
   home.packages = [ pkgs.anyrun ];

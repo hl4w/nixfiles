@@ -37,7 +37,10 @@ let
     };
   });
 in
-lib.mkIf (osConfig.desktop.shell == "noctalia") {
+# server 主机不 import modules/desktops/desktop.nix，osConfig 里没有 desktop 子树，
+# 用 attrByPath 取默认值 null，让本模块在无 desktop 时整体不生效
+# （不能写 `osConfig.desktop.shell or null`：缺 desktop 子树会抛 attribute 'desktop' missing）。
+lib.mkIf ((lib.attrByPath [ "desktop" "shell" ] null osConfig) == "noctalia") {
   # Shell 生命周期交给 systemd 用户服务（取代 niri 的 spawn-at-startup）：
   # 崩溃自动重启，并随 graphical-session.target 一起起停。
   # 与 niri-config.nix 里「不生成 spawn-at-startup」是二选一关系，
