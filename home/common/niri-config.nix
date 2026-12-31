@@ -178,6 +178,31 @@ in
     }
   }
 
+  // ===== 启动器（anyrun）layer 模糊 =====
+  // 上面那条是 window-rule，只作用于普通窗口，管不到 layer-shell 表面，
+  // 所以 anyrun 必须单独用 layer-rule。
+  // namespace 由 anyrun 自己设死为 "anyrun"（src/app.rs 的 set_namespace），
+  // 可用 `niri msg layers` 核对。
+  // 三个联动点：
+  //   1. geometry-corner-radius 28 必须等于 style.css 里 box.main 的
+  //      border-radius：niri 26.04 用它裁剪 layer 背后的模糊形状
+  //      （src/layer/mapped.rs 把 rules.geometry_corner_radius 传进
+  //      background_effect::render_for_tile），不写就是直角模糊块。
+  //   2. xray false：默认 true 只采样壁纸、复用缓存，最省 GPU，但启动器背后
+  //      若是窗口而不是壁纸，看到的是"壁纸的模糊"而不是"下层内容的模糊"。
+  //      代价是非 xray 效果仍属实验性，图层开合动画期间会短暂消失
+  //      （anyrun 是瞬时出现，实际观感影响很小）。想省 GPU 就删掉这行。
+  //   3. 依赖 config.ron 的 close_on_click=false：为 true 时 anyrun 把表面
+  //      撑成整屏，模糊也就覆盖整屏。
+  layer-rule {
+    match namespace="^anyrun$"
+    geometry-corner-radius 28
+    background-effect {
+      blur true
+      xray false
+    }
+  }
+
   // ===== 窗口规则 =====
   // 设置类/对话框类窗口平铺没有意义，默认浮动
   window-rule {

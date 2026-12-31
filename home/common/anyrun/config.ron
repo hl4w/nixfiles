@@ -21,7 +21,13 @@ Config(
     layer: Overlay,
     // 隐藏插件信息栏（rofi 没有这一块，隐藏后版式才与 rasi 一致）
     hide_plugin_info: true,
-    close_on_click: true,
+    // 关掉「点击空白处关闭」：true 时 anyrun 会把 layer surface 撑成整屏
+    // （app.rs 的 Show 分支：set_default_size(mon_width, mon_height)，再把
+    // 面板用 margin 摆到中间），而 niri 的 layer 模糊是按 surface 几何矩形
+    // 算的、不看 alpha（src/layer/mapped.rs 里的 background_effect::
+    // render_for_tile 用整个 surface 的 geometry），于是整屏都会被模糊。
+    // 代价：点击外部不再自动关闭，关窗靠 Esc（keybinds 里的 Escape → Close）。
+    close_on_click: false,
     show_results_immediately: false,
     max_entries: None,
 

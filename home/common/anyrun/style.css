@@ -1,95 +1,173 @@
 /* anyrun 样式（GTK4 CSS），落盘到 ~/.config/anyrun/style.css
  *
- * 取值对齐 home/common/rofi/config.rasi：
- *   面板   = @overlay rgba(30,30,46,0.88) + 2px @accent 边框 + 10px 圆角 + 18px 内边距
- *   搜索框 = @overlay-alt rgba(24,24,37,0.92) + 15px 内边距 + 10px 圆角
- *   行     = padding 10px / margin 5px 0 / 圆角 10px（与 rasi 的 element 同值）
- *   选中行 = 实心 @accent 底 + 深色字（与 rasi 的 element selected.normal 一致）
+ * 视觉目标：深色半透明 + 大圆角面板、圆角搜索框、每个结果一张独立圆角卡片、
+ * 选中卡片走主色渐变；配色完全沿用原有 Catppuccin Mocha 取色（见下方
+ * @define-color 集中定义），没有另起一套色板。
  *
- * 结构参考上游 anyrun/src/plugin_box.rs：一行是
- *   ListBoxRow.match
- *     └ box.match（horizontal, spacing 10）
- *         ├ image.match（32px 图标）
- *         └ box.match.text-fields（vertical）
- *             ├ label.match.title
- *             └ label.match.description   ← 说明文字，靠 applications.ron 的
- *                                            hide_description: false 打开
- * 类名清单来自上游 README 的 Styling 一节。
+ * 结构（上游 anyrun v25.12.0 源码 src/app.rs / src/plugin_box.rs）：
+ *   GtkWindow                     → window（背景透明；模糊由合成器负责）
+ *   └ box.main                    → 面板：圆角 / 半透明底色 / 内边距 / 字体基线
+ *     ├ GtkText                   → 搜索框（无 class）
+ *     └ box.matches
+ *       └ box.plugin              → 每个插件一块（hide_plugin_info=true 时无 info 区）
+ *         └ list.plugin (ListBox)
+ *           └ row.match           → 一张卡片
+ *             └ box.match（水平，spacing 10）
+ *               ├ image.match（32px，源码写死，CSS 改不了尺寸）
+ *               └ box.match.text-fields（垂直）
+ *                 ├ label.match.title
+ *                 └ label.match.description（applications.ron 的 hide_description=false）
+ *
+ * 两条硬约束：
+ *   1. 面板圆角 28px 必须与合成器 layer-rule 的 geometry-corner-radius 一致
+ *      （niri 用它裁剪 layer 背后的模糊形状，见 niri src/layer/mapped.rs；
+ *      不一致会出现方形模糊角或漏出边角）。
+ *   2. 面板/卡片底色必须带 alpha（< 1），否则面板不透明，背后模糊完全看不见。
+ *
+ * 其它：
+ *   - 本文件由 anyrun 用 CssProvider::load_from_string 加载，相对 url() 不解析，
+ *     以后要加图片资源必须写 file:// 绝对路径。
+ *   - GTK4 CSS 没有 ::before/::after/content，也没有 backdrop-filter，
+ *     所以「键位提示文字 / 搜索图标 / 每项右侧箭头」不是纯 CSS 能生成的。
  */
 
 @define-color accent #89b4fa;
+@define-color accent-soft rgba(137, 180, 250, 0.18); /* @accent 加 alpha：软描边 */
 @define-color text #cdd6f4;
 @define-color subtext #a6adc8;
-@define-color crust #1e1e2e;
-@define-color panel rgba(30, 30, 46, 0.88);
-@define-color field rgba(24, 24, 37, 0.92);
 
-/* 窗口本身透明，可见的面板是 box.main（对应 rasi 的 mainbox） */
+/* 面板比原来更透（0.88 → 0.72），给合成器的背景模糊留出可见度 */
+@define-color panel rgba(30, 30, 46, 0.72);
+@define-color field rgba(24, 24, 37, 0.55);
+@define-color card rgba(49, 50, 68, 0.55);
+
+/* 选中渐变：@accent(#89b4fa) 的两个 alpha 版本。
+ * 不写 alpha(@accent, x) 是因为 GTK 各版本对「颜色表达式出现在 gradient 里」
+ * 的兼容性不一致，这里预先算好 rgba，效果等价且稳。 */
+@define-color select-a rgba(137, 180, 250, 0.55);
+@define-color select-b rgba(137, 180, 250, 0.06);
+
+/* 窗口本身透明，可见的面板是 box.main */
 window {
   background: transparent;
 }
 
+/* 面板 + 字体基线 */
 box.main {
   background-color: @panel;
-  border: 2px solid @accent;
-  border-radius: 10px;
-  padding: 18px;
-  /* 中英同族：避免「拉丁字体 + 中文回落」的行盒高度差（与 rasi 的 font 一致） */
-  font-family: "Noto Sans Mono CJK SC", "Noto Sans CJK SC", sans-serif;
+  border: 1px solid @accent-soft;
+  border-radius: 28px;
+  padding: 20px;
+
+  /* 比例无衬线优先、CJK 回落。原来以 "Noto Sans Mono CJK SC" 打头，
+   * 中英混排是等宽字形、偏方正；换成比例字族后接近截图那种圆润 UI 字体。
+   * Inter 目前不在 modules/system/fonts.nix 的 fonts.packages 里，
+   * 写了也不会命中，只在用户自行装上后自动生效（回落 Noto Sans 是等价的
+   * 几何感较弱版本）。 */
+  font-family: "Inter", "Noto Sans", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: @text;
 }
 
-/* 搜索框（对应 rasi 的 inputbar） */
+/* 搜索框（对应 rasi 的 inputbar）
+ * 注意：GtkText 没有 placeholder，也没有图标子控件，圆角/底色/内边距是它的上限。 */
 text {
   background-color: @field;
-  border-radius: 10px;
-  padding: 15px;
+  border: 1px solid @accent-soft;
+  border-radius: 16px;
+  padding: 14px 16px;
   min-height: 0;
   color: @text;
-  font-size: 12pt;
+  caret-color: @text;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
-/* 结果区（对应 rasi 的 listbox；上方 12px = rasi 的 mainbox spacing） */
+/* 结果区（对应 rasi 的 listbox） */
 .matches {
   background-color: transparent;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 box.plugin,
 list.plugin {
   background-color: transparent;
+  padding: 0;
 }
 
-/* 单行条目（对应 rasi 的 element） */
+/* 单张卡片：独立圆角 + 上下间隔（row 与 row 之间的间隙靠 margin 形成） */
 row.match {
-  background-color: transparent;
-  border-radius: 10px;
-  padding: 10px;
-  margin: 5px 0;
+  background-color: @card;
+  border-radius: 18px;
+  padding: 10px 14px;
+  margin: 4px 0;
+  transition: background-color 120ms ease-out;
 }
 
 row.match:hover {
-  background-color: alpha(@accent, 0.18);
+  background-color: rgba(49, 50, 68, 0.78);
 }
 
-/* 选中行：与 rofi 一致的实心 accent 底 */
+/* 选中卡片：主色渐变（半透明，露出背后的模糊），
+ * 取代原来「实心 @accent 底 + 深色字」那套 —— 渐变右端很浅，
+ * 再配深色字会有对比度断层。 */
 row.match:selected {
-  background-color: @accent;
+  background-color: transparent;
+  background-image: linear-gradient(100deg, @select-a, @select-b);
 }
 
-/* 名称 + 下一行说明 */
+row.match:selected:hover {
+  background-color: transparent;
+}
+
+/* 左侧应用图标（32px 由源码写死，这里只固定占位尺寸） */
+image.match {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+/* 两行文字：主标题加粗 16px，副标题 12px 更灰更小 */
 label.match.title {
-  font-size: 12pt;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
   color: @text;
 }
 
 label.match.description {
-  font-size: 9pt;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.3;
+  margin-top: 2px;
   color: @subtext;
 }
 
-/* 选中态：名称与说明都换成深色（#1e1e2e 压 #89b4fa ≈ 7.8:1） */
-row.match:selected label.match,
-row.match:selected label.match.title,
+/* 选中态：底色是半透明浅蓝，文字保持浅色系，副标题提亮一档 */
+row.match:selected label.match.title {
+  color: @text;
+}
+
 row.match:selected label.match.description {
-  color: @crust;
+  color: rgba(205, 214, 244, 0.85);
+}
+
+/* 隐藏滚动条：窗口高度由条目数撑开，正常根本不滚动；
+ * 这层只是防止条目多到溢出时出现深色滑块破坏整体观感。 */
+scrollbar {
+  opacity: 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+scrollbar slider {
+  min-width: 0;
+  min-height: 0;
+  background-color: transparent;
+  border: none;
 }

@@ -256,6 +256,24 @@ in
         }
       ];
 
+      # ── layer 规则（hyprlang 的 layerrule → hl.layer_rule）────────────────
+      # anyrun 是 layer-shell 表面（namespace 由它自己设死为 "anyrun"，
+      # 见 anyrun 源码 src/app.rs 的 set_namespace），不吃上面的 window_rule，
+      # 要单独开模糊。Lua 模式下字段名是 snake_case（ignore_alpha），
+      # 老写法 `layerrule = ignorealpha 0.5, anyrun` 在 0.55 里无效。
+      # ignore_alpha：alpha ≤ 阈值的像素不参与模糊，这样 CSS 圆角外侧与
+      # 半透明面板以外的透明区域保持透明，不会糊出一块方形。
+      # 阈值必须小于 style.css 里 @panel 的 alpha（0.72），否则模糊整体消失。
+      # decoration.blur 已在 theme-hyprland.nix 打开，这里不重复。
+      layer_rule = [
+        {
+          name = "anyrun-blur";
+          match.namespace = "^anyrun$";
+          blur = true;
+          ignore_alpha = 0.1;
+        }
+      ];
+
       # ── 键盘 / 鼠标绑定（hyprlang 的 bind / bindm → hl.bind）───────────────
       # 鼠标绑定在 0.55 中不再单独建表，而是给 hl.bind 传 { mouse = true; }
       bind = [
