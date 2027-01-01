@@ -76,8 +76,8 @@ The repository is structured around **two orthogonal dimensions** — window man
 │   │   ├── theme-gtk.nix   # User-level theme (GTK/icons, unconditionally imported)
 │   │   ├── theme-hyprland.nix  # Hyprland window colors (nested tables in settings.config; imported via wm.nix)
 │   │   ├── theme-niri.nix    # Niri window colors (xdg.configFile KDL append; imported via wm.nix)
-│   │   ├── pywal.nix     # pywal color service (generates palette cache from wallpaper at login)
-│   │   ├── wallpaper-watcher.nix  # Wallpaper watcher user service
+│   │   ├── pywal.nix     # pywal color service (palette cache from the wallpaper at login; gated by desktop.wallpaperColor.enable)
+│   │   ├── wallpaper-watcher.nix  # Wallpaper watcher user service (same switch as pywal.nix; the two units start and stop together)
 │   │   └── input-method.nix  # Fcitx5 classicui Catppuccin theme (user-level xdg.configFile)
 │   └── hosts/            # Host-specific user configurations (user-level)
 │       ├── demo.nix     # Preset demo user config (paired with hosts/demo/configuration.nix)
@@ -167,7 +167,7 @@ The repository is structured around **two orthogonal dimensions** — window man
 |--------|-------------|
 | `default.nix` | **Full entrypoint** — imports shell/fastfetch/anyrun/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia (production hosts, ~4.5GB closure). **Does not** include WM, apps or theme-gtk — each host imports those itself |
 | `lite.nix` | **Slim entrypoint** — imports only shell/fastfetch/anyrun/cli/git/foot/shell-noctalia (Demo host; skipping editor/dev-lsp/pywal/wallpaper-watcher/input-method, and cli.nix is trimmed further by the system-level `devTools` / `wallpaperColor` switches) |
-| `shell.nix` | Bash + Zsh + Starship prompt (with pywal dynamic coloring; zsh shows fastfetch in the first terminal after login) |
+| `shell.nix` | Bash + Zsh + Starship prompt (with pywal dynamic coloring; zsh shows fastfetch in the first terminal after login). Seeds `~/Pictures/Wallpapers` from the project's `wallpapers/` **on desktop hosts only** (the `osConfig ? desktop` test, see `foot.nix`), so a server host gets no wallpaper directory at all |
 | `fastfetch.nix` | fastfetch config (`xdg.configFile."fastfetch/config.jsonc"`, NixOS logo + OS/kernel/WM/CPU/GPU/memory/disk modules) |
 | `rofi.nix` | Rofi launcher assets (`xdg.configFile."rofi/config.rasi"` pointing at `home/common/rofi/config.rasi`; the `powermenu` script feeds lock screen / log out / reboot / shutdown into anyrun's libstdin plugin, with Lock calling `desktop.lockCommand`; an activation writes a `~/.cache/current_wallpaper.rasi` fallback). The launcher backend defaults to anyrun; this module keeps the rofi theme for the fallback backend (`launcherBackend = "rofi"`), which additionally requires the `rofi` package — installed by `home/common/apps.nix` on regular hosts, absent on demo |
 | `anyrun.nix` | anyrun launcher (**default launcher backend**): installs `pkgs.anyrun` and writes three configs via `xdg.configFile` — `anyrun/config.ron` (size/layer/plugins/keybinds), `anyrun/style.css` (GTK4 CSS, palette inherited from the former rofi theme), `anyrun/applications.ron` (`hide_description: false` for the "name + next-line description" rows); also symlinks `plugins/libapplications.so` to `${pkgs.anyrun}/lib/libapplications.so` (path derived from pkgs, not hardcoded); and writes the lock / logout / reboot / shutdown `power-*.desktop` files into `~/.local/share/applications/` so the launcher finds them (the only power-menu entry point) |
@@ -184,8 +184,8 @@ The repository is structured around **two orthogonal dimensions** — window man
 | `theme-gtk.nix` | User-level theme (GTK/icons; imported by each host, not by `default.nix` / `lite.nix`) |
 | `theme-hyprland.nix` | Hyprland window colors (nested tables under `settings.config`'s `general.col` / `decoration`, deep-merged with `hyprland.nix`; desktop host) |
 | `theme-niri.nix` | Niri window colors (appends `general { accent = ...; inactive_window_opacity = ... }` KDL block via `xdg.configFile."niri/config.kdl"`, deep-merged with `niri.nix` on the same configFile; laptop host) |
-| `pywal.nix` | pywal color service (oneshot + `RemainAfterExit`; `wal -R` first, falling back to `wal -i`; after extraction it generates the terminal templates `~/.cache/wal/colors-*.ini`) |
-| `wallpaper-watcher.nix` | Wallpaper change watcher user service (auto-update colors) |
+| `pywal.nix` | pywal color service (oneshot + `RemainAfterExit`; `wal -R` first, falling back to `wal -i`; after extraction it generates the terminal templates `~/.cache/wal/colors-*.ini`). Gated by `desktop.wallpaperColor.enable` — a server host has no `desktop` subtree, so the switch reads `false` and neither the package nor the user unit is evaluated |
+| `wallpaper-watcher.nix` | Wallpaper change watcher user service (auto-update colors). Shares `pywal.nix`'s switch, and its script drop-in plus its `Requires = [ "pywal.service" ]` unit stay inside the same `mkIf` |
 | `input-method.nix` | User-level Fcitx5 config (`i18n.inputMethod.fcitx5.settings` writes `~/.config/fcitx5/profile` plus the classicui Catppuccin theme); the demo host runs the `en_US` default, so it has the input method disabled and does not import this file |
 
 ### Documentation (`docs/`)
@@ -413,14 +413,14 @@ This configuration ships a wallpaper auto-color system built on `pywal`:
   - `wp-color -l` / `wp-color -c`: List available wallpapers / show the current color scheme
 
 - **Wallpaper directory**:
-  - Project: `wallpapers/`; user: `~/Pictures/Wallpapers/` (delivered by `home.file` at activation time from the project's `wallpapers/`, see `home/common/shell.nix`; Noctalia's `wallpaper.directory` points there)
+  - Project: `wallpapers/`; user: `~/Pictures/Wallpapers/` (delivered by `home.file` at activation time from the project's `wallpapers/`, see `home/common/shell.nix`; Noctalia's `wallpaper.directory` points there). **Desktop hosts only** — a server host has no consumer for that directory, so the seeding is skipped there
   - Default: `default.jpg` (Chinese-style dark landscape)
   - **Random SDDM login background** (`desktop.sddm.rotateBackground = true`): at boot `sddm-wallpaper-sync` (root) copies the images to `/var/lib/sddm-wallpapers/` (0755; the home directory stays 0700, so the greeter cannot traverse it), then `sddm-wallpaper-pick` atomically replaces the `/run/sddm-wallpaper/current` symlink the theme's `Background` points at. One new image per **boot**; logging back out to the greeter in the same boot keeps it, and all monitors show the same image
 
 - **Integration**:
   - Colors are stored in `~/.cache/wal/` and loaded automatically in `home/common/shell.nix` (bash/zsh `source colors.sh`)
   - The `wallpaper-watcher` user service re-extracts colors when the wallpaper changes through the desktop shell's GUI
-  - The whole chain is gated by `desktop.wallpaperColor.enable` (default `true`; the demo host sets it to `false`: pywal/imagemagick/python3 are not installed, so the `wp-*` aliases are unavailable)
+  - The whole chain is gated by `desktop.wallpaperColor.enable` (default `true`; the demo host sets it to `false`: pywal/imagemagick/python3 are not installed, the `pywal` and `wallpaper-watcher` user units are not defined either, and the `wp-*` aliases are unavailable). A server host has no `desktop` subtree at all, so the switch reads `false` and wallpaper directory, pywal and watcher are all skipped
 
 ### Day/Night Theme Switching
 

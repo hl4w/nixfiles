@@ -76,8 +76,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 │   │   ├── theme-gtk.nix   # 用户级主题（GTK/图标，无条件导入）
 │   │   ├── theme-hyprland.nix  # Hyprland 窗口配色（嵌套表写入 settings.config；由 wm.nix 按 WM 派生导入）
 │   │   ├── theme-niri.nix    # Niri 窗口配色（xdg.configFile KDL 追加；由 wm.nix 按 WM 派生导入）
-│   │   ├── pywal.nix     # pywal 取色服务（登录时从壁纸生成配色缓存）
-│   │   ├── wallpaper-watcher.nix  # 壁纸监听器用户服务
+│   │   ├── pywal.nix     # pywal 取色服务（登录时从壁纸生成配色缓存；受 desktop.wallpaperColor.enable 控制）
+│   │   ├── wallpaper-watcher.nix  # 壁纸监听器用户服务（与 pywal.nix 同一开关，两个 unit 成对启停）
 │   │   └── input-method.nix  # Fcitx5 classicui Catppuccin 主题（用户态 xdg.configFile）
 │   └── hosts/            # 主机特定用户配置（用户级）
 │       ├── demo.nix     # 预置 demo 用户配置（与 hosts/demo/configuration.nix 对应）
@@ -173,7 +173,7 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 |------|------|
 | `default.nix` | **全量入口** —— import shell/fastfetch/anyrun/editor/cli/git/dev-lsp/pywal/wallpaper-watcher/input-method/shell-noctalia（正式主机使用，~4.5GB closure）。**不含** WM、apps、theme-gtk —— 这三者由主机自行 import |
 | `lite.nix` | **精简入口** —— 仅 import shell/fastfetch/anyrun/cli/git/foot/shell-noctalia（Demo 主机使用；跳过 editor/dev-lsp/pywal/wallpaper-watcher/input-method；cli.nix 还会依据系统层的 `devTools` / `wallpaperColor` 开关进一步裁剪） |
-| `shell.nix` | Bash + Zsh + Starship 提示符（支持 pywal 动态配色；zsh 首次登录终端展示 fastfetch） |
+| `shell.nix` | Bash + Zsh + Starship 提示符（支持 pywal 动态配色；zsh 首次登录终端展示 fastfetch）。**仅桌面主机**把项目 `wallpapers/` 播种到 `~/Pictures/Wallpapers`（判据 `osConfig ? desktop`，与 `foot.nix` 同一个），server 主机不生成该目录 |
 | `fastfetch.nix` | fastfetch 配置（`xdg.configFile."fastfetch/config.jsonc"`，NixOS logo + OS/内核/窗口管理器/CPU/GPU/内存/磁盘等模块） |
 | `anyrun.nix` | anyrun 启动器（**默认启动器后端**）：装 `pkgs.anyrun`，用 `xdg.configFile` 落三份配置 —— `anyrun/config.ron`（尺寸/层级/插件/键位）、`anyrun/style.css`（GTK4 CSS，配色沿用原 rofi 主题）、`anyrun/applications.ron`（`hide_description: false` 打开「名称 + 下一行说明」）；并把 `plugins/libapplications.so` 软链到 `${pkgs.anyrun}/lib/libapplications.so`（路径由 pkgs 派生，非硬编码）；另把锁屏/注销/重启/关机的 `power-*.desktop` 写进 `~/.local/share/applications/`，让启动器直接搜到（这是唯一的电源菜单入口） |
 | `foot.nix` | foot 终端（HM `programs.foot.settings` → `~/.config/foot/foot.ini`；`enable` 同时装包，主机不要再自己列 foot）。字体 `JetBrainsMono Nerd Font:size=14`、`pad=8x8`、beam 无闪烁光标、Catppuccin-ish 深色调色板，选中色/光标色取自 `desktop.accentHex`。**不接 pywal**（pywal 从未写过 foot.ini；要跟壁纸变色应改用 include 叠加） |
@@ -189,8 +189,8 @@ HL4W 是一个基于 NixOS 的现代化配置仓库，采用模块化、面向�
 | `theme-gtk.nix` | 用户级主题（GTK/图标；由主机 import，不在 `default.nix` / `lite.nix` 里） |
 | `theme-hyprland.nix` | Hyprland 窗口配色（以嵌套表写入 `settings.config` 的 `general.col` / `decoration`，与 `hyprland.nix` 深层合并；desktop 主机导入） |
 | `theme-niri.nix` | Niri 窗口配色（`xdg.configFile."niri/config.kdl"` 追加 `general { accent = ...; inactive_window_opacity = ... }` KDL 块，与 `niri.nix` 同一 configFile 深层合并；laptop 主机导入） |
-| `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成终端模板 `~/.cache/wal/colors-*.ini`） |
-| `wallpaper-watcher.nix` | 壁纸变化监听器用户服务（自动更新配色） |
+| `pywal.nix` | pywal 取色系统服务（oneshot + `RemainAfterExit`，优先 `wal -R` 恢复、失败回退 `wal -i`；取色后生成终端模板 `~/.cache/wal/colors-*.ini`）。受 `desktop.wallpaperColor.enable` 控制 —— server 主机没有 `desktop` 子树，开关取 `false`，包与 user unit 都不参与求值 |
+| `wallpaper-watcher.nix` | 壁纸变化监听器用户服务（自动更新配色）。与 `pywal.nix` 同一开关，脚本落盘与 `Requires = [ "pywal.service" ]` 的 unit 一起留在同一个 `mkIf` 内 |
 | `input-method.nix` | 用户级 Fcitx5 配置（`i18n.inputMethod.fcitx5.settings` 生成 `~/.config/fcitx5/profile` 与 classicui Catppuccin 主题）；demo 主机沿用 `en_US` 默认值，输入法关闭，因此不导入本文件 |
 
 ### 文档 (`docs/`)
@@ -417,14 +417,14 @@ Server 主机直接跳过第 3–5 步：它不 import `modules/desktops/desktop
   - `wp-color -l` / `wp-color -c`: 列出可用壁纸 / 查看当前配色
 
 - **壁纸目录**:
-  - 项目: `wallpapers/`；用户: `~/Pictures/Wallpapers/`（由 `home.file` 在 activation 时从项目 `wallpapers/` 投递，见 `home/common/shell.nix`；Noctalia 的 `wallpaper.directory` 指向它）
+  - 项目: `wallpapers/`；用户: `~/Pictures/Wallpapers/`（由 `home.file` 在 activation 时从项目 `wallpapers/` 投递，见 `home/common/shell.nix`；Noctalia 的 `wallpaper.directory` 指向它）。**仅桌面主机**——server 主机没有任何消费者，播种因此被跳过
   - 默认: `default.jpg`（中国风深色调）
   - **SDDM 登录背景随机**（`desktop.sddm.rotateBackground = true`）：开机时由 `sddm-wallpaper-sync`（root）把图片同步到 `/var/lib/sddm-wallpapers/`（0755；家目录保持 0700，greeter 无法遍历），再由 `sddm-wallpaper-pick` 原子替换 `/run/sddm-wallpaper/current`，主题的 `Background` 指向该链接。每次**开机**更换一张；同一次 boot 内注销回登录界面不更换；多显示器显示同一张图
 
 - **集成**:
   - 颜色存储在 `~/.cache/wal/`，并在 `home/common/shell.nix` 中自动加载（bash/zsh 的 `source colors.sh`）
   - `wallpaper-watcher` 用户服务在通过桌面 Shell 的 GUI 更改壁纸时重新取色
-  - 整条链路受 `desktop.wallpaperColor.enable` 控制（默认 `true`；demo 主机设为 `false`：不安装 pywal/imagemagick/python3，`wp-*` 别名不可用）
+  - 整条链路受 `desktop.wallpaperColor.enable` 控制（默认 `true`；demo 主机设为 `false`：不安装 pywal/imagemagick/python3，`pywal` 与 `wallpaper-watcher` 两个 user unit 也不再定义，`wp-*` 别名不可用）。server 主机完全没有 `desktop` 子树，开关取 `false`，壁纸目录、pywal 与监听器一并跳过
 
 ### 日夜主题切换
 

@@ -234,8 +234,9 @@ wp-color -c                    # 查看当前配色
 ### 壁纸颜色不生效？
 
 请逐项确认：
+- 主机是 desktop / laptop：整条链路受 `desktop.wallpaperColor.enable` 控制（默认 `true`），server 主机没有 `desktop` 子树，既没有 pywal 也没有 `~/Pictures/Wallpapers`
 - `pywal` 已安装（包含在 `modules/desktops/unified-theme.nix` 中）
-- 壁纸目录存在：`~/Pictures/Wallpapers`（首次登录时自动创建）
+- 壁纸目录存在：`~/Pictures/Wallpapers`（首次 activation 时由 `home/common/shell.nix` 播种）
 - 颜色已在 Shell 中加载：`source ~/.cache/wal/colors.sh`
 - 壁纸监听器服务正在运行：`systemctl --user status wallpaper-watcher`
 - 必要时运行 `wal -R` 手动重新生成模板

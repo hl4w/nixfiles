@@ -9,6 +9,11 @@
 ## [v26.05.05] - 2026-12-28
 > 版本号规则改写后的首个版本节点：前两段是 NixOS 发布代、末两位是代内发布序号（规则见[术语表](glossary_cn.md)）。`v26.05.05` 仍锁定 `nixos-26.05`，序号 `05` 承接旧规则时代的 `v0.1.5`，下一个版本是 `v26.05.06`。
 
+### 2027-01-01
+
+#### 变更
+- **server 主机不再播种壁纸、不再装 pywal 与壁纸监听器**（`home/common/shell.nix`、`home/common/pywal.nix`、`home/common/wallpaper-watcher.nix`）：① `shell.nix` 里播种 `~/Pictures/Wallpapers` 的那条 `home.file` 改为包在 `lib.mkIf hasDesktop` 内，判据直接复用 `home/common/foot.nix` 已有的 `osConfig ? desktop`，没有新造判断 —— server 主机不 import `modules/desktops/desktop.nix`，`osConfig` 里没有 `desktop` 子树，而这台机器上 SDDM / niri / Noctalia / foot 一个消费该目录的地方都没有（此前是播种之后无人读取）。② `pywal.nix` 与 `wallpaper-watcher.nix` 改为按 `lib.attrByPath [ "desktop" "wallpaperColor" "enable" ] false osConfig` 守卫（与 `shell.nix` 的 `wpEnabled`、`cli.nix` 的取色档同一个表达式）：server 上子树缺失即取 `false`，整块不生效，于是 `pywal` + `imagemagick` + `python3` 与两个 user unit（它们带着 `WantedBy=graphical-session.target`，而这台机器永远进不了该 target）一并从闭包里消失。监听器的脚本落盘与它的 unit 留在**同一个** `mkIf` 里，`Requires=pywal.service` 因此不会指向一个被 gate 掉的 unit。③ 桌面与笔记本主机仍取选项默认值 `true`，求值结果不变；唯一可见的差别是 `desktop.wallpaperColor.enable = false` 现在真的整条链路一起关 —— 以前只去掉包、`wp-*` 别名与 starship 配色，两个 unit 仍留着。④ **有意不处理的边界**：本次去掉的是播种与空转服务，不是壁纸字节 —— flake 里的路径字面量保留 `<hash>-source` 前缀，任何一处仓库文件引用都早已把整棵源树（含 `wallpapers/`）带进闭包，要连图片本身一起排除得把它移出 flake 源。⑤ 未动的部分：`desktop.wallpaperPath`、`sddm.nix` 的背景 / `rotateBackground`、`unified-theme.nix` 的 `/etc/skel` 副本、`foot.nix` 首登的 `wal -i` 兜底 —— 它们都在 `desktop.nix` 之后，server 上本来就求值不到
+
 ### 2026-12-29
 
 #### 移除

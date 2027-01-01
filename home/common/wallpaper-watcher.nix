@@ -1,7 +1,15 @@
 # 壁纸变化监听服务
-{ pkgs, ... }:
+#
+# 开关与 home/common/pywal.nix 同一判据（desktop.wallpaperColor.enable）：
+#   本服务 Requires=pywal.service，取色链路关掉时监听器只会因依赖缺失反复重启，
+#   因此两个 unit 必须成对启停 —— 脚本落盘与 unit 定义一起放进同一个 mkIf。
+#   server 主机没有 desktop 子树，attrByPath 取到 false，整块不生效。
+{ pkgs, lib, osConfig, ... }:
 
-{
+let
+  wpEnabled = lib.attrByPath [ "desktop" "wallpaperColor" "enable" ] false osConfig;
+in
+lib.mkIf wpEnabled {
   # 创建壁纸监听器脚本
   home.file.".config/wallpaper-watcher/wallpaper-watcher.sh" = {
     source = ./../../scripts/wallpaper-watcher.sh;

@@ -15,7 +15,7 @@ After cloning, copy the desired wallpapers to this directory for automatic integ
 ## Usage
 
 1. Add your wallpaper images to this directory (supports: .jpg, .jpeg, .png, .gif, .webp)
-2. During installation, wallpapers will be automatically copied to `~/Pictures/Wallpapers/`
+2. On desktop / laptop hosts, the wallpapers are seeded into `~/Pictures/Wallpapers/` during activation (`home/common/shell.nix`, gated by `osConfig ? desktop`; a server host gets no wallpaper directory)
 3. Use the following commands to manage wallpapers (`wp-color` and `wp-random` are shell aliases defined in `home/common/shell.nix`):
 
 ```bash

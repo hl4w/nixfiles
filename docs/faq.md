@@ -234,8 +234,9 @@ Colors are applied to the terminals, Starship and Neovim (DMS / Noctalia derive 
 ### Wallpaper colors not applying?
 
 Checklist:
+- The host is a desktop or laptop one: the whole chain is gated by `desktop.wallpaperColor.enable` (default `true`), and a server host has no `desktop` subtree, so it gets neither pywal nor `~/Pictures/Wallpapers`
 - `pywal` is installed (declared in `modules/desktops/unified-theme.nix`)
-- Wallpaper directory exists: `~/Pictures/Wallpapers` (auto-created on first login)
+- Wallpaper directory exists: `~/Pictures/Wallpapers` (seeded on first activation by `home/common/shell.nix`)
 - Colors are loaded in the shell: `source ~/.cache/wal/colors.sh`
 - Watcher service is running: `systemctl --user status wallpaper-watcher`
 - Manual regeneration, if needed: run `wal -R`

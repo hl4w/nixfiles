@@ -9,6 +9,11 @@ let
   # demo 主机设 false：不装 pywal，shell 不生成 wp-* alias、starship 配色回退静态值
   wpEnabled = lib.attrByPath [ "desktop" "wallpaperColor" "enable" ] false osConfig;
 
+  # 是否有桌面层（与 home/common/foot.nix 同一个判据）：
+  # server 主机不 import modules/desktops/desktop.nix，osConfig 里没有 desktop 子树，
+  # 壁纸目录播种随之整块失效 —— server 上没有任何壁纸消费者。
+  hasDesktop = osConfig ? desktop;
+
   # wp-* alias 共用的脚本（从仓库 scripts/ 读取，不走 pkgs.wallpaper-color）
   wpScript = pkgs.writeScript "wallpaper-color" (builtins.readFile ./../../scripts/wallpaper-color.sh);
 
@@ -21,10 +26,14 @@ in
 
 {
   # 复制项目壁纸目录到用户目录（~/.wallpapers → ~/Pictures/Wallpapers，
-  # 与 Noctalia 的 wallpaper.directory / WALLPAPER_DIR / 取色脚本保持同一路径）
-  home.file."Pictures/Wallpapers".source = ./../../wallpapers;
-  home.file."Pictures/Wallpapers".recursive = true;
-  
+  # 与 Noctalia 的 wallpaper.directory / WALLPAPER_DIR / 取色脚本保持同一路径）。
+  # 只有桌面主机才播种：没有 desktop 子树的主机（server）不 import 桌面模块，
+  # 也就没有 SDDM / niri / Noctalia 任何一个消费者，装一份没人看的壁纸没有意义。
+  home.file = lib.mkIf hasDesktop {
+    "Pictures/Wallpapers".source = ./../../wallpapers;
+    "Pictures/Wallpapers".recursive = true;
+  };
+
   # Bash 配置
   programs.bash = {
     enable = true;
