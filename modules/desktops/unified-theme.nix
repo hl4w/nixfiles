@@ -1,16 +1,12 @@
-# 统一主题配置模块（NixOS 系统级）
-# 提供 Qt、SDDM、环境变量、壁纸目录等系统级主题配置
+# 统一主题配置模块（NixOS 系统级）：Qt、SDDM、环境变量、壁纸目录
 #
-# GTK 主题、XDG 图标主题、Hyprland/Niri 窗口配色等用户级配置
-# 由 Home Manager 模块管理（见 home/common/theme-gtk.nix、
-# theme-hyprland.nix、theme-niri.nix）。
-# 因为 gtk、xdg.iconTheme、wayland.windowManager.* 是 Home Manager 选项，
-# 在 NixOS 系统层不存在。
+# GTK 主题、XDG 图标主题、窗口配色等用户级配置在 Home Manager 侧
+# （home/common/theme-gtk.nix、theme-{hyprland,niri}.nix）—— gtk、xdg.iconTheme、
+# wayland.windowManager.* 是 HM 选项，NixOS 层不存在。
 #
-# 本文件的职责分工：
-#   - option 定义: 拆到 ./theme-options.nix（纯 option，两层共享）
-#   - NixOS-only config: 保留在这里（qt.style / environment.sessionVariables / GTK skel / etc.）
-#     这些只在 NixOS 层被求值，不能进 HM 层（类型冲突）
+# option 定义拆到 ./theme-options.nix（纯 option，两层共享）；这里只留
+# NixOS-only config（qt.style / environment.sessionVariables / GTK skel 等），
+# 这些不能进 HM 层（类型冲突）。
 { pkgs, config, lib, ... }:
 
 {
@@ -25,13 +21,12 @@
     currentDesktopManager = config.desktop.windowManager;
   in {
     # ==================== 环境变量 ====================
-    # GTK_THEME / QT_STYLE_OVERRIDE / XDG_ICON_THEME 由 Home Manager 用户级配置管理；
-    # 此处不再重复设置，避免环境变量覆盖 HM 的 gtk/xdg.iconTheme 模块配置
+    # GTK_THEME / QT_STYLE_OVERRIDE / XDG_ICON_THEME 由 HM 用户级配置管理，
+    # 这里不重复设置，否则环境变量会盖掉 HM 的 gtk/xdg.iconTheme 模块配置。
     environment.sessionVariables = {
       WAL_CACHE_DIR = "$HOME/.cache/wal";
-      # WALLPAPER_DIR 是用户可浏览的壁纸目录（wallpapers/ 的副本，放在
-      # ~/Pictures/Wallpapers），WALLPAPER_PATH 是跨层共享的「当前默认壁纸」
-      # 文件（与 SDDM 登录背景同一张）
+      # WALLPAPER_DIR 是可浏览的壁纸目录（wallpapers/ 的副本），
+      # WALLPAPER_PATH 是跨层共享的「当前默认壁纸」（与 SDDM 登录背景同一张）
       WALLPAPER_DIR = "$HOME/Pictures/Wallpapers";
       WALLPAPER_PATH = toString config.desktop.wallpaperPath;
 
@@ -39,16 +34,15 @@
       THEME_DAY_START = "${toString startDay}";
       THEME_NIGHT_START = "${toString startNight}";
 
-      # XDG 基础环境变量（非主题相关，保留）
       # QT_QPA_PLATFORMTHEME 由下面的 qt.platformTheme = "gnome" 自动设置，不手动覆盖
       QT_QPA_FONTDIR = "${pkgs.noto-fonts}/share/fonts";
 
       # 光标主题/尺寸：Wayland（niri、GTK4、Qt）统一读这两个变量，
-      # 不设置时会各自回落到不同默认值（VM 里常见光标巨大或直接是 X 光标）
+      # 不设置时各自回落到不同默认值（VM 里常见光标巨大或直接是 X 光标）
       XCURSOR_THEME = "Adwaita";
       XCURSOR_SIZE = "24";
-      # XDG_DATA_DIRS 用列表而非字符串——NixOS 26.05 的 display-manager 模块
-      # 也定义了它为列表，列表形式会自动合并；字符串会因重复定义冲突
+      # XDG_DATA_DIRS 用列表而非字符串：26.05 的 display-manager 模块也以列表定义，
+      # 列表会自动合并；字符串会因重复定义冲突
       XDG_DATA_DIRS = [
         "${pkgs.papirus-icon-theme}/share"
         "${pkgs.adwaita-icon-theme}/share"
@@ -67,22 +61,19 @@
     qt = {
       enable = true;
       style = "adwaita-dark";
-      # nixos-26.05: platformTheme 只接受 "gnome" / "gtk2" / "kde" / "lxqt" / "qt5ct"
-      # "gtk3" 不再是有效值，Qt 6 原生支持 GTK 3 集成
+      # nixos-26.05: platformTheme 只接受 "gnome" / "gtk2" / "kde" / "lxqt" / "qt5ct"，
+      # "gtk3" 不再是有效值（Qt 6 原生支持 GTK 3 集成）
       platformTheme = "gnome";
     };
 
     # ==================== SDDM 登录界面 ====================
-    # SDDM 的启用与主题（theme = "sddm-astronaut-theme"，用 pkgs.sddm-astronaut
-    # 配合 extraPackages 注入 QtMultimedia）统一在 modules/desktops/sddm.nix 配置。
-    # services.displayManager.sddm 在 26.05 中只有 enable/package/theme/settings/
-    # wayland 等选项，不存在 greeterEnvironment、displayServer、themePackages。
+    # 启用与主题统一在 modules/desktops/sddm.nix 配置（那里也注明了 26.05 的
+    # services.displayManager.sddm 只支持哪些选项）。
 
     # ==================== 系统级 GTK/Qt 配置文件（/etc/skel） ====================
-    # 这些是用户首次登录时的骨架默认值（~/.config 还没生成时生效）
-    # Home Manager 配置安装后会覆盖这些系统级默认值
+    # 首次登录、~/.config 还没生成时的骨架默认值；HM 配置装好后会覆盖它们。
     environment.etc = {
-      # environment.etc.submodule 默认对目录 source 做递归复制，不需要 recursive = true（26.05 已移除此选项）
+      # etc.submodule 默认对目录 source 递归复制，不需要 recursive（26.05 已移除该选项）
       "skel/Pictures/Wallpapers".source = ./../../wallpapers;
 
       "gtk-3.0/settings.ini".text = ''

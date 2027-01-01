@@ -1,11 +1,11 @@
 # 磁盘布局声明（与桌面无关，server 主机同样可用）
 #
-# 定位：只声明 option + 从值派生引导/swap 配置。
-# 运行时 fileSystems 仍由 modules/hardware/disk-*.nix 提供（by-label），
-# 本模块不改变任何现有主机的求值结果（全部用 mkDefault / mkIf）。
+# 只声明 option + 从值派生引导/swap 配置；运行时 fileSystems 仍由
+# modules/hardware/disk-*.nix 提供（by-label），本模块全部用 mkDefault / mkIf，
+# 不改变任何现有主机的求值结果。
 #
 # 分区本身由 scripts/setup-disk.sh 负责（parted + LVM + mkfs），
-# 本模块只描述"盘上有哪些分区、该怎么引导和挂 swap"。
+# 本模块只描述「盘上有哪些分区、该怎么引导和挂 swap」。
 { config, lib, ... }:
 let
   cfg = config.disk;
@@ -75,8 +75,7 @@ in
   };
 
   config = lib.mkMerge [
-    # ── 引导 ──
-    # 全部 mkDefault：现有主机的显式定义优先级更高，求值结果不变。
+    # ── 引导（全部 mkDefault：现有主机的显式定义优先级更高） ──
     (lib.mkIf (cfg.bootMode == "efi") {
       boot.loader.systemd-boot.enable = lib.mkDefault true;
       boot.loader.grub.enable = lib.mkDefault false;

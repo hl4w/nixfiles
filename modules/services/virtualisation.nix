@@ -5,15 +5,15 @@
 
 {
   virtualisation = {
-    docker.enable = lib.mkDefault false;  # 按需启用：container 场景才需要 Docker daemon + ~200MB
+    # 按需启用：container 场景才需要 Docker daemon + ~200MB
+    docker.enable = lib.mkDefault false;
     libvirtd.enable = lib.mkDefault false;
 
     # VMware Workstation 虚拟机支持（open-vm-tools）
     vmware.guest.enable = lib.mkDefault true;
 
-    # VirtualBox 虚拟机支持（Guest Additions）
-    # NixOS 选项路径: virtualisation.virtualbox.guest.enable
-    # 自动加载 vboxvideo / vboxguest / vboxsf 内核模块 + 启动 VBoxService（时间同步、剪贴板、分辨率自适应）
+    # VirtualBox Guest Additions：自动加载 vboxvideo / vboxguest / vboxsf 内核模块
+    # 并启动 VBoxService（时间同步、剪贴板、分辨率自适应）
     virtualbox.guest.enable = lib.mkDefault true;
   };
 }

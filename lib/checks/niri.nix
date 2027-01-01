@@ -1,7 +1,7 @@
 # niri 关注点：取该主机 Home Manager 实际会写出的 config.kdl，跑 niri validate
 #
-# 与「静态参数副本」方案的本质区别: 校验的就是这台主机会落盘的内容，
-# 主机改了取值 check 自动跟着变，不存在需要手工同步的第二份参数。
+# 校验的就是这台主机会落盘的内容，主机改了取值 check 自动跟着变 ——
+# 不存在需要手工同步的第二份参数副本。
 { name
 , cfg
 , hostPkgs
@@ -17,12 +17,10 @@ let
       && u.xdg.configFile."niri/config.kdl".enable)
     cfg.home-manager.users;
 
-  # 支持两种声明方式:
-  #   .text   —— 本项目现状（home/common/niri.nix 直接把 KDL 字符串给 text）
-  #   .source —— 指向 store path（writeText / pkgs.formats 产物）或仓库内路径
-  # 约束: 只支持「声明式路径」。运行时才生成的文件（脚本写的）没法在求值期读到，
-  #       那种情况只能靠运行期 `niri validate -c ~/.config/niri/config.kdl` 验证，
-  #       不要试图在这里兜底。
+  # 支持 .text（本项目现状，home/common/niri.nix 直接把 KDL 字符串给 text）与
+  # .source（store path 或仓库内路径）两种声明。
+  # 约束: 运行时才生成的文件（脚本写的）在求值期读不到，那种情况只能靠运行期
+  #       `niri validate -c ~/.config/niri/config.kdl` 验证，不要在这里兜底。
   kdlText = user: let
     f = cfg.home-manager.users.${user}.xdg.configFile."niri/config.kdl";
   in

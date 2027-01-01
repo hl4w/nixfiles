@@ -1,7 +1,5 @@
-# 主题相关的 NixOS options
-#
-# 本文件只定义 options，不写任何 config。
-# 被 modules/desktops/unified-theme.nix 导入（NixOS 系统级模块链）。
+# 主题相关的 NixOS options（只定义 options，不写 config）
+# 被 modules/desktops/unified-theme.nix 导入。
 #
 # 跨层共享的唯一来源（SDDM / niri / Hyprland / Noctalia 都消费这里）：
 #   desktop.accentHex     — 强调色（窗口边框、登录表单底板）
@@ -12,11 +10,10 @@
 # 这里没有 desktop.theme 选项（历史文档曾这样写，属于文档漂移）。
 # 配色只由上面三个标量 + 各层模块自己的默认值决定。
 #
-# 类型说明: 这三个都是 types.str / types.path 这类标量类型，不要改成 attrs。
-#   历史上把配色做成 lib.types.attrs 时，26.05 的 merge 会对子 key 递归调用
-#   filterAttrsByKey → 把字符串传给 head() 导致崩溃:
-#     "expected a list but found a string: '#3584e4'"
-#   标量类型不走 attrs merge 路径，不会触发该问题，因此可以安全地做成 option。
+# 这三项都是标量类型，不要改成 attrs：做成 lib.types.attrs 时 26.05 的 merge 会对
+# 子 key 递归调用 filterAttrsByKey → 把字符串传给 head() 崩溃：
+#   "expected a list but found a string: '#3584e4'"
+# 标量类型不走 attrs merge 路径，因此可以安全地做成 option。
 { lib, ... }:
 
 {
@@ -65,7 +62,6 @@
 
     # 壁纸取色链路（pywal + imagemagick + python3）。
     # 与 Noctalia 无关：Noctalia 自己从壁纸取色，不读 ~/.cache/wal。
-    # 体验型主机设为 false 可整批省掉这条链路。
     wallpaperColor = {
       enable = lib.mkOption {
         type = lib.types.bool;

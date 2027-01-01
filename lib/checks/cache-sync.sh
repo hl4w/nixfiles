@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
 # 清单一致性校验：lib/cache.nix（唯一事实来源）vs 四份副本
-#   - scripts/setup-disk.sh    / scripts/setup-disk_cn.sh 的降级 heredoc（nix.conf 正文）
-#   - scripts/lib/nix-cache.sh / scripts/lib/nix-cache_cn.sh 的静态清单变量
+#   - scripts/setup-disk{,_cn}.sh 的降级 heredoc（nix.conf 正文）
+#   - scripts/lib/nix-cache{,_cn}.sh 的静态清单变量
 #
-# 为什么比较"语义"而不是字节：
-#   各副本的排版（缩进、tab、换行、空行、注释、引号风格、续行）允许不同，但**取值必须逐项
-#   一致** —— 公钥错一个字符签名校验就全挂，镜像少一个就少一条加速路径。所以这里解析成
-#   token 列表再比，顺序仍然参与比较（顺序决定同 priority 时的命中顺序）。
+# 为什么比较"语义"而不是字节：各副本的排版（缩进、换行、注释、引号风格、续行）
+#   允许不同，但取值必须逐项一致 —— 公钥错一个字符签名校验就全挂。所以解析成
+#   token 列表再比，顺序仍参与比较（顺序决定同 priority 时的命中顺序）。
 #
 # 两类来源、两种解析方式（共用同一套比较逻辑）：
-#   1. heredoc 块：取 << 'NIXEOF' 到行首 NIXEOF 之间的正文，按 nix.conf 的 `键 = 值` 解析
+#   1. heredoc 块：取 << 'NIXEOF' 到行首 NIXEOF 之间的正文，按 `键 = 值` 解析
 #   2. shell 变量：取 NIX_CACHE_SUBSTITUTORS / NIX_CACHE_TRUSTED_PUBLIC_KEYS 的赋值
-#      支持的写法：VAR="..." / VAR='...' / VAR=...，可用行尾反斜杠续行；引号外的行尾 # 注释会被剥掉
-#      必须报错（绝不放行）的写法：变量缺失/改名、重复定义、引号未闭合、取值为空
+#      支持 VAR="..." / VAR='...' / VAR=...，可用行尾反斜杠续行；引号外的行尾 # 注释会被剥掉
+#      必须报错（绝不放行）：变量缺失/改名、重复定义、引号未闭合、取值为空
 #
-# 不支持 heredoc 续行（nix.conf 本身没有反斜杠续行语法）；同一键/变量写两次会被单独报错，
-# 因为 nix.conf 是后者覆盖前者、shell 是后者覆盖前者，多半是同步时漏删。
+# 不支持 heredoc 续行（nix.conf 没有该语法）；同一键/变量写两次会单独报错，
+# 因为 nix.conf 与 shell 都是后者覆盖前者，多半是同步时漏删。
 #
 # 由 lib/checks/cache-sync.nix 调用：期望值从 lib/cache.nix 通过参数传入，
 # 本脚本不解析 Nix，只解析 shell 侧的副本。
@@ -44,11 +43,9 @@ if [ "${#EXPECTED_SUB[@]}" -eq 0 ] || [ "${#EXPECTED_KEYS[@]}" -eq 0 ]; then
     echo "cache-sync: 需要至少一个 --substituter 与 --key" >&2; exit 2
 fi
 
-# ------------------------------------------------------------
-# 来源类型 1：heredoc（setup-disk 的降级块）
-# ------------------------------------------------------------
+# ---- 来源类型 1：heredoc（setup-disk 的降级块） ----
 
-# 取出 << 'NIXEOF' ... 行首 NIXEOF 之间的内容（即降级写的 nix.conf 正文）
+# 取出 << 'NIXEOF' ... 行首 NIXEOF 之间的内容（降级写出的 nix.conf 正文）
 heredoc_body() {
     awk '
         /<< .NIXEOF.$/ { inside = 1; next }
@@ -71,9 +68,7 @@ field_occurrences() { # $1=正文 $2=键
     printf '%s\n' "$1" | sed -E 's/#.*$//' | grep -cE "^[[:space:]]*$2[[:space:]]*=" || true
 }
 
-# ------------------------------------------------------------
-# 来源类型 2：shell 变量（scripts/lib/nix-cache*.sh）
-# ------------------------------------------------------------
+# ---- 来源类型 2：shell 变量（scripts/lib/nix-cache*.sh） ----
 
 lib_occurrences() { # $1=文件 $2=变量
     grep -cE "^[[:space:]]*$2[[:space:]]*=" "$1" 2>/dev/null || true
@@ -127,9 +122,7 @@ lib_tokens() { # $1=文件 $2=变量
     printf '%s\n' "$raw" | tr -s '[:space:]' '\n' | sed '/^$/d'
 }
 
-# ------------------------------------------------------------
-# 共用比较逻辑
-# ------------------------------------------------------------
+# ---- 共用比较逻辑 ----
 
 # 逐项比较；实际值从 stdin 读（每行一个 token）
 compare_tokens() { # $1=文件 $2=标签 ${@:3}=期望值
@@ -204,9 +197,7 @@ compare_lib_var() { # $1=标签（相对路径，用于报错） $2=实际路径
     compare_tokens "$label" "$var" "$@" <<< "$tokens"
 }
 
-# ------------------------------------------------------------
-# 主循环
-# ------------------------------------------------------------
+# ---- 主循环 ----
 for f in "${HEREDOC_FILES[@]}"; do
     path="$ROOT/$f"
     echo "==> $f"

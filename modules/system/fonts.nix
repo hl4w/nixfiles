@@ -1,6 +1,4 @@
-# 系统字体配置模块
-# 统一管理系统级字体安装，独立于主题配色配置
-# 适用于所有主机类型（桌面、笔记本、服务器）
+# 系统字体配置模块：独立于主题配色，适用于所有主机类型
 # 针对 WPS Office CN 中国版做了专门适配（仅 cjk = true 时生效）
 # fonts.minimal = true 时只装桌面最小集，供 VM / 精简演示主机使用
 { config, pkgs, lib, ... }:
@@ -11,54 +9,53 @@ let
   minimal = config.fonts.minimal;
 
   # 是否安装中日韩字体。两个触发条件：
-  #   1) 目标系统语言是中文（nixfiles.locale = "zh_CN"）—— 界面/菜单/输入法候选窗都要 CJK 字形
-  #   2) 显式启用了输入法 —— 「英文界面 + 中文输入」是常见组合，此时系统消息是英文，
-  #      但候选窗仍需要 CJK 字体，缺了就是一片方块
+  #   1) 目标系统语言是中文（nixfiles.locale = "zh_CN"）—— 界面/菜单/候选窗都要 CJK 字形
+  #   2) 显式启用了输入法 —— 「英文界面 + 中文输入」时候选窗同样需要 CJK 字体
   # 用 lib.attrByPath 而不是 `config.desktop.enableInputMethod or false`：
-  # server 主机根本不 import modules/desktops/desktop.nix，没有 desktop 子树，
+  # server 主机不 import modules/desktops/desktop.nix，没有 desktop 子树，
   # 后者会抛 attribute 'desktop' missing。
   cjk = config.nixfiles.locale == "zh_CN"
     || lib.attrByPath [ "desktop" "enableInputMethod" ] false config;
 
-  # 最小集：中文显示 + Emoji + 终端图标
+  # 最小集：Emoji + 终端图标 + 比例 UI 无衬线。
   # 英文最小集不含任何 Noto CJK 包，因此补 noto-fonts 提供拉丁正文字体
   # （fontconfig 的 sansSerif / serif 别名要指向实际安装了的字族）
   minimalPackages = with pkgs; [
-    noto-fonts-color-emoji      # 彩色 Emoji
-    nerd-fonts.jetbrains-mono   # 终端 / 状态栏图标
-    inter                       # Inter（比例 UI 无衬线，anyrun style.css 的字体族第一顺位）
+    noto-fonts-color-emoji
+    nerd-fonts.jetbrains-mono
+    inter                       # anyrun style.css 的字体族第一顺位
   ]
   ++ lib.optionals cjk [
-    noto-fonts-cjk-sans         # 中日韩无衬线（含中文字形）
+    noto-fonts-cjk-sans
   ]
   ++ lib.optionals (!cjk) [
-    noto-fonts                  # 拉丁正文（Noto Sans / Noto Serif）
+    noto-fonts
   ];
 
-  # 完整集：额外提供衬线、思源、文泉驿、多款编程字体
+  # 完整集：额外提供衬线、思源、文泉驿、多款编程字体。
   # CJK 相关条目全部由 cjk 条件控制：英文主机装它们是纯体积浪费
   fullPackages = with pkgs; [
-    noto-fonts                  # Noto 基础字体
-    noto-fonts-color-emoji      # 彩色 Emoji（已替换 noto-fonts-emoji）
-    cantarell-fonts             # Cantarell（GNOME 默认）
-    inter                       # Inter（比例 UI 无衬线，GTK 界面首选）
-    liberation_ttf              # Liberation（替代微软字体，26.05 改名 liberation_ttf）
-    jetbrains-mono              # JetBrains Mono
-    nerd-fonts.jetbrains-mono   # JetBrains Mono Nerd Font（终端/编辑器图标）
-    fira-code                   # Fira Code（连字）
-    source-code-pro             # Source Code Pro
-    iosevka                     # Iosevka
-    font-awesome                # Font Awesome 图标字体
+    noto-fonts
+    noto-fonts-color-emoji      # 替代已弃用的 noto-fonts-emoji
+    cantarell-fonts             # GNOME 默认
+    inter                       # 比例 UI 无衬线，GTK 界面首选
+    liberation_ttf              # 替代微软字体（26.05 改名 liberation_ttf）
+    jetbrains-mono
+    nerd-fonts.jetbrains-mono   # 带终端/编辑器图标
+    fira-code                   # 连字
+    source-code-pro
+    iosevka
+    font-awesome
   ]
   ++ lib.optionals cjk [
-    noto-fonts-cjk-sans         # Noto CJK 无衬线（已替换 noto-fonts-cjk）
-    noto-fonts-cjk-serif        # Noto CJK 衬线
-    wqy_microhei                # 文泉驿微米黑
-    wqy_zenhei                  # 文泉驿正黑
-    source-han-sans             # 思源黑体
-    source-han-serif            # 思源宋体
-    source-han-mono             # 思源等宽
-    ipaexfont                   # IPA（日文支持）
+    noto-fonts-cjk-sans         # 替代已弃用的 noto-fonts-cjk
+    noto-fonts-cjk-serif
+    wqy_microhei
+    wqy_zenhei
+    source-han-sans
+    source-han-serif
+    source-han-mono
+    ipaexfont                   # 日文字形
   ];
 in
 
@@ -74,9 +71,8 @@ in
   };
 
   config = {
-    # 拼写检查器（系统级安装）
-    # 用 nuspell 替代 hunspell，更快且兼容 Hunspell 词典格式
-    # 其分词基于空格与字母边界，不支持中文；中文拼写检查需 LanguageTool 等工具
+    # 拼写检查器：nuspell 比 hunspell 快且兼容其词典格式。
+    # 分词基于空格与字母边界，不支持中文；中文拼写检查需 LanguageTool 等工具。
     environment.systemPackages = with pkgs; [
       nuspell
       hunspellDicts.en-us
@@ -87,12 +83,12 @@ in
       # 字体包必须放在 fonts.packages，而不是 environment.systemPackages
       packages = if minimal then minimalPackages else fullPackages;
 
-      enableDefaultPackages = true;  # 启用默认字体配置
+      enableDefaultPackages = true;
 
       fontconfig = {
         enable = true;
 
-        # 字体别名：最小集没有 Noto Sans / Noto Serif，直接指向 CJK 字族
+        # 最小集没有 Noto Sans / Noto Serif，直接指向 CJK 字族
         defaultFonts = {
           sansSerif = if (minimal && cjk) then [ "Noto Sans CJK SC" ] else [ "Noto Sans" ];
           serif = if (minimal && cjk) then [ "Noto Sans CJK SC" ] else [ "Noto Serif" ];
@@ -100,9 +96,9 @@ in
           emoji = [ "Noto Color Emoji" ];
         };
 
-        # WPS Office CN 字体别名映射（Windows 常见字体名 → 系统字体）
-        # 这些别名全部指向 CJK 字族，最小集与非中文系统都不装它们，
-        # 因此整段只在「完整集 + cjk」时生成，避免留下指向不存在字族的死别名
+        # WPS Office CN 字体别名映射（Windows 常见字体名 → 系统字体）。
+        # 这些别名都指向 CJK 字族，最小集与非中文系统都不装它们，所以整段只在
+        # 「完整集 + cjk」时生成，避免留下指向不存在字族的死别名。
         localConf = optionalString (!minimal && cjk) ''
           <?xml version="1.0"?>
           <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
@@ -177,10 +173,9 @@ in
       };
     };
 
-    # 字体相关环境变量（WPS 优化）
+    # 字体相关环境变量（WPS 优化）。
     # XDG_DATA_DIRS 必须是列表：display-manager 模块也以列表定义，列表会自动合并，
-    # 字符串形式会因重复定义而冲突
-    # 中文系统才追加 CJK / 思源字体目录；英文系统只保留 /usr/share
+    # 字符串形式会因重复定义而冲突。中文系统才追加 CJK / 思源字体目录。
     environment.sessionVariables = {
       FONTCONFIG_PATH = "/etc/fonts/conf.d";
       XDG_DATA_DIRS =

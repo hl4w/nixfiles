@@ -1,5 +1,4 @@
-# 桌面环境配置模块
-# 支持动态选择窗口管理器和桌面 shell
+# 桌面环境配置模块：动态选择窗口管理器和桌面 shell
 { pkgs, lib, config, options, ... }:
 
 let
@@ -8,9 +7,8 @@ in
 
 {
   options.desktop = {
-    # 这两个 option 故意不设默认值：必须由主机配置显式声明。
-    #   - install.sh 生成的主机配置总会写入（不依赖默认值）
-    #   - 模板 templates/host-template 里也写死
+    # windowManager / shell 故意不设默认值：必须由主机配置显式声明
+    # （install.sh 生成的主机、templates/host-template 都会写）。
     # 不给默认值是为了让「漏写」在 eval 期直接失败，而不是静默跑成某个组合
     # （例如以为自己是 hyprland，实际 NixOS 侧跑了 niri）。
     # 漏写时的报错见下方 assertions（用 options.*.isDefined 探测）。
@@ -26,13 +24,10 @@ in
 
     enableInputMethod = lib.mkOption {
       type = lib.types.bool;
-      # 默认跟随目标系统语言：中文装 fcitx5（WowType 引擎见
-      # modules/input-method/default.nix），英文整块跳过 —— 英文桌面机上
-      # fcitx5 内核 + GTK/Qt IM 模块 + configtool 是纯体积浪费，还会被
-      # niri / Hyprland 的 spawn-at-startup 拉起一个用不到的守护进程。
-      # 显式覆盖仍有效：「英文界面 + 中文输入」是常见组合，此时写
-      # enableInputMethod = true 即可；modules/system/fonts.nix 的 cjk 派生量
-      # 会一并补上 CJK 字体，不会出现候选窗全是方块。
+      # 跟随目标系统语言：英文桌面机上 fcitx5 内核 + GTK/Qt IM 模块 + configtool
+      # 是纯体积浪费，还会被 niri / Hyprland 的 spawn-at-startup 拉起一个用不到的
+      # 守护进程。显式覆盖仍有效：「英文界面 + 中文输入」是常见组合，写
+      # enableInputMethod = true 即可，fonts.nix 的 cjk 派生量会一并补上 CJK 字体。
       default = config.nixfiles.locale == "zh_CN";
       description = "是否启用输入法（默认跟随 nixfiles.locale；可显式覆盖）";
     };
@@ -47,11 +42,9 @@ in
       type = lib.types.str;
       default =
         let
-          # 两个 shell 都自带锁屏，命令名来自包内源码（不是约定俗成）：
-          #   noctalia 4.7.6: Services/Control/IPCService.qml 里
-          #     IpcHandler { target: "lockScreen"; function lock() }
-          #   dms 1.4.6: quickshell/Modules/Lock/Lock.qml 里
-          #     IpcHandler { target: "lock"; function lock() }
+          # 命令名来自包内源码，不是约定俗成（Noctalia 4.7.6 的
+          # Services/Control/IPCService.qml、dms 1.4.6 的
+          # quickshell/Modules/Lock/Lock.qml 里的 IpcHandler target/function）：
           commands = {
             noctalia = "noctalia-shell ipc call lockScreen lock";
             dms = "dms ipc call lock lock";
@@ -74,15 +67,15 @@ in
   };
 
   # imports 必须与 config 无关：imports 在选项合并之前求值，
-  # 引用 cfg 会导致 infinite recursion（正是 NixOS 报错提示的场景）。
-  # 因此这里无条件导入所有桌面模块，把条件逻辑下放到各模块内部的 lib.mkIf。
+  # 引用 cfg 会导致 infinite recursion。因此这里无条件导入所有桌面模块，
+  # 把条件逻辑下放到各模块内部的 lib.mkIf。
   imports = [
     ./sddm.nix
     ./unified-theme.nix              # 系统级主题（Qt/SDDM/环境变量）
-    ./hyprland.nix                   # 内部按 windowManager == "hyprland" 生效
-    ./niri.nix                       # 内部按 windowManager == "niri" 生效
-    ./shell-dms.nix                  # 内部按 shell == "dms" 生效
-    ./shell-noctalia.nix             # 内部按 shell == "noctalia" 生效
+    ./hyprland.nix                   # 内部按 windowManager 生效
+    ./niri.nix                       # 内部按 windowManager 生效
+    ./shell-dms.nix                  # 内部按 shell 生效
+    ./shell-noctalia.nix             # 内部按 shell 生效
     ../input-method/default.nix      # 内部按 enableInputMethod 生效
   ];
 
@@ -93,16 +86,15 @@ in
     #   2. TUI 编辑器没被终端包一层 → 从 GUI 会话 exec 不会出现在任何窗口里
     #
     # 断言随每次 nixos-rebuild 求值运行，零额外构建成本，报错定位到具体用户。
-    #
-    # 读取 Home Manager 配置的方式：NixOS 的 home-manager.users.<user> 就是 HM 的
-    # config 树，与 lib/checks 用的是同一条读取路径。这里只读叶子 option，
-    # 不读 osConfig 的 assertions，因此不会形成求值环。
+    # 读取 Home Manager 配置：home-manager.users.<user> 就是 HM 的 config 树，
+    # 与 lib/checks 用同一条路径。这里只读叶子 option（不读 osConfig 的
+    # assertions），因此不会形成求值环。
     assertions =
       let
         # ==================== 必填项（无默认值） ====================
         # 只读 options.*.isDefined，绝不能读 config.*：option 未定义时读 config.*
         # 会先抛 "is used but not defined"，这些友好报错就永远显示不出来。
-        # assertions 在 system.build.toplevel 最外层先求值，因此这条会优先于
+        # assertions 在 system.build.toplevel 最外层先求值，因此会优先于
         # 各模块 mkIf 里对同一 option 的读取。
         mandatoryAssertions = [
           {
@@ -191,10 +183,9 @@ in
     programs.dconf.enable = true;
 
     # ==================== 键盘布局（唯一来源） ====================
-    # 桌面侧不再各自写键盘布局：
-    #   - SDDM Wayland greeter / niri 读取 XKB_DEFAULT_*（由本模块的值导出）
+    # 桌面侧不各自写键盘布局：
+    #   - SDDM Wayland greeter / niri 读 XKB_DEFAULT_*（由本模块导出）
     #   - 控制台 keymap 由 console.useXkbConfig 从同一组值派生
-    #     （见 modules/system/default.nix）
     #   - Hyprland 不读环境变量，在 home/common/hyprland.nix 里引用
     #     osConfig.services.xserver.xkb，仍然只有这一处定义
     services.xserver.xkb = {
@@ -205,22 +196,22 @@ in
 
     # 显式导出给 Wayland 侧：libxkbcommon（niri 用它做默认键盘配置）在没有
     # input.keyboard.xkb 时读 XKB_DEFAULT_*。与上面的 xkb 同源，
-    # 若 nixpkgs 已经导出相同键值，重复定义会因值相等直接合并。
+    # 若 nixpkgs 已导出相同键值，重复定义会因值相等直接合并。
     environment.sessionVariables = {
       XKB_DEFAULT_LAYOUT = config.services.xserver.xkb.layout;
       XKB_DEFAULT_VARIANT = config.services.xserver.xkb.variant;
       XKB_DEFAULT_OPTIONS = config.services.xserver.xkb.options;
     };
 
-    # 系统级包配置
     environment.systemPackages =
       (with pkgs; [
-        # Adwaita 主题（qt6Packages 集合中无 adwaita-qt，仅顶层同名包）
-        adwaita-qt                    # Adwaita 主题（跟随 nixpkgs 默认 Qt 版本）
-        adwaita-icon-theme            # Adwaita 图标主题（已从 gnome scope 搬到顶层）
-        gnome-themes-extra            # GTK 主题支持（已从 gnome scope 搬到顶层）
+        # qt6Packages 集合中无 adwaita-qt，只有顶层同名包
+        adwaita-qt
+        # 这两个包已从 gnome scope 搬到顶层
+        adwaita-icon-theme
+        gnome-themes-extra
       ])
-      # polkit 代理：条件性包不能放在 systemPackages 列表里用 mkIf，改用 lib.optional
+      # 条件性包不能放进 systemPackages 列表用 mkIf，改用 lib.optional
       ++ lib.optional (cfg.polkitAgent == "kde") pkgs.kdePackages.polkit-kde-agent-1
       ++ lib.optional (cfg.polkitAgent == "hyprland") pkgs.hyprpolkitagent;
   };
