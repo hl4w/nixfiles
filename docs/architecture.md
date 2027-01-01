@@ -349,10 +349,12 @@ sudo chown -R "$USER" ~/nixfiles
 The script guides you through:
 1. Entering a username, hostname and Git identity
 2. Selecting the host type (Desktop/Laptop/Server)
-3. Selecting the window manager (Hyprland/Niri)
-4. Selecting the desktop shell (DMS Shell / Noctalia Shell)
-5. Selecting the polkit agent (KDE/Hyprland)
+3. Selecting the window manager (Hyprland/Niri) — Desktop/Laptop only
+4. Selecting the desktop shell (DMS Shell / Noctalia Shell) — Desktop/Laptop only
+5. Selecting the polkit agent (KDE/Hyprland) — Desktop/Laptop only
 6. Generating `hosts/<hostname>/configuration.nix` and `home/hosts/<hostname>.nix`, then staging those two new files with `git add` — **no tracked file is modified**
+
+A Server host skips steps 3–5 entirely: it does not import `modules/desktops/desktop.nix`, so `desktop.*` does not exist there — `install.sh` neither asks for those options nor writes them, and `-P/--polkit-agent` is ignored for it (with a warning). When an existing config is kept, the three questions are asked only if that file already carries a desktop configuration.
 
 **Method 2: Manual**
 

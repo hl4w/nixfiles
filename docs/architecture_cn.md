@@ -353,10 +353,12 @@ sudo chown -R "$USER" ~/nixfiles
 脚本将引导您依次完成：
 1. 输入用户名、主机名、Git 信息
 2. 选择主机类型（Desktop/Laptop/Server）
-3. 选择窗口管理器（Hyprland/Niri）
-4. 选择桌面 Shell（DMS Shell / Noctalia Shell）
-5. 选择 polkit 代理（KDE/Hyprland）
+3. 选择窗口管理器（Hyprland/Niri）——仅 Desktop/Laptop
+4. 选择桌面 Shell（DMS Shell / Noctalia Shell）——仅 Desktop/Laptop
+5. 选择 polkit 代理（KDE/Hyprland）——仅 Desktop/Laptop
 6. 自动生成 `hosts/<hostname>/configuration.nix` 与 `home/hosts/<hostname>.nix`，随后 `git add` 这两个新文件（**不修改任何已跟踪文件**）
+
+Server 主机直接跳过第 3–5 步：它不 import `modules/desktops/desktop.nix`，`desktop.*` 在它上面并不存在 —— `install_cn.sh` 既不询问也不写入这些选项，`-P/--polkit-agent` 会被忽略并给出警告。更新模式保留既有配置时，这三项只在该文件本身已带桌面配置的情况下才会询问。
 
 **方法 2：手动**
 

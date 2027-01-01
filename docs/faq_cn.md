@@ -43,7 +43,7 @@ sudo bash ./scripts/install_cn.sh
 sudo nixos-rebuild switch --flake .#<hostname>
 ```
 
-要点：`-T/-W/-S` 省略时交互询问（回车即 `desktop`/`niri`/`noctalia`）；`-y` 只关闭提问，新建主机仍需 `-Q`（示例：`sudo bash ./scripts/install_cn.sh -y -U john -H my-desktop -Q 'pw' -T desktop -W niri -S noctalia -P kde`）。对**已存在**的主机重跑时会逐项重新询问（窗口管理器 / 桌面 Shell / polkit / 目标语言 / 时区），默认值取 `hosts/<主机名>/configuration.nix` 里的现值：直接回车即保留，只有改动过的项才会被 patch 写回该文件；`-y` 在更新模式下沿用现值、不修改配置。主机类型由 imports 推导，只展示不修改，要改类型请用 `--reconfigure`（或 `-T`）。`setup-disk_cn.sh` 内部以 `-y` 调 `install_cn.sh` 并做一次 `nix eval …toplevel.drvPath` 验证（120s 超时，只告警）；交互确认后跑的是**只针对该主机**的 `checks.<system>.<host>-*`，整仓 `nix flake check --no-build` 仍需手动执行。`flake.lock` 已入库，无需刷新。
+要点：`-T/-W/-S` 省略时交互询问（回车即 `desktop`/`niri`/`noctalia`）；`-y` 只关闭提问，新建主机仍需 `-Q`（示例：`sudo bash ./scripts/install_cn.sh -y -U john -H my-desktop -Q 'pw' -T desktop -W niri -S noctalia -P kde`）。对**已存在**的主机重跑时会逐项重新询问（窗口管理器 / 桌面 Shell / polkit / 目标语言 / 时区 —— 前三项仅当该文件本来就带桌面配置时才会问，`server` 永不询问），默认值取 `hosts/<主机名>/configuration.nix` 里的现值：直接回车即保留，只有改动过的项才会被 patch 写回该文件；`-y` 在更新模式下沿用现值、不修改配置。主机类型由 imports 推导，只展示不修改，要改类型请用 `--reconfigure`（或 `-T`）。`setup-disk_cn.sh` 内部以 `-y` 调 `install_cn.sh` 并做一次 `nix eval …toplevel.drvPath` 验证（120s 超时，只告警）；交互确认后跑的是**只针对该主机**的 `checks.<system>.<host>-*`，整仓 `nix flake check --no-build` 仍需手动执行。`flake.lock` 已入库，无需刷新。
 
 不用脚本手动新建主机：按 [主机模板](../templates/host-template/configuration.nix) 建文件，别漏 `password` 字段，并 `git add hosts/<host> home/hosts/<host>.nix`（flake 只读已跟踪文件）。
 

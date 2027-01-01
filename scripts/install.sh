@@ -359,8 +359,12 @@ if [ "$NON_INTERACTIVE" = "true" ]; then
         if [ "$HOST_TYPE_NAME" != "server" ]; then
             [ -n "$WINDOW_MANAGER" ] || error "Non-interactive mode requires -W/--wm"
             [ -n "$DESKTOP_SHELL" ] || error "Non-interactive mode requires -S/--shell"
+            # Only a host that gets a desktop config has this option at all: a
+            # server does not import modules/desktops/desktop.nix, so defaulting
+            # it there would print a value the config never carries (and, if it
+            # ever reached the file, fail eval with "option does not exist").
+            [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
         fi
-        [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
     fi
 else
     # Interactive input (if not provided via arguments)
@@ -591,7 +595,11 @@ if [ "$HOST_EXISTS" -eq 1 ]; then
     WM_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" windowManager || true)"
     SHELL_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" shell || true)"
     POLKIT_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" polkitAgent || true)"
-    if host_config_has_desktop_options "$CFG_PATH"; then
+    # Only when the file is actually kept: with -f/--force it is regenerated from
+    # HOST_TYPE_NAME, so its desktop options are gone afterwards and the answers
+    # would have nowhere to land (a `-f -T server` run would still ask, and
+    # discard, the three desktop questions).
+    if [ "$FORCE_OVERWRITE" != "true" ] && host_config_has_desktop_options "$CFG_PATH"; then
         DESKTOP_CFG_PRESENT="true"
     fi
 fi
@@ -647,10 +655,11 @@ if [ -z "$HOST_TYPE_NAME" ]; then
 fi
 
 # The three desktop options are only asked when this host really has a desktop
-# configuration. The gate is a **file fact** (DESKTOP_CFG_PRESENT), not the
-# inferred host type: the inference can be wrong, while "does the file have a
-# desktop block / the desktop.nix import" is certain. A server has none of these
-# options, and writing them would fail eval with "does not exist".
+# configuration, i.e. either the host keeps a config that already carries one
+# (DESKTOP_CFG_PRESENT) or a desktop config is about to be generated for it
+# (host type != server). A server does not import modules/desktops/desktop.nix,
+# so those options do not exist there and writing them fails eval with
+# "does not exist".
 if [ "$HOST_TYPE_NAME" != "server" ] || [ "$DESKTOP_CFG_PRESENT" = "true" ]; then
 
     if [ -z "$WINDOW_MANAGER" ]; then
@@ -748,6 +757,20 @@ if [ "$HOST_TYPE_NAME" != "server" ] || [ "$DESKTOP_CFG_PRESENT" = "true" ]; the
             esac
         fi
     fi
+fi
+
+# A host with no desktop configuration has no desktop.* options at all (it does
+# not import modules/desktops/desktop.nix), so a polkit agent must neither be
+# asked nor written: the patch would append `desktop.polkitAgent = "...";` and
+# the next eval would fail with "option ... does not exist". -P/--polkit-agent
+# is documented as desktop/laptop only, so it is dropped here; every other host
+# keeps the flag's meaning unchanged.
+if [ "$HOST_TYPE_NAME" = "server" ] && [ "$DESKTOP_CFG_PRESENT" != "true" ]; then
+    if [ -n "$POLKIT_AGENT" ]; then
+        warn "Ignoring polkit agent '$POLKIT_AGENT': this server has no desktop configuration (no desktop.* options exist)"
+    fi
+    POLKIT_AGENT=""
+    POLKIT_AGENT_REQUESTED=""
 fi
 
 # Validate every value regardless of interactive or argument input

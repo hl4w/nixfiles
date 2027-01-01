@@ -344,8 +344,11 @@ if [ "$NON_INTERACTIVE" = "true" ]; then
         if [ "$HOST_TYPE_NAME" != "server" ]; then
             [ -n "$WINDOW_MANAGER" ] || error "非交互模式必须通过 -W/--wm 指定窗口管理器"
             [ -n "$DESKTOP_SHELL" ] || error "非交互模式必须通过 -S/--shell 指定桌面 Shell"
+            # 只有会生成桌面配置的主机才存在这个 option：server 不 import
+            # modules/desktops/desktop.nix，在这里填默认值会让摘要显示一个配置
+            # 里永远不会有的值（一旦真的写进文件，eval 就报 does not exist）。
+            [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
         fi
-        [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
     fi
 else
     # 交互式输入（如果没有通过参数提供）
@@ -550,7 +553,10 @@ if [ "$HOST_EXISTS" -eq 1 ]; then
     WM_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" windowManager || true)"
     SHELL_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" shell || true)"
     POLKIT_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" polkitAgent || true)"
-    if host_config_has_desktop_options "$CFG_PATH"; then
+    # 只在配置确实会被保留时才算数：-f/--force 会按 HOST_TYPE_NAME 重新生成文件，
+    # 里面的桌面选项之后就不存在了，问了也没有落点（否则 `-f -T server` 仍会把
+    # 三个桌面问题问一遍，然后把答案丢掉）。
+    if [ "$FORCE_OVERWRITE" != "true" ] && host_config_has_desktop_options "$CFG_PATH"; then
         DESKTOP_CFG_PRESENT="true"
     fi
 fi
@@ -602,10 +608,10 @@ if [ -z "$HOST_TYPE_NAME" ]; then
     fi
 fi
 
-# 桌面三项：只有这台主机确实有桌面配置时才问。
-# 门控用**文件事实**（DESKTOP_CFG_PRESENT）而不是主机类型推断 —— 推断可能误判，
-# 而「文件里有没有 desktop 块 / desktop.nix import」是确定的；server 主机
-# 没有这些 option，写进去会让 eval 报 does not exist。
+# 桌面三项：只有这台主机确实有桌面配置时才问 —— 要么它保留的配置里已经有
+# 桌面配置（DESKTOP_CFG_PRESENT），要么马上要为它生成一份桌面配置
+# （主机类型 != server）。server 不 import modules/desktops/desktop.nix，
+# 这些 option 在它上面根本不存在，写进去会让 eval 报 does not exist。
 if [ "$HOST_TYPE_NAME" != "server" ] || [ "$DESKTOP_CFG_PRESENT" = "true" ]; then
 
     if [ -z "$WINDOW_MANAGER" ]; then
@@ -703,6 +709,19 @@ if [ "$HOST_TYPE_NAME" != "server" ] || [ "$DESKTOP_CFG_PRESENT" = "true" ]; the
             esac
         fi
     fi
+fi
+
+# 没有桌面配置的主机根本不存在 desktop.* 选项（它没有 import
+# modules/desktops/desktop.nix），所以 polkit 代理既不该问也不该写：patch 会追加
+# `desktop.polkitAgent = "...";`，下一次 eval 就报 option does not exist。
+# -P/--polkit-agent 的文档语义本来就是「仅桌面/笔记本」，这里直接丢弃；
+# 其余主机上该参数的含义完全不变。
+if [ "$HOST_TYPE_NAME" = "server" ] && [ "$DESKTOP_CFG_PRESENT" != "true" ]; then
+    if [ -n "$POLKIT_AGENT" ]; then
+        warn "忽略 polkit 代理 '$POLKIT_AGENT'：这台 server 没有桌面配置（不存在 desktop.* 选项）"
+    fi
+    POLKIT_AGENT=""
+    POLKIT_AGENT_REQUESTED=""
 fi
 
 # 统一校验取值合法性（交互输入与命令行参数都需校验）

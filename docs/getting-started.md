@@ -153,7 +153,9 @@ git clone --depth 1 https://github.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixf
 sudo bash ./scripts/install.sh
 ```
 
-Prompt order (new host): username → hostname → initial login password (**required** for a new host; optional when `hosts/<hostname>/configuration.nix` exists, empty = keep the password in shadow) → flake config name (default = hostname) → Git user name (empty = username) → Git email (empty = `<username>@example.com`) → host type → window manager → desktop shell → polkit agent (default 1 = kde) → target system language → time zone → summary confirmation + automatic GPU detection.
+Prompt order (new host): username → hostname → initial login password (**required** for a new host; optional when `hosts/<hostname>/configuration.nix` exists, empty = keep the password in shadow) → flake config name (default = hostname) → Git user name (empty = username) → Git email (empty = `<username>@example.com`) → host type → **Desktop/Laptop only:** window manager → desktop shell → polkit agent (default 1 = kde) → target system language → time zone → summary confirmation + automatic GPU detection.
+
+A `server` host stops after the host type: it does not import `modules/desktops/desktop.nix`, so the three `desktop.*` questions are not asked and no desktop option is written (`-P/--polkit-agent` is ignored for it, with a warning).
 
 #### Flags
 
@@ -166,7 +168,7 @@ Prompt order (new host): username → hostname → initial login password (**req
 | `-T, --host-type` | Host type | `desktop` / `laptop` / `server` |
 | `-W, --wm` | Window manager | `niri` / `hyprland` (unused for `server`) |
 | `-S, --shell` | Desktop shell | `noctalia` / `dms` (unused for `server`) |
-| `-P, --polkit-agent` | polkit agent | `kde` (default) / `hyprland` |
+| `-P, --polkit-agent` | polkit agent | `kde` (default) / `hyprland` (ignored for `server`) |
 | `-N, --name` | Flake config name | Default = hostname |
 | `-R, --cache-region` | Binary cache tier | `cn` (default) / `global` (official cache only) |
 | `-L, --locale` | Target system language, written into the config as `nixfiles.locale` | `en_US` (default for a new host) / `zh_CN` (Chinese locale + CJK fonts + fcitx5); on an existing host the default is the value already in its config. Does **not** change this script's own prompt language |

@@ -152,7 +152,9 @@ git clone --depth 1 https://gitee.com/hl4w/nixfiles.git ~/nixfiles && cd ~/nixfi
 sudo bash ./scripts/install_cn.sh
 ```
 
-交互顺序（新建主机）：用户名 → 主机名 → 初始登录密码（**新建必填**；`hosts/<主机名>/configuration.nix` 已存在时可选，留空 = 保留 shadow 里现有密码）→ flake 配置名称（默认 = 主机名）→ Git 用户名（留空 = 用户名）→ Git 邮箱（留空 = `<用户名>@example.com`）→ 主机类型 → 窗口管理器 → 桌面 Shell → polkit 代理（默认 1 = kde）→ 目标系统语言 → 时区 → 配置摘要确认 + 自动检测 GPU。
+交互顺序（新建主机）：用户名 → 主机名 → 初始登录密码（**新建必填**；`hosts/<主机名>/configuration.nix` 已存在时可选，留空 = 保留 shadow 里现有密码）→ flake 配置名称（默认 = 主机名）→ Git 用户名（留空 = 用户名）→ Git 邮箱（留空 = `<用户名>@example.com`）→ 主机类型 → **仅 Desktop/Laptop：** 窗口管理器 → 桌面 Shell → polkit 代理（默认 1 = kde）→ 目标系统语言 → 时区 → 配置摘要确认 + 自动检测 GPU。
+
+`server` 主机问到主机类型就结束：它不 import `modules/desktops/desktop.nix`，三个 `desktop.*` 问题不会出现，也不会写入任何桌面选项（`-P/--polkit-agent` 会被忽略并给出警告）。
 
 #### 参数表
 
@@ -165,7 +167,7 @@ sudo bash ./scripts/install_cn.sh
 | `-T, --host-type` | 主机类型 | `desktop` / `laptop` / `server` |
 | `-W, --wm` | 窗口管理器 | `niri` / `hyprland`（`server` 时不用） |
 | `-S, --shell` | 桌面 Shell | `noctalia` / `dms`（`server` 时不用） |
-| `-P, --polkit-agent` | polkit 代理 | `kde`（默认）/ `hyprland` |
+| `-P, --polkit-agent` | polkit 代理 | `kde`（默认）/ `hyprland`（`server` 时忽略） |
 | `-N, --name` | flake 配置名称 | 默认 = 主机名 |
 | `-R, --cache-region` | 二进制缓存源档位 | `cn`（默认）/ `global`（只留官方源） |
 | `-L, --locale` | 目标系统语言，写进配置的 `nixfiles.locale` | 新建主机默认 `en_US`；`zh_CN` = 中文 locale + 中文字体 + fcitx5；已存在主机默认取配置里的现值。**不改变**本脚本自身的提示语言 |

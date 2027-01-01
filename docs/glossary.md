@@ -38,7 +38,7 @@ This glossary defines the canonical terminology used throughout HL4W documentati
 | desktop shell | option values `dms`, `noctalia` | Category of panel / shell components; the capitalized form `Desktop Shell` is fine in headings and table labels | shell component |
 | DMS Shell | `dms-shell` (package/command), `programs.dms-shell` (module), `shell-dms.nix` | DankMaterialShell, lightweight desktop shell; `DMS` is the accepted short form once the full name has appeared | DMS-Shell, dms shell |
 | Noctalia Shell | `noctalia-shell` (v4 package), `shell-noctalia.nix` | Noctalia desktop shell (v4 currently used) | Noctalia-Shell, Noctalia, noctalia shell |
-| polkit agent | `-P/--polkit-agent`, `kde`, `hyprland` | Privilege escalation agent; the flag spelling `--polkit-agent` is the canonical identifier | polkit helper |
+| polkit agent | `-P/--polkit-agent`, `kde`, `hyprland` | Privilege escalation agent, i.e. `desktop.polkitAgent`; Desktop/Laptop only — a `server` does not import `modules/desktops/desktop.nix`, so `-P` is ignored there; the flag spelling `--polkit-agent` is the canonical identifier | polkit helper |
 | input method | `fcitx5`, `wowtype` | Fcitx5 + WowType combination | IME, input framework |
 | color scheme / theme | `adwaita-dark` | "theme" is the overall style, "color scheme" is the palette | skin, color theme |
 | lock screen | `desktop.lockCommand` | Handled by the desktop shell's built-in lock (triggered over IPC); no hyprlock / swaylock is installed | screensaver, lock screen UI (when meaning the action) |

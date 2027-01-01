@@ -38,7 +38,7 @@
 | 桌面 Shell | desktop shell | 选项值 `dms`、`noctalia` | 桌面面板 / 壳层组件的类别；在标题与表头里首字母大写的 `Desktop Shell` 也可用 | Shell 组件 |
 | DMS Shell | DMS Shell | `dms-shell`（包/命令）、`programs.dms-shell`（模块）、`shell-dms.nix` | DankMaterialShell，轻量级桌面 Shell；全称出现过一次后可用简称 `DMS` | DMS-Shell、dms shell |
 | Noctalia Shell | Noctalia Shell | `noctalia-shell`（包，v4）、`shell-noctalia.nix` | Noctalia 桌面 Shell（当前采用 v4） | Noctalia-Shell、Noctalia、noctalia shell |
-| polkit 代理 | polkit agent | `-P/--polkit-agent`、`kde`、`hyprland` | 权限提权代理；标识符统一写作 `--polkit-agent` | polkit 代理程序 |
+| polkit 代理 | polkit agent | `-P/--polkit-agent`、`kde`、`hyprland` | 权限提权代理，即 `desktop.polkitAgent`；仅 Desktop/Laptop —— `server` 不 import `modules/desktops/desktop.nix`，`-P` 在它上面会被忽略；标识符统一写作 `--polkit-agent` | polkit 代理程序 |
 | 输入法 | input method | `fcitx5`、`wowtype` | Fcitx5 + WowType 组合 | 输入法框架（泛指整体时）、IME |
 | 配色 / 主题 | color scheme / theme | `adwaita-dark` | 「主题」指整体风格，「配色」指颜色方案 | 皮肤、颜色主题（混用） |
 | 锁屏 | lock screen | `desktop.lockCommand` | 由桌面 Shell 自带的锁屏接管（通过 IPC 触发），不安装 hyprlock / swaylock | 屏保、锁屏界面（指动作时） |
