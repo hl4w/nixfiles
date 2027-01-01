@@ -2,11 +2,10 @@
 // 由 home/common/anyrun.nix 声明式落盘到 ~/.config/anyrun/config.ron
 // 字段含义见上游 examples/config.ron；这里是「对齐 rofi 主题」的一套取值。
 Config(
-    // 水平居中；纵向把「条目的垂直中心」放到屏幕高度的 30% 处（中上位置，
-    // 而不是正中间）。RelativeNum::to_val 的语义是 frac × 屏幕高/宽，
-    // GTK4 layer-shell 再按窗口尺寸做居中修正，所以 0.3 在 1080p 下窗口顶边
-    // 约 70–100px（面板高约 400–500px），既不会贴顶栏，也不会溢出下缘；
-    // 即使某个版本不做居中修正，0.3 也只是"顶边在 30% 处"，同样成立。
+    // 水平居中；纵向把「条目的垂直中心」放到屏幕高度的 30% 处（中上位置）。
+    // RelativeNum::to_val 的语义是 frac × 屏幕高/宽，GTK4 layer-shell 再按窗口尺寸
+    // 做居中修正，所以 0.3 在 1080p 下窗口顶边约 70–100px（面板高约 400–500px），
+    // 既不贴顶栏也不溢出下缘；即使某版本不做居中修正，0.3 也只是"顶边在 30% 处"。
     x: Fraction(0.5),
     y: Fraction(0.3),
     // 与 rasi 的 window.width 一致（720px）
@@ -19,13 +18,13 @@ Config(
     ignore_exclusive_zones: false,
     // Overlay 层：与 rofi 一样浮在所有窗口之上
     layer: Overlay,
-    // 隐藏插件信息栏（rofi 没有这一块，隐藏后版式才与 rasi 一致）
+    // 关掉插件信息栏（rofi 没有这一块，隐藏后版式才与 rasi 一致）
     hide_plugin_info: true,
     // 关掉「点击空白处关闭」：true 时 anyrun 会把 layer surface 撑成整屏
-    // （app.rs 的 Show 分支：set_default_size(mon_width, mon_height)，再把
-    // 面板用 margin 摆到中间），而 niri 的 layer 模糊是按 surface 几何矩形
-    // 算的、不看 alpha（src/layer/mapped.rs 里的 background_effect::
-    // render_for_tile 用整个 surface 的 geometry），于是整屏都会被模糊。
+    // （app.rs 的 Show 分支：set_default_size(mon_width, mon_height)，再用 margin
+    // 把面板摆到中间），而 niri 的 layer 模糊按 surface 几何矩形算、不看 alpha
+    // （src/layer/mapped.rs 的 background_effect::render_for_tile 用整个 surface
+    // 的 geometry），于是整屏都会被模糊。
     // 代价：点击外部不再自动关闭，关窗靠 Esc（keybinds 里的 Escape → Close）。
     close_on_click: false,
     show_results_immediately: false,

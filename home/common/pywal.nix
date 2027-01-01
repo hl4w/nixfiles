@@ -1,15 +1,13 @@
 # pywal 取色服务（Home Manager 用户级）
 #
-# 设计:
-#   - pywal.service 是 oneshot 服务，登录时执行一次
-#   - 优先恢复上次配色（wal -R），失败则从当前壁纸重新提取（wal -i）
-#   - wallpaper-watcher.service 通过 Requires/After 依赖本服务，
-#     确保壁纸监听启动前已有可用的配色缓存
+# pywal.service 是 oneshot 服务，登录时执行一次：优先恢复上次配色（wal -R），
+# 失败则从当前壁纸重新提取（wal -i）。wallpaper-watcher.service 通过
+# Requires/After 依赖本服务，确保壁纸监听启动前已有可用的配色缓存。
 #
 # 开关: desktop.wallpaperColor.enable（modules/desktops/theme-options.nix）。
-#   server 主机不 import modules/desktops/desktop.nix，osConfig 里没有 desktop 子树，
-#   attrByPath 取到 false —— pywal 包与本服务整块不生效（写法与 home/common/shell.nix
-#   的 wpEnabled、home/common/cli.nix 的取色档一致）。桌面主机默认 true，行为不变。
+# server 主机不 import modules/desktops/desktop.nix，osConfig 里没有 desktop 子树，
+# attrByPath 取到 false —— pywal 包与本服务整块不生效（写法与 home/common/shell.nix
+# 的 wpEnabled 一致）。桌面主机默认 true。
 { pkgs, config, lib, osConfig, ... }:
 
 let
@@ -27,7 +25,7 @@ let
       || ${pkgs.pywal}/bin/wal -i "$(head -n 1 "$wal_cache/wal" 2>/dev/null || echo "$home/Pictures/Wallpapers/default.jpg")" 2>/dev/null \
       || true
 
-    # 生成终端模板（wal -t 会写 ~/.cache/wal/colors-<terminal>.ini）
+    # 生成终端模板：wal -t 写 ~/.cache/wal/colors-<terminal>.ini，
     # foot/kitty/alacritty 各自在配置里 include 这些文件实现动态配色
     ${pkgs.pywal}/bin/wal -t -o foot -o kitty -o alacritty >/dev/null 2>&1 || true
   '';
@@ -40,7 +38,7 @@ lib.mkIf wpEnabled {
     };
 
     Service = {
-      # oneshot: 执行一次即退出，配合 RemainAfterExit 保持 active 状态
+      # oneshot 执行一次即退出，靠 RemainAfterExit 保持 active，
       # 供 wallpaper-watcher.service 的 Requires 依赖
       Type = "oneshot";
       RemainAfterExit = true;

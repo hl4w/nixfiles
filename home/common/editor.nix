@@ -9,16 +9,14 @@
     plugins = with pkgs.vimPlugins; [
       nvim-tree-lua
       telescope-nvim
+      # 补全链（nvim-cmp / cmp-nvim-lsp / cmp-buffer / cmp-path）刻意不装：
+      # 它们要从 github.com 拉源码（cache.nixos.org 与国内镜像都缺对应 unstable
+      # 版本的二进制缓存），国内网络下会 curl 超时并连带 home-manager-generation
+      # 全链失败。LSP 仍可用（nvim-lspconfig 保留），补全靠 Neovim 0.12 内置的
+      # vim.lsp.omnifunc（LspAttach 时自动设置）。
       #
-      # 补全链已移除：nvim-cmp / cmp-nvim-lsp / cmp-buffer / cmp-path
-      # 原因：这些插件需从 github.com 拉取源码（cache.nixos.org 与国内镜像
-      # 均缺少对应 unstable 版本的二进制缓存），而 github 在国内网络不可达，
-      # 导致构建时 curl 超时并连带 home-manager-generation 全链失败。
-      # LSP 本身仍可用（nvim-lspconfig 保留），补全依靠 Neovim 0.12 内置
-      # 的 vim.lsp.omnifunc（Neovim 在 LspAttach 时自动设置）。
-      #
-      # treesitter 语法解析器随 Nix 一起安装（走 nixpkgs 二进制缓存），
-      # 避免运行时由 nvim-treesitter 从 github 下载/编译（国内网络不可达）
+      # treesitter 解析器随 Nix 安装（走 nixpkgs 二进制缓存），避免运行时由
+      # nvim-treesitter 从 github 下载/编译。
       (nvim-treesitter.withPlugins (p: [
         p.nix
         p.lua
@@ -58,12 +56,11 @@
       set termguicolors
       colorscheme gruvbox
     '';
-    # HM 26.05: extraConfig 仍是 Vimscript；Lua 代码用 initLua
-    # （原 extraLuaConfig 已在本版本重命名为 initLua）
+    # HM 26.05: extraConfig 仍是 Vimscript；Lua 用 initLua（原 extraLuaConfig 已改名）
     initLua = ''
       -- nixpkgs 26.05 的 nvim-treesitter 跟踪上游重写的 main 分支，
-      -- 旧的 require('nvim-treesitter.configs').setup() 模块已被移除。
-      -- 解析器由 Nix 的 withPlugins 随包安装（见上方 plugins 列表），
+      -- require('nvim-treesitter.configs').setup() 已被移除。
+      -- 解析器由 Nix 的 withPlugins 随包安装（见上方 plugins），
       -- 高亮用 Neovim 0.12 内置的 vim.treesitter 启用：
       vim.api.nvim_create_autocmd('FileType', {
         callback = function()
@@ -72,10 +69,9 @@
         end,
       })
 
-      -- nvim-lspconfig 的 require('lspconfig').x.setup() 框架已废弃
-      -- （将在 v3.0.0 移除），改用 Neovim 0.11+ 内置的
-      -- vim.lsp.config / vim.lsp.enable。server 的默认 cmd/root_dir
-      -- 仍由 runtimepath 上的 nvim-lspconfig 插件提供。
+      -- nvim-lspconfig 的 require('lspconfig').x.setup() 框架已废弃（v3.0.0 移除），
+      -- 改用 Neovim 0.11+ 内置的 vim.lsp.config / vim.lsp.enable；server 的默认
+      -- cmd/root_dir 仍由 runtimepath 上的 nvim-lspconfig 提供。
       -- omnifunc 由 Neovim 在 LspAttach 时自动设置，on_attach 样板已移除。
       vim.lsp.config('nil_ls', {
         settings = {
@@ -130,11 +126,10 @@
     '';
   };
 
-  # bat 配置说明：
-  # HM 会把每个键原样拼成 `--<key>=<value>`（布尔 true 变成无值开关），
-  # 因此键名必须是 bat 真实存在的 CLI 选项（kebab-case），且需要取值的选项
-  # 必须写成字符串。showFileNames / showGitChanges / showLineNumbers 都不是
-  # bat 的选项，它们对应 --style 的 header-filename / changes / numbers。
+  # HM 会把 config 的每个键原样拼成 `--<key>=<value>`（布尔 true 变成无值开关），
+  # 因此键名必须是 bat 真实存在的 CLI 选项（kebab-case），需要取值的必须写成
+  # 字符串。showFileNames / showGitChanges / showLineNumbers 都不是 bat 的选项，
+  # 它们对应 --style 的 header-filename / changes / numbers。
   programs.bat = {
     enable = true;
     config = {

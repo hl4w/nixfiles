@@ -1,14 +1,9 @@
 # Hyprland 窗口管理器 - Home Manager 配置
 #
-# 使用 Home Manager 的 wayland.windowManager.hyprland 模块
-# 托管 Hyprland 的用户级配置（settings / 窗口规则 / 按键绑定）
-#
 # Hyprland 0.55 起官方配置格式为 Lua（$XDG_CONFIG_HOME/hypr/hyprland.lua）：
-# 该文件存在时会忽略同目录的 hyprland.conf，hyprlang 只保留 1-2 个 release 的
-# 兼容期。
-# Home Manager release-26.05 的 hyprland 模块原生支持 configType = "lua"：
-#   - 生成 $XDG_CONFIG_HOME/hypr/hyprland.lua
-#   - 生成 $XDG_CONFIG_HOME/hypr/.luarc.json（指向包的 Lua stubs，便于编辑器补全）
+# 该文件存在时会忽略同目录的 hyprland.conf，hyprlang 只保留 1-2 个 release 的兼容期。
+# HM release-26.05 的 hyprland 模块原生支持 configType = "lua"：生成 hyprland.lua
+# 与 .luarc.json（指向包的 Lua stubs，便于编辑器补全）。
 #
 # settings 在 lua 模式下的映射规则（官方文档）：
 #   每个 attribute  → 一次 hl.<name>(...) 调用
@@ -27,10 +22,8 @@ let
   # 原样输出 Lua 表达式（不做字符串转义）
   lua = mkLuaInline;
 
-  # 构造一条 hl.bind() 调用：
-  #   key      —— Hyprland 0.55 键位语法，修饰键之间用 " + " 连接
-  #   dispatch —— Lua dispatcher 表达式字符串
-  #   extra    —— 可选的第三参数（如 { mouse = true; }），null 表示省略
+  # hl.bind() 三参数：键位（0.55 语法，修饰键用 " + " 连接）、dispatcher 表达式、
+  # 可选的第三参数（如 { mouse = true; }），null 表示省略
   kb = key: dispatch: extra: {
     _args = [ key (lua dispatch) ] ++ lib.optional (extra != null) extra;
   };
@@ -40,18 +33,16 @@ let
 
   hyprCfg = config.hyprland;
 
-  # 启动器命令：后端由 hyprland.apps.launcherBackend 决定，默认 anyrun
-  # （与 niri.apps.launcher 的默认值保持一致）。Lua 字符串用双引号定界，
-  # rofi 回退态的中文参数用单引号包裹，两者不冲突。
+  # 启动器命令：后端由 hyprland.apps.launcherBackend 决定（与 niri 侧默认值一致）。
+  # Lua 字符串用双引号定界，rofi 回退态的中文参数用单引号包裹，两者不冲突。
   launcherCmd =
     if hyprCfg.apps.launcherBackend == "anyrun" then
       "anyrun"
     else
       "rofi -show drun -replace -i -p '搜索' -mesg 'Enter 启动 · Esc 取消'";
 
-  # 输入法自启参数：与 NixOS 层 i18n.inputMethod 同源，逻辑同 home/common/niri.nix。
-  # Hyprland 不跑 XDG autostart，缺了这一条 fcitx5 不会启动（Wayland 原生应用里
-  # Ctrl+Space 无效）。
+  # 输入法自启参数：与 NixOS 层 i18n.inputMethod 同源，逻辑同 niri.nix。
+  # Hyprland 不跑 XDG autostart，缺了这一条 fcitx5 不会启动（Ctrl+Space 无效）。
   imeArgs =
     if osConfig.i18n.inputMethod.enable && osConfig.i18n.inputMethod.type == "fcitx5" then
       [ "fcitx5" "-d" ]
@@ -65,15 +56,15 @@ let
     else
       "${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent";
 
-  # 会话启动项（对应 niri 生成器里的 spawn-at-startup）：polkit 代理 + 输入法
-  # + anyrun 守护进程（仅当启动器后端是 anyrun：不跑 daemon 会退化为
-  # standalone 模式，剪贴板不可用且启动更慢）
+  # 会话启动项（对应 niri 生成器里的 spawn-at-startup）：polkit 代理 + 输入法 +
+  # anyrun 守护进程（仅当后端是 anyrun：不跑 daemon 会退化为 standalone 模式，
+  # 剪贴板不可用且启动更慢）
   startupCmds =
     lib.optional (hyprCfg.polkitAgent != null) hyprCfg.polkitAgent
     ++ lib.optional (imeArgs != null) (lib.concatStringsSep " " imeArgs)
     ++ lib.optional (hyprCfg.apps.launcherBackend == "anyrun") "anyrun daemon";
 
-  # 启动回调体：Lua 模式下 settings 的每个键都会生成一次 hl.<name>(...) 调用，
+  # 启动回调体：Lua 模式下 settings 的每个键都生成一次 hl.<name>(...) 调用，
   # 带 _args 的值生成多参数调用 —— 于是 settings.on 会渲染成
   #   hl.on("hyprland.start", function() hl.exec_cmd("...") ... end)
   autostartLua = lua ''
@@ -169,9 +160,9 @@ in
     # 需要 exec 的只有 polkit 认证代理与 fcitx5，见文件末尾的 settings.on。
 
     settings = {
-      # ── 全局配置（一次 hl.config({...}) 调用）──────────────────────────────
+      # 全局配置（一次 hl.config({...}) 调用）
       # theme-hyprland.nix 会向同一 attrset 追加 general.col / decoration；
-      # Home Manager 会自动做深层 attrset 合并，此处无需（也不应）重复声明。
+      # HM 会自动做深层 attrset 合并，此处无需（也不应）重复声明。
       config = {
         general = {
           layout = "master";
@@ -209,7 +200,7 @@ in
         };
       };
 
-      # ── 动画曲线与动画条目（每条生成一次 hl.curve / hl.animation）──────────
+      # 动画曲线与条目（每条生成一次 hl.curve / hl.animation）：
       # 0.55 Lua 把 hyprlang 的 "bezier = name,.." 拆成 hl.curve(name, {...})
       curve = [
         {
@@ -247,7 +238,7 @@ in
         }
       ];
 
-      # ── 窗口规则（hyprlang 的 windowrulev2 → hl.window_rule）──────────────
+      # 窗口规则（hyprlang 的 windowrulev2 → hl.window_rule）
       window_rule = [
         {
           name = "float-apps";
@@ -256,14 +247,14 @@ in
         }
       ];
 
-      # ── layer 规则（hyprlang 的 layerrule → hl.layer_rule）────────────────
+      # layer 规则（hyprlang 的 layerrule → hl.layer_rule）
       # anyrun 是 layer-shell 表面（namespace 由它自己设死为 "anyrun"，
-      # 见 anyrun 源码 src/app.rs 的 set_namespace），不吃上面的 window_rule，
-      # 要单独开模糊。Lua 模式下字段名是 snake_case（ignore_alpha），
-      # 老写法 `layerrule = ignorealpha 0.5, anyrun` 在 0.55 里无效。
-      # ignore_alpha：alpha ≤ 阈值的像素不参与模糊，这样 CSS 圆角外侧与
-      # 半透明面板以外的透明区域保持透明，不会糊出一块方形。
-      # 阈值必须小于 style.css 里 @panel 的 alpha（0.72），否则模糊整体消失。
+      # 见源码 src/app.rs 的 set_namespace），不吃上面的 window_rule，要单独开模糊。
+      # Lua 模式下字段名是 snake_case（ignore_alpha），老写法
+      # `layerrule = ignorealpha 0.5, anyrun` 在 0.55 里无效。
+      # ignore_alpha：alpha ≤ 阈值的像素不参与模糊，这样 CSS 圆角外侧与半透明面板
+      # 以外的透明区域保持透明，不会糊出一块方形。阈值必须小于 style.css 里
+      # @panel 的 alpha（0.72），否则模糊整体消失。
       # decoration.blur 已在 theme-hyprland.nix 打开，这里不重复。
       layer_rule = [
         {
@@ -274,14 +265,14 @@ in
         }
       ];
 
-      # ── 键盘 / 鼠标绑定（hyprlang 的 bind / bindm → hl.bind）───────────────
+      # 键盘 / 鼠标绑定（hyprlang 的 bind / bindm → hl.bind）。
       # 鼠标绑定在 0.55 中不再单独建表，而是给 hl.bind 传 { mouse = true; }
       bind = [
         # 窗口 / 程序
         (kb "SUPER + Q" "hl.dsp.window.close()" null)
         (kb "SUPER + E" "hl.dsp.exec_cmd(\"nemo\")" null)
-        # 启动器：命令由 hyprland.apps.launcherBackend 决定（rofi / anyrun）。
-        # 与 niri 侧 niri.apps.launcherBackend 同构；rofi 的参数在 launcherCmd 里。
+        # 启动器：命令由 hyprland.apps.launcherBackend 决定（rofi / anyrun），
+        # 与 niri 侧同构；rofi 的参数在 launcherCmd 里。
         (kb "SUPER + SPACE" "hl.dsp.exec_cmd(\"${launcherCmd}\")" null)
         (kb "SUPER + RETURN" "hl.dsp.exec_cmd(\"foot\")" null)
 
@@ -321,9 +312,11 @@ in
         ]
       ) workspaceIds;
     }
-    # ── 会话自启（hyprland.start 回调 ≈ hyprlang 的 exec-once）
+    # 会话自启（hyprland.start 回调 ≈ hyprlang 的 exec-once）
     # 只放 polkit 认证代理与输入法：桌面 Shell 仍由各自的 systemd 用户服务托管，
     # 这里再次 exec 会拉起两个实例。
+    # 注意下面这行 // 是 attrset 更新运算符（上一行 settings = {...} 末尾没有分号），
+    # 不是注释。
     // lib.optionalAttrs (startupCmds != [ ]) {
       on._args = [
         "hyprland.start"

@@ -1,14 +1,11 @@
-# Niri 窗口管理器配色（占位模块）
+# Niri 配色占位模块 —— 故意留空
 #
-# Home Manager release-26.05 没有 wayland.windowManager.niri 模块
-# （modules/services/window-managers/ 目录下无 niri.nix），
-# 因此配色不再通过 wayland.windowManager.niri.settings 设置。
+# HM release-26.05 没有 wayland.windowManager.niri 模块，配色无法通过
+# wayland.windowManager.niri.settings 设置；完整配置（含配色）在 niri.nix 里
+# 由 xdg.configFile 直接生成 ~/.config/niri/config.kdl。
 #
-# Niri 的完整配置（包括配色）已合并到 home/common/niri.nix，
-# 通过 xdg.configFile 直接生成 ~/.config/niri/config.kdl（KDL 格式）。
-#
-# 本文件保留为空模块，仅为兼容 laptop.nix 的 imports 列表，
-# 避免 "Path does not exist in Git repository" 错误。
+# 保留空文件只为不破坏 hosts 里既有的 imports 列表
+# （删掉会报 "Path does not exist in Git repository"）。
 { ... }:
 
 {
