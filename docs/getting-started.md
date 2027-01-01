@@ -59,7 +59,7 @@ There are two places to act, depending on whether the change is for one host or 
 
 Both paths share the same `hosts/<hostname>/configuration.nix`, so switching paths needs no config edits; `fileSystems` always come from the generated `hosts/<hostname>/hardware-configuration.nix`.
 
-Both paths ask you to pick a window manager (`niri` / `hyprland`) and a desktop shell (`noctalia` / `dms`). Of the four combinations, **Niri + Noctalia** and **Niri + DMS** have been verified on real hardware; **Hyprland + Noctalia** and **Hyprland + DMS** are usable but have no on-hardware run on record yet — reports are welcome. Note that the `hyprland-config` / `niri-config` checks under `lib/checks` are static validation only (`Hyprland --verify-config`, falling back to `luac -p` for Lua syntax inside the sandbox), not a runtime verification.
+Both paths ask you to pick a window manager (`niri` / `hyprland`) and a desktop shell (`noctalia` / `dms`). The `hyprland-config` / `niri-config` checks under `lib/checks` validate the generated config statically (`Hyprland --verify-config`, falling back to `luac -p` for Lua syntax inside the sandbox).
 
 ## Path A: fresh install (booted from a NixOS ISO)
 

@@ -19,8 +19,6 @@ How to add software, services and change defaults after the install. Installing 
 | [Change the default editor](#4-change-the-default-editor) | `editor.nix`, `git.nix`, `shell.nix` under `home/common/` |
 | [Add something to one host](#5-add-something-to-one-host-only) | `hosts/<host>/configuration.nix` + `home/hosts/<host>.nix` |
 
-Verification status of the desktop combinations: Niri + Noctalia and Niri + DMS are verified on real hardware; Hyprland + Noctalia and Hyprland + DMS are usable but unverified — `lib/checks` is static validation only, not proof that it has run.
-
 ## How changes take effect
 
 ```bash
