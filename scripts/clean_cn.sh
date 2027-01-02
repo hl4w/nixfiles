@@ -56,12 +56,10 @@ usage() {
     exit 0
 }
 
-# 默认选项
 CLEAN_STORE=true
 CLEAN_GENERATIONS=true
 NON_INTERACTIVE=false
 
-# 解析命令行参数
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)

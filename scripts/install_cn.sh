@@ -17,42 +17,23 @@ if [ -z "$BASH_VERSION" ]; then
 fi
 set -e
 
-# =============================================
-# install_cn.sh 设计契约（修改本脚本前请先读）
-# =============================================
-#
-# 1. 本脚本是仓库"新主机生成"的**唯一实现**。
-#    - 通过内联拼接生成 hosts/<hostname>/configuration.nix 与
-#      home/hosts/<hostname>.nix
-#    - GPU 自动检测与类型差异（desktop/laptop/server 的 import /
-#      powerManagement / desktop 块）全部硬编码在本脚本中。仓库里的
-#      templates/host-template/configuration.nix 只是**纯参考文档**
-#      （供手动新建主机的用户阅读），本脚本既不读取也不依赖它。
-#    - 一旦改动类型差异逻辑，必须**同时手动同步** templates/host-template/
-#      configuration.nix 的注释块，否则模板会过时并误导手动新建主机的用户。
-#
-# 2. 本脚本**绝不重写整份已跟踪文件**。
-#    - 只写 hosts/$HOSTNAME/configuration.nix（新建目录）
-#    - 只写 home/hosts/$HOSTNAME.nix（新建文件）
-#    - 不对 flake.nix / hosts/common / home/common / modules 执行 sed / flock /
-#      git checkout
-#    - 唯一例外是**更新模式下的单项 patch**：配置已存在且本次不整体重写时，
-#      逐项询问后只把「与文件里现值不同」的那几行 option 写回
-#      hosts/$HOSTNAME/configuration.nix（实现见 patch_host_options）。
-#      全部回车 → 一行都不改（这是本脚本的行为契约，改动前先看那段注释）。
-#    - flake.nix 通过 builtins.readDir ./hosts 自动发现新主机，无需任何改动
-#
-# 3. git_track 只 add 新生成的两个路径（外加可选的
-#    hardware-configuration.nix），不调用 `git add .`，也不 add flake.nix。
-#    副作用要知道：更新模式下被 patch 的 configuration.nix 是已跟踪文件，
-#    后面的 git_track 会把它带进暂存区 —— 用户会看到一个待提交的改动。
-# =============================================
+# 设计契约（修改前先读）：
+# 1. 「新主机生成」的唯一实现：生成 hosts/<hostname>/configuration.nix 与
+#    home/hosts/<hostname>.nix，GPU 检测与类型差异全部硬编码在本脚本中。
+#    templates/host-template/configuration.nix 只是参考文档，没有任何代码读它，
+#    改动类型差异时两侧要手动同步。
+# 2. 绝不重写整份已跟踪文件：只写 hosts/$HOSTNAME/configuration.nix 与
+#    home/hosts/$HOSTNAME.nix，不对 flake.nix / hosts/common / home/common /
+#    modules 执行 sed / flock / git checkout。flake.nix 靠 builtins.readDir 自动
+#    发现主机，无需改动。
+# 3. 唯一例外是更新模式下的单项 patch：全部回车则一行都不改（见
+#    patch_host_options）。
+# 4. git_track 只 add 新生成的路径，不调用 `git add .`，也不 add flake.nix。
+#    副作用：更新模式下被 patch 的配置是已跟踪文件，运行后会留下待提交的改动。
 
-# 显式启用 flakes / nix-command
-# 安装介质（ISO）或尚未启用 flakes 的系统，nix.conf 里通常不含这两个实验性
-# 特性，直接执行 nix flake / nixos-install --flake 会报:
-#   experimental Nix feature 'nix-command' is disabled
-# 脚本内所有 nix 调用统一经由该数组，不依赖目标环境的 nix.conf
+# 安装介质（ISO）的 nix.conf 里通常不含 flakes / nix-command，直接跑 nix flake 或
+# nixos-install --flake 会报 "experimental Nix feature 'nix-command' is disabled"。
+# 脚本内所有 nix 调用都走这个数组，与目标环境的 nix.conf 无关。
 NIX=(nix --extra-experimental-features "nix-command flakes")
 
 RED='\033[0;31m'
@@ -73,15 +54,13 @@ error() {
     exit 1
 }
 
-# ── 弱网加固 + 可选输入覆盖 ─────────────────────────────────────────
-# 1) 放宽下载超时：flake 输入（如 wowtype 的 github tarball）在弱网下
-#    用默认 15s 连接超时几乎必然失败，表现为 eval 阶段重试 5 次后报错。
+# 弱网加固：flake 输入（如 wowtype 的 github tarball）用默认 15s 连接超时会失败，
+# 表现为重试 5 次后 eval 报错。
 NIX+=(--option connect-timeout 60 --option download-attempts 5)
 
-# 2) WOWTYPE_SRC=/path：用本地源码替代 flake input `wowtype`。
-#    flake 输入以 narHash 为缓存键 —— 用 curl 把 tar.gz 拉到本地，nix 并不认；
-#    只有 --override-input path: 能让"预下载"真正生效（内网/离线装机常用）。
-#    该目录必须是 wowtype 仓库根（含 flake.nix）。
+# WOWTYPE_SRC=/path 用本地源码替代 flake input `wowtype`。flake 输入以 narHash 为
+# 缓存键，用 curl 把 tar.gz 拉到本地 nix 并不认 —— 只有 --override-input path: 能让
+# 预下载生效（内网 / 离线装机）。该目录必须是 wowtype 仓库根（含 flake.nix）。
 if [ -n "${WOWTYPE_SRC:-}" ]; then
     if [ ! -f "$WOWTYPE_SRC/flake.nix" ]; then
         error "WOWTYPE_SRC=$WOWTYPE_SRC 不是 wowtype 源码根目录（缺少 flake.nix）"
@@ -90,20 +69,15 @@ if [ -n "${WOWTYPE_SRC:-}" ]; then
     NIX+=(--override-input wowtype "path:$WOWTYPE_SRC")
 fi
 
-# 3) NIXFILES_QUIET_HINTS=true：不再打印本脚本末尾的完成提示（命令速查表）。
-#    setup-disk_cn.sh 会设置它 —— 那个入口自己打印适用于 Live ISO 的收尾步骤
-#    （nixos-install + 重启），两份清单会互相矛盾。
-#    用带默认值的写法，变量未设置时保持安静。
+# NIXFILES_QUIET_HINTS=true 关掉末尾的完成速查表：setup-disk_cn.sh 自己会打印 Live
+# ISO 的收尾步骤，两份清单会互相矛盾。
 
-# 未完成标记：生成主机配置前写入 hosts/<host>/，本脚本正常收尾时删除。
-# 带着它的主机说明上一次运行在生成中途被打断，下次运行会重新逐项询问并
-# 重新生成，而不是把残留文件当成已装好的配置（见下面的 HOST_EXISTS /
-# PREBUILT_HOST 判定）。
+# 生成前写入 hosts/<host>/、成功收尾时删除的标记。还带着它的主机说明上次生成被
+# 打断，下次运行会重新逐项询问，而不是相信一份写了一半的文件（见 HOST_EXISTS）。
 INSTALL_MARKER_NAME=".install-incomplete"
 
-# 把生成/修改的文件加入 Git 索引
-# 本仓库是 Git 仓库，Nix 对 git 类型的 flake 只读取「已跟踪」的文件，
-# 未经 git add 的新文件会直接报: Path '...' in the repository is not tracked by Git
+# Nix 对 git 类型的 flake 只读已跟踪文件，未跟踪会报
+# "Path '...' in the repository is not tracked by Git"。
 git_track() {
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
     local path
@@ -164,14 +138,13 @@ usage() {
     exit 0
 }
 
-# 默认值
 USERNAME=""
 HOSTNAME=""
 INITIAL_PASSWORD=""
 FLAKE_NAME=""
 FORCE_OVERWRITE="false"
-# --reconfigure：无视已存在的主机配置，重新逐项询问并重新生成。旧目录与 -f
-# 一样先备份；与 -f 的区别是它还会重新打开「预置主机」跳过的那几个提示。
+# 重新生成已有主机配置（先备份）；与 -f 的区别是它还会重新打开「预置主机」跳过的
+# 那些提示。
 RECONFIGURE="false"
 GIT_USERNAME=""
 GIT_EMAIL=""
@@ -180,20 +153,16 @@ WINDOW_MANAGER=""
 DESKTOP_SHELL=""
 POLKIT_AGENT=""
 NON_INTERACTIVE="false"
-# 二进制缓存源档位: cn（默认，中科大 + 清华 + 官方）/ global（只留官方）
-# 只影响新生成的主机配置，见 host-config_cn.sh 的注入逻辑与
-# modules/system/default.nix 的 nixfiles.cache.region option
+# 二进制缓存源档位: cn（中科大 + 清华 + 官方）/ global（只留官方）。
+# 只影响新生成的主机配置（nixfiles.cache.region）。
 CACHE_REGION="cn"
-# 目标系统语言 / 时区。空 = 尚未决定：交互路径会问，-y 走下面的默认值
-# （en_US；时区取当前环境，Live ISO 上通常是 UTC）。
-# 只影响生成的主机配置，见 modules/system/default.nix 的
-# nixfiles.locale / time.timeZone。
+# 空 = 尚未决定：交互路径会问，-y 走下面的默认值。
+# 只影响生成的主机配置（nixfiles.locale / time.timeZone）。
 LOCALE=""
 TIMEZONE=""
-# 笔记本电源管理开关，默认关闭，由主机类型分支置为 true（避免未初始化变量）
+# 默认 false，保证变量不会未初始化
 POWER_MANAGEMENT="false"
 
-# 解析命令行参数
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)
@@ -293,11 +262,9 @@ info "       HL4W NixOS Configuration Installer"
 info "=========================================="
 echo
 
-# 前置定位：切换到仓库根目录
-# 脚本内所有路径（flake.nix、hosts/、home/、modules/）都以仓库根目录为基准；
-# 若在其他目录执行（例如 sudo /path/to/scripts/install_cn.sh），
-# 会把主机配置写到错误位置，并在插入主机条目时失败，
-# 最终表现为 flake does not provide attribute 'nixosConfigurations.<host>'
+# 脚本内所有路径都以仓库根目录为基准。在其他目录执行（如
+# sudo /path/to/scripts/install_cn.sh）会把主机配置写到错误位置，最终表现为
+# flake does not provide attribute 'nixosConfigurations.<host>'。
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null 2>&1 && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 if [ -z "$REPO_ROOT" ] || [ ! -d "$REPO_ROOT" ]; then
@@ -306,52 +273,44 @@ fi
 cd "$REPO_ROOT" || error "无法切换到仓库根目录: $REPO_ROOT"
 info "工作目录: $REPO_ROOT"
 
-# 仓库根目录结构校验，避免在残缺副本上继续执行
 if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then
     error "仓库结构不完整（缺少 flake.nix / hosts / home）: $REPO_ROOT"
 fi
 
-# 共享的主机配置生成实现 —— 模板集中在 scripts/lib/host-config_cn.sh，
-# 由中英两个入口共用同一份，避免各自维护 configuration.nix 模板造成漂移。
+# 中英两个入口共用同一份实现，避免模板漂移。
 HOST_CONFIG_LIB="$SCRIPT_DIR/lib/host-config_cn.sh"
 [ -f "$HOST_CONFIG_LIB" ] || error "缺少共享库: $HOST_CONFIG_LIB"
 # shellcheck source=lib/host-config_cn.sh
 source "$HOST_CONFIG_LIB"
 
-# 非交互模式：缺失的必需参数直接报错，绝不进入阻塞式输入
+# -y：缺参数直接报错，绝不进入阻塞式输入
 if [ "$NON_INTERACTIVE" = "true" ]; then
     [ -n "$USERNAME" ] || error "非交互模式必须通过 -U/--username 指定用户名"
     [ -n "$HOSTNAME" ] || error "非交互模式必须通过 -H/--hostname 指定主机名"
     [ -n "$FLAKE_NAME" ] || FLAKE_NAME="$HOSTNAME"
     [ -n "$GIT_USERNAME" ] || GIT_USERNAME="$USERNAME"
     [ -n "$GIT_EMAIL" ] || GIT_EMAIL="$USERNAME@example.com"
-    # 预置主机（如 demo）的 desktop.windowManager/shell 已在仓库里写好；
-    # 更新模式下不传参就沿用现值（也不会 patch 任何东西）；-y 同样如此，
-    # 因此无需强制通过 CLI 传入；用户显式传了 -T/-W/-S 时，这些值仍会被采用
-    # （-f 覆盖场景）。
-    # --reconfigure 与「上次未装完」都会重新生成配置，因此和全新主机一样
-    # 需要完整的桌面参数。
+    # 更新模式：省略桌面项 / 主机类型就沿用现值，也不会 patch；显式传的
+    # -T/-W/-S/-P 仍会进入 patch。
+    # --reconfigure 与「上次未装完」会重新生成，因此需要完整参数。
     if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ] \
         && [ "$RECONFIGURE" != "true" ] \
         && [ ! -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME" ]; then
-        # 刻意不预填 HOST_TYPE_NAME / POLKIT_AGENT：两者稍后由
-        # host_config_detect_host_type / host_config_detect_desktop_option
-        # 从配置文件读出现值，预填只会让摘要显示成猜的 desktop / kde。
+        # 刻意不预填 HOST_TYPE_NAME / POLKIT_AGENT：下面会从配置里探测现值，
+        # 预填只会让摘要显示成猜的 desktop / kde。
         :
     else
-        # 新建/强制覆盖主机：必须指定完整的桌面参数
         [ -n "$HOST_TYPE_NAME" ] || error "非交互模式必须通过 -T/--host-type 指定主机类型"
         if [ "$HOST_TYPE_NAME" != "server" ]; then
             [ -n "$WINDOW_MANAGER" ] || error "非交互模式必须通过 -W/--wm 指定窗口管理器"
             [ -n "$DESKTOP_SHELL" ] || error "非交互模式必须通过 -S/--shell 指定桌面 Shell"
-            # 只有会生成桌面配置的主机才存在这个 option：server 不 import
-            # modules/desktops/desktop.nix，在这里填默认值会让摘要显示一个配置
-            # 里永远不会有的值（一旦真的写进文件，eval 就报 does not exist）。
+            # 只有带桌面配置的主机才有这个 option：server 不 import
+            # modules/desktops/desktop.nix，填默认值会显示一个永远不会存在的值
+            #（真写进文件则 eval 报 does not exist）。
             [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
         fi
     fi
 else
-    # 交互式输入（如果没有通过参数提供）
     info "请输入以下配置信息:"
     echo
 fi
@@ -363,9 +322,8 @@ if [ -z "$USERNAME" ]; then
     fi
 fi
 
-# Linux 用户名规则（已放宽，允许大写）: 字母/数字/下划线/连字符，首字符必须是字母或下划线
-# NixOS 26.05 用 Perl 脚本 update-users-groups.pl 直接写 /etc/passwd，
-# 不走 useradd / adduser 二进制里的 USER_REGEX 限制，因此大写用户名同样可用
+# 规则已放宽、允许大写：NixOS 26.05 的 update-users-groups.pl 直接写 /etc/passwd，
+# 绕开了 useradd/adduser 里的 USER_REGEX 限制。
 if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
     error "用户名 '$USERNAME' 只能包含字母、数字、下划线和连字符，且首字符必须是字母或下划线"
 fi
@@ -377,19 +335,17 @@ if [ -z "$HOSTNAME" ]; then
     fi
 fi
 
-# 主机名校验（放宽 RFC 952，允许大写字母: 内核与 hostnamectl 都接受大写 hostname）
+# 放宽 RFC 952：允许大写（内核与 hostnamectl 都接受）
 if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
     error "主机名 '$HOSTNAME' 只能包含字母、数字和连字符"
 fi
 
-# 判断是新建主机还是更新现有主机
-# - 新建: hosts/$HOSTNAME/configuration.nix 不存在 → 密码必须设置（空密码 = 无法登录）
-# - 更新: 文件已存在（用户在已有系统上执行 install_cn.sh 做配置升级）→ 密码可选；
-#         nixos-rebuild 不会覆盖 /etc/shadow 中已存在的密码字段
-# - 预置: 文件已存在且含非空的 password = "..." → 沿用预置密码，跳过交互
-# - 未完成: 文件已存在但 hosts/$HOSTNAME/.install-incomplete 还在 —— 上一次
-#   运行在生成中途被打断。这种配置可能缺 password 行 / 缺 desktop 块 /
-#   缺结尾大括号 / 缺 home/hosts/<host>.nix，绝不能当成「已装好」。
+# 新建 / 已有主机：
+# - 新建（无 configuration.nix）：密码必填，空密码会导致 SDDM/tty 无法登录。
+# - 更新（文件已存在）：密码可选，nixos-rebuild 不会覆盖 /etc/shadow 里的字段。
+# - 预置（文件里有 password = "..."）：沿用并跳过提问。
+# - 未完成（.install-incomplete 还在）：上次生成被打断，文件可能缺 password 行 /
+#   结尾大括号 / home/hosts/<host>.nix，绝不能当成「已装好」。
 HOST_EXISTS=0
 INSTALL_INCOMPLETE="false"
 if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
@@ -406,27 +362,22 @@ else
     info "新建主机配置"
 fi
 
-# --reconfigure 与「上次未装完」都意味着「重新生成这台主机的配置」。从这里
-# 往下一律按新主机处理：密码必须设置，预置主机的沿用逻辑不适用 —— 否则
-# 重新生成出来的配置会是 password = null，随后被硬校验拦下。
+# --reconfigure 与「上次未装完」都会重新生成：从这里往下一律按新主机处理，
+# 密码必须设置，否则重新生成的配置会是 password = null，被后面的硬校验拦下。
 if [ "$RECONFIGURE" = "true" ] || [ "$INSTALL_INCOMPLETE" = "true" ]; then
     HOST_EXISTS=0
 fi
 
-# 预置主机标记：仓库已有 hosts/$HOSTNAME 且未指定 -f 强制覆盖。
-# 语义（2026-12 起）：只表示「配置文件已存在且本次不重写」，**不再表示跳过
-# 交互提示** —— 更新模式同样逐项询问，默认值取文件里的现值。
-# 它现在只剩两个用途：本变量给日志/摘要用，以及 HOST_EXISTS 的等价判定。
+# 含义 = 配置已存在且本次不重写。它不表示「跳过提问」：更新模式同样逐项询问，
+# 默认值取文件里的现值。
 PREBUILT_HOST="false"
 if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
     PREBUILT_HOST="true"
 fi
 
-# 检测目标主机 configuration.nix 是否带预置密码（非 null、非空）
-# 契约：找到 → 输出密码并返回 0；未找到（文件不存在 / 无 password 行 /
-#       password = null）→ 不输出并返回 1。调用方只能依赖返回码，绝不能把
-#       「空输出」当成「有预置密码」：否则新建主机会被误判为预置主机，
-#       跳过必填密码，最终写出 password = null。
+# 契约：找到 → 输出密码并返回 0；否则（文件不存在 / 无 password 行 /
+# password = null）→ 不输出并返回 1。调用方只能依赖返回码：把「空输出」当成
+# 「有预置密码」会让新主机被误判为预置主机，最终写出 password = null。
 detect_preset_password() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
     [ -f "$cfg" ] || return 1
@@ -439,26 +390,20 @@ detect_preset_password() {
     printf '%s\n' "$pwd"
 }
 
-# 初始登录密码
-# 优先级：命令行 -Q > 预置密码（hosts/$HOSTNAME/configuration.nix）> 交互提示
-# - 新建主机: 密码为空 → error（install_cn.sh 负责生成配置并交给 nixos-install
-#   写入 shadow，空密码会导致 SDDM/tty 全部无法登录）
-# - 更新主机: 密码为空 → 配置里写 password = null（NixOS rebuild 不碰 shadow）
-# - 预置主机: 检测到 password = "xxx"（非 null 非空）→ 自动沿用，跳过交互
+# 优先级：-Q > hosts/$HOSTNAME/configuration.nix 里的预置密码 > 交互提示。
+# 新建主机：空密码是错误（nixos-install 会写进 shadow，空密码会导致 SDDM/tty
+# 无法登录）。更新主机：写 password = null（rebuild 不碰 shadow）。预置主机：
+# 沿用已有值，跳过提问。
 if [ -z "$INITIAL_PASSWORD" ]; then
     if PRESET_PASSWORD=$(detect_preset_password); then
         info "检测到 hosts/$HOSTNAME/configuration.nix 有预置密码，跳过交互输入"
         INITIAL_PASSWORD="$PRESET_PASSWORD"
     elif [ "$NON_INTERACTIVE" = "true" ]; then
-        # 非交互模式：-Q 缺失
         if [ "$HOST_EXISTS" -eq 0 ]; then
             error "非交互模式下必须通过 -Q/--password 指定初始密码（新建主机不允许空密码）"
         fi
-        # 更新模式允许跳过，留空即可
     else
-        # 交互模式提示
         if [ "$HOST_EXISTS" -eq 0 ]; then
-            # 新建主机：必须设置密码
             while true; do
                 read -rsp "初始登录密码（必填，用于 SDDM/tty 登录）：" INITIAL_PASSWORD
                 echo
@@ -473,7 +418,6 @@ if [ -z "$INITIAL_PASSWORD" ]; then
                 fi
             done
         else
-            # 更新主机：可选
             read -rsp "初始登录密码（可留空保留原密码）：" INITIAL_PASSWORD
             echo
         fi
@@ -488,8 +432,7 @@ if [ -z "$FLAKE_NAME" ]; then
     fi
 fi
 
-# Flake 配置名校验: 作为 nixosConfigurations 的子键，首字符只能是字母或数字，
-# 后续字符只能是字母/数字/下划线/连字符（允许大写，nix 属性名完全支持大写）
+# 作为 nixosConfigurations 的子键，首字符不能是连字符；允许大写（nix 属性名支持）
 if ! [[ "$FLAKE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
     error "Flake 配置名 '$FLAKE_NAME' 只能包含字母、数字、下划线和连字符，且首字符不能是连字符"
 fi
@@ -510,38 +453,29 @@ if [ -z "$GIT_EMAIL" ]; then
     fi
 fi
 
-# Git 邮箱格式校验: 简单正则（git 对邮箱格式要求宽松，不做 RFC 5322 严格校验）
+# 简单正则：git 对邮箱格式宽松，不做 RFC 5322 严格校验
 if ! [[ "$GIT_EMAIL" =~ ^.+@.+\..+$ ]]; then
     error "Git 邮箱 '$GIT_EMAIL' 格式不正确"
 fi
 
-# =============================================
-# 主机类型 / 窗口管理器 / 桌面 Shell / polkit 代理
-#
-# 更新模式（配置已存在且本次不整体重写）与新建主机**都要逐项询问**，
-# 区别只在默认值来源：更新模式取配置文件里的现值，回车 = 保留。
-# 只有用户改动过的项才会写回文件（见 patch_host_options）。
-# =============================================
+# 主机类型 / 窗口管理器 / 桌面 Shell / polkit 代理。
+# 新建与已有主机都逐项询问，只是默认值来源不同（文件里的现值，回车保留），
+# 且只有改动过的项会写回文件（见 patch_host_options）。
 
-# 记录调用方显式传入的值（在填默认值之前）。只有在这里留下痕迹的值、
-# 以及后面「交互结果 ≠ 现值」补记的值，才允许进入 patch_host_options：
-# 拿回退默认值去改已有文件，会让「没传任何桌面参数的重跑」把主机静默改成
-# niri/noctalia/kde。
+# 在填默认值之前记录：只有调用方显式传入的值（以及后面「交互结果 ≠ 现值」补记
+# 的值）才允许进入 patch_host_options。放回退默认值过去，会让「没传桌面参数的重跑」
+# 把主机静默改成 niri/noctalia/kde。
 WINDOW_MANAGER_REQUESTED="$WINDOW_MANAGER"
 DESKTOP_SHELL_REQUESTED="$DESKTOP_SHELL"
 POLKIT_AGENT_REQUESTED="$POLKIT_AGENT"
 
-# =============================================
-# 探测现有配置里的取值（更新模式的提问默认值）
-#
-# 三条约束，改之前先读:
-#   1) 必须在下面 SKIP_CONFIG_GEN 分支 mv 备份目录之前跑 —— 之后文件就没了。
-#   2) 只在「文件存在且本次不会整体重写」时采用：--reconfigure 与「上次未装完」
-#      的配置可能是半成品（缺行 / 重复行 / 截断），拿它当默认值会传染。
-#      这两种情况 HOST_EXISTS 已被置 0，因此这里直接落到静态默认值。
-#   3) 探测结果只用于「显示当前值」和「判断用户是否改过」，绝不是写入依据 ——
-#      写入只认 *_REQUESTED。
-# =============================================
+# 探测现有配置里的取值（提问默认值）。三条约束：
+#   1) 必须赶在下面 SKIP_CONFIG_GEN 分支 mv 备份目录之前 —— 之后文件就没了。
+#   2) 只在「文件存在且本次不整体重写」时采用：--reconfigure 与「上次未装完」的
+#      配置可能是半成品（缺行 / 重复行 / 截断），当默认值会传染。这两种情况
+#      HOST_EXISTS 已被置 0，因此落到静态默认值。
+#   3) 结果只用于「显示当前值」和「判断是否改过」，绝不是写入依据 —— 只认
+#      *_REQUESTED。
 CFG_PATH="hosts/$HOSTNAME/configuration.nix"
 HOST_TYPE_EXISTING=""
 WM_EXISTING=""
@@ -553,26 +487,22 @@ if [ "$HOST_EXISTS" -eq 1 ]; then
     WM_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" windowManager || true)"
     SHELL_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" shell || true)"
     POLKIT_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" polkitAgent || true)"
-    # 只在配置确实会被保留时才算数：-f/--force 会按 HOST_TYPE_NAME 重新生成文件，
-    # 里面的桌面选项之后就不存在了，问了也没有落点（否则 `-f -T server` 仍会把
-    # 三个桌面问题问一遍，然后把答案丢掉）。
+    # 只在配置确实会被保留时才算数：-f/--force 会按 HOST_TYPE_NAME 重新生成，
+    # 桌面选项之后就不存在，问了也没有落点（`-f -T server` 会把三个问题问一遍再丢）。
     if [ "$FORCE_OVERWRITE" != "true" ] && host_config_has_desktop_options "$CFG_PATH"; then
         DESKTOP_CFG_PRESENT="true"
     fi
 fi
 
-# 「当前生效值」：文件里没写这一行时回落到模块默认值
-# （modules/desktops/desktop.nix 的 polkitAgent 默认 "kde"；
-#   windowManager / shell 没有默认值，缺行意味着配置本身已坏，这里仍给一个
-#   可用的展示值，但 patch 会打不中 —— 那种主机只该走 --reconfigure）。
+# 「当前生效值」：文件里没写这一行时回落到模块默认值（desktop.nix 的 polkitAgent
+# 默认 "kde"）。windowManager / shell 没有默认值，缺行意味着配置已坏：仍给一个
+# 可用的展示值，但 patch 打不中，那种主机只该走 --reconfigure。
 WM_CURRENT="${WM_EXISTING:-niri}"
 SHELL_CURRENT="${SHELL_EXISTING:-noctalia}"
 POLKIT_CURRENT="${POLKIT_EXISTING:-kde}"
 
-# 主机类型：只展示推导值，不提供修改入口。
-# 它没有对应的 option（生成期概念，只能从 imports 反推），改它要动 imports /
-# powerManagement 块 / services.openssh，不是「patch 一行」能表达的 ——
-# 所以指路 --reconfigure（备份后整份重写）；-T 仍然有效。
+# 主机类型只展示推导值：它没有对应的 option，改它要动 imports / powerManagement /
+# services.openssh，不是「patch 一行」能表达的 —— 因此指向 --reconfigure。
 if [ -z "$HOST_TYPE_NAME" ] && [ -n "$HOST_TYPE_EXISTING" ] && [ "$FORCE_OVERWRITE" != "true" ]; then
     HOST_TYPE_NAME="$HOST_TYPE_EXISTING"
     info "主机类型：$HOST_TYPE_NAME（由配置里的 imports 推导，本次不修改；要改类型请用 --reconfigure 或 -T）"
@@ -580,8 +510,7 @@ fi
 
 if [ -z "$HOST_TYPE_NAME" ]; then
     if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
-        # 只有 -f / --reconfigure / 未装完 才会走到这里（更新模式上面已经填过），
-        # 而那几条路径在非交互时代本来就要求 -T；这里兜底而不是阻塞读。
+        # 只有 -f / --reconfigure / 未装完 会走到这里；兜底而不是阻塞读。
         HOST_TYPE_NAME="desktop"
         warn "非交互模式且未指定 -T，主机类型按 desktop 处理"
     else
@@ -608,10 +537,9 @@ if [ -z "$HOST_TYPE_NAME" ]; then
     fi
 fi
 
-# 桌面三项：只有这台主机确实有桌面配置时才问 —— 要么它保留的配置里已经有
-# 桌面配置（DESKTOP_CFG_PRESENT），要么马上要为它生成一份桌面配置
-# （主机类型 != server）。server 不 import modules/desktops/desktop.nix，
-# 这些 option 在它上面根本不存在，写进去会让 eval 报 does not exist。
+# 桌面三项只在主机确实有桌面配置时才问（DESKTOP_CFG_PRESENT 或主机类型 !=
+# server）：server 不 import modules/desktops/desktop.nix，写进去会让 eval 报
+# does not exist。
 if [ "$HOST_TYPE_NAME" != "server" ] || [ "$DESKTOP_CFG_PRESENT" = "true" ]; then
 
     if [ -z "$WINDOW_MANAGER" ]; then
@@ -711,11 +639,9 @@ if [ "$HOST_TYPE_NAME" != "server" ] || [ "$DESKTOP_CFG_PRESENT" = "true" ]; the
     fi
 fi
 
-# 没有桌面配置的主机根本不存在 desktop.* 选项（它没有 import
-# modules/desktops/desktop.nix），所以 polkit 代理既不该问也不该写：patch 会追加
+# 没有桌面配置就不存在 desktop.* 选项：patch 会追加
 # `desktop.polkitAgent = "...";`，下一次 eval 就报 option does not exist。
-# -P/--polkit-agent 的文档语义本来就是「仅桌面/笔记本」，这里直接丢弃；
-# 其余主机上该参数的含义完全不变。
+# -P 的文档语义本来就是「仅桌面/笔记本」，这里直接丢弃。
 if [ "$HOST_TYPE_NAME" = "server" ] && [ "$DESKTOP_CFG_PRESENT" != "true" ]; then
     if [ -n "$POLKIT_AGENT" ]; then
         warn "忽略 polkit 代理 '$POLKIT_AGENT'：这台 server 没有桌面配置（不存在 desktop.* 选项）"
@@ -724,7 +650,6 @@ if [ "$HOST_TYPE_NAME" = "server" ] && [ "$DESKTOP_CFG_PRESENT" != "true" ]; the
     POLKIT_AGENT_REQUESTED=""
 fi
 
-# 统一校验取值合法性（交互输入与命令行参数都需校验）
 case "$HOST_TYPE_NAME" in
     desktop|laptop|server) ;;
     *) error "无效的主机类型: $HOST_TYPE_NAME（可选: desktop/laptop/server）" ;;
@@ -745,40 +670,26 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
     esac
 fi
 
-# =============================================
-# 目标系统语言 / 时区
+# 目标系统语言 / 时区。
+# 作用域：只影响装出来的系统 —— 本脚本自身始终用中文提示（install.sh 始终英文），
+# 所以选项叫「目标系统语言」。
+# 优先级：-L/-Z > 交互提示 > 已有配置里的值 > 默认值。沿用已有值很关键：-f 会重写
+# 文件，重跑不带 -L/-Z 不能把中文机器翻回英文，也不能把时区挪回环境时区。
+# 默认值：en_US；文件里没有 time.timeZone 时为 UTC（全新主机取当前环境时区）。
+# 已有主机同样会问：回车保留现值，只有改动过的项才 patch 回文件。
 #
-# 作用域：只影响**装出来的系统**。本脚本自身始终用中文提示（install.sh 始终
-# 英文），两者互不影响 —— 所以选项叫"目标系统语言"，脚本自身的提示语言不变。
-#
-# 优先级：命令行 -L/-Z > 交互提示 > 已有配置里的值 > 默认值
-#   已有语言 = hosts/$HOSTNAME/configuration.nix 里已经写着的那一个，
-#              因此重跑时不带 -L 也不会把中文机器翻回英文（-f 重写正是这个场景）
-#   已有时区 = 同一条规则作用于 time.timeZone，重跑不带 -Z 不会把机器
-#              挪回部署环境的时区
-#   默认语言 = en_US（全新安装不选就是英文）
-#   默认时区 = 文件里没有这一行时为 UTC（模块默认值）；全新主机取当前环境时区
-#
-# 更新模式（配置已存在且不整体重写）也照样问：回车 = 保留现值，
-# 只有改动过的项才 patch 回文件；整份文件不会重写。
-# =============================================
-# 记录调用方真正要求的值（在填默认值之前）。只有显式要求过的值、
-# 以及后面「交互结果 ≠ 现值」补记的值，才会落到文件里。
+# 只有显式要求过的值（以及后面「交互结果 ≠ 现值」补记的值）才会落到文件里。
 LOCALE_REQUESTED="$LOCALE"
 TIMEZONE_REQUESTED="$TIMEZONE"
 
-# 本机 configuration.nix 里已经写着的语言（如果有）。下面所有回落都用它，
-# 而不是硬编码 en_US：-f 会重写该文件，重跑时不带 -L 不能把中文机器变成
-# 英文。新建主机没有这个文件，探测为空是正常情况 —— 函数此时返回 1，
-# `|| true` 让 `set -e` 不因此中断。
+# 本机 configuration.nix 里已写着的语言。新建主机没有这个文件，探测为空是正常
+# 情况 —— 函数返回 1，`|| true` 让 `set -e` 不因此中断。
 LOCALE_EXISTING="$(host_config_detect_locale "$CFG_PATH" || true)"
-# 时区同理：显式 -Z > 文件里已有的值 > 当前环境时区 > UTC。
-# 否则 -f 重写会把原本 Asia/Shanghai 的机器重置成 Live ISO 的 UTC。
+# 时区同理：否则 -f 重写会把原本 Asia/Shanghai 的机器重置成 Live ISO 的 UTC。
 TIMEZONE_EXISTING="$(host_config_detect_timezone "$CFG_PATH" || true)"
 
-# 「当前生效值」：文件里没有这一行时，生效的是模块默认值
-# （nixfiles.locale 默认 en_US；time.timeZone 是 lib.mkDefault "UTC"）。
-# 全新主机没有文件，默认时区取当前环境时区（Live ISO 上通常是 UTC）。
+# 文件里没有这一行时生效的是模块默认值（nixfiles.locale 是 en_US，time.timeZone 是
+# lib.mkDefault "UTC"）。全新主机没有文件，默认时区取当前环境（Live ISO 上通常 UTC）。
 if [ "$HOST_EXISTS" -eq 1 ]; then
     LOCALE_CURRENT="${LOCALE_EXISTING:-en_US}"
     TIMEZONE_CURRENT="${TIMEZONE_EXISTING:-UTC}"
@@ -809,7 +720,6 @@ if [ -z "$LOCALE" ]; then
         case "$LOCALE_CHOICE" in
             2|zh_CN) LOCALE="zh_CN" ;;
             1|en_US) LOCALE="en_US" ;;
-            # 空输入 = 保留配置里已有的值（或模块默认值）
             "") LOCALE="$LOCALE_CURRENT" ;;
             *) error "无效选择: $LOCALE_CHOICE（可选 1/2）" ;;
         esac
@@ -828,9 +738,8 @@ if [ -z "$TIMEZONE" ]; then
         if [ "$HOST_EXISTS" -eq 1 ] && [ -z "$TIMEZONE_EXISTING" ]; then
             info "配置里没有 time.timeZone —— 当前生效值是模块默认的 UTC"
         fi
-        # 更新模式必须把「当前生效值」传给选择器，否则回车会落到环境时区，
-        # 与现值不同 → 白白 patch 出一行。新建主机没有现值，交给选择器
-        # 用环境时区当默认（与旧行为一致）。
+        # 必须把「当前生效值」传给选择器：否则回车落到环境时区，与现值不同 →
+        # 白白 patch 出一行。新建主机没有现值，选择器继续用环境时区当默认。
         if [ "$HOST_EXISTS" -eq 1 ]; then
             TIMEZONE="$(host_config_prompt_timezone "$TIMEZONE_CURRENT")"
         else
@@ -852,22 +761,16 @@ if ! host_config_valid_timezone "$TIMEZONE"; then
     error "无效的时区: $TIMEZONE（可用 timedatectl list-timezones 查看合法取值）"
 fi
 
-# =============================================
-# 更新模式：只 patch「用户改动过」的项
-#
-# *_REQUESTED 的含义是「允许写进已有文件的值」，原来只有 CLI 显式传入才置位。
-# 现在多一个来源：交互时用户回答的值与文件里的**现值**不同。
-# 直接回车 → 与现值相同 → REQUESTED 保持为空 → 不 patch → git diff 为空。
-# 这条不变量就是「六项全回车什么都不改」的实现依据，改这段前先读这一句。
-#
-# 比较对象必须是 *_CURRENT（含模块默认值回落），不是 *_EXISTING：
-# demo 这类配置里没有 polkitAgent / locale / timeZone 行，现值是模块默认值，
-# 拿空串比较会把「回车」判成「改动」。
-# 只在 HOST_EXISTS=1（文件存在且本次不整体重写）时做这件事。
-# =============================================
+# 更新模式：只 patch「用户改动过」的项。
+# *_REQUESTED = 「允许写进已有文件的值」，来源是显式 CLI 参数，或与现值不同的交互
+# 回答。回车 → 与现值相同 → REQUESTED 为空 → 不 patch → git diff 为空。这条不变量
+# 就是「六项全回车什么都不改」的依据。
+# 比较对象必须是 *_CURRENT（已含模块默认值），不是 *_EXISTING：demo 这类配置里没有
+# polkitAgent / locale / timeZone 行，拿空串比较会把回车判成改动。只在 HOST_EXISTS=1
+# 时做这件事。
 if [ "$HOST_EXISTS" -eq 1 ]; then
-    # 服务器主机不问桌面三项，变量为空 —— 空值绝不能进 patch（会往没有
-    # desktop.* option 的配置里插行，eval 直接失败）
+    # 服务器不问桌面三项，变量为空 —— 空值绝不能进 patch：会往没有 desktop.*
+    # option 的配置里插行，eval 直接失败。
     if [ -n "$WINDOW_MANAGER" ] && [ "$WINDOW_MANAGER" != "$WM_CURRENT" ]; then
         WINDOW_MANAGER_REQUESTED="$WINDOW_MANAGER"
     fi
@@ -885,8 +788,7 @@ if [ "$HOST_EXISTS" -eq 1 ]; then
     fi
 fi
 
-# -y / 非 TTY 在更新模式下的行为说明：沿用现值，不写文件。
-# 只有当用户显式传了参数（或上面判出改动）时才会有 patch。
+# -y / 非 TTY 在更新模式下沿用现值、不写文件：只有显式参数或上面判出的改动才会 patch。
 if [ "$NON_INTERACTIVE" = "true" ] && [ "$HOST_EXISTS" -eq 1 ] \
     && [ -z "$WINDOW_MANAGER_REQUESTED$DESKTOP_SHELL_REQUESTED$POLKIT_AGENT_REQUESTED" ] \
     && [ -z "$LOCALE_REQUESTED$TIMEZONE_REQUESTED" ]; then
@@ -921,8 +823,6 @@ fi
 echo
 info "开始配置项目..."
 
-# 生成模板用的转义变量（heredoc 展开时需要防止特殊字符破坏 Nix 语法）
-# bash 原生字符串替换实现，不依赖 sed
 _escape_nix() {
     local s=$1
     s=${s//\\/\\\\}   # \ → \\
@@ -943,33 +843,21 @@ _escape_nix_string() {
 INITIAL_PASSWORD_ESC=$(_escape_nix_string "$INITIAL_PASSWORD")
 unset -f _escape_nix _escape_nix_string
 
-# =============================================
-# 把「用户改动过的单项」写回已有配置（更新模式）
+# 把「用户改动过的单项」写回已有配置（更新模式）。全量重写会丢掉 demo 的
+# devTools / wallpaperColor=false / docker=false 这类精简配置，所以只改那几行。
+# 写入依据只有 *_REQUESTED：空 = 不动，因此全部回车时 git diff 为空。
+# 两种 Nix 写法都要支持：`desktop.windowManager = "niri";`（点号）与
+# `desktop = { ... windowManager = "..."; ... };`（块）。
 #
-# 场景：hosts/$HOSTNAME/configuration.nix 已存在且本次不整体重写，用户逐项
-# 回答后其中有若干项与文件里的现值不同。不能全量重写（会丢掉 demo 的
-# devTools/wallpaperColor=false / docker=false 这类精简配置），只改那几行。
-#
-# 写入依据只有 *_REQUESTED（CLI 显式值，或「交互结果 ≠ 现值」补记的）：
-# 空 = 不动。全部回车 → 这里什么都不做 → git diff 为空。
-#
-# 兼容两种 Nix 写法:
-#   格式 A（demo 用）: desktop.windowManager = "niri";   ← 行级 . 访问
-#   格式 B（install_cn.sh 生成）: desktop = { windowManager = "..."; };  ← 块级
-#
-# 四条硬要求（都是踩过或差点踩到的坑）:
+# 四条硬要求：
 #   1) 读写共用同一套锚定正则（与 host_config_detect_desktop_option 对齐）。
-#      原实现是无锚定的 s///，注释里的示例行（demo 里就有
-#      "#   nixfiles.locale = \"zh_CN\";"）会被改写，出现「日志说改好了、
-#      文件语义没变」的静默失败。
-#   2) 时区值一定含 "/"（Asia/Shanghai），分隔符必须用 | —— 用 s/ 会直接
-#      报 "unknown option to `s'"。
-#   3) 行不存在时要能插入（demo 没有 polkitAgent，也没有 locale/timeZone）：
-#      插入一律用 dot 形态、放在文件最后一个 } 之前，不去猜块内位置。
-#      Nix 允许 `desktop = { ... }; desktop.polkitAgent = "x";` 这种合并写法。
-#   4) 替换合并成一次 sed -i（多个 -e）、插入再合并成一次，避免中途被打断
-#      留下半 patch 的文件（更新模式没有 .install-incomplete 兜底）。
-# =============================================
+#      无锚定的 s/// 连注释里的示例行（demo 里就有 "#   nixfiles.locale = ..."）
+#      都会改写，出现「日志说改好了、文件语义没变」的静默失败。
+#   2) 时区值一定含 "/"，分隔符必须用 | —— 用 s/ 直接报 "unknown option to `s'"。
+#   3) 行不存在时用 dot 形态插到文件最后一个 } 之前，不去猜块内位置。Nix 允许
+#      `desktop = { ... }; desktop.polkitAgent = "x";` 这种合并写法。
+#   4) 替换合并成一次 sed -i（多个 -e）、插入再合并成一次，避免中途被打断留下
+#      半 patch 的文件（更新模式没有 .install-incomplete 兜底）。
 patch_host_options() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
     [ -f "$cfg" ] || return 0
@@ -980,7 +868,7 @@ patch_host_options() {
     local -a SUB=() ADD=()
     local changed="" cur bad=""
 
-    # --- 替换：格式 A（dot）与格式 B（desktop 块内） ---
+    # 替换：点号形态与 desktop 块内形态
     if [ -n "$WINDOW_MANAGER_REQUESTED" ]; then
         SUB+=(-e "s|^\([[:space:]]*\)desktop\.windowManager[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1desktop.windowManager = \"$WINDOW_MANAGER_REQUESTED\"|")
         SUB+=(-e "/$blk_start/,/$blk_end/s|^\([[:space:]]*\)windowManager[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1windowManager = \"$WINDOW_MANAGER_REQUESTED\"|")
@@ -1009,8 +897,8 @@ patch_host_options() {
     [ "${#SUB[@]}" -gt 0 ] || return 0
     sed -i "${SUB[@]}" "$cfg"
 
-    # --- 插入：替换没命中 = 文件里本来没有这一行 ---
-    # 判据用读函数（与写规则同源），只补真正缺的那几项。
+    # 替换没命中 = 文件里本来没有这一行：用读函数（与写规则同源）判断，只补真正
+    # 缺的那几项。
     if [ -n "$POLKIT_AGENT_REQUESTED" ] \
         && [ "$(host_config_detect_desktop_option "$cfg" polkitAgent || true)" != "$POLKIT_AGENT_REQUESTED" ]; then
         ADD+=(-e "\$s|^|  desktop.polkitAgent = \"$POLKIT_AGENT_REQUESTED\";\n|")
@@ -1032,7 +920,7 @@ patch_host_options() {
         fi
     fi
 
-    # --- 读回校验：写完之后再用同一套读规则确认，别只看日志 ---
+    # 写完后用同一套读规则确认，别只看日志
     if [ -n "$WINDOW_MANAGER_REQUESTED" ]; then
         cur="$(host_config_detect_desktop_option "$cfg" windowManager || true)"
         [ "$cur" = "$WINDOW_MANAGER_REQUESTED" ] || bad="$bad windowManager"
@@ -1057,9 +945,8 @@ patch_host_options() {
         warn "写回后读回的值仍不一致:$bad —— 请手动检查 $cfg（可能是 lib.mkForce / 变量形式的值）"
     fi
 
-    # --- 纯语法校验 ---
-    # patch 是第一次引入「插入行」的写入路径，语法错了只有 nixos-rebuild 才报，
-    # 而下面的 eval 失败不阻断。--parse 只解析、不联网、不求值 flake。
+    # 纯语法校验：插入行导致的语法错误只有 nixos-rebuild 才报（下面的 eval 失败不
+    # 阻断）。--parse 只解析，不联网、不求值 flake。
     if command -v nix-instantiate >/dev/null 2>&1; then
         if ! nix-instantiate --parse "$cfg" >/dev/null 2>&1; then
             error "patch 后的 $cfg 无法通过 Nix 解析（语法错误）。可用 git checkout -- $cfg 复原后重跑，或手动修正"
@@ -1071,16 +958,12 @@ patch_host_options() {
     info "已更新 $cfg:$changed（只改这几项，其余配置未动）"
 }
 
-# =============================================
-# GPU 硬件检测
-# =============================================
 info "检测 GPU 硬件..."
 
 GPU_TYPE=""
 GPU_KERNEL_PARAMS=""
 GPU_IMPORTS=""
 
-# 检测 NVIDIA 显卡
 if lspci 2>/dev/null | grep -qi "nvidia"; then
     GPU_TYPE="nvidia"
     info "检测到 NVIDIA 显卡"
@@ -1091,7 +974,6 @@ if lspci 2>/dev/null | grep -qi "nvidia"; then
     "nvidia_drm.modeset=1"
     "nvidia_drm.fbdev=1"
   ];'
-# 检测 AMD 显卡
 elif lspci 2>/dev/null | grep -qiE "(vga|3d).*amd|ati|radeon"; then
     GPU_TYPE="amd"
     info "检测到 AMD/ATI 显卡"
@@ -1100,7 +982,6 @@ elif lspci 2>/dev/null | grep -qiE "(vga|3d).*amd|ati|radeon"; then
     "amdgpu.si_support=1"
     "amdgpu.cik_support=1"
   ];'
-# 检测 Intel 集成显卡
 elif lspci 2>/dev/null | grep -qiE "(vga|3d).*intel"; then
     GPU_TYPE="intel"
     info "检测到 Intel 集成显卡（使用内核默认驱动参数）"
@@ -1112,25 +993,17 @@ fi
 echo "  GPU 类型：     ${GPU_TYPE}"
 echo "------------------------------------------"
 
-# =============================================
-# 创建主机配置目录
-# 关键语义:
-#   默认行为：主机目录已存在 → 保留现有配置（例如仓库预装的 demo 精简版）
-#   只有显式传 -f/--force 才会覆盖重写
-#   -y 非交互模式下也遵循这个默认（安全优先）
-#   --reconfigure 一律备份后重写，并且重新开放所有提问
-#   上次未装完（标记仍在）同样备份后重新生成：那份文件可能缺 password 行、
-#   缺 desktop 块或缺结尾大括号，「保留现有」只会把坏配置留下
-# =============================================
+# 创建主机配置目录。主机目录已存在时默认保留；只有 -f / --reconfigure 会在备份后
+# 重写，-y 也遵循这个默认。上次未装完的主机同样重新生成：那份文件可能缺 password
+# 行、desktop 块或结尾大括号，「保留现有」只会留下坏配置。
 
 # 本次运行创建的备份目录（没有备份就留空）。清理旧备份时用它当「保留」凭据，
-# 不靠时间戳排序去猜 —— 同一秒内二次触发会让两份备份的时间戳完全相同。
+# 不靠时间戳排序去猜 —— 同一秒内两次运行的时间戳完全相同。
 NEW_BACKUP_PATH=""
 
-# 把 hosts/$HOSTNAME 移进 hosts/<host>_backup_<时间戳>[_序号]，并把路径记进
-# NEW_BACKUP_PATH。加序号是为了避免「同一秒内二次触发」时 mv 到一个已存在的
-# 同名目录 —— 那会把源目录塞进目标目录里形成嵌套（hosts/x_backup_T/x），
-# 之后既分不清哪份是哪份，也会让清理逻辑漏删。
+# 把 hosts/$HOSTNAME 移进 hosts/<host>_backup_<时间戳>[_序号] 并记下路径。序号不可省：
+# 同一秒内第二次 mv 会进到已存在的同名目录，把源目录嵌进目标（hosts/x_backup_T/x），
+# 之后既分不清哪份是哪份，也无法正确清理。
 backup_host_dir() {
     local dst n=1
     dst="hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
@@ -1158,11 +1031,9 @@ if [ -d "hosts/$HOSTNAME" ]; then
         info "备份现有配置..."
         backup_host_dir
     elif [ "$NON_INTERACTIVE" = "true" ]; then
-        # -y 模式下默认跳过（仓库预装主机: demo）
         info "主机 $HOSTNAME 已存在 —— 保留现有配置（-f 强制覆盖）"
         SKIP_CONFIG_GEN="true"
     else
-        # 交互模式：给用户选择
         warn "主机 $HOSTNAME 已存在"
         if confirm "是否保留现有配置？（选 No 则覆盖重写）"; then
             info "保留现有配置"
@@ -1177,20 +1048,16 @@ fi
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
     info "创建主机配置目录..."
     mkdir -p "hosts/$HOSTNAME"
-    # 在写模板之前落盘：生成过程中被 Ctrl-C / 崩溃时会留下痕迹，下次运行
-    # 才知道 hosts/$HOSTNAME 可能是半成品，从而重新询问并重新生成，而不是
-    # 静默复用。本脚本收尾时删除（setup-disk_cn.sh 安装成功后再删一次兜底）。
+    # 在写模板之前落盘：生成中被 Ctrl-C / 崩溃会留下痕迹，下次运行据此重新询问并
+    # 重新生成，而不是静默复用半成品。收尾时删除（setup-disk_cn.sh 再删一次兜底）。
     : > "hosts/$HOSTNAME/$INSTALL_MARKER_NAME"
 else
     info "跳过配置生成（使用现有 hosts/$HOSTNAME/）"
 fi
 
-# 已有配置不会被重写（SKIP_CONFIG_GEN=true）→ 本次指定的密码没有落点，必须显式拒绝。
-# 静默丢弃的后果是 shadow 里没有密码，装完账号被锁成 "!"（无法登录），
-# 且安装阶段毫无提示。
-# 唯一放行条件：配置中的预置密码与本次密码一致（demo 等预置主机）。
-# 这里选择报错而不是替用户写进已有配置：密码不在「可 patch 的单项」清单里
-# （见 patch_host_options），且配置有行级/块级两种写法，sed 插入容易静默错位。
+# 已有配置不会被重写，本次指定的密码没有落点，必须显式拒绝：静默丢弃会让 shadow
+# 里没有密码，装完账号被锁成 "!"。唯一放行条件是配置里的预置密码与本次一致。
+# 报错而不是替用户写进配置：密码有行级/块级两种写法，sed 插入容易静默错位。
 if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     EXISTING_PASSWORD="$(detect_preset_password || true)"
     if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
@@ -1198,27 +1065,17 @@ if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     fi
 fi
 
-# 同理：--cache-region 只有一个落点（新生成的 configuration.nix）。
-# 主机配置已存在且未加 -f 时不改文件（本脚本只 patch 用户显式改动的单项，
-# 不会为 cache-region 顺手写一行），
-# 但必须给出可照抄的一行，否则用户会以为档位已经生效。
+# --cache-region 只有一个落点（新生成的 configuration.nix），所以必须给出可照抄的
+# 一行，否则用户会以为档位已经生效。
 if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
     warn "主机 $HOSTNAME 的配置已存在且未被重写，--cache-region=global 未写入"
     warn "  如需海外档，请手动在 hosts/$HOSTNAME/configuration.nix 里加一行："
     warn "    nixfiles.cache.region = \"global\";"
 fi
 
-# 同理：--locale / --timezone 的唯一落点也是 configuration.nix —— 但它们
-# **有** patch 路径（见下面的 patch_host_options），所以这里不再打「请手加一行」，
-# 由 patch 负责写入并回报结果。
-# ---
-
-# 更新模式 + 用户改动过某些项 → patch 现有 configuration.nix（不重写整份文件）
-# 不能全量重写（会丢失 demo 的 devTools/wallpaperColor=false / docker=false 等精简配置）
-# 只认 *_REQUESTED：CLI 显式传入，或交互结果与现值不同时补记。
-# 门控是 SKIP_CONFIG_GEN（= 文件存在且本次不整体重写），不再要求 PREBUILT_HOST：
-# 两者在本脚本里本来就同义，多一个条件只会让「交互时选择保留现有配置」这条
-# 路径漏掉 patch。
+# 更新模式 + 有改动 → patch 现有 configuration.nix。门控是 SKIP_CONFIG_GEN，不是
+# PREBUILT_HOST：多一个条件会让「交互时选择保留现有配置」这条路径漏掉 patch。
+# 放在密码 / cache-region 检查之后：patch 会写已跟踪文件，那些检查要中止时不该写。
 if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     NEED_PATCH="false"
     [ -n "$WINDOW_MANAGER_REQUESTED" ] && NEED_PATCH="true"
@@ -1231,44 +1088,30 @@ if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     fi
 fi
 
-# 更新模式的清理挂点（patch 分支结束之后）。
-# 本次若没有产生备份，NEW_BACKUP_PATH 为空，函数直接返回 —— 不会去猜「哪份
-# 最新」，也不会误删别的主机的备份。
+# 紧跟在 patch 分支之后清理。本次没有备份时 NEW_BACKUP_PATH 为空，函数直接返回 ——
+# 不会去猜「哪份最新」，也不会误删别的主机的备份。
 host_config_prune_backups "$HOSTNAME" "$NEW_BACKUP_PATH"
 
-# =============================================
-# 生成主机 configuration.nix
-# =============================================
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
 host_config_write_files
-# 硬校验：刚生成的配置必须带非空密码。缺了它 nixos-install 会把账号锁成 "!"，
-# 表现为「装完登录不了」，而安装阶段完全无声 —— 必须在这里拦住。
+# 硬校验：生成的配置必须带非空密码，否则 nixos-install 会把账号锁成 "!"，只在
+# 「装完登录不了」时才暴露。
 grep -qE '^[[:space:]]*password[[:space:]]*=[[:space:]]*"[^"]+"' "hosts/$HOSTNAME/configuration.nix" \
     || error "生成的 hosts/$HOSTNAME/configuration.nix 没有有效密码，已中止（否则装完无法登录）"
-# 新配置已经写完 → 只保留本次这份备份，更早的整目录删除。
-# 位置要求：必须在 `: > "$INSTALL_MARKER_NAME"` 之后 —— marker 之前的任何
-# 删除都可能抹掉唯一还能回滚的旧配置；也必须在生成成功之后，失败路径不该清理。
+# 只保留本次这份备份。位置要求：必须在 marker 落盘之后（早删可能抹掉唯一还能回滚的
+# 旧配置），且必须在生成成功之后，失败路径不该清理。
 host_config_prune_backups "$HOSTNAME" "$NEW_BACKUP_PATH"
 fi  # SKIP_CONFIG_GEN — 跳过 configuration.nix + home 配置生成
 
-# =============================================
-# Git 索引 — 只 add 新生成的主机文件
-# 硬件配置由用户自行生成后决定是否入库（每台机器私有）
-# flake.nix 已自动发现主机（builtins.readDir），无需 install_cn.sh 修改
-# =============================================
+# Git 索引：只 add 新生成的主机文件。硬件配置每台机器私有，不自动入库；flake.nix
+# 靠 builtins.readDir 自动发现主机，无需修改。
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
     host_config_git_track
 fi
 
-# =============================================
-# 生成硬件配置
-# =============================================
 echo
 host_config_generate_hardware
 
-# =============================================
-# 验证配置
-# =============================================
 echo
 
 # 先把生成的文件加入 Git 索引：flake 只读取已跟踪文件，
@@ -1279,31 +1122,23 @@ if [ -f "$HOST_HW" ]; then
     git_track "$HOST_HW"
 fi
 
-# 单主机 eval 验证 —— 装上之前唯一能提前发现「这版代码把该组合弄坏了」的闸门。
+# 单主机 eval 验证：装机前便宜地发现「这版代码把该组合弄坏了」。
 #
-# 为什么强制 config.system.build.toplevel.drvPath：
-#   NixOS 的 option 求值是**按 option 惰性**的。强制一个便宜叶子（比如
-#   config.networking.hostName）只会求值那一个 option 的定义，
-#   environment.systemPackages / boot.* / Home Manager 子模块里的错误
-#   全都不会触发。只有 toplevel 会把整棵模块树走一遍。
+# 为什么强制 config.system.build.toplevel.drvPath：option 求值是按 option 惰性的，
+# 强制一个便宜叶子（config.networking.hostName）不会触发 environment.systemPackages /
+# boot.* / Home Manager 子模块里的错误 —— 只有 toplevel 会走完整棵模块树。用
+# .drvPath 而不是 nix build：只 instantiate（求值 + 生成推导图），不做 realisation。
 #
-# 为什么用 .drvPath 而不是 nix build：
-#   只 instantiate（求值 + 生成推导图），不做 realisation（下载/编译）。
-#
-# ── 为什么这里必须 timeout + </dev/null（实机踩过：会无限阻塞）───────────
-# 1. 首次求值要先把 flake 输入（github:nixpkgs / github:home-manager）拉到本地。
-#    setup-disk_cn.sh 在刚 clone 完仓库时就调用本脚本，此时 nix 从未拉取过这些输入；
-#    国内访问 github 不通时会卡在 TCP 重试上，表现就是「一直不动」。
-#    → timeout 给等待设上限，超时按「跳过」处理，绝不让装机死在这里。
-# 2. flake.nix 里有 nixConfig（现只剩 experimental-features）。以非 trusted user
-#    求值时，nix 会在 stdin 上问 “do you want to allow configuration setting
-#    'experimental-features' …”。
-#    若 stdin 是 setup-disk_cn.sh 继承下来的管道/TTY 且一直开着，就永远等不到回答。
-#    → </dev/null 让任何交互拿到 EOF 直接走默认值；
-#      --option accept-flake-config true 更进一步，直接不触发这个确认。
-# 3. 原来把 stderr 也一起塞进 $( … ) 是致命的：nix 的下载进度、警告、那句确认
-#    全走 stderr，被捕获后既看不见也无法回答，故障表现成「连输出都没有」。
-#    → 现在只捕获 stdout（drvPath），stderr 直通终端，进度和错误实时可见。
+# 为什么必须 timeout + </dev/null（实机踩过，会真的卡死）：
+# 1. 首次求值要把 flake 输入（nixpkgs / home-manager）拉到本地，而 setup-disk_cn.sh
+#    刚 clone 完就调用本脚本，此时必然还没缓存；访问 github 不通会卡在 TCP 重试上，
+#    表现就是「一直不动」。→ timeout 设上限，超时按「跳过」处理，绝不让装机死在这里。
+# 2. flake.nix 里有 nixConfig，以非 trusted user 求值时 nix 会在 stdin 上问
+#    "do you want to allow configuration setting 'experimental-features'"；stdin 若是
+#    继承来的管道/TTY 且一直开着，就永远等不到回答。→ </dev/null 让它立刻拿到 EOF，
+#    --option accept-flake-config true 更进一步不触发确认。
+# 3. 绝不能连 stderr 一起捕获：下载进度、警告、那句确认全走 stderr，被捕获后既看不
+#    见也无法回答，故障表现成「连输出都没有」。只捕获 stdout（drvPath），stderr 直通。
 EVAL_TIMEOUT="${EVAL_TIMEOUT:-120}"
 
 validate_host_config() {
@@ -1316,8 +1151,8 @@ validate_host_config() {
         return 0
     fi
 
-    # timeout 在 NixOS 安装介质上由 coreutils 提供；万一没有就退化为不限时，
-    # 仍然保留 </dev/null（那是防阻塞的关键），并明确提示用户可以 Ctrl-C。
+    # timeout 由安装介质上的 coreutils 提供；没有就退化为不限时，但仍保留
+    # </dev/null（防阻塞的关键）。
     local to=()
     if command -v timeout >/dev/null 2>&1; then
         to=(timeout -k 5 "$EVAL_TIMEOUT")
@@ -1362,24 +1197,19 @@ validate_host_config() {
 
 validate_host_config || true
 
-# 主机级体检：只构建「属性名以 <主机名>- 开头」的 checks。
+# 主机级体检：只构建属性名以 "<主机名>-" 开头的 checks。`nix flake check` 会对所有
+# nixosConfigurations 求值并把 checks.<system>.* 全走一遍（每台主机一次求值 + 一次
+# 校验），而装机闸门只需要回答「我这台的配置还过不过」；全仓库检查保留为手动命令。
 #
-# 为什么不再用 nix flake check：
-#   它会对所有 nixosConfigurations 求值，并把 checks.<system>.* 全部走一遍 ——
-#   每台主机各付一次求值 + 一次校验。装机闸门只需要回答「我这台的配置还过不过」，
-#   所以范围收窄到本机；全仓库检查保留为手动命令（见末尾提示）。
-#
-# 为什么先列属性名而不是直接拼 <host>-niri-config：
-#   check 名由 lib/checks 按 desktop.windowManager 分派，server 类主机一个都不产出，
-#   脚本不能把组合写死。属性名用纯求值的 attrNames 投影拿到，不触发构建。
+# 为什么先列属性名而不是直接拼 <host>-niri-config：check 名由 lib/checks 按
+# desktop.windowManager 分派，server 类主机一个都不产出，组合不能写死。属性名用纯
+# 求值的 attrNames 投影拿到，不触发构建。
 #
 # 失败策略：本函数不能让安装中断（set -e）—— 每个 nix 调用都用 `|| rc=$?` 捕获；
-#   「没有任何匹配 check」给出明确提示，而不是静默当成通过。
-#   体检是装机的辅助闸门，不是装机的必要条件：列名失败或某个 check 失败只 warn，
-#   由调用点的 `|| true` 兜住，绝不让 nixos-install 因此停下。
+# 「没有任何匹配 check」给出明确提示，而不是静默当成通过。列名失败或某个 check 失败
+# 只 warn，由调用点的 `|| true` 兜住。
 #
-# 代价：构建本机 check 会把该主机的 niri / Hyprland 闭包拉进 Live ISO（原先
-#   --no-build 就是为避开这点），所以仍然放在可选分支里，由用户决定。
+# 代价：构建本机 check 会把 niri / Hyprland 闭包拉进 Live ISO，所以放在可选分支里。
 validate_host_checks() {
     local to=()
     if command -v timeout >/dev/null 2>&1; then
@@ -1401,7 +1231,7 @@ validate_host_checks() {
     fi
 
     # 属性名形如 <主机名>-niri-config / <主机名>-hyprland-config / cache-sources-sync。
-    # 只保留本机的那些 —— cache-sources-sync 与主机无关，不属于装机闸门。
+    # 只保留本机的：cache-sources-sync 与主机无关，不属于装机闸门。
     local matched=() name
     while IFS= read -r name; do
         [ -n "$name" ] || continue
@@ -1436,8 +1266,8 @@ if confirm "是否额外做一次主机级体检（只校验 $FLAKE_NAME 这一�
     validate_host_checks || true
 fi
 
-# 主机配置已完成（生成或有意保留）→ 删除未完成标记，下次运行按「更新模式」
-# 对待。必须放在下面的提示块之外：setup-disk_cn.sh 会关掉那个提示块。
+# 配置已完成（生成或有意保留）→ 删除未完成标记，下次运行按「更新模式」对待。
+# 必须放在下面的提示块之外：setup-disk_cn.sh 会关掉那个提示块。
 if [ -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME" ]; then
     rm -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME"
     info "已删除 $INSTALL_MARKER_NAME —— hosts/$HOSTNAME/ 已完整"
@@ -1446,9 +1276,6 @@ fi
 # 由 setup-disk_cn.sh 调用时跳过（那个入口自己打印收尾步骤）；直接运行
 # install_cn.sh 时整块照旧打印。
 if [ "${NIXFILES_QUIET_HINTS:-false}" != "true" ]; then
-# =============================================
-# 完成信息
-# =============================================
 echo
 info "=========================================="
 info "         配置完成!"

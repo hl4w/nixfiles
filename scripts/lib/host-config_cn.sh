@@ -2,11 +2,11 @@
 # 共享库：主机配置生成（configuration.nix + home/hosts/<host>.nix + hardware-configuration.nix）
 #
 # 为什么抽出来：
-#   install_cn.sh 里「写宿主机配置」与「生成 hardware-configuration.nix」是两段
-#   纯模板 / 纯命令逻辑，与参数解析、GPU 检测、密码交互无关；抽成函数后
-#   模板只有一份，中英两个脚本的改动不必再各改一遍。
-#   host_config_generate_hardware 支持显式指定目标根（--root），便于在已挂载
-#   的目标根（scripts/setup-disk_cn.sh 的流程）上生成硬件配置。
+#   「写宿主机配置」与「生成 hardware-configuration.nix」是两段纯模板 / 纯命令
+#   逻辑，与参数解析、GPU 检测、密码交互无关；抽成函数后模板只有一份，
+#   不必中英各改一遍。
+#   host_config_generate_hardware 支持显式指定目标根（--root），便于在已挂载的
+#   目标根（scripts/setup-disk_cn.sh 流程）上生成硬件配置。
 #
 # 约定（本文件只定义函数，不执行任何动作）：
 #   调用方必须先定义 info / warn / confirm / git_track，
@@ -22,10 +22,8 @@
 #   LOCALE 还决定生成配置里 desktop.enableInputMethod 的取值。
 #   未设置时的默认值：en_US / UTC。
 
-# ------------------------------------------------------------
-# 写入 hosts/<host>/configuration.nix 与 home/hosts/<host>.nix
-# 仅在调用方判定需要生成新配置时调用（SKIP_CONFIG_GEN != true）
-# ------------------------------------------------------------
+# 写入 hosts/<host>/configuration.nix 与 home/hosts/<host>.nix。
+# 仅在调用方判定需要生成新配置时调用（SKIP_CONFIG_GEN != true）。
 host_config_write_files() {
 info "生成主机 configuration.nix..."
 cat > "hosts/$HOSTNAME/configuration.nix" << EOF
@@ -53,7 +51,6 @@ case $HOST_TYPE_NAME in
         ;;
 esac
 
-# 添加 NVIDIA 模块导入
 if [ "$GPU_TYPE" = "nvidia" ]; then
     echo "$GPU_IMPORTS" >> "hosts/$HOSTNAME/configuration.nix"
 fi
@@ -72,8 +69,8 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
     shell = pkgs.zsh;
 EOF
 
-# 密码行：仅在密码非空时写入
-# 新建主机一定带密码（前面已强制校验）；更新主机可能跳过（沿用 shadow 中已有密码）
+# 仅在密码非空时写入：新建主机一定带密码（前面已强制校验），
+# 更新主机沿用 shadow 中已有密码（rebuild 不会改动它）。
 if [ -n "$INITIAL_PASSWORD" ]; then
     cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
     # 初始密码 —— 仅 nixos-install 时写入 shadow；nixos-rebuild 不会覆盖已改密码
@@ -81,8 +78,8 @@ if [ -n "$INITIAL_PASSWORD" ]; then
     password = "$INITIAL_PASSWORD_ESC";
 EOF
 else
-    # 更新主机跳过密码字段 —— 显式写 null 表示"不管理此选项"，
-    # NixOS rebuild 不会清掉 shadow 中已有的密码字段
+    # 更新模式：显式写 null 表示"不管理此选项"，
+    # rebuild 不会清掉 shadow 中已有的密码。
     echo '    # 密码字段跳过（更新模式） —— 使用 shadow 中已有密码' >> "hosts/$HOSTNAME/configuration.nix"
     echo '    password = null;' >> "hosts/$HOSTNAME/configuration.nix"
 fi
@@ -94,12 +91,10 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
   home-manager.users.$USERNAME_ESC = import ../../home/hosts/$HOSTNAME.nix;
 EOF
 
-# 添加 GPU 内核参数
 if [ -n "$GPU_KERNEL_PARAMS" ]; then
     echo "$GPU_KERNEL_PARAMS" >> "hosts/$HOSTNAME/configuration.nix"
 fi
 
-# 添加桌面配置选项（仅桌面/笔记本）
 if [ "$HOST_TYPE_NAME" != "server" ]; then
     # 输入法跟随目标系统语言：zh_CN → true，en_US → false。
     # 显式写出（而不是留给 option 默认值），这样生成的配置自解释，
@@ -153,17 +148,14 @@ if [ "${CACHE_REGION:-cn}" = "global" ]; then
 EOF
 fi
 
-# ------------------------------------------------------------
 # 目标系统语言与时区（--locale / --timezone 写入）
 #
-# 与上面 cache.region 不同：这两行无条件写，不判断"是否等于默认值"。
-# 差别是有意的 —— "cn" 是仓库级的网络档位、有合理默认；而语言与时区是
-# 这台机器自己的事实，模块只能猜。写出来配置才自解释（"这台机器为什么是
-# 英文" 在缺行时无从回答）。
+# 与 cache.region 不同，这两行无条件写："cn" 是仓库级网络档位、有合理默认；
+# 而语言与时区是这台机器自己的事实，模块只能猜。写出来配置才自解释
+# （"这台机器为什么是英文" 在缺行时无从回答）。
 #
 # 取值由安装脚本校验为枚举 / 合法时区名（字符集 [A-Za-z0-9_/+:-]），
 # 因此放进 Nix 字符串字面量是安全的。
-# ------------------------------------------------------------
 cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
 
   # 目标系统语言（install_cn.sh --locale 写入；选项默认值 en_US）。
@@ -178,13 +170,9 @@ EOF
 
 echo "}" >> "hosts/$HOSTNAME/configuration.nix"
 
-# =============================================
-# 创建用户 Home Manager 配置
-# =============================================
 info "创建用户 Home Manager 配置..."
 mkdir -p "home/hosts"
 
-# 主机用户配置已存在 → 提示将更新（随后覆盖写入）
 if [ -f "home/hosts/$HOSTNAME.nix" ]; then
     warn "用户配置 $HOSTNAME.nix 已存在，将更新"
 fi
@@ -199,20 +187,17 @@ EOF
 
 if [ "$HOST_TYPE_NAME" != "server" ]; then
     echo "    ../common/apps.nix" >> "home/hosts/$HOSTNAME.nix"
-    # 无条件导入用户级主题基础块（GTK/XDG 图标）
     echo "    ../common/theme-gtk.nix" >> "home/hosts/$HOSTNAME.nix"
-    # WM 的 HM 配置不再按 $WINDOW_MANAGER 分支写出：
-    # home/common/wm.nix 从 osConfig.desktop.windowManager 派生
-    # niri+theme-niri 或 hyprland+theme-hyprland 的 import。
-    # 因此「用哪个 WM」只剩一个事实来源 —— configuration.nix 里的 desktop option，
-    # 不会出现「option 说 niri、HM 却 import 了 hyprland.nix」这类静默不一致。
+    # 不按 $WINDOW_MANAGER 分支写出：home/common/wm.nix 从
+    # osConfig.desktop.windowManager 派生 niri+theme-niri 或
+    # hyprland+theme-hyprland 的 import。事实来源只有一个（configuration.nix 的
+    # desktop option），不会出现「option 说 niri、HM 却 import 了 hyprland.nix」。
     echo "    ../common/wm.nix" >> "home/hosts/$HOSTNAME.nix"
 fi
 
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"
 
-# Git 覆盖默认值（home/common/git.nix 使用 mkDefault）
-# 不对 home/common/git.nix 做 sed 修改，改为在主机级文件里覆盖
+# Git 覆盖默认值：home/common/git.nix 用 mkDefault，所以在主机级覆盖。
 cat >> "home/hosts/$HOSTNAME.nix" << GITEOF
 
   # Git 覆盖默认值
@@ -223,11 +208,9 @@ GITEOF
 echo "}" >> "home/hosts/$HOSTNAME.nix"
 }
 
-# ------------------------------------------------------------
-# 把新生成的主机文件加入 Git 索引
+# 把新生成的主机文件加入 Git 索引。
 # flake 只读取已跟踪文件；文件未跟踪时，后续 nix eval 会直接报
-# "Path ... is not tracked by Git"
-# ------------------------------------------------------------
+# "Path ... is not tracked by Git"。
 host_config_git_track() {
     git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix"
     if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
@@ -235,22 +218,19 @@ host_config_git_track() {
     fi
 }
 
-# ------------------------------------------------------------
 # 生成 hosts/<host>/hardware-configuration.nix
 #
 # 参数:
 #   $1  目标根目录（如 /mnt）。非空 → 用 --root 探测该根；
 #       为空 → 自动判断 /mnt 是否已挂载，已挂载则用 --root /mnt，
-#              否则探测当前运行的系统（Live ISO）——与旧行为一致。
+#              否则探测当前运行的系统（Live ISO）。
 #   $2  "true" 表示跳过所有交互确认（非交互入口用）
 #
-# 返回: 恒为 0（与原逻辑一致：生成失败只 warn，不中断安装）
-# ------------------------------------------------------------
+# 返回: 恒为 0（生成失败只 warn，不中断安装）
 host_config_generate_hardware() {
     local root="${1:-}" assume_yes="${2:-false}"
     local -a GEN_ARGS
     local -a SUDO=()
-    # 以 root 运行时（Live ISO / setup-disk 流程）无需 sudo
     [ "$(id -u)" = 0 ] || SUDO=(sudo)
 
     echo
@@ -277,7 +257,6 @@ host_config_generate_hardware() {
         if "${SUDO[@]}" nixos-generate-config "${GEN_ARGS[@]}" > "hosts/$HOSTNAME/hardware-configuration.nix"; then
             info "硬件配置已生成: hosts/$HOSTNAME/hardware-configuration.nix"
             info "建议检查并编辑硬件配置文件，确保磁盘 UUID 和挂载点正确"
-            # 硬件配置含每台机器私有的硬件信息，由用户自行决定是否入库
             if [ "$assume_yes" = "true" ] \
                 || confirm "是否将硬件配置加入 Git 索引？（硬件配置包含每台机器私有信息，通常需要手动编辑后再提交）"; then
                 git_track "hosts/$HOSTNAME/hardware-configuration.nix"
@@ -294,8 +273,7 @@ host_config_generate_hardware() {
     return 0
 }
 
-# ------------------------------------------------------------
-# 读取已有主机配置里的目标系统语言
+# 读取已有主机配置里的目标系统语言。
 #
 # 调用方在回落 en_US **之前**先用它：-f 会重写 configuration.nix，重跑时
 # 不带 -L 绝不能把中文机器悄悄变成英文。文件不存在 / 没有该行 / 取值不认识
@@ -304,7 +282,6 @@ host_config_generate_hardware() {
 #
 # 约定：只把结果打到 stdout，提示与消息一律不输出，调用方捕获它：
 #   LOCALE_EXISTING="$(host_config_detect_locale "hosts/$HOSTNAME/configuration.nix" || true)"
-# ------------------------------------------------------------
 host_config_detect_locale() {
     local file="${1:-}" value
     [ -n "$file" ] && [ -f "$file" ] || return 1
@@ -317,7 +294,6 @@ host_config_detect_locale() {
     esac
 }
 
-# ------------------------------------------------------------
 # 读取已有主机配置里的 desktop 选项（windowManager / shell / polkitAgent）
 #
 # 参数: $1 文件，$2 选项名（windowManager | shell | polkitAgent）
@@ -336,7 +312,6 @@ host_config_detect_locale() {
 #
 # 读规则必须与 install_cn.sh 的 patch_host_options 的写规则一致，
 # 否则会出现「探测说 niri、patch 改的是别的行」这种读写字面不一致。
-# ------------------------------------------------------------
 host_config_detect_desktop_option() {
     local file="${1:-}" key="${2:-}" value=""
     [ -n "$file" ] && [ -f "$file" ] || return 1
@@ -369,7 +344,6 @@ host_config_detect_desktop_option() {
     printf '%s\n' "$value"
 }
 
-# ------------------------------------------------------------
 # 这份主机配置里到底有没有桌面配置
 #
 # 判据: import 了 modules/desktops/desktop.nix，或者已经写着任一 desktop.* 选项。
@@ -379,7 +353,6 @@ host_config_detect_desktop_option() {
 #
 # 行首第一个非空白字符不能是 # —— 模板里就有被注释掉的
 # "../../modules/desktops/desktop.nix"，不排除会把 server 误判成桌面主机。
-# ------------------------------------------------------------
 host_config_has_desktop_options() {
     local file="${1:-}"
     [ -n "$file" ] && [ -f "$file" ] || return 1
@@ -390,7 +363,6 @@ host_config_has_desktop_options() {
     return 1
 }
 
-# ------------------------------------------------------------
 # 推导主机类型（desktop / laptop / server）—— 仅供参考展示
 #
 # 主机类型是**生成期**概念: 配置文件里没有对应 option，只能从 imports 反推。
@@ -404,7 +376,6 @@ host_config_has_desktop_options() {
 #   其余                  → desktop
 # 已知会误判: 手删过 bluetooth.nix 的笔记本会被读成 desktop（两者 config 层面
 # 只差这一个 import 与 powerManagement 块），所以它只做展示。
-# ------------------------------------------------------------
 host_config_detect_host_type() {
     local file="${1:-}"
     [ -n "$file" ] && [ -f "$file" ] || return 1
@@ -420,18 +391,15 @@ host_config_detect_host_type() {
     printf 'desktop\n'
 }
 
-# ------------------------------------------------------------
 # 时区辅助函数（install_cn.sh 与 setup-disk_cn.sh 共用）
 #
 # 两个入口都需要同一个选择器：install_cn.sh 在自己的交互路径里问，
 # setup-disk_cn.sh 则在调用 `install_cn.sh -y` **之前**问 —— -y 本身就是
 # 非交互，磁盘装机流程里 install_cn.sh 没有机会发问。
-# 与模板一样，每种语言各留一份。
 #
 # 约定：这些函数只把结果打到 stdout，提示与消息全部走 stderr，
 # 因为调用方是捕获 stdout 的：
 #   TIMEZONE="$(host_config_prompt_timezone)"
-# ------------------------------------------------------------
 
 # 已有主机配置里写着的时区（若合法）。
 # 与上面的 host_config_detect_locale 同一用途：-f 会重写 configuration.nix，
@@ -563,7 +531,6 @@ host_config_prompt_timezone() {
     done
 }
 
-# ------------------------------------------------------------
 # 清理主机配置的历史备份：只保留最新一份
 #
 # 参数: $1 主机名，$2 要保留的备份路径（本次运行刚创建的那一份）
@@ -579,7 +546,6 @@ host_config_prompt_timezone() {
 #      nullglob 关闭）—— 靠 `[ -d ]` 过滤掉，绝不把字面量交给 rm。
 #   3) 任何失败都不中断安装（调用方在 set -e 下）：删除失败只 warn，
 #      函数恒返回 0。
-# ------------------------------------------------------------
 host_config_prune_backups() {
     local host="${1:-}" keep="${2:-}" dir
     [ -n "$host" ] || return 0
@@ -587,7 +553,6 @@ host_config_prune_backups() {
     [ -d hosts ] || return 0
 
     for dir in hosts/"${host}_backup_"*; do
-        # 未匹配时 $dir 是字面量，这里会把所有「不是目录」的条目挡掉
         if [ ! -d "$dir" ]; then
             continue
         fi

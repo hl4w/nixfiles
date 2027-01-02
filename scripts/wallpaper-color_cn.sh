@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Author: Silas Zhang (2026)
 # shellcheck shell=bash
-# 壁纸取色配色脚本
-# 当壁纸更换时自动提取颜色并应用到终端、Shell、编辑器等
+# 壁纸取色：用 pywal 取出的配色下发到终端、Shell 与编辑器配置
 
 # NixOS compatibility: /usr/bin/env may not exist in installer environment
 if [ -z "$BASH_VERSION" ]; then
@@ -26,41 +25,36 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-# ============== 配置变量 ==============
-# 用户壁纸目录（Home Manager 会自动从项目复制壁纸到这里）
+# Home Manager 会把项目里的壁纸复制到这个目录
 WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
-# 默认壁纸文件
 DEFAULT_WALLPAPER="default.jpg"
 WAL_CACHE="${HOME}/.cache/wal"
 COLOR_FILE="${WAL_CACHE}/colors.sh"
 
-# 支持的壁纸格式
 SUPPORTED_FORMATS=("jpg" "jpeg" "png" "gif" "webp")
 
-# ============== 颜色名称映射 ==============
 COLOR_NAMES=(
-    "background"   # 背景色
-    "foreground"   # 前景色
-    "cursor"       # 光标色
-    "color0"       # 黑色
-    "color1"       # 红色
-    "color2"       # 绿色
-    "color3"       # 黄色
-    "color4"       # 蓝色
-    "color5"       # 紫色
-    "color6"       # 青色
-    "color7"       # 白色
-    "color8"       # 亮黑色
-    "color9"       # 亮红色
-    "color10"      # 亮绿色
-    "color11"      # 亮黄色
-    "color12"      # 亮蓝色
-    "color13"      # 亮紫色
-    "color14"      # 亮青色
-    "color15"      # 亮白色
+    "background"
+    "foreground"
+    "cursor"
+    "color0"
+    "color1"
+    "color2"
+    "color3"
+    "color4"
+    "color5"
+    "color6"
+    "color7"
+    "color8"
+    "color9"
+    "color10"
+    "color11"
+    "color12"
+    "color13"
+    "color14"
+    "color15"
 )
 
-# ============== 辅助函数 ==============
 info() {
     echo -e "${GREEN}[INFO]${NC} $1"
 }
@@ -82,7 +76,6 @@ error() {
     exit 1
 }
 
-# ============== 显示帮助信息 ==============
 show_help() {
     echo "壁纸取色配色脚本"
     echo ""
@@ -102,7 +95,6 @@ show_help() {
     echo "  WAL_CACHE       pywal 缓存目录（默认: ~/.cache/wal）"
 }
 
-# ============== 列出壁纸 ==============
 list_wallpapers() {
     if [ ! -d "$WALLPAPER_DIR" ]; then
         error "壁纸目录不存在 - $WALLPAPER_DIR"
@@ -112,6 +104,7 @@ list_wallpapers() {
     echo "可用壁纸:"
     echo "------------------------"
     
+    # 用数组拼 find 参数，保证带引号的模式原样传给 find
     local find_args=(-name "*.${SUPPORTED_FORMATS[0]}")
     for fmt in "${SUPPORTED_FORMATS[@]:1}"; do
         find_args+=(-o -name "*.$fmt")
@@ -132,7 +125,6 @@ list_wallpapers() {
     echo "共 $count 张壁纸"
 }
 
-# ============== 显示当前配色 ==============
 show_current_colors() {
     if [ ! -f "$COLOR_FILE" ]; then
         error "配色文件不存在，请先运行取色"
@@ -155,7 +147,6 @@ show_current_colors() {
     done
 }
 
-# ============== 更新 Starship 配置 ==============
 update_starship() {
     [ ! -f "$COLOR_FILE" ] && return
     
@@ -163,7 +154,6 @@ update_starship() {
     
     mkdir -p "${HOME}/.config/starship"
     
-    # 创建 starship 配色配置
     cat > "${HOME}/.config/starship/wal.toml" << EOF
 # 自动生成的 pywal 配色配置
 
@@ -211,37 +201,30 @@ style = "bold $color1"
 EOF
 }
 
-# ============== 更新终端配置 ==============
 update_terminal() {
-    # 更新 Alacritty 配置
     if [ -f "${HOME}/.config/alacritty/alacritty.toml" ]; then
         wal -t -o alacritty 2>/dev/null || true
     fi
     
-    # 更新 Kitty 配置
     if [ -f "${HOME}/.config/kitty/kitty.conf" ]; then
         wal -t -o kitty 2>/dev/null || true
     fi
     
-    # 更新 Foot 配置
     if [ -f "${HOME}/.config/foot/foot.ini" ]; then
         wal -t -o foot 2>/dev/null || true
     fi
 }
 
-# ============== 更新 Shell 配色（Noctalia / DMS） ==============
-# Noctalia（flake 锁定的 noctalia-shell 4.7.6）真正读的地方：
-#   * 配置目录 = $XDG_CONFIG_HOME/noctalia/   （Commons/Settings.qml 的 configDir）
-#   * 自定义配色 = $XDG_CONFIG_HOME/noctalia/colors.json
-#     （Commons/Color.qml 用 FileView + watchChanges 监听这个文件，写入即热重载）
-#   * 格式是 JSON，键名沿用 Material Design 3 命名并统一加 m 前缀，共 16 个键
+# Noctalia（flake 锁定的 noctalia-shell 4.7.6）的自定义配色读
+# $XDG_CONFIG_HOME/noctalia/colors.json（Commons/Settings.qml 的 configDir）；
+# Commons/Color.qml 用 FileView + watchChanges 监听它，写入即热重载。
+# 格式是 JSON，键名沿用 Material Design 3 命名并统一加 m 前缀，共 16 个键。
 # 旧写法 ~/.config/noctalia-shell/colors.conf 目录名和格式都不对，从来没被读过。
 update_shell_colors() {
     [ ! -f "$COLOR_FILE" ] && return
 
     source "$COLOR_FILE"
 
-    # 更新 Noctalia 配色
     local noctalia_dir="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
     if [ -d "$noctalia_dir" ]; then
         local noctalia_colors="$noctalia_dir/colors.json"
@@ -271,18 +254,16 @@ EOF
         success "Noctalia 配色已更新"
     fi
 
-    # DMS 不写：dms-shell 并没有 ~/.config/dms-shell/colors.conf 这种约定
-    # （包内是 share/quickshell/dms，动态取色走它自己的 matugen 链路），
-    # 路径未经验证，故删除而不是继续瞎写。
+    # DMS 不写：dms-shell 并没有 ~/.config/dms-shell/colors.conf 这种约定（包内是
+    # share/quickshell/dms，动态取色走它自己的 matugen 链路），路径未经验证，
+    # 故删除而不是继续瞎写。
 }
 
-# ============== 更新 Neovim 配置 ==============
 update_neovim() {
     [ ! -d "${HOME}/.config/nvim" ] && return
     
     source "$COLOR_FILE"
     
-    # 创建 Neovim 配色配置
     mkdir -p "${HOME}/.config/nvim/colors"
     cat > "${HOME}/.config/nvim/colors/wal.vim" << EOF
 " 自动生成的 pywal Neovim 配色
@@ -357,7 +338,6 @@ hi DiagnosticHint guifg=$color6
 EOF
 }
 
-# ============== 设置壁纸 ==============
 set_wallpaper() {
     local wallpaper="$1"
     
@@ -372,7 +352,6 @@ set_wallpaper() {
     fi
 }
 
-# ============== 应用配色 ==============
 apply_colors() {
     if [ ! -f "$COLOR_FILE" ]; then
         error "配色文件不存在，请先运行取色"
@@ -381,10 +360,9 @@ apply_colors() {
     
     info "应用配色..."
     
-    # 重新生成所有配置文件
+    # 用缓存里的配色重新渲染所有模板
     wal -R 2>/dev/null || true
     
-    # 更新各个应用配置
     update_starship
     update_terminal
     update_neovim
@@ -393,12 +371,10 @@ apply_colors() {
     success "配色已应用！"
 }
 
-# ============== 主函数 ==============
 main() {
     local action="apply"
     local wallpaper=""
     
-    # 解析命令行参数
     while [[ $# -gt 0 ]]; do
         case "$1" in
             -h|--help)
@@ -451,10 +427,8 @@ main() {
     mkdir -p "$WALLPAPER_DIR"
     mkdir -p "$WAL_CACHE"
     
-    # 根据动作执行相应操作
     case "$action" in
         random)
-            # 从目录随机选择壁纸
             local wallpapers=()
             for fmt in "${SUPPORTED_FORMATS[@]}"; do
                 for file in "$WALLPAPER_DIR"/*."$fmt"; do
@@ -473,7 +447,6 @@ main() {
         
         set)
             if [ -z "$wallpaper" ]; then
-                # 使用默认壁纸
                 wallpaper="${WALLPAPER_DIR}/${DEFAULT_WALLPAPER}"
                 if [ ! -f "$wallpaper" ]; then
                     error "默认壁纸不存在 - $wallpaper"
@@ -482,7 +455,6 @@ main() {
                 info "使用默认壁纸: $DEFAULT_WALLPAPER"
             else
                 if [ ! -f "$wallpaper" ]; then
-                    # 尝试从壁纸目录查找
                     wallpaper="${WALLPAPER_DIR}/${wallpaper}"
                     if [ ! -f "$wallpaper" ]; then
                         error "壁纸不存在 - $wallpaper"
@@ -498,19 +470,15 @@ main() {
             ;;
     esac
     
-    # 使用 pywal 提取颜色
     info "从壁纸提取颜色: $(basename "$wallpaper")"
     wal -i "$wallpaper"
 
-    # 应用配色
     apply_colors
     
-    # 设置壁纸
     set_wallpaper "$wallpaper"
     
     echo ""
     success "完成！配色已根据壁纸自动调整。"
 }
 
-# 执行主函数
 main "$@"

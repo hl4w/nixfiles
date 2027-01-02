@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Author: Silas Zhang (2026)
 # shellcheck shell=bash
-# Wallpaper change watcher
-# Automatically triggers color scheme update when wallpaper file changes
+# Wallpaper change watcher: re-derives the color scheme when the wallpaper changes
 
 # NixOS compatibility
 if [ -z "$BASH_VERSION" ]; then
@@ -26,7 +25,6 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-# Configuration variables
 WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 WAL_CACHE="${HOME}/.cache/wal"
 CURRENT_WALLPAPER_FILE="${WAL_CACHE}/wal"
@@ -47,7 +45,6 @@ error() {
     exit 1
 }
 
-# Get current wallpaper path
 get_current_wallpaper() {
     # pywal's ~/.cache/wal/wal holds the current wallpaper path as plain text
     if [ -f "$CURRENT_WALLPAPER_FILE" ]; then
@@ -56,7 +53,6 @@ get_current_wallpaper() {
         [ -n "$wp" ] && echo "$wp" && return
     fi
     
-    # Try common config files
     # Noctalia is not listed: it keeps its wallpaper in its own settings.json (JSON)
     # and manages it itself, so there is nothing for this watcher to read
     local config_files=(
@@ -73,15 +69,13 @@ get_current_wallpaper() {
         fi
     done
     
-    # Return default wallpaper
     echo "${WALLPAPER_DIR}/default.jpg"
 }
 
-# Apply colors
 apply_colors() {
     local wallpaper="$1"
     
-    # Prevent frequent triggers
+    # 5s debounce: the poll loop would otherwise re-trigger on every tick
     local current_time=$(date +%s)
     if [ $((current_time - LAST_TRIGGER_TIME)) -lt 5 ]; then
         return
@@ -91,7 +85,6 @@ apply_colors() {
     info "Wallpaper change detected, applying colors..."
     
     if [ -f "$wallpaper" ]; then
-        # Use pywal to extract colors and apply
         if command -v wal &> /dev/null; then
             info "Extracting colors from wallpaper using pywal..."
             # Never abort the watcher on a failed extraction; just skip this round
@@ -100,11 +93,10 @@ apply_colors() {
                 return 0
             fi
 
-            # Generate terminal templates (wal -t writes ~/.cache/wal/colors-<terminal>.ini)
-            # foot/kitty/alacritty include these files in their config for dynamic theming
+            # wal -t writes ~/.cache/wal/colors-<terminal>.ini; foot/kitty/alacritty
+            # include those files in their config for dynamic theming
             wal -t -o foot -o kitty -o alacritty >/dev/null 2>&1 || true
 
-            # Update extra configs
             update_starship
             update_shell_colors
         else
@@ -117,7 +109,6 @@ apply_colors() {
     fi
 }
 
-# Update Starship config
 update_starship() {
     if [ ! -f "${WAL_CACHE}/colors.sh" ]; then
         return
@@ -148,7 +139,6 @@ style = "bold $color5"
 EOF
 }
 
-# Update Shell colors
 update_shell_colors() {
     if [ ! -f "${WAL_CACHE}/colors.sh" ]; then
         return
@@ -156,11 +146,9 @@ update_shell_colors() {
     
     source "${WAL_CACHE}/colors.sh"
     
-    # Update Noctalia colors
     # Noctalia (4.7.6 as pinned in the flake) reads $XDG_CONFIG_HOME/noctalia/colors.json:
     # Commons/Color.qml watches it via FileView + watchChanges, so writing reloads live.
-    # The old ~/.config/noctalia-shell/colors.conf was wrong in both directory and format
-    # and never took effect.
+    # The old ~/.config/noctalia-shell/colors.conf had the wrong dir and format, never used.
     local noctalia_dir="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
     if [ -d "$noctalia_dir" ]; then
         local noctalia_colors="$noctalia_dir/colors.json"
@@ -189,23 +177,20 @@ EOF
         mv -f "${noctalia_colors}.tmp" "$noctalia_colors"
     fi
 
-    # No DMS writing: dms-shell has no such ~/.config/dms-shell/colors.conf convention
-    # (the package installs share/quickshell/dms and does dynamic theming through its
-    # own matugen pipeline). The path was never verified, so it is dropped altogether.
+    # No DMS writing: dms-shell has no ~/.config/dms-shell/colors.conf convention
+    # (the package installs share/quickshell/dms and themes itself via matugen).
+    # The path was never verified, so it is dropped instead of written blindly.
 }
 
-# Main loop
 main() {
     info "Starting wallpaper change watcher..."
     
-    # Wait for filesystem to be ready
+    # The session may still be settling when this starts; wait for the fs to be ready
     sleep 5
     
-    # Create necessary directories
     mkdir -p "$WALLPAPER_DIR"
     mkdir -p "$WAL_CACHE"
     
-    # Get initial wallpaper
     last_wallpaper=$(get_current_wallpaper)
     last_modified=0
     
@@ -220,7 +205,6 @@ main() {
         if [ -n "$current_wallpaper" ] && [ -f "$current_wallpaper" ]; then
             current_modified=$(stat -c "%Y" "$current_wallpaper" 2>/dev/null || echo 0)
             
-            # Check if wallpaper changed (path changed or file modification time changed)
             if [ "$current_wallpaper" != "$last_wallpaper" ] || [ "$current_modified" -ne "$last_modified" ]; then
                 info "Wallpaper changed: $(basename "$last_wallpaper") -> $(basename "$current_wallpaper")"
                 apply_colors "$current_wallpaper"
@@ -230,7 +214,6 @@ main() {
             fi
         fi
         
-        # Extra check for pywal cache directory changes
         if [ -d "$WAL_CACHE" ]; then
             local cache_modified
             cache_modified=$(stat -c "%Y" "$WAL_CACHE" 2>/dev/null || echo 0)

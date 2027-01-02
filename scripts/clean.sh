@@ -56,12 +56,10 @@ usage() {
     exit 0
 }
 
-# Default options
 CLEAN_STORE=true
 CLEAN_GENERATIONS=true
 NON_INTERACTIVE=false
 
-# Parse command line arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)

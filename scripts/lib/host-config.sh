@@ -3,14 +3,12 @@
 # (configuration.nix + home/hosts/<host>.nix + hardware-configuration.nix)
 #
 # Why this exists:
-#   In install.sh, "write the host configuration" and "generate
-#   hardware-configuration.nix" are pure template / pure command logic with no
-#   relation to argument parsing, GPU detection or password prompts. Extracting
-#   them keeps a single copy of the templates, so a change no longer has to be
-#   made twice (once per language).
-#   host_config_generate_hardware takes an optional target root (--root), so the
-#   hardware config can be generated against an already-mounted target root (the
-#   scripts/setup-disk.sh flow).
+#   "Write the host configuration" and "generate hardware-configuration.nix" are
+#   pure template / command logic, unrelated to argument parsing, GPU detection
+#   or password prompts. Extracted here so the templates exist once instead of
+#   once per language.
+#   host_config_generate_hardware takes an optional --root, so the hardware config
+#   can be generated against an already-mounted target root (setup-disk.sh flow).
 #
 # Contract (this file only defines functions, it performs no actions):
 #   Callers must define info / warn / confirm / git_track beforehand and set the
@@ -26,11 +24,9 @@
 #   LOCALE also decides the enableInputMethod value of the generated desktop
 #   block. Defaults when unset: en_US / UTC.
 
-# ------------------------------------------------------------
-# Write hosts/<host>/configuration.nix and home/hosts/<host>.nix
+# Write hosts/<host>/configuration.nix and home/hosts/<host>.nix.
 # Call only when the caller decided a fresh config is needed
-# (SKIP_CONFIG_GEN != true)
-# ------------------------------------------------------------
+# (SKIP_CONFIG_GEN != true).
 host_config_write_files() {
 info "Generating host configuration.nix..."
 cat > "hosts/$HOSTNAME/configuration.nix" << EOF
@@ -58,7 +54,6 @@ case $HOST_TYPE_NAME in
         ;;
 esac
 
-# Add NVIDIA module import
 if [ "$GPU_TYPE" = "nvidia" ]; then
     echo "$GPU_IMPORTS" >> "hosts/$HOSTNAME/configuration.nix"
 fi
@@ -77,9 +72,8 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
     shell = pkgs.zsh;
 EOF
 
-# Password line: only written when non-empty
-# New hosts always carry a password (enforced earlier); update hosts may skip it
-# (the existing shadow entry is reused — NixOS rebuild won't touch it)
+# Password line only when non-empty: new hosts always carry one (enforced
+# earlier); update hosts reuse the shadow entry, which rebuild never touches.
 if [ -n "$INITIAL_PASSWORD" ]; then
     cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
     # Initial password — written to shadow only by nixos-install; nixos-rebuild
@@ -87,9 +81,8 @@ if [ -n "$INITIAL_PASSWORD" ]; then
     password = "$INITIAL_PASSWORD_ESC";
 EOF
 else
-    # Update mode: skip password field — explicitly write null to say
-    # "don't manage this option", so NixOS rebuild won't clear the existing
-    # shadow entry
+    # Update mode: explicit null says "don't manage this option", so rebuild
+    # won't clear the existing shadow entry.
     echo '    # Password field skipped (update mode) — using existing shadow entry' >> "hosts/$HOSTNAME/configuration.nix"
     echo '    password = null;' >> "hosts/$HOSTNAME/configuration.nix"
 fi
@@ -101,16 +94,14 @@ cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
   home-manager.users.$USERNAME_ESC = import ../../home/hosts/$HOSTNAME.nix;
 EOF
 
-# Add GPU kernel parameters
 if [ -n "$GPU_KERNEL_PARAMS" ]; then
     echo "$GPU_KERNEL_PARAMS" >> "hosts/$HOSTNAME/configuration.nix"
 fi
 
-# Add desktop config options (desktop/laptop only)
 if [ "$HOST_TYPE_NAME" != "server" ]; then
-    # Input method follows the target system language: zh_CN -> true, en_US -> false.
-    # Written explicitly (not left to the option default) so a generated host config
-    # says what it means and does not silently change when module defaults move.
+    # Input method follows the target language: zh_CN -> true, en_US -> false.
+    # Written explicitly (not left to the option default) so a generated config
+    # says what it means and doesn't silently change when module defaults move.
     if [ "${LOCALE:-en_US}" = "zh_CN" ]; then ENABLE_INPUT_METHOD=true; else ENABLE_INPUT_METHOD=false; fi
     cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
 
@@ -141,23 +132,16 @@ if [ "$HOST_TYPE_NAME" = "server" ]; then
 EOF
 fi
 
-# ------------------------------------------------------------
 # Binary cache tier (--cache-region=global only)
 #
 # Only the non-default tier writes a line: "cn" is the option default, so
 # writing it out is noise and would produce pointless diffs against existing
 # host configs.
 #
-# What gets injected is the option, not nix.settings.substituters itself --
-# the latter already has its single mkForce definition in
-# modules/system/default.nix, and a second host-side definition at the same
-# priority would be *concatenated* by listOf's merge (concatLists, no error),
-# duplicating sources.
-#
-# NOTE: this block used to exist only in host-config_cn.sh, so the English
-# entry point silently dropped --cache-region=global (install.sh only warned
-# when config generation was skipped). Both copies must stay in sync.
-# ------------------------------------------------------------
+# Inject the option, not nix.settings.substituters: the latter has its single
+# mkForce definition in modules/system/default.nix, and a second host-side
+# definition at the same priority would be *concatenated* by listOf's merge
+# (concatLists, no error), duplicating sources.
 if [ "${CACHE_REGION:-cn}" = "global" ]; then
     cat >> "hosts/$HOSTNAME/configuration.nix" << 'EOF'
 
@@ -170,19 +154,17 @@ if [ "${CACHE_REGION:-cn}" = "global" ]; then
 EOF
 fi
 
-# ------------------------------------------------------------
 # Target system language + time zone (--locale / --timezone)
 #
-# Both lines are written unconditionally, unlike cache.region above. The
-# difference is deliberate: "cn" is a repo-wide network tier with a sane
-# default, while language and time zone are facts about *this* machine that
-# the module can only guess. Writing them makes the generated config explain
-# itself ("why is this host English?" has no answer when the line is absent).
+# Both lines are written unconditionally, unlike cache.region above: "cn" is a
+# repo-wide network tier with a sane default, while language and time zone are
+# facts about *this* machine that the module can only guess. Writing them makes
+# the generated config explain itself ("why is this host English?" has no answer
+# when the line is absent).
 #
 # Values are restricted to [A-Za-z0-9_/+:-] by the installer's validation
 # (locale is an enum, time zone is checked against `timedatectl
 # list-timezones`), so they are safe inside a Nix string literal.
-# ------------------------------------------------------------
 cat >> "hosts/$HOSTNAME/configuration.nix" << EOF
 
   # Target system language (written by install.sh --locale; option default en_US).
@@ -197,13 +179,9 @@ EOF
 
 echo "}" >> "hosts/$HOSTNAME/configuration.nix"
 
-# =============================================
-# Create user Home Manager configuration
-# =============================================
 info "Creating user Home Manager configuration..."
 mkdir -p "home/hosts"
 
-# Host user config already exists → warn that it will be updated (then overwritten)
 if [ -f "home/hosts/$HOSTNAME.nix" ]; then
     warn "User configuration $HOSTNAME.nix already exists, will update"
 fi
@@ -218,20 +196,18 @@ EOF
 
 if [ "$HOST_TYPE_NAME" != "server" ]; then
     echo "    ../common/apps.nix" >> "home/hosts/$HOSTNAME.nix"
-    # Import the user-level theme base block (GTK/XDG icons, unconditional)
     echo "    ../common/theme-gtk.nix" >> "home/hosts/$HOSTNAME.nix"
-    # WM config is no longer branched on $WINDOW_MANAGER here:
-    # home/common/wm.nix derives the niri+theme-niri / hyprland+theme-hyprland
-    # imports from osConfig.desktop.windowManager. That leaves a single source of
-    # truth (the desktop option in configuration.nix) and rules out the silent
-    # "option says niri but Home Manager imported hyprland.nix" mismatch.
+    # No $WINDOW_MANAGER branch here: home/common/wm.nix derives the
+    # niri+theme-niri / hyprland+theme-hyprland imports from
+    # osConfig.desktop.windowManager. One source of truth (the desktop option in
+    # configuration.nix), no "option says niri but Home Manager imported
+    # hyprland.nix" mismatch.
     echo "    ../common/wm.nix" >> "home/hosts/$HOSTNAME.nix"
 fi
 
 echo "  ];" >> "home/hosts/$HOSTNAME.nix"
 
-# Git overrides (home/common/git.nix uses mkDefault)
-# Instead of sed-modifying home/common/git.nix, override at the host level
+# Git overrides: home/common/git.nix uses mkDefault, so override at host level.
 cat >> "home/hosts/$HOSTNAME.nix" << GITEOF
 
   # Git default overrides
@@ -242,11 +218,9 @@ GITEOF
 echo "}" >> "home/hosts/$HOSTNAME.nix"
 }
 
-# ------------------------------------------------------------
-# Stage the freshly generated host files in Git
-# Flakes only read tracked files; while a host config stays untracked, the
-# following nix eval fails with "Path ... is not tracked by Git"
-# ------------------------------------------------------------
+# Stage the freshly generated host files in Git.
+# Flakes only read tracked files; an untracked host config makes the next
+# nix eval fail with "Path ... is not tracked by Git".
 host_config_git_track() {
     git_track "hosts/$HOSTNAME" "home/hosts/$HOSTNAME.nix"
     if [ -f "hosts/$HOSTNAME/hardware-configuration.nix" ]; then
@@ -254,22 +228,19 @@ host_config_git_track() {
     fi
 }
 
-# ------------------------------------------------------------
 # Generate hosts/<host>/hardware-configuration.nix
 #
 # Args:
 #   $1  Target root (e.g. /mnt). Non-empty -> probe that root via --root;
 #       empty -> auto-detect whether /mnt is mounted, use --root /mnt if so,
-#       otherwise probe the running system (Live ISO) — same as the old behaviour.
-#   $2  "true" skips every interactive confirmation (used by non-interactive entry points)
+#       otherwise probe the running system (Live ISO).
+#   $2  "true" skips every interactive confirmation (non-interactive callers).
 #
-# Returns: always 0 — a failed generation only warns, matching the old logic.
-# ------------------------------------------------------------
+# Returns: always 0 — a failed generation only warns.
 host_config_generate_hardware() {
     local root="${1:-}" assume_yes="${2:-false}"
     local -a GEN_ARGS
     local -a SUDO=()
-    # No sudo needed when already root (Live ISO / setup-disk flow)
     [ "$(id -u)" = 0 ] || SUDO=(sudo)
 
     echo
@@ -296,8 +267,6 @@ host_config_generate_hardware() {
         if "${SUDO[@]}" nixos-generate-config "${GEN_ARGS[@]}" > "hosts/$HOSTNAME/hardware-configuration.nix"; then
             info "Hardware configuration generated: hosts/$HOSTNAME/hardware-configuration.nix"
             info "Recommended: Check and edit hardware configuration file to ensure disk UUIDs and mount points are correct"
-            # Hardware config holds per-machine private info; the user decides
-            # whether to commit it
             if [ "$assume_yes" = "true" ] \
                 || confirm "Stage hardware configuration in Git? (Contains per-machine private info, usually should be reviewed before commit)"; then
                 git_track "hosts/$HOSTNAME/hardware-configuration.nix"
@@ -314,18 +283,16 @@ host_config_generate_hardware() {
     return 0
 }
 
-# ------------------------------------------------------------
-# Read the target system language out of an existing host config
+# Read the target system language out of an existing host config.
 #
-# Callers use this *before* falling back to en_US: with -f the installer
-# rewrites configuration.nix, and a re-run without -L must not silently turn a
-# zh_CN machine into an English one. A missing file, a missing line and an
-# unrecognised value all mean "nothing to inherit" (return 1, print nothing) —
-# a brand-new host has no file yet, so that is the normal case, never an error.
+# Callers use this *before* falling back to en_US: -f rewrites configuration.nix,
+# and a re-run without -L must not silently turn a zh_CN machine into an English
+# one. A missing file, a missing line and an unrecognised value all mean "nothing
+# to inherit" (return 1, print nothing) — a brand-new host has no file yet, so
+# that is the normal case, never an error.
 #
 # Contract: prints the value to stdout and nothing else; the caller captures it:
 #   LOCALE_EXISTING="$(host_config_detect_locale "hosts/$HOSTNAME/configuration.nix" || true)"
-# ------------------------------------------------------------
 host_config_detect_locale() {
     local file="${1:-}" value
     [ -n "$file" ] && [ -f "$file" ] || return 1
@@ -338,7 +305,6 @@ host_config_detect_locale() {
     esac
 }
 
-# ------------------------------------------------------------
 # Read a desktop option (windowManager / shell / polkitAgent) out of an
 # existing host config
 #
@@ -359,7 +325,6 @@ host_config_detect_locale() {
 #
 # The read rules must match the write rules in install.sh's patch_host_options,
 # otherwise the detector and the patcher disagree about which line is live.
-# ------------------------------------------------------------
 host_config_detect_desktop_option() {
     local file="${1:-}" key="${2:-}" value=""
     [ -n "$file" ] && [ -f "$file" ] || return 1
@@ -392,20 +357,17 @@ host_config_detect_desktop_option() {
     printf '%s\n' "$value"
 }
 
-# ------------------------------------------------------------
 # Does this host config carry a desktop configuration at all?
 #
-# Test: it imports modules/desktops/desktop.nix, or it already sets any
-# desktop.* option. Purpose: in update mode this decides whether the three
-# desktop questions are asked at all — a *file fact*, not the inferred host
-# type, because a server never imports desktop.nix, so those options do not
-# exist there and writing them fails eval with
-# "option desktop.windowManager does not exist".
+# Test: it imports modules/desktops/desktop.nix, or it sets any desktop.* option.
+# In update mode this decides whether the three desktop questions are asked — a
+# *file fact*, not the inferred host type, because a server never imports
+# desktop.nix, so those options do not exist there and writing them fails eval
+# with "option desktop.windowManager does not exist".
 #
 # The first non-blank character must not be "#" — the template ships the
 # "../../modules/desktops/desktop.nix" import commented out, and matching that
 # would turn a server into a desktop host.
-# ------------------------------------------------------------
 host_config_has_desktop_options() {
     local file="${1:-}"
     [ -n "$file" ] && [ -f "$file" ] || return 1
@@ -416,14 +378,13 @@ host_config_has_desktop_options() {
     return 1
 }
 
-# ------------------------------------------------------------
 # Infer the host type (desktop / laptop / server) — display only
 #
 # Host type is a *generation-time* concept: no option records it, so it can only
-# be inferred from the imports. The result is therefore a guess, used only for
-# the "current value" shown in prompts and in the summary. It must never decide
-# whether the file gets written, nor whether the desktop questions are asked
-# (those look at *_REQUESTED and host_config_has_desktop_options instead).
+# be inferred from the imports. The result is a guess, used only for the "current
+# value" shown in prompts and in the summary. It must never decide whether the
+# file gets written, nor whether the desktop questions are asked (those look at
+# *_REQUESTED and host_config_has_desktop_options instead).
 #
 # Rules (mirroring the type branches of host_config_write_files):
 #   no desktop config                          → server (only extra: services.openssh.enable)
@@ -432,7 +393,6 @@ host_config_has_desktop_options() {
 # Known misread: a laptop whose bluetooth.nix import was removed by hand reads as
 # desktop (at the config level the two differ only by that import and the
 # powerManagement block), which is why this is display-only.
-# ------------------------------------------------------------
 host_config_detect_host_type() {
     local file="${1:-}"
     [ -n "$file" ] && [ -f "$file" ] || return 1
@@ -448,18 +408,15 @@ host_config_detect_host_type() {
     printf 'desktop\n'
 }
 
-# ------------------------------------------------------------
 # Time zone helpers (shared by install.sh and setup-disk.sh)
 #
 # Both entry points need the same chooser: install.sh asks on its interactive
 # path, and setup-disk.sh asks *before* it calls install.sh with -y (which is
 # non-interactive by definition, so install.sh can never ask in the disk flow).
-# Keeping one copy per language here mirrors how the templates are shared.
 #
 # Contract: these functions print their result to stdout and nothing else —
 # all prompts and messages go to stderr, because the caller captures stdout:
 #   TIMEZONE="$(host_config_prompt_timezone)"
-# ------------------------------------------------------------
 
 # Time zone already written in an existing host config, if it is valid.
 # Same purpose as host_config_detect_locale above: -f rewrites configuration.nix,
@@ -479,10 +436,9 @@ host_config_detect_timezone() {
     printf '%s\n' "$value"
 }
 
-# Default time zone when the host config has none = the deployment environment's
-# current zone.
-# The Live ISO normally reports UTC, which is the honest default for a fresh
-# install (better than silently assuming the repo author's zone).
+# Default time zone when the host config has none: the deployment environment's.
+# The Live ISO normally reports UTC — the honest default for a fresh install
+# (better than silently assuming the repo author's zone).
 # $TZ wins over the system value so automation can pin one without a flag.
 host_config_detect_env_timezone() {
     local tz="${TZ:-}"
@@ -597,7 +553,6 @@ host_config_prompt_timezone() {
     done
 }
 
-# ------------------------------------------------------------
 # Prune a host's older config backups: keep only the newest one
 #
 # Args: $1 host name, $2 the backup path to keep (the one this run just created)
@@ -615,7 +570,6 @@ host_config_prompt_timezone() {
 #      literal never reaches rm.
 #   3) No failure aborts the install (the caller runs under `set -e`): a failed
 #      delete only warns, and the function always returns 0.
-# ------------------------------------------------------------
 host_config_prune_backups() {
     local host="${1:-}" keep="${2:-}" dir
     [ -n "$host" ] || return 0
@@ -623,7 +577,6 @@ host_config_prune_backups() {
     [ -d hosts ] || return 0
 
     for dir in hosts/"${host}_backup_"*; do
-        # Unmatched glob: $dir is the literal pattern, which is not a directory
         if [ ! -d "$dir" ]; then
             continue
         fi

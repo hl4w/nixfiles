@@ -1,35 +1,31 @@
 #!/usr/bin/env bash
-# 组合矩阵的 eval-only 检查 —— 手动运行的脚本，不进 flake 输出，也不被 nix flake check 触发
+# 组合矩阵的 eval-only 检查 —— 手动运行，不进 flake 输出，也不被 nix flake check 触发
 #
-# 为什么需要它：
-#   本仓库的四种桌面组合（niri|hyprland × dms|noctalia）只有在「某台真机选中它」时
-#   才会被求值 —— 装机本身即是最强的验证（eval + build + 运行时）。
-#   代价是：**没有主机的组合在 HEAD 上没有任何覆盖**。改动共享模块或执行
-#   nix flake update 把它弄坏时无人察觉，直到第一个选中它的用户装机失败。
-#   本脚本就是覆盖这些「无人组合」的回归网。
+# 为什么需要：四种桌面组合（niri|hyprland × dms|noctalia）只有在「某台真机选中它」
+# 时才会被求值，装机本身就是最强的验证（eval + build + 运行时）。代价是没有主机的
+# 组合在 HEAD 上零覆盖 —— 改共享模块或 nix flake update 把它弄坏时无人察觉，
+# 直到第一个选中它的用户装机失败。本脚本就是这些「无人组合」的回归网。
 #
-# 它做什么：
-#   为每个组合构造一台**合成主机**（不写入 hosts/，因此不会被 builtins.readDir
-#   发现），然后只强制 config.system.build.toplevel.drvPath —— 完整求值并
-#   instantiate，绝不做 realisation（不下载、不编译）。
+# 做什么：为每个组合构造一台合成主机（不写入 hosts/，因此不会被 builtins.readDir
+# 发现），只强制 config.system.build.toplevel.drvPath —— 完整求值并 instantiate，
+# 绝不做 realisation（不下载、不编译）。
 #
-# 什么时候跑：
-#   - nix flake update 之后（nixpkgs / home-manager / wowtype 版本变动风险最高）
-#   - 改动过 modules/desktops/*、home/common/{wm,hyprland,niri,theme-*,shell}.nix 之后
-#   - 发版前
+# 什么时候跑：nix flake update 之后（nixpkgs / home-manager / wowtype 版本变动风险
+# 最高）、改过 modules/desktops/* 或 home/common/{wm,hyprland,niri,theme-*,shell}.nix
+# 之后、发版前。
 #
 # 用法：
 #   ./scripts/check-combos.sh                        # 跑全部四个组合
 #   ./scripts/check-combos.sh hyprland-noctalia      # 只跑一个
 #   ./scripts/check-combos.sh niri-dms hyprland-dms  # 跑指定几个
 #
-# 已知取舍（均为有意为之，并非遗漏）：
-#   - 磁盘沿用 disk-qemu.nix 的布局：fileSystems 必须在求值期静态确定，
-#     而合成主机没有 hardware-configuration.nix，因此借一份现成的布局
-#   - 输入法不写选项，走默认（开到 wowtype 档）：四个组合的求值都会 force
-#     inputs.wowtype.packages.<system>.default，所以 wowtype flake input 拉不下来、
-#     或它的包对着锁定的 nixpkgs 求值失败时，四个组合会一起失败 —— 这时按报错
-#     指向判断是不是 IME 侧的问题（IME 不影响 WM / shell 的接线）
+# 已知取舍（均为有意为之）：
+#   - 磁盘沿用 disk-qemu.nix 的布局：fileSystems 必须在求值期静态确定，而合成主机
+#     没有 hardware-configuration.nix，只能借一份现成的布局
+#   - 输入法不写选项，走默认（wowtype 档）：四个组合都会 force
+#     inputs.wowtype.packages.<system>.default，所以 wowtype input 拉不下来、或它的包
+#     对着锁定的 nixpkgs 求值失败时，四个组合会一起失败 —— 按报错判断是不是 IME 侧
+#     的问题（IME 不影响 WM / shell 的接线）
 #   - 只证明「能求值 + 能 instantiate」，不证明运行时正确（合成器 / Shell 起不来、
 #     键位冲突、插件加载失败都抓不到），后者只能靠真实装机验证
 set -uo pipefail

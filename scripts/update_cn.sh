@@ -57,7 +57,6 @@ TARGET_HOSTNAME="${HOSTNAME:-$(hostname 2>/dev/null || true)}"
 # 当前用户：用于生成 Home Manager 命令提示
 CURRENT_USER="${USER:-$(id -un)}"
 
-# 解析命令行参数
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)

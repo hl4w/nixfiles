@@ -55,7 +55,6 @@ usage() {
 # Defaults: prefer $HOSTNAME, fall back to the hostname command
 TARGET_HOSTNAME="${HOSTNAME:-$(hostname 2>/dev/null || true)}"
 
-# Parse command line arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)

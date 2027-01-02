@@ -83,7 +83,6 @@ part_name() {
     esac
 }
 
-# Validate that an explicitly provided value is in the allowed list
 # Usage: validate_choice <name> <value> <allowed...>
 validate_choice() {
     local name="$1" value="$2"
@@ -95,15 +94,14 @@ validate_choice() {
     error "$name has an invalid value: $value (allowed: $*)"
 }
 
-# Interactive selection: only prompts on an interactive terminal and outside -y mode;
-# the chosen value is printed to stdout
+# Prints the choice to stdout; only prompts on a TTY and outside -y mode
 # Usage: prompt_choice <prompt> <default> <options...>
 prompt_choice() {
     local prompt="$1" default="$2" choice opt i
     shift 2
     local options=("$@")
 
-    # Non-interactive mode or non-TTY stdin: fall back to the default so automation never stalls
+    # Non-interactive or non-TTY stdin: use the default so automation never stalls
     if [ "$NON_INTERACTIVE" = true ] || [ ! -t 0 ]; then
         warn "Not specified, using default: $default" >&2
         echo "$default"
@@ -124,17 +122,14 @@ prompt_choice() {
         printf "Select [1-%d, press Enter to use default %s]: " "${#options[@]}" "$default" >&2
         read -r choice || choice=""
 
-        # Empty input: use the default
         if [ -z "$choice" ]; then
             echo "$default"
             return 0
         fi
-        # Numeric index
         if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "${#options[@]}" ]; then
             echo "${options[$((choice - 1))]}"
             return 0
         fi
-        # Literal name
         for opt in "${options[@]}"; do
             if [ "$choice" = "$opt" ]; then
                 echo "$opt"
@@ -222,7 +217,6 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Check positional arguments
 if [ $# -ne 3 ]; then
     echo "Error: missing required arguments" >&2
     echo >&2
@@ -233,7 +227,6 @@ DISK="$1"
 TARGET_HOSTNAME="$2"
 TARGET_USERNAME="$3"
 
-# Pre-flight checks: root privileges, device exists and is a block device
 if [ "$(id -u)" != "0" ]; then
     error "This script must be run as root"
 fi
@@ -241,7 +234,7 @@ fi
 [ -e "$DISK" ] || error "Disk device does not exist: $DISK"
 [ -b "$DISK" ] || error "Path is not a block device: $DISK"
 
-# Validate explicitly provided values so invalid ones are not silently forwarded to install.sh
+# Reject invalid values here, so a typo never reaches install.sh
 if [ -n "$HOST_TYPE" ]; then
     validate_choice "Host type" "$HOST_TYPE" desktop laptop server
 fi
@@ -270,7 +263,6 @@ fi
 # only then can we check whether hosts/$TARGET_HOSTNAME is a prebuilt host (e.g. 'demo').
 # Prebuilt hosts skip these prompts entirely.
 
-# Show configuration summary
 info "=========================================="
 info "      HL4W NixOS Disk Setup Utility"
 info "=========================================="
@@ -298,10 +290,8 @@ if [ -n "$TIMEZONE" ]; then
 fi
 echo
 
-# Wipe confirmation
-# -f/--force-reformat means "the disk holds data, wipe it" and skips this confirmation.
-# Skipping it does not affect the post-cleanup re-check below, which still runs and
-# still aborts on leftovers.
+# -f/--force-reformat skips this confirmation only; the post-cleanup re-check
+# below still runs and still aborts on leftovers.
 if [ "$FORCE_REFORMAT" = true ]; then
     warn "--force-reformat given: skipping the wipe confirmation and clearing $DISK directly"
 elif ! confirm "This operation will erase ALL DATA on $DISK! Continue?"; then
@@ -309,9 +299,8 @@ elif ! confirm "This operation will erase ALL DATA on $DISK! Continue?"; then
     exit 0
 fi
 
-# Unmount any mounted partitions and clean up every LVM / LUKS remnant
-# Wrap every step in timeout: stale mounts / disconnected devices can make umount
-# hang for 2+ minutes
+# Every step is wrapped in timeout: stale mounts / disconnected devices can make
+# umount hang for 2+ minutes
 info "Cleaning existing mounts, LVM and LUKS devices..."
 # Print who holds a device / mountpoint, so failures are actionable
 report_busy() {
@@ -379,7 +368,6 @@ umount_or_die() {
         timeout 5 umount -R -l "$target" 2>/dev/null && break
         sleep 1
     done
-    # Same timeout on post-verify
     if timeout 5 findmnt -R "$target" >/dev/null 2>&1; then
         report_busy "$target"
         echo "  How to fix:" >&2
@@ -399,7 +387,6 @@ deactivate_vg_or_die() {
     if timeout 15 vgchange -an "$vg"; then
         return 0
     fi
-    # Plain deactivate failed — print diagnostics before forcing
     echo >&2
     echo "vgchange -an $vg failed, diagnostics before trying forced deactivation (-ff):" >&2
     echo "  Current VG state:" >&2
@@ -413,15 +400,11 @@ deactivate_vg_or_die() {
             echo "    $lv has no mountpoint, but LV attr carries 'o' = held open by a process" >&2
         fi
     done
-    # Forced deactivation: vgchange -an -ff works on LVs that are open but unmounted.
-    # The gate above already confirmed every mountpoint backed by $DISK is gone,
-    # so this cannot tear down a live filesystem.
     warn "Plain deactivation failed, attempting forced vgchange -an -ff"
     if timeout 15 vgchange -an -ff "$vg"; then
         info "Forced deactivation of $vg succeeded"
         return 0
     fi
-    # Even -ff failed — give up
     report_busy "/dev/$vg"
     echo >&2
     echo "  Manual recovery (run from another tty or the Live ISO shell):" >&2
@@ -434,7 +417,7 @@ deactivate_vg_or_die() {
     error "vgchange -an and -an -ff both failed for $vg"
 }
 
-# ── Step 1: precisely close swap belonging to the target disk ───────
+# Step 1: close swap that belongs to the target disk
 # swapoff -a would close ALL swap on the system (including other disks'),
 # so target only swap whose ancestry chain reaches our $DISK first
 if command -v swapon >/dev/null 2>&1; then
@@ -452,14 +435,10 @@ fi
 # Best-effort fallback: close every swap we can (|| true is intentional)
 timeout 10 swapoff -a 2>/dev/null || true
 
-# ── Step 2: unmount everything backed by the target disk ──────────────
-# A plain `lsblk $DISK` only lists direct partitions: mounts of dm children
-# (LVM LVs, LUKS containers) never appear there. So instead walk every
-# mountpoint on the system and filter by ancestry chain.
-# Covers an LVM LV mounted at /mnt, a LUKS container mounted at /mnt and a
-# direct partition mounted at /mnt — every scenario.
-# Start with an explicit safeguard for /mnt (the default mountpoint left
-# behind by an interrupted install).
+# Step 2: unmount everything backed by the target disk
+# A plain `lsblk $DISK` only lists direct partitions; mounts of dm children (LVM LVs,
+# LUKS containers) never appear there, so walk every mountpoint on the system and
+# filter by ancestry chain. /mnt first: an interrupted install leaves it mounted.
 umount_or_die /mnt
 
 if command -v findmnt >/dev/null 2>&1; then
@@ -479,10 +458,7 @@ if command -v findmnt >/dev/null 2>&1; then
     done
 fi
 
-# ── Step 3: gate — verify nothing left before we allow wiping ─────────
-# The previous gate used `lsblk -nlo MOUNTPOINT "$DISK"` — same blind spot:
-# it only sees mounts of direct partitions, completely missing dm children.
-# Fix: walk all mountpoints + all swap entries, filter by ancestry.
+# Step 3: gate — nothing mounted or swapped before we are allowed to wipe
 local_residual=false
 if command -v findmnt >/dev/null 2>&1; then
     for mp in $(timeout 5 findmnt -lno TARGET 2>/dev/null | sort -u); do
@@ -512,40 +488,35 @@ if [ "$local_residual" = true ]; then
     error "$DISK still has mounted filesystems or active swap (partition table untouched, nothing wiped)"
 fi
 
-# ── Step 4: deactivate every LVM volume group; fail fast, no downgrade
+# Step 4: deactivate every LVM volume group; fail fast, no downgrade
 if command -v vgchange >/dev/null 2>&1; then
     for stale_vg in $(timeout 10 vgs --noheadings -o vg_name 2>/dev/null | awk '{print $1}'); do
         deactivate_vg_or_die "$stale_vg"
     done
 fi
-# ── Step 5: close every LUKS mapping (whatever they're named)
+# Step 5: close every LUKS mapping, whatever it is named
 if command -v cryptsetup >/dev/null 2>&1; then
     for mapping in $(ls /dev/mapper 2>/dev/null | grep -v '^control$'); do
         timeout 3 cryptsetup luksClose "$mapping" 2>/dev/null || true
     done
 fi
 
-# Wipe the old partition table and filesystem signatures
-# Order matters: dd first (zeroes the GPT header before udev re-reads it), then
-# partx to force the kernel to drop old partition nodes, then wipefs for
-# filesystem signatures
+# Order matters: dd zeroes the GPT header before udev can re-read it, then partx
+# makes the kernel drop the old partition nodes, then wipefs clears signatures
 info "Wiping old partition table and filesystem signatures..."
-# 1. dd first — wipe GPT header (1 MiB covers protective MBR + GPT header + start of GPT array)
+# 1. dd first — 1 MiB covers protective MBR + GPT header + start of the GPT array
 timeout 5 dd if=/dev/zero of="$DISK" bs=1M count=1 status=none conv=notrunc 2>/dev/null || true
 # 2. Force kernel to drop old partition nodes (partx is more thorough than blockdev)
 timeout 3 partx -d "$DISK" 2>/dev/null || true
 timeout 3 blockdev --rereadpt "$DISK" 2>/dev/null || true
 # 3. Then wipefs for all filesystem signatures (ext4/vfat/LVM2_member/LUKS...)
 timeout 10 wipefs -af "$DISK" 2>/dev/null || true
-# 4. Wipe each partition and drop leftover LVM / LUKS metadata
-#    wipefs -a "$DISK" only touches the whole disk (the partition table) and does
-#    NOT recurse into partitions. An interrupted install leaves LVM2_member on
-#    /dev/sda2 (volume group "vg"), and pvcreate then refuses with:
-#    "Can't initialize physical volume ... without -ff".
-#    So each partition is cleaned here and failures are reported, never swallowed
-#    with || true.
-#    This is independent of -f/--force-reformat: -f only skips the confirmation
-#    prompt and enables stronger wiping (sgdisk --zap-all).
+# 4. Wipe each partition: wipefs -a "$DISK" only touches the partition table and
+#    does NOT recurse into partitions. An interrupted install leaves LVM2_member on
+#    /dev/sda2 (volume group "vg") and pvcreate then refuses with
+#    "Can't initialize physical volume ... without -ff". Failures are reported
+#    here, never swallowed with || true. Independent of -f, which only skips the
+#    confirmation and enables sgdisk --zap-all.
 if command -v pvs >/dev/null 2>&1; then
     for pv in $(timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk -v d="$DISK" 'index($1, d) == 1 {print $1}'); do
         stale_vg="$(timeout 10 pvs --noheadings -o vg_name "$pv" 2>/dev/null | awk '{print $1}')"
@@ -565,42 +536,33 @@ for part in $(timeout 5 lsblk -nlo NAME,TYPE "$DISK" 2>/dev/null | awk '$2 == "p
         warn "/dev/$part has a signature that could not be wiped; the re-check below will stop the run"
     fi
 done
-# 5. With --force-reformat, also zap the backup GPT header: a backup header left by an
-#    interrupted install makes the following mklabel/mkpart report
-#    "unable to inform the kernel" or fail outright.
+# 5. --force-reformat also zaps the backup GPT header: a leftover one makes
+#    mklabel/mkpart report "unable to inform the kernel" or fail outright.
 if [ "$FORCE_REFORMAT" = true ] && command -v sgdisk >/dev/null 2>&1; then
     info "Force-clearing leftover GPT (including backup header)..."
     timeout 10 sgdisk --zap-all "$DISK" >/dev/null 2>&1 || true
 fi
 sync
 
-# =============================================
-# Post-cleanup re-check (must run before partitioning)
-# Every cleanup command above is best-effort (|| true): if a mount, an active
-# swap or a filesystem signature is left on the disk, the run only fails later
-# inside parted/mkfs with "device or resource busy" — by then the disk is
-# half-wiped and the user cannot tell what state it is in. Hence the explicit
-# check here, which aborts and names the holders.
-# -f does NOT skip this step; it only affects the pre-wipe confirmation and
-# wipe strength.
-# =============================================
+# Post-cleanup re-check, before partitioning. Every cleanup above is best-effort
+# (|| true): a leftover mount, swap or signature would otherwise only surface later
+# inside parted/mkfs as "device or resource busy", with the disk already half wiped.
+# So check explicitly and abort naming the holders. -f does not skip this step.
 verify_disk_clean() {
     local problems=() mps sw sig
 
-    # 1. No mount point on the disk or any of its partitions
     mps="$(timeout 5 lsblk -no MOUNTPOINT "$DISK" 2>/dev/null | grep -v '^[[:space:]]*$' || true)"
     if [ -n "$mps" ]; then
         problems+=("partition(s) still mounted: $(echo "$mps" | tr '\n' ' ')")
     fi
 
-    # 2. No active swap on the disk
     sw="$(timeout 5 swapon --show=NAME --noheadings 2>/dev/null | grep -F "$DISK" || true)"
     if [ -n "$sw" ]; then
         problems+=("active swap remains: $(echo "$sw" | tr '\n' ' ')")
     fi
 
-    # 3. No leftover filesystem / partition-table signatures (wipefs -n = probe only)
-    #    Partitions must be probed too: a whole-disk wipefs cannot see LVM2_member / LUKS
+    # 3. Signatures, probe only (wipefs -n). Partitions must be probed too: a
+    #    whole-disk wipefs cannot see LVM2_member / LUKS inside a partition
     sig="$( { timeout 10 wipefs -n "$DISK" 2>/dev/null
               for p in $(timeout 5 lsblk -nlo NAME,TYPE "$DISK" 2>/dev/null | awk '$2 == "part" {print $1}'); do
                   timeout 10 wipefs -n "/dev/$p" 2>/dev/null
@@ -632,28 +594,14 @@ verify_disk_clean() {
 
 verify_disk_clean
 
-# =============================================
 # Create GPT partition table — parted + forced kernel refresh
 #
-# parted may print "unable to inform the kernel of the change, probably
-# because it/they are in use" after mklabel/mkpart, but this is a warning only:
-# parted already wrote the GPT to disk; the kernel merely rejected the ioctl.
-# The real problem is that the kernel keeps the stale partition table cached,
-# so subsequent steps cannot find /dev/sda1.
-#
-# Solution: after parted runs (warning or not), force the kernel to drop the old
-# partition nodes and re-read the on-disk GPT in this order:
-#   1. partprobe                try the normal path first
-#   2. partx -d                 remove /sys/block/xxx/xxxY (all partition numbers)
-#                               and delete each partition node as a supplement
-#   3. partprobe + blockdev --rereadpt  make the kernel re-read the GPT
-#   4. udevadm settle           wait for udev to create the device nodes
-#
-# EFI partition size scales with disk capacity:
-#   ≥ 10 GiB → 512 MiB | 2-10 GiB → 256 MiB | 512 MiB-2 GiB → 128 MiB | < 512 MiB → 32 MiB
-# =============================================
+# parted may print "unable to inform the kernel of the change, probably because
+# it/they are in use" after mklabel/mkpart. That is only a warning: the GPT is
+# already on disk and the kernel merely rejected the ioctl. The real problem is the
+# stale partition table still cached, so later steps cannot find /dev/sda1 — hence
+# the forced re-read below.
 
-# Detect disk size and compute EFI partition size
 DISK_SIZE_BYTES="$(blockdev --getsize64 "$DISK")"
 DISK_SIZE_MIB=$(( DISK_SIZE_BYTES / 1024 / 1024 ))
 if [ "$DISK_SIZE_MIB" -ge 10240 ]; then        # ≥ 10 GiB
@@ -678,15 +626,13 @@ parted -s "$DISK" -- set 1 esp on
 info "Creating data partition..."
 parted -s "$DISK" -- unit MiB mkpart primary "${EFI_SIZE_MIB}MiB" 100%
 
-# parted may warn that the kernel refused the change, which is fine: the GPT is
-# already on disk. Now force the kernel to catch up:
+# parted may warn that the kernel refused the change; the GPT is already on disk
 info "Forcing kernel partition-table refresh..."
 
 # First try: partprobe (may work if kernel state is clean enough now)
 partprobe "$DISK" 2>/dev/null || true
 
-# Brute force: remove EVERY old partition node that the kernel knows about,
-# forcing it to re-read the GPT from disk
+# Remove every cached partition node, forcing a re-read of the GPT from disk
 SYSFS_BLOCK="/sys/block/$(basename "$DISK")"
 partx -d "$DISK" 2>/dev/null || true
 for p in "$SYSFS_BLOCK"/$(basename "$DISK")*; do
@@ -701,7 +647,6 @@ for p in "$SYSFS_BLOCK"/$(basename "$DISK")*; do
     { [ -w "$p/partition" ] && echo 0 > "$p/partition"; } 2>/dev/null || true
 done
 
-# Now ask kernel nicely to read the new on-disk GPT
 partprobe "$DISK" 2>/dev/null || true
 blockdev --rereadpt "$DISK" 2>/dev/null || true
 udevadm settle 2>/dev/null || true
@@ -733,7 +678,6 @@ info "Data partition: $DATA_PART"
 [ -b "$EFI_PART" ] || error "EFI partition device did not appear: $EFI_PART"
 [ -b "$DATA_PART" ] || error "Data partition device did not appear: $DATA_PART"
 
-# Format EFI partition
 info "Formatting EFI partition..."
 mkfs.fat -F 32 -n BOOT "$EFI_PART"
 
@@ -786,11 +730,10 @@ else
     PV_DEV="$DATA_PART"
 fi
 
-# Both modes use LVM: / and swap are logical volumes; /home lives under / with no separate partition
+# Both modes use LVM: / and swap are LVs; /home lives under /, no separate partition
 info "Creating LVM physical volume and volume group..."
-# Idempotent pre-clean: an interrupted run leaves PV metadata / volume group "vg"
-# on $PV_DEV, and pvcreate then refuses (Can't initialize physical volume ... without -ff).
-# Unrelated to -f/--force-reformat: -f only skips confirmation and enables sgdisk --zap-all.
+# Idempotent pre-clean: an interrupted run leaves PV metadata / volume group "vg" on
+# $PV_DEV and pvcreate then refuses ("without -ff"). Unrelated to -f.
 if command -v pvs >/dev/null 2>&1; then
     # pvs --noheadings outputs leading spaces; awk '{print $1}' trims safely
     if timeout 10 pvs --noheadings -o pv_name 2>/dev/null | awk '{print $1}' | grep -Fxq "$PV_DEV"; then
@@ -828,36 +771,23 @@ for dev in "$ROOT_DEV" "$SWAP_DEV"; do
     [ -b "$dev" ] || error "Logical volume did not appear: $dev"
 done
 
-# Format filesystems (each device formatted exactly once)
 info "Formatting filesystems..."
 mkfs.ext4 -F -L nixos "$ROOT_DEV"
 mkswap -L swap "$SWAP_DEV"
 
-# Mount partitions
 info "Mounting partitions..."
 mount "$ROOT_DEV" /mnt
 mkdir -p /mnt/boot
 mount "$EFI_PART" /mnt/boot
 
-# Swap lives on the LVM logical volume
 swapon "$SWAP_DEV"
 
 success "Partition and mount complete!"
 
-# =============================================
-# Inject Nix daemon config into the Live ISO — see right after "Clone config repository"
-# ---------------------------------------------
-# The Live ISO ships with a bare /etc/nix/nix.conf that only enables
-# cache.nixos.org. nixos-install inherits the running daemon's config, so the
-# substituters / trusted-public-keys / experimental-features must be written
-# BEFORE any packages are pulled.
-#
-# That logic now lives in scripts/lib/nix-cache.sh (one of the two places the
-# mirror list is allowed to exist — the other is lib/cache.nix) and is sourced
-# after cloning below. The only step affected by the move is the
-# `nix-env -iA nixos.git` right after this comment (the Live ISO usually ships
-# git already; if it does not, one package comes from the ISO's default cache).
-# =============================================
+# The Live ISO ships a bare /etc/nix/nix.conf (cache.nixos.org only). nixos-install
+# inherits the running daemon's config, so substituters / trusted-public-keys /
+# experimental-features must be written BEFORE any package is pulled. The writer lives
+# in scripts/lib/nix-cache.sh and is sourced after cloning below.
 
 # Install git (the installer media usually ships it already)
 if ! command -v git &> /dev/null; then
@@ -865,7 +795,6 @@ if ! command -v git &> /dev/null; then
     nix-env -iA nixos.git -q
 fi
 
-# Clone config repository
 info "Cloning config repository..."
 mkdir -p /mnt/etc/nixos
 cd /mnt/etc/nixos
@@ -878,22 +807,14 @@ else
     git clone --depth 1 "$REPO_URL" .
 fi
 
-# =============================================
-# Write the Live ISO's Nix cache config
-# ---------------------------------------------
-# The list and the writer live in scripts/lib/nix-cache.sh (the only shell-side
-# copy), so this has to run after cloning — the file does not exist before that.
-# The installed system's /mnt/etc/nixos config is taken over by nix.settings in
-# modules/system/default.nix on the first nixos-rebuild; nothing is written to
-# /mnt here.
-#
-# Guard: when the cloned repo is older than this script (no
-# scripts/lib/nix-cache.sh), a bare `source` would abort under set -e — and by
-# then the disk is already partitioned. Fall back to the list embedded below and
-# warn: slower, but the install completes. It is the only degraded copy in the
-# repo, so its keys and substitutersCN must stay byte-identical to lib/cache.nix —
-# a single wrong character breaks signature verification.
-# =============================================
+# Cache config for the Live ISO only: /mnt is taken over by nix.settings in
+# modules/system/default.nix on the first nixos-rebuild. The mirror list and the writer
+# live in scripts/lib/nix-cache.sh, so this has to run after cloning.
+# Guard: a repo older than this script lacks that file and a bare `source` would abort
+# under set -e — with the disk already partitioned. Fall back to the list embedded
+# below: slower, but the install completes. It is the only degraded copy in the repo,
+# so its keys and substitutersCN must stay byte-identical to lib/cache.nix — a single
+# wrong character breaks signature verification.
 # shellcheck source=scripts/lib/nix-cache.sh
 if [ -f scripts/lib/nix-cache.sh ]; then
     source scripts/lib/nix-cache.sh
@@ -917,17 +838,10 @@ NIXEOF
     fi
 fi
 
-# =============================================
-# Shared pickers for the target system language / time zone
-#
-# The time-zone chooser lives in scripts/lib/host-config*.sh, which install.sh
-# also sources — one implementation per language instead of four. This has to
-# come after cloning (the file does not exist before that).
-#
-# Guard: a repo older than this script has no such file. Fall back to a plain
-# "type a zone name" prompt instead of dying under set -e (same reasoning as the
-# nix-cache fallback above).
-# =============================================
+# Time-zone / language pickers live in scripts/lib/host-config*.sh, which install.sh
+# sources too — one implementation per language. Must come after cloning.
+# Guard: a repo older than this script has no such file; fall back to a plain "type a
+# zone name" prompt instead of dying under set -e (same reasoning as the cache above).
 HOST_CONFIG_LIB="scripts/lib/host-config.sh"
 if [ -f "$HOST_CONFIG_LIB" ]; then
     # shellcheck source=scripts/lib/host-config.sh
@@ -958,15 +872,10 @@ else
     }
 fi
 
-# =============================================
-# Pre-built host detection — skip HOST_TYPE / WM / SHELL prompts
-# Only after cloning can we check whether hosts/$TARGET_HOSTNAME exists
-# Pre-built hosts (e.g. 'demo') already ship desktop.windowManager/shell in the repo,
-# so setup-disk.sh does not need to pass them — install.sh will also skip config generation
-# If the user explicitly provided -T/-W/-S on the CLI, those values are still forwarded
-# A host left behind by an interrupted install carries .install-incomplete: its
-# config may be half generated, so ask the questions instead of inheriting it.
-# =============================================
+# Pre-built host detection, only possible after cloning: hosts/$TARGET_HOSTNAME exists,
+# so its windowManager/shell come from the repo and install.sh also skips config
+# generation. Explicit -T/-W/-S still win. A .install-incomplete marker means an
+# interrupted install left a half-generated config: ask instead of inheriting it.
 SKIP_PRESET_HOST_PROMPTS="false"
 if [ -f "hosts/${TARGET_HOSTNAME}/configuration.nix" ] \
     && [ ! -f "hosts/${TARGET_HOSTNAME}/.install-incomplete" ]; then
@@ -991,17 +900,11 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
     fi
 fi
 
-# =============================================
-# Target system language / time zone
-#
-# Asks here rather than in install.sh because install.sh is always called with
-# -y in this flow (non-interactive by definition), so it would never prompt and
-# every freshly installed system would silently be en_US/UTC.
-#
-# Pre-built hosts (config exists, will not be rewritten) skip the questions: the
-# time zone stays unset (install.sh then warns with the exact line to add) and
-# the language is read back from the config the host ships.
-# =============================================
+# Target system language / time zone, asked here and not in install.sh: this flow always
+# calls install.sh with -y, so it would never prompt and every fresh install would
+# silently end up en_US/UTC.
+# Pre-built hosts skip the questions: the time zone stays unset (install.sh then warns
+# with the exact line to add) and the language is read back from their config.
 if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
     if [ -z "$LOCALE" ]; then
         LOCALE="$(prompt_choice "Select the target system language (does not change this script's prompts)" en_US en_US zh_CN)"
@@ -1022,17 +925,14 @@ if [ "$SKIP_PRESET_HOST_PROMPTS" != "true" ]; then
         fi
     fi
 else
-    # Pre-built host: no prompt, so inherit the language from its shipped config
-    # (an explicit -L still wins, exactly like the interactive path). Without this
-    # LOCALE stays empty and the zh_CN-only wowtype hint further down would be
-    # skipped on a pre-built zh_CN host. A missing file, a missing line and an
-    # unrecognised value all return 1 -> LOCALE stays empty, i.e. exactly the old
-    # behaviour (only install.sh learns the locale, from the same file).
+    # Pre-built host: inherit the language from its shipped config (an explicit -L still
+    # wins). Without this LOCALE stays empty and the zh_CN-only wowtype hint further down
+    # would be skipped on a pre-built zh_CN host. Missing file / missing line / unknown
+    # value all return 1 -> LOCALE stays empty.
     if [ -z "$LOCALE" ] && command -v host_config_detect_locale >/dev/null 2>&1; then
         LOCALE="$(host_config_detect_locale "hosts/${TARGET_HOSTNAME}/configuration.nix" || true)"
-        # The summary above runs before cloning, so the shipped config — and with
-        # it the language — does not exist yet and that summary omitted its Target
-        # language line. Print the same line here, in the same format.
+        # The summary above ran before cloning, so it could not read the shipped config
+        # and omitted its Target language line. Print the same line here.
         if [ -n "$LOCALE" ]; then
             info "  Target language:  $LOCALE"
         fi
@@ -1046,17 +946,16 @@ if [ -n "$TIMEZONE" ] && ! host_config_valid_timezone "$TIMEZONE"; then
     error "Invalid time zone: $TIMEZONE (list the valid names with: timedatectl list-timezones)"
 fi
 
-# =============================================
-# User login password: independent of the disk encryption password
-# Priority: env var INITIAL_PASSWORD > preset password (hosts/$HOSTNAME/configuration.nix) > interactive prompt
-# Pre-built hosts like 'demo' ship with password = "demo" in the repo, no interactive input needed
-# =============================================
+# User login password, independent of the disk encryption password.
+# Priority: INITIAL_PASSWORD env var > preset password in
+# hosts/$HOSTNAME/configuration.nix > interactive prompt. Pre-built hosts like 'demo'
+# ship password = "demo" in the repo, so no input is needed.
 
-# Detect whether the target host configuration.nix has a preset password (non-null, non-empty)
-# Contract: found → echo the value and return 0; not found (no file / no password line /
-# password=null) → echo nothing and return 1. Callers must rely on the status only: a new
-# host has no config file yet, and mistaking that for "preset password found" skips the
-# password prompt and ends up writing password = null.
+# Detect whether the target host configuration.nix has a preset password (non-null,
+# non-empty). Contract: found → echo the value and return 0; not found (no file / no
+# password line / password=null) → echo nothing and return 1. Callers must rely on the
+# status only: a new host has no config file yet, and mistaking that for "preset password
+# found" skips the prompt and ends up writing password = null.
 detect_preset_password() {
     local cfg="hosts/${TARGET_HOSTNAME}/configuration.nix"
     [ -f "$cfg" ] || return 1
@@ -1106,8 +1005,7 @@ elif [ "$LOCALE" = "zh_CN" ]; then
     # hint is noise for en_US and is skipped there.
     info "The wowtype input will be fetched from github; on weak networks / intranets use WOWTYPE_SRC=/path"
 fi
-# The English entry point must call the English installer: pointing it at
-# install.sh here used to yield Chinese prompts
+# Must call the English installer — the translated one prompts in Chinese
 chmod +x scripts/install.sh
 
 INSTALL_ARGS=(-y -H "$TARGET_HOSTNAME" -U "$TARGET_USERNAME")
@@ -1132,17 +1030,15 @@ fi
 if [ -n "$TIMEZONE" ]; then
     INSTALL_ARGS+=(-Z "$TIMEZONE")
 fi
-# User login password — passed via -Q from interactive prompt or env var
 if [ -n "$INITIAL_PASSWORD" ]; then
     INSTALL_ARGS+=(-Q "$INITIAL_PASSWORD")
 fi
 
 NIXFILES_QUIET_HINTS=true ./scripts/install.sh "${INSTALL_ARGS[@]}"
 
-# install.sh already drops this marker at its own end; repeating it here keeps the
-# disk flow correct even if that step is ever skipped (nixos-install itself runs
-# afterwards, outside both scripts, so a stale marker would make the next run
-# regenerate this host's config for no reason).
+# install.sh also drops this marker; repeating it keeps the disk flow correct even if
+# that step is ever skipped (nixos-install runs afterwards, outside both scripts, and a
+# stale marker would make the next run regenerate this host's config for no reason).
 rm -f "hosts/$TARGET_HOSTNAME/.install-incomplete"
 
 success "Installation configuration complete!"

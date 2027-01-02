@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Author: Silas Zhang (2026)
 # shellcheck shell=bash
-# 壁纸变化监听器
-# 当壁纸文件变化时自动触发配色更新
+# 壁纸变化监听器：壁纸一变就重新取色并下发
 
 # NixOS compatibility
 if [ -z "$BASH_VERSION" ]; then
@@ -26,7 +25,6 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-# 配置变量
 WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
 WAL_CACHE="${HOME}/.cache/wal"
 CURRENT_WALLPAPER_FILE="${WAL_CACHE}/wal"
@@ -47,7 +45,6 @@ error() {
     exit 1
 }
 
-# 获取当前壁纸路径
 get_current_wallpaper() {
     # pywal 的 ~/.cache/wal/wal 文件内容就是当前壁纸路径（纯文本，非 key=value）
     if [ -f "$CURRENT_WALLPAPER_FILE" ]; then
@@ -56,7 +53,6 @@ get_current_wallpaper() {
         [ -n "$wp" ] && echo "$wp" && return
     fi
     
-    # 尝试从常见配置文件获取
     # Noctalia 不在此列：它把壁纸存在自己的 settings.json（JSON）里，
     # 由 shell 自己管理，这里读不到也不该读
     local config_files=(
@@ -73,15 +69,13 @@ get_current_wallpaper() {
         fi
     done
     
-    # 返回默认壁纸
     echo "${WALLPAPER_DIR}/default.jpg"
 }
 
-# 应用配色
 apply_colors() {
     local wallpaper="$1"
     
-    # 防止频繁触发
+    # 5 秒防抖：否则轮询每一轮都会重复触发
     local current_time=$(date +%s)
     if [ $((current_time - LAST_TRIGGER_TIME)) -lt 5 ]; then
         return
@@ -91,19 +85,18 @@ apply_colors() {
     info "检测到壁纸变化，应用配色..."
     
     if [ -f "$wallpaper" ]; then
-        # 使用 pywal 提取颜色并应用
         if command -v wal &> /dev/null; then
             info "使用 pywal 从壁纸提取颜色..."
+            # 取色失败只跳过这一轮，绝不让监听器退出
             if ! wal -i "$wallpaper" 2>/dev/null; then
                 warn "pywal 取色失败: $wallpaper"
                 return 0
             fi
 
-            # 生成终端模板（wal -t 会写 ~/.cache/wal/colors-<terminal>.ini）
+            # wal -t 写 ~/.cache/wal/colors-<terminal>.ini；
             # foot/kitty/alacritty 在配置里 include 这些文件实现动态配色
             wal -t -o foot -o kitty -o alacritty >/dev/null 2>&1 || true
 
-            # 更新额外配置
             update_starship
             update_shell_colors
         else
@@ -116,7 +109,6 @@ apply_colors() {
     fi
 }
 
-# 更新 Starship 配置
 update_starship() {
     if [ ! -f "${WAL_CACHE}/colors.sh" ]; then
         return
@@ -147,7 +139,6 @@ style = "bold $color5"
 EOF
 }
 
-# 更新 Shell 配色
 update_shell_colors() {
     if [ ! -f "${WAL_CACHE}/colors.sh" ]; then
         return
@@ -155,7 +146,6 @@ update_shell_colors() {
     
     source "${WAL_CACHE}/colors.sh"
     
-    # 更新 Noctalia 配色
     # Noctalia（flake 锁定的 4.7.6）真正读的是 $XDG_CONFIG_HOME/noctalia/colors.json：
     # Commons/Color.qml 用 FileView + watchChanges 监听它，写入即热重载。
     # 旧的 ~/.config/noctalia-shell/colors.conf 目录名和格式都不对，从来没生效过。
@@ -192,18 +182,15 @@ EOF
     # 路径未经验证，故删除而不是继续瞎写。
 }
 
-# 主循环
 main() {
     info "启动壁纸变化监听器..."
     
-    # 等待文件系统就绪
+    # 刚登录时文件系统可能还没稳定，先等一下
     sleep 5
     
-    # 创建必要目录
     mkdir -p "$WALLPAPER_DIR"
     mkdir -p "$WAL_CACHE"
     
-    # 获取初始壁纸
     last_wallpaper=$(get_current_wallpaper)
     last_modified=0
     
@@ -218,7 +205,6 @@ main() {
         if [ -n "$current_wallpaper" ] && [ -f "$current_wallpaper" ]; then
             current_modified=$(stat -c "%Y" "$current_wallpaper" 2>/dev/null || echo 0)
             
-            # 检查壁纸是否变化（路径变化或文件修改时间变化）
             if [ "$current_wallpaper" != "$last_wallpaper" ] || [ "$current_modified" -ne "$last_modified" ]; then
                 info "壁纸变化: $(basename "$last_wallpaper") -> $(basename "$current_wallpaper")"
                 apply_colors "$current_wallpaper"
@@ -228,7 +214,6 @@ main() {
             fi
         fi
         
-        # 额外检查 pywal 缓存目录变化
         if [ -d "$WAL_CACHE" ]; then
             local cache_modified
             cache_modified=$(stat -c "%Y" "$WAL_CACHE" 2>/dev/null || echo 0)

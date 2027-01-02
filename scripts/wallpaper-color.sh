@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Author: Silas Zhang (2026)
 # shellcheck shell=bash
-# Wallpaper color extraction script
-# Automatically extracts colors from wallpaper and applies to terminal, shell, editor, etc.
+# Wallpaper color extraction: pywal palette -> terminal, shell and editor configs
 
 # NixOS compatibility: /usr/bin/env may not exist in installer environment
 if [ -z "$BASH_VERSION" ]; then
@@ -26,41 +25,36 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-# ============== Configuration Variables ==============
-# User wallpaper directory (Home Manager will automatically copy wallpapers here)
+# Home Manager copies the repo wallpapers into this directory
 WALLPAPER_DIR="${HOME}/Pictures/Wallpapers"
-# Default wallpaper file
 DEFAULT_WALLPAPER="default.jpg"
 WAL_CACHE="${HOME}/.cache/wal"
 COLOR_FILE="${WAL_CACHE}/colors.sh"
 
-# Supported wallpaper formats
 SUPPORTED_FORMATS=("jpg" "jpeg" "png" "gif" "webp")
 
-# ============== Color Name Mapping ==============
 COLOR_NAMES=(
-    "background"   # Background color
-    "foreground"  # Foreground color
-    "cursor"      # Cursor color
-    "color0"      # Black
-    "color1"      # Red
-    "color2"      # Green
-    "color3"      # Yellow
-    "color4"      # Blue
-    "color5"      # Purple
-    "color6"      # Cyan
-    "color7"      # White
-    "color8"      # Bright black
-    "color9"      # Bright red
-    "color10"     # Bright green
-    "color11"     # Bright yellow
-    "color12"     # Bright blue
-    "color13"     # Bright purple
-    "color14"     # Bright cyan
-    "color15"     # Bright white
+    "background"
+    "foreground"
+    "cursor"
+    "color0"
+    "color1"
+    "color2"
+    "color3"
+    "color4"
+    "color5"
+    "color6"
+    "color7"
+    "color8"
+    "color9"
+    "color10"
+    "color11"
+    "color12"
+    "color13"
+    "color14"
+    "color15"
 )
 
-# ============== Helper Functions ==============
 info() {
     echo -e "${GREEN}[INFO]${NC} $1"
 }
@@ -82,7 +76,6 @@ error() {
     exit 1
 }
 
-# ============== Show Help ==============
 show_help() {
     echo "Wallpaper Color Extraction Script"
     echo ""
@@ -102,7 +95,6 @@ show_help() {
     echo "  WAL_CACHE       pywal cache directory (default: ~/.cache/wal)"
 }
 
-# ============== List Wallpapers ==============
 list_wallpapers() {
     if [ ! -d "$WALLPAPER_DIR" ]; then
         error "Wallpaper directory does not exist - $WALLPAPER_DIR"
@@ -133,7 +125,6 @@ list_wallpapers() {
     echo "Total: $count wallpapers"
 }
 
-# ============== Show Current Colors ==============
 show_current_colors() {
     if [ ! -f "$COLOR_FILE" ]; then
         error "Color file does not exist, please run color extraction first"
@@ -156,7 +147,6 @@ show_current_colors() {
     done
 }
 
-# ============== Update Starship Config ==============
 update_starship() {
     [ ! -f "$COLOR_FILE" ] && return
     
@@ -164,7 +154,6 @@ update_starship() {
     
     mkdir -p "${HOME}/.config/starship"
     
-    # Create starship color config
     cat > "${HOME}/.config/starship/wal.toml" << EOF
 # Auto-generated pywal color config
 
@@ -212,38 +201,30 @@ style = "bold $color1"
 EOF
 }
 
-# ============== Update Terminal Config ==============
 update_terminal() {
-    # Update Alacritty config
     if [ -f "${HOME}/.config/alacritty/alacritty.toml" ]; then
         wal -t -o alacritty 2>/dev/null || true
     fi
     
-    # Update Kitty config
     if [ -f "${HOME}/.config/kitty/kitty.conf" ]; then
         wal -t -o kitty 2>/dev/null || true
     fi
     
-    # Update Foot config
     if [ -f "${HOME}/.config/foot/foot.ini" ]; then
         wal -t -o foot 2>/dev/null || true
     fi
 }
 
-# ============== Update Shell Colors (Noctalia / DMS) ==============
-# Where Noctalia (noctalia-shell 4.7.6, the version pinned in the flake) actually reads:
-#   * config dir = $XDG_CONFIG_HOME/noctalia/   (configDir in Commons/Settings.qml)
-#   * custom colors = $XDG_CONFIG_HOME/noctalia/colors.json
-#     (Commons/Color.qml watches it via FileView + watchChanges, so writing reloads live)
-#   * JSON, Material Design 3 key names with an `m` prefix, 16 keys in total
-# The old ~/.config/noctalia-shell/colors.conf was wrong in both directory and format
-# and was never read by anything.
+# Noctalia (noctalia-shell 4.7.6, the version pinned in the flake) reads its custom colors
+# from $XDG_CONFIG_HOME/noctalia/colors.json (configDir in Commons/Settings.qml);
+# Commons/Color.qml watches it via FileView + watchChanges, so writing reloads live.
+# Format is JSON, Material Design 3 key names with an `m` prefix, 16 keys in total.
+# The old ~/.config/noctalia-shell/colors.conf had the wrong dir and format, never used.
 update_shell_colors() {
     [ ! -f "$COLOR_FILE" ] && return
 
     source "$COLOR_FILE"
 
-    # Update Noctalia colors
     local noctalia_dir="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
     if [ -d "$noctalia_dir" ]; then
         local noctalia_colors="$noctalia_dir/colors.json"
@@ -273,18 +254,16 @@ EOF
         success "Noctalia colors updated"
     fi
 
-    # No DMS writing: dms-shell has no such ~/.config/dms-shell/colors.conf convention
-    # (the package installs share/quickshell/dms and does dynamic theming through its
-    # own matugen pipeline). The path was never verified, so it is dropped altogether.
+    # No DMS writing: dms-shell has no ~/.config/dms-shell/colors.conf convention (the
+    # package installs share/quickshell/dms and themes itself via matugen), and the path
+    # was never verified, so it is dropped instead of written blindly.
 }
 
-# ============== Update Neovim Config ==============
 update_neovim() {
     [ ! -d "${HOME}/.config/nvim" ] && return
     
     source "$COLOR_FILE"
     
-    # Create Neovim color config
     mkdir -p "${HOME}/.config/nvim/colors"
     cat > "${HOME}/.config/nvim/colors/wal.vim" << EOF
 " Auto-generated pywal Neovim colors
@@ -359,7 +338,6 @@ hi DiagnosticHint guifg=$color6
 EOF
 }
 
-# ============== Set Wallpaper ==============
 set_wallpaper() {
     local wallpaper="$1"
     
@@ -374,7 +352,6 @@ set_wallpaper() {
     fi
 }
 
-# ============== Apply Colors ==============
 apply_colors() {
     if [ ! -f "$COLOR_FILE" ]; then
         error "Color file does not exist, please run color extraction first"
@@ -383,10 +360,9 @@ apply_colors() {
     
     info "Applying colors..."
     
-    # Regenerate all config files
+    # Re-apply the cached palette to every template
     wal -R 2>/dev/null || true
     
-    # Update various app configs
     update_starship
     update_terminal
     update_neovim
@@ -395,12 +371,10 @@ apply_colors() {
     success "Colors applied!"
 }
 
-# ============== Main Function ==============
 main() {
     local action="apply"
     local wallpaper=""
     
-    # Parse command line arguments
     while [[ $# -gt 0 ]]; do
         case "$1" in
             -h|--help)
@@ -453,10 +427,8 @@ main() {
     mkdir -p "$WALLPAPER_DIR"
     mkdir -p "$WAL_CACHE"
     
-    # Execute corresponding action
     case "$action" in
         random)
-            # Randomly select wallpaper from directory
             local wallpapers=()
             for fmt in "${SUPPORTED_FORMATS[@]}"; do
                 for file in "$WALLPAPER_DIR"/*."$fmt"; do
@@ -475,7 +447,6 @@ main() {
         
         set)
             if [ -z "$wallpaper" ]; then
-                # Use default wallpaper
                 wallpaper="${WALLPAPER_DIR}/${DEFAULT_WALLPAPER}"
                 if [ ! -f "$wallpaper" ]; then
                     error "Default wallpaper does not exist - $wallpaper"
@@ -484,7 +455,6 @@ main() {
                 info "Using default wallpaper: $DEFAULT_WALLPAPER"
             else
                 if [ ! -f "$wallpaper" ]; then
-                    # Try to find in wallpaper directory
                     wallpaper="${WALLPAPER_DIR}/${wallpaper}"
                     if [ ! -f "$wallpaper" ]; then
                         error "Wallpaper does not exist - $wallpaper"
@@ -500,14 +470,11 @@ main() {
             ;;
     esac
     
-    # Use pywal to extract colors
     info "Extracting colors from wallpaper: $(basename "$wallpaper")"
     wal -i "$wallpaper"
 
-    # Apply colors
     apply_colors
     
-    # Set wallpaper
     set_wallpaper "$wallpaper"
 }
 

@@ -17,50 +17,26 @@ if [ -z "$BASH_VERSION" ]; then
 fi
 set -e
 
-# =============================================
-# install.sh Design Contract (read before modifying this script)
-# =============================================
-#
-# 1. This script is the **sole implementation** of "new host generation".
-#    - Generates hosts/<hostname>/configuration.nix + home/hosts/<hostname>.nix
-#      through inline heredoc concatenation.
-#    - GPU auto-detection and host type diffs (desktop/laptop/server imports /
-#      powerManagement / desktop block) are all hardcoded here. The repo's
-#      templates/host-template/configuration.nix is **pure reference
-#      documentation** (for people creating a host by hand); this script
-#      neither reads nor depends on it.
-#    - When you change type-diff logic, you must **manually sync** the comment
-#      blocks in templates/host-template/configuration.nix — a stale template
-#      misleads anyone creating a host by hand.
-#
-# 2. This script **never rewrites a whole tracked file**.
-#    - Only writes hosts/$HOSTNAME/configuration.nix (new directory)
-#    - Only writes home/hosts/$HOSTNAME.nix (new file)
-#    - Never runs sed / flock / git checkout on flake.nix / hosts/common /
-#      home/common / modules
-#    - The single exception is the **per-option patch in update mode**: when the
-#      config already exists and is not rewritten as a whole, the script asks
-#      every question and writes back only the option lines whose value differs
-#      from the current one (see patch_host_options). Pressing Enter on every
-#      prompt changes nothing — that is a contract, read that block before
-#      touching it.
-#    - flake.nix auto-discovers new hosts via builtins.readDir ./hosts, so no
-#      edit is needed
-#
-# 3. git_track only adds the two freshly generated paths (plus the optional
-#    hardware-configuration.nix). It never runs `git add .` and never adds
-#    flake.nix. Side effect to be aware of: in update mode the patched
-#    configuration.nix is a tracked file, and the later git_track stages it —
-#    the user ends up with a pending change in the index.
-# =============================================
+# Design contract (read before modifying):
+# 1. Sole implementation of "new host generation": it generates
+#    hosts/<hostname>/configuration.nix + home/hosts/<hostname>.nix, and its GPU
+#    detection / host-type diffs are hardcoded here. templates/host-template/
+#    configuration.nix is reference documentation only -- nothing reads it, so keep
+#    both in sync by hand when the type diffs change.
+# 2. Never rewrites a whole tracked file: it writes only hosts/$HOSTNAME/
+#    configuration.nix and home/hosts/$HOSTNAME.nix, and never runs sed / flock /
+#    git checkout on flake.nix / hosts/common / home/common / modules. flake.nix
+#    discovers hosts via builtins.readDir, so it needs no edit.
+# 3. The one exception is the per-option patch in update mode: press Enter on every
+#    prompt and nothing changes (see patch_host_options).
+# 4. git_track adds only the generated paths, never `git add .` and never flake.nix.
+#    Side effect: in update mode the patched config is tracked, so the run leaves a
+#    pending change in the index.
 
-# Explicitly enable flakes / nix-command
-# The installer ISO (or a system that has not enabled flakes yet) usually lacks
-# these experimental features in nix.conf, so `nix flake` and
-# `nixos-install --flake` fail with this error:
-#   experimental Nix feature 'nix-command' is disabled
-# Every nix invocation in this script goes through this array, so the target's
-# nix.conf does not matter
+# The installer ISO usually lacks flakes / nix-command in nix.conf, which makes
+# `nix flake` and `nixos-install --flake` fail with "experimental Nix feature
+# 'nix-command' is disabled". Every nix call goes through this array, so the
+# target's nix.conf does not matter.
 NIX=(nix --extra-experimental-features "nix-command flakes")
 
 RED='\033[0;31m'
@@ -81,17 +57,14 @@ error() {
     exit 1
 }
 
-# ── Weak-network hardening + optional input override ────────────────
-# 1) Relax download timeouts: a flake input (e.g. wowtype's github tarball)
-#    almost always fails on a weak network with the default 15s connect
-#    timeout, showing up as 5 retries followed by an eval error.
+# Weak-network hardening: a flake input (e.g. wowtype's github tarball) fails on
+# the default 15s connect timeout, showing up as 5 retries then an eval error.
 NIX+=(--option connect-timeout 60 --option download-attempts 5)
 
-# 2) WOWTYPE_SRC=/path: replace the `wowtype` flake input with local sources.
-#    Flake inputs are keyed by narHash -- curling the tar.gz to disk does NOT
-#    make nix use it; only --override-input path: does (common for offline or
-#    intranet installs). The directory must be the wowtype repo root (it holds
-#    flake.nix).
+# WOWTYPE_SRC=/path swaps the `wowtype` flake input for local sources. Inputs are
+# keyed by narHash, so curling the tarball to disk does NOT make nix use it -- only
+# --override-input path: does (offline / intranet installs). The directory must be
+# the wowtype repo root (it holds flake.nix).
 if [ -n "${WOWTYPE_SRC:-}" ]; then
     if [ ! -f "$WOWTYPE_SRC/flake.nix" ]; then
         error "WOWTYPE_SRC=$WOWTYPE_SRC is not a wowtype source root (no flake.nix)"
@@ -100,21 +73,16 @@ if [ -n "${WOWTYPE_SRC:-}" ]; then
     NIX+=(--override-input wowtype "path:$WOWTYPE_SRC")
 fi
 
-# 3) NIXFILES_QUIET_HINTS=true: suppress the completion cheat-sheet at the end of
-#    this script. setup-disk.sh sets it because it prints its own next steps for
-#    the Live ISO (nixos-install + reboot); the two lists would contradict.
-#    Read with a default so an unset variable stays silent.
+# NIXFILES_QUIET_HINTS=true silences the completion cheat-sheet: setup-disk.sh
+# prints its own next steps for the Live ISO and the two lists would contradict.
 
-# Marker written into hosts/<host>/ before its configuration is generated and
-# removed once this script finishes. A host that still carries it was left half
-# generated by an interrupted run, so the next run asks every question again
-# instead of mistaking the leftover file for a finished config (see the
-# HOST_EXISTS / PREBUILT_HOST block below).
+# Marker written into hosts/<host>/ before generation and removed on success. A host
+# that still carries it was interrupted mid-generation, so the next run re-asks
+# everything instead of trusting a half-written file (see HOST_EXISTS below).
 INSTALL_MARKER_NAME=".install-incomplete"
 
-# Stage generated/modified files into the Git index
-# This repository is a Git repo, and Nix only sees tracked files for git-type flakes.
-# Untracked files fail with: Path '...' in the repository is not tracked by Git
+# Nix sees only tracked files for git-type flakes; an untracked path fails with
+# "Path '...' in the repository is not tracked by Git".
 git_track() {
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
     local path
@@ -176,15 +144,13 @@ usage() {
     exit 0
 }
 
-# Defaults
 USERNAME=""
 HOSTNAME=""
 INITIAL_PASSWORD=""
 FLAKE_NAME=""
 FORCE_OVERWRITE="false"
-# --reconfigure: ignore the existing host config, ask every question again and
-# regenerate it. The old directory is backed up exactly like -f; unlike -f it
-# also re-opens the prompts that a pre-built host would skip.
+# Regenerate the existing host config (backup first); unlike -f it also re-opens the
+# prompts a pre-built host would skip.
 RECONFIGURE="false"
 GIT_USERNAME=""
 GIT_EMAIL=""
@@ -193,20 +159,16 @@ WINDOW_MANAGER=""
 DESKTOP_SHELL=""
 POLKIT_AGENT=""
 NON_INTERACTIVE="false"
-# Binary cache tier: cn (default, USTC + Tsinghua + official) / global (official only).
-# Only affects newly generated host configs; see the injection in host-config.sh and
-# the nixfiles.cache.region option in modules/system/default.nix.
+# Binary cache tier: cn (USTC + Tsinghua + official) / global (official only).
+# Only affects newly generated host configs (nixfiles.cache.region in modules/system).
 CACHE_REGION="cn"
-# Target system language / time zone. Empty = not decided yet: the interactive
-# path prompts, -y falls back to the defaults below (en_US, and whatever zone the
-# running environment is in — UTC on the Live ISO). Only affects the generated
-# host config; see nixfiles.locale / time.timeZone in modules/system/default.nix.
+# Empty = not decided yet: the interactive path prompts, -y keeps the defaults below.
+# Only affects the generated host config (nixfiles.locale / time.timeZone).
 LOCALE=""
 TIMEZONE=""
-# Laptop power management flag, defaults to false so it is never uninitialized
+# Defaults to false so it is never uninitialized
 POWER_MANAGEMENT="false"
 
-# Parse command line arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
         -h|--help)
@@ -306,12 +268,9 @@ info "       HL4W NixOS Configuration Installer"
 info "=========================================="
 echo
 
-# Pre-flight: cd into the repository root
-# Every path used below (flake.nix, hosts/, home/, modules/) is relative to the
-# repository root. Running from another directory (e.g. sudo
-# /path/to/scripts/install.sh) writes host config to the wrong place and
-# makes host-entry insertion fail, which ultimately surfaces as
-# "does not provide attribute 'nixosConfigurations.<host>'"
+# Every path below is relative to the repository root. Running from elsewhere (e.g.
+# sudo /path/to/scripts/install.sh) writes the host config to the wrong place and
+# surfaces as "does not provide attribute 'nixosConfigurations.<host>'".
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null 2>&1 && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." >/dev/null 2>&1 && pwd)"
 if [ -z "$REPO_ROOT" ] || [ ! -d "$REPO_ROOT" ]; then
@@ -320,63 +279,52 @@ fi
 cd "$REPO_ROOT" || error "Unable to cd into the repository root: $REPO_ROOT"
 info "Working directory: $REPO_ROOT"
 
-# Validate the repository layout so we never continue on an incomplete copy
 if [ ! -f flake.nix ] || [ ! -d hosts ] || [ ! -d home ]; then
     error "Incomplete repository layout (missing flake.nix / hosts / home): $REPO_ROOT"
 fi
 
-# Shared host-config generation code — templates live in
-# scripts/lib/host-config.sh, shared by both entry points so the two cannot
-# drift apart.
+# Shared by both entry points (install.sh / install_cn.sh) so they cannot drift.
 HOST_CONFIG_LIB="$SCRIPT_DIR/lib/host-config.sh"
 [ -f "$HOST_CONFIG_LIB" ] || error "Missing shared library: $HOST_CONFIG_LIB"
 # shellcheck source=lib/host-config.sh
 source "$HOST_CONFIG_LIB"
 
-# Non-interactive mode: fail fast on missing required arguments instead of blocking on prompts
+# -y: fail fast on missing arguments instead of blocking on a prompt
 if [ "$NON_INTERACTIVE" = "true" ]; then
     [ -n "$USERNAME" ] || error "Non-interactive mode requires -U/--username"
     [ -n "$HOSTNAME" ] || error "Non-interactive mode requires -H/--hostname"
     [ -n "$FLAKE_NAME" ] || FLAKE_NAME="$HOSTNAME"
     [ -n "$GIT_USERNAME" ] || GIT_USERNAME="$USERNAME"
     [ -n "$GIT_EMAIL" ] || GIT_EMAIL="$USERNAME@example.com"
-    # Update mode (config exists and is not rewritten): neither the desktop
-    # options nor the host type must be passed on the CLI — omitted values keep
-    # the current ones and nothing gets patched. Explicit -T/-W/-S/-P are still
-    # honoured (they go into the patch).
-    # --reconfigure and an unfinished install both regenerate the config, so
-    # they need the desktop choices exactly like a brand-new host does.
+    # Update mode: omitted desktop options / host type keep their current values
+    # and nothing is patched; explicit -T/-W/-S/-P still go into the patch.
+    # --reconfigure and an unfinished install regenerate, so they need them.
     if [ -d "hosts/$HOSTNAME" ] && [ "$FORCE_OVERWRITE" != "true" ] \
         && [ "$RECONFIGURE" != "true" ] \
         && [ ! -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME" ]; then
-        # Deliberately no pre-fill of HOST_TYPE_NAME / POLKIT_AGENT: both are
-        # read from the config a bit later by host_config_detect_host_type /
-        # host_config_detect_desktop_option, and pre-filling would only make the
-        # summary print a guessed desktop / kde.
+        # Deliberately no pre-fill of HOST_TYPE_NAME / POLKIT_AGENT: they are
+        # detected from the config below, and pre-filling would make the summary
+        # print a guessed desktop / kde.
         :
     else
         [ -n "$HOST_TYPE_NAME" ] || error "Non-interactive mode requires -T/--host-type"
         if [ "$HOST_TYPE_NAME" != "server" ]; then
             [ -n "$WINDOW_MANAGER" ] || error "Non-interactive mode requires -W/--wm"
             [ -n "$DESKTOP_SHELL" ] || error "Non-interactive mode requires -S/--shell"
-            # Only a host that gets a desktop config has this option at all: a
-            # server does not import modules/desktops/desktop.nix, so defaulting
-            # it there would print a value the config never carries (and, if it
-            # ever reached the file, fail eval with "option does not exist").
+            # Only a host with a desktop config carries this option: a server does not
+            # import modules/desktops/desktop.nix, so a default would print a value that
+            # never exists (and fail eval with "option does not exist").
             [ -n "$POLKIT_AGENT" ] || POLKIT_AGENT="kde"
         fi
     fi
 else
-    # Interactive input (if not provided via arguments)
     info "Please enter the following configuration:"
     echo
 fi
 
-# Ask for the username / hostname before the host detection below: the checks
-# for hosts/$HOSTNAME/configuration.nix, the .install-incomplete marker and the
-# preset password all read $HOSTNAME, so an interactive run has to know it first
-# (otherwise an existing host is mistaken for a new one and -Q / the preset
-# password silently lose their landing spot).
+# Asked before the host detection below: every check there reads $HOSTNAME, and an
+# early mix-up would make an existing host look new and -Q silently lose its landing
+# spot.
 if [ -z "$USERNAME" ]; then
     read -p "Username: " -e USERNAME
     if [ -z "$USERNAME" ]; then
@@ -384,11 +332,8 @@ if [ -z "$USERNAME" ]; then
     fi
 fi
 
-# Linux username rule (relaxed, uppercase allowed): letters/digits/underscores/
-# hyphens, first char must be a letter or underscore
-# NixOS 26.05 uses a Perl script (update-users-groups.pl) that writes
-# /etc/passwd directly, bypassing the USER_REGEX restriction in the
-# useradd/adduser binaries — uppercase usernames work just as well
+# Relaxed rule, uppercase allowed: NixOS 26.05's update-users-groups.pl writes
+# /etc/passwd directly, bypassing the USER_REGEX check in useradd/adduser.
 if ! [[ "$USERNAME" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]]; then
     error "Username '$USERNAME' may only contain letters, digits, underscores and hyphens, and must start with a letter or underscore"
 fi
@@ -400,23 +345,20 @@ if [ -z "$HOSTNAME" ]; then
     fi
 fi
 
-# Hostname validation (relaxed RFC 952, uppercase allowed: kernel and hostnamectl accept uppercase)
+# Relaxed RFC 952: uppercase is allowed (kernel and hostnamectl accept it)
 if ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9-]+$ ]]; then
     error "Hostname '$HOSTNAME' may only contain letters, digits, and hyphens"
 fi
 
-# Determine whether this creates a new host or updates an existing one
-# - New: hosts/$HOSTNAME/configuration.nix is missing → a password is mandatory
-#   (an empty password means no login)
-# - Update: the file exists (the user runs install.sh to upgrade an existing
-#   system) → the password is optional; nixos-rebuild never overwrites the
-#   password field already present in /etc/shadow
-# - Pre-built: the file exists and carries a non-empty password = "..." →
-#   reuse the preset password and skip the prompt
-# - Unfinished: the file exists but hosts/$HOSTNAME/.install-incomplete is
-#   still there — a previous run was interrupted mid-generation. Such a config
-#   may miss the password line / the closing brace / home/hosts/<host>.nix, so
-#   it must not be treated as "already installed".
+# New vs. existing host:
+# - New (no configuration.nix): the password is mandatory -- an empty one locks out
+#   SDDM/tty.
+# - Update (file exists): the password is optional; nixos-rebuild never overwrites
+#   the field already present in /etc/shadow.
+# - Pre-built (file carries password = "..."): reuse it and skip the prompt.
+# - Unfinished (.install-incomplete still present): a previous run was interrupted,
+#   so the file may miss the password line / closing brace / home/hosts/<host>.nix
+#   and must not be treated as "already installed".
 HOST_EXISTS=0
 INSTALL_INCOMPLETE="false"
 if [ -f "hosts/$HOSTNAME/configuration.nix" ]; then
@@ -433,31 +375,24 @@ else
     info "New host configuration"
 fi
 
-# --reconfigure and an unfinished install both mean "generate this host again".
-# From here on they behave exactly like a new host: the password becomes
-# mandatory and the pre-built handling below does not apply — otherwise the
-# regenerated file would end up with password = null and fail the hard check.
+# --reconfigure and an unfinished install both regenerate: from here on they act like
+# a new host -- the password becomes mandatory, otherwise the rewritten file ends up
+# with password = null and fails the hard check.
 if [ "$RECONFIGURE" = "true" ] || [ "$INSTALL_INCOMPLETE" = "true" ]; then
     HOST_EXISTS=0
 fi
 
-# Pre-built host flag: repository has hosts/$HOSTNAME and -f/--force was NOT
-# specified. Since 2026-12 it only means "the config exists and is not rewritten
-# this run" — it no longer means "skip the prompts", because update mode asks
-# everything too, defaulting to the values in the file.
+# True = the config exists and is not rewritten this run. It does not mean "skip the
+# prompts": update mode asks everything too, defaulting to the file's values.
 PREBUILT_HOST="false"
 if [ "$HOST_EXISTS" -eq 1 ] && [ "$FORCE_OVERWRITE" != "true" ]; then
     PREBUILT_HOST="true"
 fi
 
-# Check whether the target host configuration.nix carries a preset password
-# (non-null, non-empty)
-# Contract: found → echo the value and return 0; not found (no file / no
-# password line / password = null) → echo nothing and return 1. Callers must
-# rely on the exit status only — an empty output must never be read as "preset
-# password found", or a brand-new host is mistaken for a pre-built one, the
-# mandatory password is skipped and the generated config ends up with
-# password = null.
+# Contract: found -> print the value and return 0; otherwise (no file / no password
+# line / password = null) -> print nothing and return 1. Callers must use the exit
+# status only: reading empty output as "found" would mistake a new host for a
+# pre-built one and end up with password = null.
 detect_preset_password() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
     [ -f "$cfg" ] || return 1
@@ -470,29 +405,20 @@ detect_preset_password() {
     printf '%s\n' "$pwd"
 }
 
-# Initial login password
-# Priority: CLI -Q flag > preset password (hosts/$HOSTNAME/configuration.nix) >
-# interactive prompt
-# - New host: empty password → error (install.sh generates the config and
-#   nixos-install writes it into shadow; an empty password locks out SDDM/tty)
-# - Update host: empty password → write password = null (NixOS rebuild leaves
-#   shadow untouched)
-# - Pre-built host: a non-empty password = "xxx" is detected → reused
-#   automatically, prompt skipped
+# Priority: -Q > preset password in hosts/$HOSTNAME/configuration.nix > prompt.
+# New host: an empty password is an error (nixos-install writes it into shadow and an
+# empty one locks out SDDM/tty). Update host: password = null (a rebuild leaves shadow
+# untouched). Pre-built host: the preset value is reused, prompt skipped.
 if [ -z "$INITIAL_PASSWORD" ]; then
     if PRESET_PASSWORD=$(detect_preset_password); then
         info "Preset password found in hosts/$HOSTNAME/configuration.nix, skipping interactive prompt"
         INITIAL_PASSWORD="$PRESET_PASSWORD"
     elif [ "$NON_INTERACTIVE" = "true" ]; then
-        # Non-interactive mode: -Q missing
         if [ "$HOST_EXISTS" -eq 0 ]; then
             error "Non-interactive mode requires -Q/--password for new hosts (empty password is not allowed)"
         fi
-        # Update mode: skip is allowed, leave empty
     else
-        # Interactive prompt
         if [ "$HOST_EXISTS" -eq 0 ]; then
-            # New host: password is mandatory
             while true; do
                 read -rsp "Initial login password (required, used by SDDM/tty): " INITIAL_PASSWORD
                 echo
@@ -507,7 +433,6 @@ if [ -z "$INITIAL_PASSWORD" ]; then
                 fi
             done
         else
-            # Update host: password is optional
             read -rsp "Initial login password (leave empty to keep existing): " INITIAL_PASSWORD
             echo
         fi
@@ -522,10 +447,8 @@ if [ -z "$FLAKE_NAME" ]; then
     fi
 fi
 
-# Flake configuration name validation: as a sub-key of nixosConfigurations, the
-# first character may only be a letter or digit, and the following characters
-# only letters/digits/underscores/hyphens (uppercase allowed — nix attribute
-# names fully support it)
+# A nixosConfigurations sub-key: the first character cannot be a hyphen, uppercase is
+# fine (nix attribute names support it).
 if ! [[ "$FLAKE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
     error "Flake name '$FLAKE_NAME' may only contain letters, digits, underscores and hyphens, and must not start with a hyphen"
 fi
@@ -546,44 +469,33 @@ if [ -z "$GIT_EMAIL" ]; then
     fi
 fi
 
-# Git email format validation: simple regex (git is lenient on email format; skip RFC 5322 strict check)
+# Simple regex: git is lenient on email format, so no RFC 5322 strict check
 if ! [[ "$GIT_EMAIL" =~ ^.+@.+\..+$ ]]; then
     error "Git email '$GIT_EMAIL' has invalid format"
 fi
 
-# =============================================
-# Host type / window manager / desktop shell / polkit agent
-#
-# Update mode (config exists and is not rewritten) and brand-new hosts both ask
-# **every** question; the only difference is where the default comes from —
-# update mode uses the value in the config file and Enter keeps it. Only the
-# options the user changed are written back (see patch_host_options).
-# =============================================
+# Host type / window manager / desktop shell / polkit agent.
+# New and existing hosts are both asked everything; only the default differs (the
+# value in the config, which Enter keeps) and only changed options are written back
+# (see patch_host_options).
 
-# What the caller explicitly asked for, captured before any default is filled
-# in. Only these values — plus the ones appended later when "prompt answer !=
-# current value" — may reach patch_host_options: rewriting an existing file with
-# the fallback defaults silently turned every existing host into
-# niri/noctalia/kde on a re-run that passed no desktop flags at all.
+# Captured before any default is filled in: only values the caller asked for (plus
+# those appended later when "prompt answer != current value") may reach
+# patch_host_options. Letting the fallback defaults through silently turned every host
+# into niri/noctalia/kde on a re-run that passed no desktop flags at all.
 WINDOW_MANAGER_REQUESTED="$WINDOW_MANAGER"
 DESKTOP_SHELL_REQUESTED="$DESKTOP_SHELL"
 POLKIT_AGENT_REQUESTED="$POLKIT_AGENT"
 
-# =============================================
-# Detect the values already present in the existing config (prompt defaults)
-#
-# Three constraints, read before touching:
-#   1) Must run before the SKIP_CONFIG_GEN branch renames the directory into a
-#      backup — after that the file is gone.
-#   2) Only used when "the file exists and will not be rewritten": a config left
-#      behind by --reconfigure or by an unfinished install may be a half-written
-#      file (missing / duplicated / truncated lines), and inheriting from it
-#      would spread the damage. Both cases already set HOST_EXISTS=0, so the
-#      static defaults below win there.
-#   3) The result is only used to show "current value" and to decide whether the
-#      user changed something. It is never the reason to write — only
-#      *_REQUESTED is.
-# =============================================
+# Values already in the existing config (prompt defaults). Three constraints:
+#   1) Must run before SKIP_CONFIG_GEN renames the directory into a backup -- after
+#      that the file is gone.
+#   2) Only for "file exists and is not rewritten": a config left by --reconfigure or
+#      an unfinished install may be half-written (missing / duplicated / truncated
+#      lines) and inheriting it would spread the damage. Both cases set HOST_EXISTS=0,
+#      so the static defaults win there.
+#   3) Used only to display "current value" and to detect a change -- never a reason
+#      to write. Only *_REQUESTED is.
 CFG_PATH="hosts/$HOSTNAME/configuration.nix"
 HOST_TYPE_EXISTING=""
 WM_EXISTING=""
@@ -595,29 +507,25 @@ if [ "$HOST_EXISTS" -eq 1 ]; then
     WM_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" windowManager || true)"
     SHELL_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" shell || true)"
     POLKIT_EXISTING="$(host_config_detect_desktop_option "$CFG_PATH" polkitAgent || true)"
-    # Only when the file is actually kept: with -f/--force it is regenerated from
-    # HOST_TYPE_NAME, so its desktop options are gone afterwards and the answers
-    # would have nowhere to land (a `-f -T server` run would still ask, and
-    # discard, the three desktop questions).
+    # Only when the file is actually kept: -f/--force regenerates it from
+    # HOST_TYPE_NAME, so its desktop options are gone and the answers would have
+    # nowhere to land (a `-f -T server` run would ask and discard all three).
     if [ "$FORCE_OVERWRITE" != "true" ] && host_config_has_desktop_options "$CFG_PATH"; then
         DESKTOP_CFG_PRESENT="true"
     fi
 fi
 
-# "Current effective value": when the file has no line for an option the module
-# default applies (modules/desktops/desktop.nix defaults polkitAgent to "kde";
-# windowManager / shell have none, so a missing line means the config is already
-# broken — a usable display value is still provided, but the patch will not
-# match, and such a host should go through --reconfigure).
+# "Current effective value": with no line in the file the module default applies
+# (desktop.nix defaults polkitAgent to "kde"). windowManager / shell have none, so a
+# missing line means the config is broken -- a display value is still offered, but the
+# patch cannot match and such a host needs --reconfigure.
 WM_CURRENT="${WM_EXISTING:-niri}"
 SHELL_CURRENT="${SHELL_EXISTING:-noctalia}"
 POLKIT_CURRENT="${POLKIT_EXISTING:-kde}"
 
-# Host type: display the inferred value only, offer no way to change it here.
-# It has no option of its own (a generation-time concept inferred from the
-# imports), and changing it means editing imports / the powerManagement block /
-# services.openssh — not something a single-line patch can express. Point at
-# --reconfigure (backup + full rewrite); -T still works.
+# Host type is inferred and displayed only: it has no option of its own, and changing
+# it means editing imports / powerManagement / services.openssh -- not something a
+# one-line patch can express. Hence the --reconfigure pointer below.
 if [ -z "$HOST_TYPE_NAME" ] && [ -n "$HOST_TYPE_EXISTING" ] && [ "$FORCE_OVERWRITE" != "true" ]; then
     HOST_TYPE_NAME="$HOST_TYPE_EXISTING"
     info "Host type: $HOST_TYPE_NAME (inferred from the config imports, not changed here; use --reconfigure or -T to switch)"
@@ -625,9 +533,8 @@ fi
 
 if [ -z "$HOST_TYPE_NAME" ]; then
     if [ "$NON_INTERACTIVE" = "true" ] || [ ! -t 0 ]; then
-        # Only -f / --reconfigure / an unfinished install can reach this point
-        # (update mode filled the value above), and those already require -T in
-        # non-interactive mode; fall back instead of blocking on a read.
+        # Only -f / --reconfigure / an unfinished install reach this point; fall back
+        # instead of blocking on a read.
         HOST_TYPE_NAME="desktop"
         warn "Non-interactive mode without -T, treating the host type as desktop"
     else
@@ -654,12 +561,9 @@ if [ -z "$HOST_TYPE_NAME" ]; then
     fi
 fi
 
-# The three desktop options are only asked when this host really has a desktop
-# configuration, i.e. either the host keeps a config that already carries one
-# (DESKTOP_CFG_PRESENT) or a desktop config is about to be generated for it
-# (host type != server). A server does not import modules/desktops/desktop.nix,
-# so those options do not exist there and writing them fails eval with
-# "does not exist".
+# The three desktop options are asked only when the host really has a desktop config
+# (DESKTOP_CFG_PRESENT, or host type != server): a server does not import
+# modules/desktops/desktop.nix, so writing them fails eval with "does not exist".
 if [ "$HOST_TYPE_NAME" != "server" ] || [ "$DESKTOP_CFG_PRESENT" = "true" ]; then
 
     if [ -z "$WINDOW_MANAGER" ]; then
@@ -759,12 +663,9 @@ if [ "$HOST_TYPE_NAME" != "server" ] || [ "$DESKTOP_CFG_PRESENT" = "true" ]; the
     fi
 fi
 
-# A host with no desktop configuration has no desktop.* options at all (it does
-# not import modules/desktops/desktop.nix), so a polkit agent must neither be
-# asked nor written: the patch would append `desktop.polkitAgent = "...";` and
-# the next eval would fail with "option ... does not exist". -P/--polkit-agent
-# is documented as desktop/laptop only, so it is dropped here; every other host
-# keeps the flag's meaning unchanged.
+# No desktop config means no desktop.* options at all: a polkit patch would append
+# `desktop.polkitAgent = "...";` and the next eval would fail with "option ... does
+# not exist". -P is documented as desktop/laptop only, so it is dropped here.
 if [ "$HOST_TYPE_NAME" = "server" ] && [ "$DESKTOP_CFG_PRESENT" != "true" ]; then
     if [ -n "$POLKIT_AGENT" ]; then
         warn "Ignoring polkit agent '$POLKIT_AGENT': this server has no desktop configuration (no desktop.* options exist)"
@@ -773,7 +674,6 @@ if [ "$HOST_TYPE_NAME" = "server" ] && [ "$DESKTOP_CFG_PRESENT" != "true" ]; the
     POLKIT_AGENT_REQUESTED=""
 fi
 
-# Validate every value regardless of interactive or argument input
 case "$HOST_TYPE_NAME" in
     desktop|laptop|server) ;;
     *) error "Invalid host type: $HOST_TYPE_NAME (expected: desktop/laptop/server)" ;;
@@ -794,48 +694,30 @@ if [ "$HOST_TYPE_NAME" != "server" ]; then
     esac
 fi
 
-# =============================================
-# Target system language / time zone
+# Target system language / time zone.
+# Scope: the installed system only -- this script's own prompts stay English
+# (install_cn.sh stays Chinese), hence the name "target system language" in the UI.
+# Priority: -L/-Z > prompt > existing value > default. Inheriting the existing value
+# matters: -f rewrites the file, so a re-run without -L/-Z must not flip zh_CN back to
+# en_US or move the machine back to the environment's zone. Defaults: en_US, and UTC
+# when the file has no line (a new host uses this environment's zone). Existing hosts
+# are asked as well; Enter keeps the current value, only changes are patched back.
 #
-# Scope: the *installed* system only. This script's own prompts stay English
-# (install_cn.sh stays Chinese) — the two are independent, which is why the
-# option is called "target system language" everywhere in the UI.
-#
-# Priority: CLI flag (-L/-Z) > interactive prompt > existing value > default
-#   existing locale  = whatever hosts/$HOSTNAME/configuration.nix already says,
-#                      so a re-run without -L never flips zh_CN back to en_US
-#                      (this is exactly the -f rewrite case)
-#   existing zone    = the same rule for time.timeZone, so -f without -Z does
-#                      not move the machine back to the environment's zone
-#   default locale   = en_US (a fresh install with no choice is English)
-#   default timezone = UTC when the file has no line (the module default);
-#                      a brand-new host uses this environment's zone
-#
-# Update mode (config exists, not rewritten as a whole) asks as well: Enter
-# keeps the current value and only changed options are patched back into the
-# file — the file itself is never rewritten.
-# =============================================
-# What the caller actually asked for, before any default is filled in. Only
-# explicitly requested values — plus the ones appended later when "prompt answer
-# != current value" — ever reach the file.
+# Only explicitly requested values (plus those appended later when "prompt answer !=
+# current value") ever reach the file.
 LOCALE_REQUESTED="$LOCALE"
 TIMEZONE_REQUESTED="$TIMEZONE"
 
-# Value already written in this host's configuration.nix, if any. Inherited by
-# every fallback below instead of hardcoding en_US: -f rewrites that file, and a
-# re-run without -L must not turn a zh_CN machine into an English one. A new host
-# has no file yet, so an empty result is normal — the helper returns 1 there and
-# `|| true` keeps `set -e` quiet.
+# Value already in this host's configuration.nix. A new host has no file, so an empty
+# result is normal -- the helper returns 1 and `|| true` keeps `set -e` quiet.
 LOCALE_EXISTING="$(host_config_detect_locale "$CFG_PATH" || true)"
-# Same for the zone: explicit -Z > value already in the file > this environment's
-# zone > UTC. Without this, -f would reset a machine sitting in Asia/Shanghai to
-# the Live ISO's UTC merely because -Z was omitted.
+# Same for the zone: without it, -f would reset an Asia/Shanghai machine to the Live
+# ISO's UTC merely because -Z was omitted.
 TIMEZONE_EXISTING="$(host_config_detect_timezone "$CFG_PATH" || true)"
 
-# "Current effective value": with no line in the file the module default applies
-# (nixfiles.locale defaults to en_US, time.timeZone is lib.mkDefault "UTC").
-# A brand-new host has no file, so its default zone is this environment's zone
-# (usually UTC on the Live ISO).
+# With no line in the file the module default applies (nixfiles.locale is en_US,
+# time.timeZone is lib.mkDefault "UTC"). A new host has no file, so its zone defaults
+# to this environment's (usually UTC on the Live ISO).
 if [ "$HOST_EXISTS" -eq 1 ]; then
     LOCALE_CURRENT="${LOCALE_EXISTING:-en_US}"
     TIMEZONE_CURRENT="${TIMEZONE_EXISTING:-UTC}"
@@ -866,7 +748,6 @@ if [ -z "$LOCALE" ]; then
         case "$LOCALE_CHOICE" in
             2|zh_CN) LOCALE="zh_CN" ;;
             1|en_US) LOCALE="en_US" ;;
-            # Empty input keeps whatever the file already has (or the module default)
             "") LOCALE="$LOCALE_CURRENT" ;;
             *) error "Invalid selection: $LOCALE_CHOICE (expected 1/2)" ;;
         esac
@@ -885,11 +766,10 @@ if [ -z "$TIMEZONE" ]; then
         if [ "$HOST_EXISTS" -eq 1 ] && [ -z "$TIMEZONE_EXISTING" ]; then
             info "The config has no time.timeZone — the current effective value is the module default, UTC"
         fi
-        # Update mode must hand the *current effective value* to the picker:
-        # otherwise Enter would yield the environment's zone, differ from the
-        # current value, and needlessly patch a line into the file. A new host
-        # has no current value, so the picker keeps using the environment's zone
-        # as its default (same behaviour as before).
+        # The picker needs the *current effective value*: otherwise Enter yields the
+        # environment's zone, differs from the current value and needlessly patches a
+        # line into the file. A new host has no current value, so its picker keeps
+        # using the environment's zone.
         if [ "$HOST_EXISTS" -eq 1 ]; then
             TIMEZONE="$(host_config_prompt_timezone "$TIMEZONE_CURRENT")"
         else
@@ -911,26 +791,18 @@ if ! host_config_valid_timezone "$TIMEZONE"; then
     error "Invalid time zone: $TIMEZONE (list the valid names with: timedatectl list-timezones)"
 fi
 
-# =============================================
-# Update mode: patch only what the user changed
-#
-# *_REQUESTED means "a value allowed to reach the existing file"; it used to be
-# set only by an explicit CLI flag. It now has a second source: an interactive
-# answer that differs from the **current value** in the file.
-# Pressing Enter -> same as current -> REQUESTED stays empty -> no patch -> an
-# empty git diff. That invariant is what makes "press Enter on all six" a
-# no-op; read this before changing anything below.
-#
-# The comparison target must be *_CURRENT (which already folds in module
-# defaults), never *_EXISTING: configs such as demo have no polkitAgent /
-# locale / timeZone line, so comparing against an empty string would classify
-# "Enter" as a change.
-# Only done when HOST_EXISTS=1 (file exists and is not rewritten as a whole).
-# =============================================
+# Update mode: patch only what the user changed.
+# *_REQUESTED means "a value allowed to reach the existing file", set by an explicit
+# CLI flag or by an interactive answer that differs from the current value. Enter ->
+# same as current -> REQUESTED stays empty -> no patch -> empty git diff. That
+# invariant is what makes "press Enter on all six" a no-op.
+# Compare against *_CURRENT (module defaults folded in), never *_EXISTING: configs
+# such as demo have no polkitAgent / locale / timeZone line, so an empty string would
+# classify Enter as a change. Only when HOST_EXISTS=1.
 if [ "$HOST_EXISTS" -eq 1 ]; then
-    # A server is not asked the three desktop questions, so those variables stay
-    # empty — an empty value must never reach the patch (it would insert a line
-    # for an option the config does not have, failing eval)
+    # A server is not asked the three desktop questions, so those stay empty -- an
+    # empty value must never reach the patch: it would insert a line for an option the
+    # config does not have, failing eval.
     if [ -n "$WINDOW_MANAGER" ] && [ "$WINDOW_MANAGER" != "$WM_CURRENT" ]; then
         WINDOW_MANAGER_REQUESTED="$WINDOW_MANAGER"
     fi
@@ -948,9 +820,8 @@ if [ "$HOST_EXISTS" -eq 1 ]; then
     fi
 fi
 
-# What -y / a non-TTY stdin does in update mode: keep the current values and
-# write nothing. A patch only happens when the user explicitly passed a flag
-# (or the comparison above found a difference).
+# -y / a non-TTY stdin in update mode keeps the current values and writes nothing: a
+# patch only happens for an explicit flag, or for a difference found above.
 if [ "$NON_INTERACTIVE" = "true" ] && [ "$HOST_EXISTS" -eq 1 ] \
     && [ -z "$WINDOW_MANAGER_REQUESTED$DESKTOP_SHELL_REQUESTED$POLKIT_AGENT_REQUESTED" ] \
     && [ -z "$LOCALE_REQUESTED$TIMEZONE_REQUESTED" ]; then
@@ -985,8 +856,6 @@ fi
 echo
 info "Starting project configuration..."
 
-# Generate template escape variables (heredoc expansion needs special characters escaped for valid Nix syntax)
-# Implemented with bash native string substitution, no sed dependency
 _escape_nix() {
     local s=$1
     s=${s//\\/\\\\}   # \ → \\
@@ -997,8 +866,7 @@ USERNAME_ESC=$(_escape_nix "$USERNAME")
 GIT_USERNAME_ESC=$(_escape_nix "$GIT_USERNAME")
 GIT_EMAIL_ESC=$(_escape_nix "$GIT_EMAIL")
 
-# Password needs extra escaping for double quotes and backslashes, because the
-# Nix string literal wraps the value in double quotes
+# The Nix string literal wraps the value in double quotes, hence the extra escaping
 _escape_nix_string() {
     local s=$1
     s=${s//\\/\\\\}   # \ → \\
@@ -1008,38 +876,26 @@ _escape_nix_string() {
 INITIAL_PASSWORD_ESC=$(_escape_nix_string "$INITIAL_PASSWORD")
 unset -f _escape_nix _escape_nix_string
 
-# =============================================
-# Write back the options the user changed (update mode)
+# Write back the options the user changed (update mode). Rewriting the file would lose
+# hand-tuned settings (demo's devTools / wallpaperColor=false, docker=false), so only
+# those lines move. The only write source is *_REQUESTED: empty means "leave alone",
+# which is why pressing Enter everywhere leaves git diff empty.
+# Both Nix styles must work: `desktop.windowManager = "niri";` (dot) and
+# `desktop = { ... windowManager = "..."; ... };` (block).
 #
-# Context: hosts/$HOSTNAME/configuration.nix already exists and is not rewritten
-# as a whole, and after being asked every question the user changed a few of
-# them. Rewriting the file would lose hand-tuned settings (demo's
-# devTools/wallpaperColor=false, docker=false, etc.), so only those lines move.
-#
-# The only write source is *_REQUESTED (explicit CLI flag, or appended when
-# "prompt answer != current value"): empty means "leave alone". Pressing Enter
-# on every prompt therefore does nothing here and git diff stays empty.
-#
-# Supports both Nix styles that appear in host configs:
-#   Style A (demo): desktop.windowManager = "niri";       ← dot-access
-#   Style B (install.sh): desktop = { ... windowManager = "..."; ... };  ← block
-#
-# Four hard requirements (all learned the hard way):
-#   1) Read and write share the same anchored regex (matching
-#      host_config_detect_desktop_option). The old implementation used an
-#      unanchored s///, so a commented example line (demo contains
-#      "#   nixfiles.locale = \"zh_CN\";") got rewritten — a silent "log says it
-#      worked, file says otherwise".
-#   2) A time zone always contains "/" (Asia/Shanghai), so the delimiter must be
-#      | — with s/ sed fails with "unknown option to `s'".
-#   3) A missing line must be inserted (demo has no polkitAgent, no
-#      locale, no timeZone): insertion always uses the dot form, placed before
-#      the file's last }, never guessing a position inside the block. Nix merges
-#      `desktop = { ... }; desktop.polkitAgent = "x";` just fine.
-#   4) All substitutions go out as one sed -i (multiple -e), and so do the
-#      insertions, so an interrupt cannot leave a half-patched file (update mode
-#      has no .install-incomplete marker to catch that).
-# =============================================
+# Four hard requirements:
+#   1) Read and write share the same anchored regex (as in
+#      host_config_detect_desktop_option). An unanchored s/// also rewrote commented
+#      example lines (demo has "#   nixfiles.locale = ..."), so the log said it worked
+#      while the file said otherwise.
+#   2) A time zone always contains "/", so the delimiter must be | -- with s/ sed fails
+#      with "unknown option to `s'".
+#   3) A missing line is inserted in dot form before the file's last }, never at a
+#      guessed position inside the block. Nix merges `desktop = { ... };
+#      desktop.polkitAgent = "x";` just fine.
+#   4) All edits go out as one sed -i (multiple -e), insertions included, so an
+#      interrupt cannot leave a half-patched file -- update mode has no
+#      .install-incomplete marker to catch that.
 patch_host_options() {
     local cfg="hosts/$HOSTNAME/configuration.nix"
     [ -f "$cfg" ] || return 0
@@ -1050,7 +906,7 @@ patch_host_options() {
     local -a SUB=() ADD=()
     local changed="" cur bad=""
 
-    # --- substitutions: style A (dot) and style B (inside the desktop block) ---
+    # Substitutions: dot form and inside the desktop block
     if [ -n "$WINDOW_MANAGER_REQUESTED" ]; then
         SUB+=(-e "s|^\([[:space:]]*\)desktop\.windowManager[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1desktop.windowManager = \"$WINDOW_MANAGER_REQUESTED\"|")
         SUB+=(-e "/$blk_start/,/$blk_end/s|^\([[:space:]]*\)windowManager[[:space:]]*=[[:space:]]*\"[^\"]*\"|\1windowManager = \"$WINDOW_MANAGER_REQUESTED\"|")
@@ -1079,9 +935,8 @@ patch_host_options() {
     [ "${#SUB[@]}" -gt 0 ] || return 0
     sed -i "${SUB[@]}" "$cfg"
 
-    # --- insertions: a substitution that did not match means the file has no
-    # such line at all. Use the read helper (same rules as the write) and only
-    # add the options that are still missing. ---
+    # A substitution that did not match means the file has no such line at all: read
+    # with the same helper and add only what is still missing.
     if [ -n "$POLKIT_AGENT_REQUESTED" ] \
         && [ "$(host_config_detect_desktop_option "$cfg" polkitAgent || true)" != "$POLKIT_AGENT_REQUESTED" ]; then
         ADD+=(-e "\$s|^|  desktop.polkitAgent = \"$POLKIT_AGENT_REQUESTED\";\n|")
@@ -1103,7 +958,7 @@ patch_host_options() {
         fi
     fi
 
-    # --- read back: verify with the same read rules instead of trusting the log ---
+    # Read back with the same rules instead of trusting the log
     if [ -n "$WINDOW_MANAGER_REQUESTED" ]; then
         cur="$(host_config_detect_desktop_option "$cfg" windowManager || true)"
         [ "$cur" = "$WINDOW_MANAGER_REQUESTED" ] || bad="$bad windowManager"
@@ -1128,10 +983,9 @@ patch_host_options() {
         warn "value still differs after writing:$bad — check $cfg by hand (maybe a lib.mkForce / variable form)"
     fi
 
-    # --- parse-only syntax check ---
-    # The patch introduces line insertion for the first time; a syntax error
-    # would otherwise only surface at nixos-rebuild (the eval below does not
-    # abort on failure). --parse only parses: no network, no flake evaluation.
+    # Parse-only syntax check: an insertion-induced syntax error would otherwise only
+    # surface at nixos-rebuild (the eval below does not abort on failure). --parse only
+    # parses -- no network, no flake evaluation.
     if command -v nix-instantiate >/dev/null 2>&1; then
         if ! nix-instantiate --parse "$cfg" >/dev/null 2>&1; then
             error "$cfg does not parse after patching (syntax error). Restore it with: git checkout -- $cfg, or fix it by hand"
@@ -1143,16 +997,12 @@ patch_host_options() {
     info "Updated $cfg:$changed (those options only, everything else untouched)"
 }
 
-# =============================================
-# GPU Hardware Detection
-# =============================================
 info "Detecting GPU hardware..."
 
 GPU_TYPE=""
 GPU_KERNEL_PARAMS=""
 GPU_IMPORTS=""
 
-# Detect NVIDIA GPU
 if lspci 2>/dev/null | grep -qi "nvidia"; then
     GPU_TYPE="nvidia"
     info "NVIDIA GPU detected"
@@ -1163,7 +1013,6 @@ if lspci 2>/dev/null | grep -qi "nvidia"; then
     "nvidia_drm.modeset=1"
     "nvidia_drm.fbdev=1"
   ];'
-# Detect AMD GPU
 elif lspci 2>/dev/null | grep -qiE "(vga|3d).*amd|ati|radeon"; then
     GPU_TYPE="amd"
     info "AMD/ATI GPU detected"
@@ -1172,7 +1021,6 @@ elif lspci 2>/dev/null | grep -qiE "(vga|3d).*amd|ati|radeon"; then
     "amdgpu.si_support=1"
     "amdgpu.cik_support=1"
   ];'
-# Detect Intel integrated GPU
 elif lspci 2>/dev/null | grep -qiE "(vga|3d).*intel"; then
     GPU_TYPE="intel"
     info "Intel integrated GPU detected (using kernel default driver parameters)"
@@ -1184,28 +1032,19 @@ fi
 echo "  GPU Type:      ${GPU_TYPE}"
 echo "------------------------------------------"
 
-# =============================================
-# Create host configuration directory
-# Semantics:
-#   Default: host dir exists → keep existing (e.g. repo-prebuilt demo)
-#   Only -f/--force overwrites
-#   -y non-interactive also follows the default (safety first)
-#   --reconfigure always overwrites (after backing up), prompts included
-#   An interrupted install (marker still present) is regenerated as well: its
-#   file may be missing the password line, the desktop block or the closing
-#   brace, so "keep existing" would preserve a broken config.
-# =============================================
+# Create host configuration directory. An existing dir is kept by default; only
+# -f / --reconfigure overwrite (after a backup), and -y follows the default. An
+# interrupted install is regenerated too: its file may miss the password line, the
+# desktop block or the closing brace, so "keep existing" would keep garbage.
 
-# Backup directory created by this run (empty when there is no backup). Old
-# backups are pruned against this path, never against a timestamp sort — two
-# runs in the same second produce identical timestamps.
+# Backup directory created by this run (empty = none). Old backups are pruned against
+# this path, never by timestamp sort -- two runs in the same second share a timestamp.
 NEW_BACKUP_PATH=""
 
-# Move hosts/$HOSTNAME into hosts/<host>_backup_<timestamp>[_n] and record the
-# path in NEW_BACKUP_PATH. The numeric suffix exists because a second run within
-# the same second would otherwise mv into an existing directory of the same
-# name, which nests the source inside the target (hosts/x_backup_T/x) and makes
-# the backups impossible to tell apart (or to prune correctly).
+# Move hosts/$HOSTNAME to hosts/<host>_backup_<timestamp>[_n] and record the path. The
+# numeric suffix matters: a second run in the same second would otherwise mv into an
+# existing directory and nest the source inside the target (hosts/x_backup_T/x),
+# making the backups impossible to tell apart or to prune.
 backup_host_dir() {
     local dst n=1
     dst="hosts/${HOSTNAME}_backup_$(date +%Y%m%d_%H%M%S)"
@@ -1233,11 +1072,9 @@ if [ -d "hosts/$HOSTNAME" ]; then
         info "Backing up existing configuration..."
         backup_host_dir
     elif [ "$NON_INTERACTIVE" = "true" ]; then
-        # -y mode: skip by default (repo-prebuilt hosts like demo)
         info "Host $HOSTNAME already exists — keeping existing config (use -f to force overwrite)"
         SKIP_CONFIG_GEN="true"
     else
-        # Interactive: let user choose
         warn "Host $HOSTNAME already exists"
         if confirm "Keep existing configuration? (Say No to overwrite)"; then
             info "Keeping existing configuration"
@@ -1252,25 +1089,19 @@ fi
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
     info "Creating host configuration directory..."
     mkdir -p "hosts/$HOSTNAME"
-    # Written before the templates, so a Ctrl-C / crash in the middle of the
-    # generation leaves a trace this script can act on next time: the next run
-    # then knows hosts/$HOSTNAME may be half-written, asks everything again and
-    # regenerates instead of silently reusing it. Removed at the end of this
-    # script (and by setup-disk.sh after a successful install).
+    # Written before the templates so a Ctrl-C / crash mid-generation leaves a trace
+    # the next run can act on (re-ask and regenerate instead of silently reusing a
+    # half-written config). Removed at the end, or by setup-disk.sh.
     : > "hosts/$HOSTNAME/$INSTALL_MARKER_NAME"
 else
     info "Skipping config generation (using existing hosts/$HOSTNAME/)"
 fi
 
-# The existing config is not rewritten (SKIP_CONFIG_GEN=true), so the password
-# given in this run has nowhere to go. Refuse explicitly instead of dropping it
-# silently: a dropped password leaves the account locked to "!" in shadow, and
-# the install stage stays silent about it.
-# The only allowed case is a preset password in the config that equals the
-# password given here (pre-built hosts such as demo). Erroring beats writing
-# into an existing config: the password is not one of the patchable options (see
-# patch_host_options), and the config has two possible syntaxes, so a sed
-# insertion can silently land in the wrong place.
+# The existing config is not rewritten, so a password given in this run has nowhere to
+# go: refuse instead of dropping it silently, or the account stays locked to "!" in
+# shadow. The only allowed case is a preset password that already matches (pre-built
+# hosts such as demo). Erroring beats patching: the password has two possible
+# syntaxes, so a sed insertion could land in the wrong place.
 if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     EXISTING_PASSWORD="$(detect_preset_password || true)"
     if [ -n "$INITIAL_PASSWORD" ] && [ "$INITIAL_PASSWORD" != "$EXISTING_PASSWORD" ]; then
@@ -1278,32 +1109,20 @@ if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     fi
 fi
 
-# Same reasoning for --cache-region: its only landing spot is a newly generated
-# configuration.nix. When the host config exists and -f was not given we never
-# write that line (only the options the user explicitly changed are patched), but
-# we must print the exact line to add, otherwise the user assumes the tier took
-# effect.
+# Same for --cache-region: its only landing spot is a newly generated
+# configuration.nix, so print the exact line to add instead of letting the user assume
+# the tier took effect.
 if [ "$SKIP_CONFIG_GEN" = "true" ] && [ "$CACHE_REGION" = "global" ]; then
     warn "Host $HOSTNAME keeps its existing configuration, so --cache-region=global was not written"
     warn "  To use the global tier, add this line to hosts/$HOSTNAME/configuration.nix:"
     warn "    nixfiles.cache.region = \"global\";"
 fi
 
-# --locale / --timezone also land in configuration.nix — but they **do** have a
-# patch path now (see patch_host_options), so the old "add the line by hand"
-# warning is gone; the patch writes it and reports the result.
-
-# Update mode + the user changed something → patch the existing configuration.nix
-# Don't rewrite the whole file (that would lose demo's devTools=false etc.)
-# Only *_REQUESTED counts: an explicit CLI flag, or recorded when the prompt
-# answer differs from the current value.
-# The gate is SKIP_CONFIG_GEN (= file exists and is not rewritten as a whole),
-# no longer PREBUILT_HOST: the two are equivalent here anyway, and the extra
-# condition would skip the patch on the "keep the existing config" interactive
-# path.
-# Placed after the password / cache-region checks on purpose: patching is a
-# write to a tracked file, so it must not happen on a run that the checks above
-# are about to abort.
+# Update mode with a change -> patch the existing configuration.nix. The gate is
+# SKIP_CONFIG_GEN, not PREBUILT_HOST: the extra condition would skip the patch on the
+# interactive "keep the existing config" path. Placed after the password /
+# cache-region checks on purpose -- patching writes a tracked file, so it must not
+# happen on a run those checks are about to abort.
 if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     NEED_PATCH="false"
     [ -n "$WINDOW_MANAGER_REQUESTED" ] && NEED_PATCH="true"
@@ -1316,47 +1135,32 @@ if [ "$SKIP_CONFIG_GEN" = "true" ]; then
     fi
 fi
 
-# Update-mode prune hook (right after the patch branch).
-# No backup this run → NEW_BACKUP_PATH is empty and the helper returns without
-# touching anything: it never guesses "which one is newest" and never removes
-# another host's backups.
+# Prune right after the patch branch: with no backup this run NEW_BACKUP_PATH is empty
+# and the helper returns without touching anything -- it never guesses "which one is
+# newest" and never removes another host's backups.
 host_config_prune_backups "$HOSTNAME" "$NEW_BACKUP_PATH"
 
-# =============================================
-# Generate host configuration.nix
-# =============================================
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
 host_config_write_files
-# Hard check: the freshly generated config must carry a non-empty password. Without it
-# nixos-install locks the account to "!", which only shows up as "cannot log in after
-# installation" — stop here instead.
+# Hard check: the generated config must carry a non-empty password, or nixos-install
+# locks the account to "!" and it only shows up as "cannot log in after installation".
 grep -qE '^[[:space:]]*password[[:space:]]*=[[:space:]]*"[^"]+"' "hosts/$HOSTNAME/configuration.nix" \
     || error "Generated hosts/$HOSTNAME/configuration.nix has no valid password, aborting (otherwise the installed system cannot log in)"
-# The new config is written → keep only this run's backup and delete older ones.
-# Placement matters: this must run after `: > "$INSTALL_MARKER_NAME"` (deleting
-# before the marker exists could wipe the only config still worth rolling back
-# to) and only once generation succeeded, so a failure path never prunes.
+# Keep only this run's backup. Placement matters: it must run after the marker is
+# written (pruning earlier could wipe the only config still worth rolling back to) and
+# only once generation succeeded, so a failure path never prunes.
 host_config_prune_backups "$HOSTNAME" "$NEW_BACKUP_PATH"
 fi  # SKIP_CONFIG_GEN — skip configuration.nix + home config generation
 
-# =============================================
-# Git stage — only the newly-generated host files
-# Hardware config is user-generated per-machine and not committed automatically
-# flake.nix auto-discovers hosts via builtins.readDir; install.sh must not touch it
-# =============================================
+# Git stage, only the newly generated host files. The hardware config is per-machine
+# and not committed automatically; flake.nix must not be touched.
 if [ "$SKIP_CONFIG_GEN" != "true" ]; then
     host_config_git_track
 fi
 
-# =============================================
-# Generate hardware configuration
-# =============================================
 echo
 host_config_generate_hardware
 
-# =============================================
-# Verify configuration
-# =============================================
 echo
 
 # Stage generated files first: flakes only read tracked files, and an untracked
@@ -1367,36 +1171,27 @@ if [ -f "$HOST_HW" ]; then
     git_track "$HOST_HW"
 fi
 
-# Per-host eval gate — the only cheap way to find out, before installing, that
-# the current code broke the combination this host is about to use.
+# Per-host eval gate: the cheap way to learn before installing that the current code
+# broke the combination this host is about to use.
 #
-# Why force config.system.build.toplevel.drvPath:
-#   NixOS option evaluation is lazy per option. Forcing a cheap leaf (say
-#   config.networking.hostName) only evaluates that one option's definitions, so
-#   errors inside environment.systemPackages / boot.* / Home Manager submodules
-#   never surface. Only toplevel walks the whole module tree.
+# Why force config.system.build.toplevel.drvPath: option evaluation is lazy per option,
+# so forcing a cheap leaf (config.networking.hostName) never surfaces errors inside
+# environment.systemPackages / boot.* / Home Manager submodules -- only toplevel walks
+# the whole module tree. .drvPath rather than nix build means instantiate only
+# (evaluate + emit the derivation graph), no realisation.
 #
-# Why .drvPath instead of nix build:
-#   Instantiate only (evaluate + emit the derivation graph), no realisation.
-#
-# ── Why timeout + </dev/null are mandatory here (it hung for real) ───────────
-# 1. The first evaluation has to fetch the flake inputs (github:nixpkgs,
-#    github:home-manager) into the local store. setup-disk.sh calls this script
-#    right after cloning the repo, so nix has never fetched them yet; when github
-#    is unreachable it sits in TCP retries, which looks like a freeze.
-#    → timeout bounds the wait, and an expired run counts as "skip", so the
-#      install never dies here.
-# 2. flake.nix sets nixConfig (now only experimental-features). Evaluated as an
-#    untrusted user, nix asks on stdin "do you want to allow configuration
-#    setting 'experimental-features'…".
-#    If stdin is an inherited pipe/TTY that stays open, that answer never comes.
-#    → </dev/null gives any prompt an immediate EOF;
-#      --option accept-flake-config true avoids triggering the prompt at all.
-# 3. Capturing stderr inside $( … ) was the fatal part: downloads, warnings and
-#    that prompt all go to stderr, so they were invisible and unanswerable —
-#    the failure looked like "no output at all".
-#    → now only stdout (the drvPath) is captured; stderr goes straight to the
-#      terminal so progress and errors are visible live.
+# Why timeout and </dev/null are mandatory (it hung for real):
+# 1. The first eval must fetch the flake inputs (nixpkgs, home-manager), and
+#    setup-disk.sh calls this right after cloning, so they are never cached yet; when
+#    github is unreachable nix sits in TCP retries and looks frozen. -> timeout bounds
+#    the wait and an expired run counts as "skip", so the install never dies here.
+# 2. flake.nix sets nixConfig, and evaluated as an untrusted user nix asks on stdin "do
+#    you want to allow configuration setting 'experimental-features'"; with an
+#    inherited pipe/TTY that answer never comes. -> </dev/null gives an immediate EOF,
+#    and --option accept-flake-config true avoids the prompt entirely.
+# 3. Never capture stderr: downloads, warnings and that prompt all go to stderr, so
+#    capturing made them invisible and unanswerable ("no output at all"). Only stdout
+#    (the drvPath) is captured; stderr stays on the terminal.
 EVAL_TIMEOUT="${EVAL_TIMEOUT:-120}"
 
 validate_host_config() {
@@ -1409,8 +1204,8 @@ validate_host_config() {
         return 0
     fi
 
-    # timeout comes from coreutils on the NixOS ISO; if missing, fall back to an
-    # unbounded run but keep </dev/null (that is the part that prevents blocking).
+    # timeout comes from coreutils on the ISO; without it, run unbounded but keep
+    # </dev/null (that is the part that prevents blocking).
     local to=()
     if command -v timeout >/dev/null 2>&1; then
         to=(timeout -k 5 "$EVAL_TIMEOUT")
@@ -1457,30 +1252,23 @@ validate_host_config() {
 
 validate_host_config || true
 
-# Host-scoped health check: builds only the checks whose attribute name starts
-# with "<host>-".
+# Host-scoped health check: builds only the checks whose attribute name starts with
+# "<host>-". `nix flake check` would evaluate every nixosConfigurations entry and walk
+# every checks.<system>.* (one eval plus one validation per host), while the install
+# gate only has to answer "is this host's config still sound?"; whole-repo checking
+# stays a manual command (see the completion hints).
 #
-# Why not `nix flake check` any more:
-#   it evaluates every nixosConfigurations entry and walks every
-#   checks.<system>.* -- one eval plus one validation per host. The install gate
-#   only has to answer "is this host's config still sound?", so the scope is
-#   narrowed to this host; whole-repo checking stays a manual command (see the
-#   completion hints).
+# Why list the attribute names instead of hardcoding "<host>-niri-config": lib/checks
+# dispatches by desktop.windowManager and server hosts produce no check at all, so the
+# combination cannot be assumed. attrNames is a pure projection, it builds nothing.
 #
-# Why list the attribute names instead of hardcoding "<host>-niri-config":
-#   lib/checks dispatches by desktop.windowManager and server hosts produce no
-#   check at all, so the script must not assume the combination. Names come from
-#   a pure attrNames projection, which triggers no build.
+# Failure policy: nothing here may abort the install (set -e) -- every nix call is
+# captured with `|| rc=$?`, and "no matching check" is reported explicitly instead of
+# silently counting as a pass. A failed listing or check only warns, and the call
+# site's `|| true` keeps nixos-install running.
 #
-# Failure policy: nothing in here may abort the install (set -e) -- every nix
-#   call is captured with `|| rc=$?`, and "no matching check" is reported
-#   explicitly instead of silently counting as a pass. The check is a helpful
-#   gate, not a requirement: a failed name listing or a failed check only warns,
-#   and the call site's `|| true` keeps nixos-install running.
-#
-# Cost: building this host's checks pulls the niri / Hyprland closures into the
-#   live ISO (that is exactly what --no-build used to avoid), so it stays behind
-#   an optional prompt.
+# Cost: building these checks pulls the niri / Hyprland closures into the live ISO, so
+# it stays behind an optional prompt.
 validate_host_checks() {
     local to=()
     if command -v timeout >/dev/null 2>&1; then
@@ -1502,8 +1290,8 @@ validate_host_checks() {
     fi
 
     # Names look like <host>-niri-config / <host>-hyprland-config / cache-sources-sync.
-    # Keep only this host's -- cache-sources-sync is host-independent and not part
-    # of the install gate.
+    # Keep only this host's: cache-sources-sync is host-independent and not part of
+    # the install gate.
     local matched=() name
     while IFS= read -r name; do
         [ -n "$name" ] || continue
@@ -1538,10 +1326,9 @@ if confirm "Also run a host-scoped health check (builds only $FLAKE_NAME's check
     validate_host_checks || true
 fi
 
-# Host configuration is finished (generated or deliberately kept): drop the
-# incompleteness marker so the next run sees a complete config and stays in
-# update mode. Must happen outside the hint block below, which setup-disk.sh
-# silences.
+# Config finished (generated or deliberately kept): drop the marker so the next run
+# sees a complete config and stays in update mode. Must stay outside the hint block
+# below, which setup-disk.sh silences.
 if [ -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME" ]; then
     rm -f "hosts/$HOSTNAME/$INSTALL_MARKER_NAME"
     info "Removed $INSTALL_MARKER_NAME — hosts/$HOSTNAME/ is complete"
@@ -1550,9 +1337,6 @@ fi
 # Skipped when setup-disk.sh calls us (it prints its own next steps); a direct
 # `install.sh` run still prints the whole block.
 if [ "${NIXFILES_QUIET_HINTS:-false}" != "true" ]; then
-# =============================================
-# Completion message
-# =============================================
 echo
 info "=========================================="
 info "         Configuration Complete!"
